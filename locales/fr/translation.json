@@ -2327,6 +2327,5 @@
   "If {{count}} co-signers lose access, funds can’t be moved. BitPay can’t recover them._one": "Si {{count}} cosignataire perd l'accès, les fonds ne pourront plus être déplacés. BitPay ne peut pas les récupérer.",
   "If {{count}} co-signers lose access, funds can’t be moved. BitPay can’t recover them._many": "Si {{count}} cosignataires perdent l'accès, les fonds ne pourront plus être déplacés. BitPay ne peut pas les récupérer.",
   "If {{count}} co-signers lose access, funds can’t be moved. BitPay can’t recover them._other": "Si {{count}} cosignataires perdent l'accès, les fonds ne pourront plus être déplacés. BitPay ne peut pas les récupérer.",
-  "Unrecognized payment request": "Demande de paiement non reconnue",
   "This payment request does not come from BitPay and was blocked for your protection.": "Cette demande de paiement ne provient pas de BitPay et a été bloquée pour votre protection."
 }

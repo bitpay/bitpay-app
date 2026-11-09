@@ -2316,6 +2316,5 @@
   "Back up your wallet": "Sichern Sie Ihr Wallet",
   "If {{count}} co-signers lose access, funds can’t be moved. BitPay can’t recover them._one": "Wenn {{count}} Mitunterzeichner den Zugriff verliert, kann das Guthaben nicht mehr bewegt werden. BitPay kann es nicht wiederherstellen.",
   "If {{count}} co-signers lose access, funds can’t be moved. BitPay can’t recover them._other": "Wenn {{count}} Mitunterzeichner den Zugriff verlieren, kann das Guthaben nicht mehr bewegt werden. BitPay kann es nicht wiederherstellen.",
-  "Unrecognized payment request": "Unbekannte Zahlungsanforderung",
   "This payment request does not come from BitPay and was blocked for your protection.": "Diese Zahlungsanforderung stammt nicht von BitPay und wurde zu Ihrem Schutz blockiert."
 }
