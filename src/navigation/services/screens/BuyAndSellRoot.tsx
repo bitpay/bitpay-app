@@ -250,12 +250,12 @@ import Modal from 'react-native-modal';
 import {
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   StyleSheet,
   TextProps,
   View,
   ViewProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import WebView, {
   WebViewMessageEvent,
