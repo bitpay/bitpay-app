@@ -4,7 +4,7 @@ import {useTheme} from '../../../contexts';
 import {BaseText} from '../../../components/styled/Text';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
 import {SheetContainer} from '../../../components/styled/Containers';
-import {Black, White, Success, Caution, Warning} from '../../../styles/colors';
+import {Black, White} from '../../../styles/colors';
 import {ScrollView, Text} from 'react-native';
 import {
   ALL_EDGES,
@@ -115,16 +115,16 @@ const CryptoBalance: React.FC<{type?: string; children?: React.ReactNode}> = ({
   let color;
   switch (type) {
     case 'success':
-      color = Success;
+      color = theme.colors.textSuccess;
       break;
     case 'warn':
-      color = Warning;
+      color = theme.colors.textWarning;
       break;
     case 'caution':
-      color = Caution;
+      color = theme.colors.textDanger;
       break;
     default:
-      color = theme.dark ? White : Black;
+      color = theme.colors.textPrimary;
   }
   return (
     <BaseText style={[styles.cryptoBalance, {color}]}>{children}</BaseText>

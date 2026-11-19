@@ -1,4 +1,4 @@
-import {hexToRGB, getBrightness, isDark} from './color';
+import {hexToRGB, getContrastRatio} from './color';
 
 describe('hexToRGB', () => {
   it('converts a 6-digit hex to rgb', () => {
@@ -15,37 +15,22 @@ describe('hexToRGB', () => {
   });
 });
 
-describe('getBrightness', () => {
-  it('returns 255 for white', () => {
-    expect(getBrightness('#ffffff')).toBeCloseTo(255, 0);
+describe('getContrastRatio', () => {
+  it('returns 21 for black on white and 1 for the same color', () => {
+    expect(getContrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 1);
+    expect(getContrastRatio('#2240C4', '#2240C4')).toBeCloseTo(1, 5);
   });
 
-  it('returns 0 for black', () => {
-    expect(getBrightness('#000000')).toBe(0);
+  it('is the same in either order and accepts rgb() strings', () => {
+    expect(getContrastRatio('#ffffff', '#2240C4')).toBeCloseTo(
+      getContrastRatio('rgb(34,64,196)', '#ffffff'),
+      5,
+    );
   });
 
-  it('accepts rgb strings directly', () => {
-    expect(getBrightness('rgb(255,255,255)')).toBeCloseTo(255, 0);
-    expect(getBrightness('rgb(0,0,0)')).toBe(0);
-  });
-
-  it('returns a value between 0 and 255', () => {
-    const brightness = getBrightness('#1a3b8b');
-    expect(brightness).toBeGreaterThanOrEqual(0);
-    expect(brightness).toBeLessThanOrEqual(255);
-  });
-});
-
-describe('isDark', () => {
-  it('returns true for dark colors', () => {
-    expect(isDark('#000000')).toBe(true);
-    expect(isDark('#1a3b8b')).toBe(true); // BitPay dark blue
-    expect(isDark('#333333')).toBe(true);
-  });
-
-  it('returns false for light colors', () => {
-    expect(isDark('#ffffff')).toBe(false);
-    expect(isDark('#ffff00')).toBe(false);
-    expect(isDark('#cccccc')).toBe(false);
+  it('matches known WCAG values', () => {
+    // Action on white, and a mid purple on black that fails 4.5:1
+    expect(getContrastRatio('#2240C4', '#FFFFFF')).toBeCloseTo(8.08, 1);
+    expect(getContrastRatio('#8A2BE2', '#000000')).toBeLessThan(4.5);
   });
 });

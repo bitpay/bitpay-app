@@ -26,8 +26,8 @@
  * step keep their exact value there, and their older names further down are
  * aliases (Action = Blue700). Older colors that don't fit the ladder keep
  * their values for now: BitPay, NotificationPrimary, ProgressBlue, Caution60,
- * CautionBright, Warning, and the teal Success (a different hue). Both kinds
- * will be retired as screens move to the roles.
+ * CautionBright and Warning. Both kinds will be retired as screens move to
+ * the roles.
  */
 
 /* Blue */
@@ -129,7 +129,6 @@ export const Caution60 = '#ad1313';
  */
 export const CautionBright = '#FF647C';
 
-export const Success = '#2fcfa4';
 export const Success50 = Green200;
 export const Success25 = Green100;
 /**

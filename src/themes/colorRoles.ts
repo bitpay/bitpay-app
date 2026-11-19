@@ -80,6 +80,9 @@ export type ColorRoles = {
   bgQuickAction: string;
   bgAction: string;
   bgDanger: string;
+  // Success fill behind white text (Payment Sent): 700 in both modes, as for
+  // any fill with white text.
+  bgSuccess: string;
   bgDangerTint: string;
   bgSuccessTint: string;
   bgWarningTint: string;
@@ -140,6 +143,7 @@ export const LightColorRoles: ColorRoles = {
   bgQuickAction: Blue700,
   bgAction: Blue700,
   bgDanger: Red700,
+  bgSuccess: Green700,
   bgDangerTint: Red100,
   bgSuccessTint: Green100,
   bgWarningTint: Amber100,
@@ -189,6 +193,7 @@ export const DarkColorRoles: ColorRoles = {
   bgQuickAction: Blue900,
   bgAction: Blue700,
   bgDanger: Red300,
+  bgSuccess: Green700,
   bgDangerTint: Red900,
   bgSuccessTint: Green900,
   bgWarningTint: Amber900,

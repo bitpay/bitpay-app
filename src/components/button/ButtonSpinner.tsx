@@ -7,7 +7,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import {NotificationPrimary, White} from '../../styles/colors';
+import {White} from '../../styles/colors';
 
 const styles = StyleSheet.create({
   spinner: {
@@ -19,17 +19,15 @@ const styles = StyleSheet.create({
     borderLeftColor: 'rgba(255,255,255,.01)',
     borderRightColor: 'rgba(255,255,255,.01)',
   },
-  secondary: {
-    borderTopColor: NotificationPrimary,
-    borderBottomColor: NotificationPrimary,
-  },
-  default: {
-    borderTopColor: White,
-    borderBottomColor: White,
-  },
 });
 
-const Spinner = ({buttonStyle}: {buttonStyle?: string}) => {
+/**
+ * Spinner shown inside a button while it loads. `color` should be the
+ * button's own text color, so the spinner is as visible as the label it
+ * replaces on every button type (filled, outline, pill, link, danger).
+ * Defaults to White for filled buttons.
+ */
+const Spinner = ({color = White}: {color?: string}) => {
   const angle = useSharedValue(0);
   angle.set(
     withRepeat(
@@ -48,7 +46,7 @@ const Spinner = ({buttonStyle}: {buttonStyle?: string}) => {
       style={[
         styles.spinner,
         spin,
-        buttonStyle === 'secondary' ? styles.secondary : styles.default,
+        {borderTopColor: color, borderBottomColor: color},
       ]}
     />
   );

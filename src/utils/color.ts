@@ -27,16 +27,21 @@ function getRgbValues(rgbString: string): number[] {
     .map(stringValue => parseInt(stringValue, 10));
 }
 
-export function getBrightness(hexOrRgbString: string): number {
-  // http://www.w3.org/TR/AERT#color-contrast
-  const rgbString = hexOrRgbString.startsWith('rgb(')
-    ? hexOrRgbString
-    : hexToRGB(hexOrRgbString);
-  const [r, g, b] = getRgbValues(rgbString);
-  return (r * 299 + g * 587 + b * 114) / 1000;
-}
-
-export function isDark(hexString: string): boolean {
-  const rgbString = hexToRGB(hexString);
-  return getBrightness(rgbString) < 80;
+/**
+ * WCAG 2.x contrast ratio between two colors (hex or rgb() strings), from
+ * 1 (same) to 21 (black on white). Text needs 4.5 or more (3 for large text).
+ */
+export function getContrastRatio(colorA: string, colorB: string): number {
+  const luminance = (color: string) => {
+    const rgbString = color.startsWith('rgb(') ? color : hexToRGB(color);
+    const [r, g, b] = getRgbValues(rgbString).map(value => {
+      const c = value / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [lighter, darker] = [luminance(colorA), luminance(colorB)].sort(
+    (x, y) => y - x,
+  );
+  return (lighter + 0.05) / (darker + 0.05);
 }
