@@ -3,6 +3,7 @@ import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../../contexts';
 import Info from '../icons/info/Info';
 import {
+  Amber700,
   Caution,
   NotificationPrimary,
   Slate,
@@ -12,6 +13,7 @@ import {
   Warning25,
   Caution25,
   Success25,
+  SuccessDark,
   Black,
   SlateDark,
   White,
@@ -83,11 +85,17 @@ const getBgColor = (type: string) => {
     case 'error':
       return Caution;
     case 'success':
-      return '#0B754A';
+      return SuccessDark;
     default:
       return Slate;
   }
 };
+
+// Title on the tinted background: the 700 step of each family (4.5:1 or more
+// on its tint). Warning text on Warning25 needs Amber700; Warning would be
+// 3.7:1.
+const getTitleOnTintColor = (type: string) =>
+  type === 'warning' ? Amber700 : getBgColor(type);
 
 const getContainerBgColor = (type: string) => {
   switch (type) {
@@ -146,7 +154,7 @@ const Banner = ({
                   fontSize: titleFontSize || 16,
                   color: theme.dark ? White : Black,
                 },
-                containerBgColor ? {color: getBgColor(type)} : {},
+                containerBgColor ? {color: getTitleOnTintColor(type)} : {},
               ]}>
               {title}
             </BaseText>

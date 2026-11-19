@@ -16,7 +16,7 @@ import {
   Success25,
   SuccessDark,
   Warning25,
-  WarningDark,
+  Amber700,
   White,
 } from '../../../../../styles/colors';
 import {
@@ -46,7 +46,8 @@ const statusFields = {
   },
   dueSoon: {
     backgroundColor: Warning25,
-    color: WarningDark,
+    // 700 step on the warning tint (5.7:1); the previous brown would be 4.4:1.
+    color: Amber700,
     text: () => t('Due in 1 day'),
   },
   dueLater: {

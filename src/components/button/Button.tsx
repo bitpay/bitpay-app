@@ -26,7 +26,7 @@ import {
   SlateDark,
   Success,
   White,
-  Caution70,
+  Red800,
 } from '../../styles/colors';
 import Haptic from '../haptic-feedback/haptic';
 import {ActiveOpacity} from '../styled/Containers';
@@ -274,7 +274,7 @@ const getButtonTextColor = ({
         ? Caution50
         : Caution60
       : theme.dark
-      ? Caution70
+      ? Red800
       : White;
   }
   return White;
@@ -461,7 +461,7 @@ const getPillTextColor = ({
         ? Caution50
         : Caution60
       : theme.dark
-      ? Caution70
+      ? Red800
       : White;
   }
   return theme?.dark ? White : Action;

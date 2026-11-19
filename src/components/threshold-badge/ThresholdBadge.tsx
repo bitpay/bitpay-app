@@ -1,7 +1,7 @@
 import React from 'react';
 import {StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {useTranslation} from 'react-i18next';
-import {Warning, Warning25} from '../../styles/colors';
+import {Amber700, Warning25} from '../../styles/colors';
 import {BaseText} from '../styled/Text';
 import WalletTypeBadge, {
   WalletTypeBadgeSize,
@@ -22,7 +22,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   betaBadgeText: {
-    color: Warning,
+    // 700 step on the warning tint (5.7:1); Warning would be 3.7:1.
+    color: Amber700,
     fontSize: 10,
     lineHeight: 13,
   },

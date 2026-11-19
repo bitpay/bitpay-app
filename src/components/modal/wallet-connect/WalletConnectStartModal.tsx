@@ -5,6 +5,7 @@ import VerifiedIcon from '../../../../assets/img/wallet-connect/verified-icon.sv
 import WalletIcon from '../../../../assets/img/wallet-connect/wallet-icon.svg';
 import {CommonActions, useNavigation, useTheme} from '@react-navigation/native';
 import {
+  Amber700,
   Caution,
   Caution25,
   LightBlack,
@@ -12,6 +13,7 @@ import {
   Slate,
   SlateDark,
   Success25,
+  SuccessDark,
   Warning25,
   White,
 } from '../../../styles/colors';
@@ -830,7 +832,8 @@ const WalletConnectStartModalContentComponent = ({
       switch (proposalData.verifyContext.verified.validation) {
         case 'UNKNOWN':
           bgColor = Warning25;
-          textColor = '#AC6304';
+          // 700 step on the warning tint (5.7:1); #AC6304 would be 3.7:1.
+          textColor = Amber700;
           text = t('Cannot Verify');
           Icon = WarningOutlineSvg;
           break;
@@ -842,7 +845,7 @@ const WalletConnectStartModalContentComponent = ({
           break;
         case 'VALID':
           bgColor = Success25;
-          textColor = '#0B754A';
+          textColor = SuccessDark;
           text = t('Trusted Domain');
           Icon = TrustedDomainSvg;
           break;

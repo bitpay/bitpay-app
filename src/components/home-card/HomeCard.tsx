@@ -6,6 +6,7 @@ import {
   LightBlack,
   Slate30,
   SlateDark,
+  Success25,
   White,
 } from '../../styles/colors';
 import Haptic from '../haptic-feedback/haptic';
@@ -70,7 +71,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   cardPill: {
-    backgroundColor: '#cbf3e8',
+    backgroundColor: Success25,
     alignSelf: 'flex-start',
     borderRadius: 7,
     paddingVertical: 4,
