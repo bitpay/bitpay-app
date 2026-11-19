@@ -5,6 +5,7 @@ import {BaseText} from '../../../components/styled/Text';
 import {
   Action,
   LightBlack,
+  LightBlue,
   Midnight,
   NeutralSlate,
   White,
@@ -72,7 +73,7 @@ const RangeDateSelector = ({onPress}: Props) => {
                   backgroundColor: active
                     ? theme.dark
                       ? Midnight
-                      : '#EDF0FE'
+                      : LightBlue
                     : 'transparent',
                 },
               ]}
