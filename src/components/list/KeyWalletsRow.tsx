@@ -2,13 +2,7 @@ import React, {ReactElement, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Badge, BaseText, H5} from '../styled/Text';
 import KeySvg from '../../../assets/img/key.svg';
-import {
-  LightBlack,
-  LightBlue,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../styles/colors';
+import {LightBlack, LightBlue, SlateDark, White} from '../../styles/colors';
 import {Wallet} from '../../store/wallet/wallet.models';
 import {WalletRowProps} from './WalletRow';
 import WalletRow from './WalletRow';
@@ -26,6 +20,7 @@ import ChevronUpSvgLight from '../../../assets/img/chevron-up-lightmode.svg';
 import ChevronDownSvgDark from '../../../assets/img/chevron-down-darkmode.svg';
 import ChevronUpSvgDark from '../../../assets/img/chevron-up-darkmode.svg';
 import {useTheme} from '../../contexts';
+import {StatusTag} from '../backup/BackupCards';
 import {AccountRowProps} from './AccountListRow';
 import {AssetsByChainData} from '../../navigation/wallet/screens/AccountDetails';
 import {formatCryptoAddress} from '../../utils/helper-methods';
@@ -57,13 +52,8 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     flex: 1,
   },
-  needBackupText: {
-    fontSize: 12,
-    textAlign: 'center',
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-    borderWidth: 1,
-    borderRadius: 3,
+  // Same shared "Backup Required" tag as the Home card, pushed to the right.
+  needBackupTag: {
     marginLeft: 'auto' as any,
     maxWidth: '50%',
     flexShrink: 1,
@@ -137,26 +127,6 @@ const KeyName: React.FC<React.ComponentProps<typeof BaseText>> = ({
   return (
     <BaseText
       style={[styles.keyName, {color: theme.dark ? White : SlateDark}, style]}
-      {...rest}
-    />
-  );
-};
-
-const NeedBackupText: React.FC<React.ComponentProps<typeof BaseText>> = ({
-  style,
-  ...rest
-}) => {
-  const theme = useTheme();
-  return (
-    <BaseText
-      style={[
-        styles.needBackupText,
-        {
-          color: theme.dark ? White : SlateDark,
-          borderColor: theme.dark ? White : Slate30,
-        },
-        style,
-      ]}
       {...rest}
     />
   );
@@ -294,7 +264,11 @@ const KeyWalletsRow = ({
               <KeySvg />
               <KeyName>{key.keyName || t('My Key')}</KeyName>
               {!key.backupComplete && (
-                <NeedBackupText>{t('Backup Required')}</NeedBackupText>
+                <View style={styles.needBackupTag}>
+                  <StatusTag tone="warning" numberOfLines={2}>
+                    {t('Backup Required')}
+                  </StatusTag>
+                </View>
               )}
             </KeyNameContainer>
           )}

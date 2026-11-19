@@ -8,12 +8,6 @@ import SecurePasskeyIcon from '../../../../../assets/img/secure-passkey.svg';
 import ArrowRightSvg from './ArrowRightSvg';
 import {TouchableOpacity} from '../../../../components/base/TouchableOpacity';
 import {ScreenGutter} from '../../../../components/styled/Containers';
-import {
-  CharcoalBlack,
-  LightBlack,
-  Slate30,
-  White,
-} from '../../../../styles/colors';
 import {BaseText} from '../../../../components/styled/Text';
 import {RootStacks} from '../../../../Root';
 import {TabsScreens} from '../../../../navigation/tabs/TabsStack';
@@ -39,7 +33,6 @@ const styles = StyleSheet.create({
   passkeyBannerContainerTitle: {
     fontStyle: 'normal',
     fontSize: 12,
-    color: '#335cff',
     marginLeft: 26,
     textTransform: 'uppercase',
   },
@@ -66,8 +59,8 @@ const PasskeyBannerContainer: React.FC<
       style={[
         styles.passkeyBannerContainer,
         {
-          backgroundColor: theme.dark ? CharcoalBlack : White,
-          borderColor: theme.dark ? LightBlack : Slate30,
+          backgroundColor: theme.colors.bgCard,
+          borderColor: theme.colors.borderDefault,
         },
         style,
       ]}
@@ -78,9 +71,18 @@ const PasskeyBannerContainer: React.FC<
 
 const PasskeyBannerContainerTitle: React.FC<{children?: React.ReactNode}> = ({
   children,
-}) => (
-  <BaseText style={styles.passkeyBannerContainerTitle}>{children}</BaseText>
-);
+}) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[
+        styles.passkeyBannerContainerTitle,
+        {color: theme.colors.textLink},
+      ]}>
+      {children}
+    </BaseText>
+  );
+};
 
 const PasskeyBannerDescription: React.FC<{children?: React.ReactNode}> = ({
   children,

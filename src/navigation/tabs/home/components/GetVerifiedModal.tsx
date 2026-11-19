@@ -156,6 +156,7 @@ const Body = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
 
 const GetVerifiedModal: React.FC = () => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const dispatch = useAppDispatch();
   const isVisible = useAppSelector(({APP}) => APP.showKycGetVerifiedModal);
   const canStartKyc = useAppSelector(SumSubSelectors.selectCanStartKyc);
@@ -210,8 +211,15 @@ const GetVerifiedModal: React.FC = () => {
               <IconKycGetVerified width={200} height={203} />
               <CloseButton
                 onPress={dismiss}
+                // 32pt icon + 6pt on each side = 44pt tap area.
+                hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+                accessibilityRole="button"
                 accessibilityLabel={t('Dismiss identity verification')}>
-                <IconClose width={32} height={32} />
+                <IconClose
+                  width={32}
+                  height={32}
+                  color={theme.colors.iconDefault}
+                />
               </CloseButton>
             </IllustrationContainer>
             <Content>
