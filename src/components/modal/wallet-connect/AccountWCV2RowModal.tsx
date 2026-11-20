@@ -21,7 +21,6 @@ import {ScrollView} from 'react-native-gesture-handler';
 import {View} from 'react-native';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {KeyWalletsRowProps} from '../../../components/list/KeyWalletsRow';
-import {SlateDark, White} from '../../../styles/colors';
 import KeySvg from '../../../../assets/img/key.svg';
 
 export type KeyWalletsRowWithChecked = Omit<KeyWalletsRowProps, 'accounts'> & {
@@ -60,7 +59,6 @@ const styles = StyleSheet.create({
     height: 40,
     width: 40,
     borderRadius: 50,
-    backgroundColor: '#9ba3ae33',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -100,11 +98,15 @@ const AccountWCV2RowModal = ({
         <_WalletSelectMenuHeaderContainer
           style={styles.walletSelectMenuHeaderContainer}>
           <TouchableOpacity
-            style={styles.closeModalButton}
+            style={[
+              styles.closeModalButton,
+              {backgroundColor: theme.colors.bgSubtleOnSheet},
+            ]}
             onPress={closeModal}>
+            {/* One solid circle (the button's); Back draws no circle of its own. */}
             <Back
-              color={theme.dark ? 'white' : 'black'}
-              background={'rgba(255, 255, 255, 0.2)'}
+              color={theme.colors.iconDefault}
+              background={'transparent'}
               opacity={1}
             />
           </TouchableOpacity>
@@ -122,7 +124,7 @@ const AccountWCV2RowModal = ({
                   <BaseText
                     style={[
                       styles.keyName,
-                      {color: theme.dark ? White : SlateDark},
+                      {color: theme.colors.textSecondary},
                     ]}>
                     {k.keyName || t('My Key')}
                   </BaseText>

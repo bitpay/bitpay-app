@@ -489,6 +489,9 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
       <SheetModal
         isVisible={isModalVisible}
         onBackdropPress={handleClose}
+        // Keeps the darker sheet (bgCard) for now: the gray step circles and
+        // lines here vanish on bgSheet until this screen moves to the roles.
+        backgroundColor={theme.colors.bgCard}
         modalLibrary="bottom-sheet">
         <View style={styles.modalContainer}>
           <View style={styles.header}>

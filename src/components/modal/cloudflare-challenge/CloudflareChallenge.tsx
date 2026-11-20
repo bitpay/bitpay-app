@@ -10,7 +10,6 @@ import {WebView, WebViewNavigation} from 'react-native-webview';
 import CookieManager from '@preeternal/react-native-cookie-manager';
 import {useTranslation} from 'react-i18next';
 import {IS_ANDROID} from '../../../constants';
-import {LightBlack, SlateDark, White} from '../../../styles/colors';
 import {useTheme} from '../../../contexts';
 import {BaseText} from '../../styled/Text';
 import SheetModal from '../base/sheet/SheetModal';
@@ -190,13 +189,9 @@ const CloudflareChallengeModal: React.FC = () => {
       }}>
       {displayUrl && origin ? (
         <SafeAreaView
-          style={[
-            styles.container,
-            {backgroundColor: theme.dark ? LightBlack : White},
-          ]}>
+          style={[styles.container, {backgroundColor: theme.colors.bgSheet}]}>
           <View style={styles.header}>
-            <BaseText
-              style={[styles.title, {color: theme.dark ? White : SlateDark}]}>
+            <BaseText style={[styles.title, {color: theme.colors.textPrimary}]}>
               {t('Verifying your browser')}
             </BaseText>
             <TouchableOpacity
@@ -206,7 +201,7 @@ const CloudflareChallengeModal: React.FC = () => {
               <BaseText
                 style={[
                   styles.cancelText,
-                  {color: theme.dark ? White : SlateDark},
+                  {color: theme.colors.textSecondary},
                 ]}>
                 {t('Cancel')}
               </BaseText>

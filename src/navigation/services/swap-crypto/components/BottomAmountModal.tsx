@@ -62,6 +62,7 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
 );
 
 const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
+  const theme = useTheme();
   const {
     onBackdropPress,
     onSendMaxPressed,
@@ -80,6 +81,9 @@ const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
       modalLibrary={'bottom-sheet'}
       isVisible={isVisible}
       backdropOpacity={0.2}
+      // Same color as its content (screen color), so no lighter band shows
+      // around it now that default sheets use bgSheet.
+      backgroundColor={theme.colors.bgScreen}
       onBackdropPress={onBackdropPress}>
       <AmountModalContainerHOC>
         <BottomAmount
