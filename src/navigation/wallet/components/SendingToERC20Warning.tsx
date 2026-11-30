@@ -8,15 +8,6 @@ import {
   SheetContainer,
 } from '../../../components/styled/Containers';
 import {
-  Action,
-  Black,
-  LightBlack,
-  LightBlue,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
-import {
   getProtocolName,
   getBadgeImg,
   titleCasing,
@@ -108,10 +99,7 @@ const styles = StyleSheet.create({
 const CloseButtonText = ({style, ...rest}: TextProps) => {
   const theme = useTheme();
   return (
-    <Paragraph
-      style={[{color: theme.dark ? White : Action}, style]}
-      {...rest}
-    />
+    <Paragraph style={[{color: theme.colors.textLink}, style]} {...rest} />
   );
 };
 
@@ -151,7 +139,7 @@ export const TitleContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.titleContainer,
-        {fontSize: size, color: theme.colors.text, marginLeft},
+        {fontSize: size, color: theme.colors.textPrimary, marginLeft},
         style,
       ]}
       {...rest}
@@ -166,7 +154,7 @@ export const ContractLink = React.forwardRef<Text, TextProps>(
     return (
       <BaseText
         ref={ref}
-        style={[styles.contractLink, {color: theme.colors.link}, style]}
+        style={[styles.contractLink, {color: theme.colors.textLink}, style]}
         {...rest}
       />
     );
@@ -183,8 +171,8 @@ export const ContractAddressText = React.forwardRef<Text, TextProps>(
         style={[
           styles.contractAddressText,
           {
-            color: theme.dark ? White : SlateDark,
-            borderColor: theme.dark ? SlateDark : Slate30,
+            color: theme.colors.textSecondary,
+            borderColor: theme.colors.borderDefault,
           },
           style,
         ]}
@@ -211,7 +199,7 @@ const SendingToNetworkBadge = ({
     <View
       style={[
         styles.sendingToNetworkBadge,
-        {borderColor: theme.dark ? SlateDark : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -225,7 +213,7 @@ const SendingToNetwork = ({style, ...rest}: TextProps) => {
     <BaseText
       style={[
         styles.sendingToNetwork,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -240,8 +228,8 @@ const SendingToDescription = ({style, ...rest}: TextProps) => {
       style={[
         styles.sendingToDescription,
         {
-          color: theme.dark ? White : Black,
-          borderBottomColor: theme.dark ? LightBlack : LightBlue,
+          color: theme.colors.textPrimary,
+          borderBottomColor: theme.colors.borderDefault,
         },
         style,
       ]}

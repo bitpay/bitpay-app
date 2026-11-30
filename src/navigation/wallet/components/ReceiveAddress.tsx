@@ -17,14 +17,8 @@ import {
 import haptic from '../../../components/haptic-feedback/haptic';
 import {BWCErrorMessage, BWCErrorName} from '../../../constants/BWCError';
 import {CustomErrorMessage} from './ErrorMessages';
-import {
-  Action,
-  Black,
-  LightBlack,
-  LightBlue,
-  NeutralSlate,
-  White,
-} from '../../../styles/colors';
+// White stays fixed behind the QR code (scanners need a white background).
+import {White} from '../../../styles/colors';
 import CopySvg from '../../../../assets/img/copy.svg';
 import CopiedSvg from '../../../../assets/img/copied-success.svg';
 import GhostSvg from '../../../../assets/img/ghost-straight-face.svg';
@@ -78,7 +72,6 @@ const ADDRESS_BLOCK_HEIGHT =
 const styles = StyleSheet.create({
   copyToClipboard: {
     borderWidth: 1,
-    borderColor: '#9ba3ae',
     borderRadius: 4,
     paddingHorizontal: 10,
     minHeight: COPY_ROW_MIN_HEIGHT,
@@ -149,7 +142,21 @@ const styles = StyleSheet.create({
 const CopyToClipboard: React.FC<TouchableOpacityProps> = ({
   style,
   ...props
-}) => <TouchableOpacity style={[styles.copyToClipboard, style]} {...props} />;
+}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.copyToClipboard,
+        // Tap-to-copy field: same outline as the shared copy field
+        // (CopyToClipboardContainer) and inputs.
+        {borderColor: theme.colors.borderInput},
+        style,
+      ]}
+      {...props}
+    />
+  );
+};
 
 interface Props {
   isVisible: boolean;
@@ -340,11 +347,7 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
       modalLibrary={'bottom-sheet'}
       isVisible={isVisible}
       onBackdropPress={_closeModal}>
-      <SheetContainer
-        style={[
-          styles.receiveAddressContainer,
-          {backgroundColor: theme.dark ? LightBlack : White},
-        ]}>
+      <SheetContainer style={styles.receiveAddressContainer}>
         {singleAddress === false && isUtxo ? (
           <ReceiveAddressHeader
             onPressRefresh={() => createAddress(true)}
@@ -361,14 +364,14 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
               <View
                 style={[
                   styles.copyImgContainer,
-                  {borderRightColor: theme.dark ? '#46494E' : LightBlue},
+                  {borderRightColor: theme.colors.borderDefault},
                 ]}>
                 {!copied ? <CopySvg width={17} /> : <CopiedSvg width={17} />}
               </View>
               <BaseText
                 style={[
                   styles.addressText,
-                  {color: theme.dark ? NeutralSlate : '#6F7782'},
+                  {color: theme.colors.textSecondary},
                 ]}
                 numberOfLines={1}
                 ellipsizeMode={'middle'}>
@@ -386,14 +389,14 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
           </>
         ) : loading ? (
           <View style={styles.loadingContainer}>
-            <H4 style={[styles.loadingText, {color: theme.colors.text}]}>
+            <H4 style={[styles.loadingText, {color: theme.colors.textPrimary}]}>
               {t('Generating Address...')}
             </H4>
           </View>
         ) : (
           <View style={styles.loadingContainer}>
             <GhostSvg />
-            <H4 style={[styles.loadingText, {color: theme.colors.text}]}>
+            <H4 style={[styles.loadingText, {color: theme.colors.textPrimary}]}>
               {t('Something went wrong. Please try again.')}
             </H4>
           </View>
@@ -405,27 +408,26 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
           <View
             style={[
               styles.warningContainer,
-              {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+              {backgroundColor: theme.colors.bgSubtleOnSheet},
             ]}>
             <View style={styles.warningHeader}>
               <WarningSvg />
               <BaseText
                 style={[
                   styles.warningDescription,
-                  {color: theme.dark ? White : Black},
+                  {color: theme.colors.textPrimary},
                   wallet.credentials.token?.address
                     ? [
                         styles.warningDescriptionToken,
-                        {
-                          borderBottomColor: theme.dark
-                            ? LightBlack
-                            : LightBlue,
-                        },
+                        {borderBottomColor: theme.colors.borderDefault},
                       ]
                     : null,
                 ]}>
                 <BaseText
-                  style={[styles.warningTitle, {color: theme.colors.text}]}>
+                  style={[
+                    styles.warningTitle,
+                    {color: theme.colors.textPrimary},
+                  ]}>
                   {t('Warning!')}
                 </BaseText>
                 {'\n'}
@@ -453,27 +455,26 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
           <View
             style={[
               styles.warningContainer,
-              {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+              {backgroundColor: theme.colors.bgSubtleOnSheet},
             ]}>
             <View style={styles.warningHeader}>
               <WarningSvg />
               <BaseText
                 style={[
                   styles.warningDescription,
-                  {color: theme.dark ? White : Black},
+                  {color: theme.colors.textPrimary},
                   wallet.credentials.token?.address
                     ? [
                         styles.warningDescriptionToken,
-                        {
-                          borderBottomColor: theme.dark
-                            ? LightBlack
-                            : LightBlue,
-                        },
+                        {borderBottomColor: theme.colors.borderDefault},
                       ]
                     : null,
                 ]}>
                 <BaseText
-                  style={[styles.warningTitle, {color: theme.colors.text}]}>
+                  style={[
+                    styles.warningTitle,
+                    {color: theme.colors.textPrimary},
+                  ]}>
                   {t('Warning!')}
                 </BaseText>
                 {'\n'}
@@ -508,7 +509,7 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
           </View>
         )}
         <CloseButtonContainer onPress={_closeModal}>
-          <Paragraph style={{color: theme.dark ? White : Action}}>
+          <Paragraph style={{color: theme.colors.textLink}}>
             {t('CLOSE')}
           </Paragraph>
         </CloseButtonContainer>

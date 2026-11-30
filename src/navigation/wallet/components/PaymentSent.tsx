@@ -1,6 +1,5 @@
 import React, {useCallback, useMemo} from 'react';
 import {StyleSheet} from 'react-native';
-import {White} from '../../../styles/colors';
 import {
   CloseButtonContainer,
   WIDTH,
@@ -30,19 +29,16 @@ const styles = StyleSheet.create({
   },
   paymentSentFooter: {
     borderTopWidth: 1,
-    borderTopColor: White,
     alignItems: 'center',
   },
   title: {
     fontSize: 28,
     fontWeight: '500',
-    color: White,
     marginTop: 15,
   },
   closeText: {
     fontWeight: '500',
     fontSize: 18,
-    color: White,
     paddingBottom: 10,
   },
 });
@@ -91,16 +87,26 @@ const PaymentSentContentComponent = ({
         <View style={centerViewStyle}>
           <View style={styles.paymentSentHero}>
             <PaymentCompleteSvg />
-            <BaseText style={styles.title}>{displayTitle}</BaseText>
+            <BaseText
+              style={[styles.title, {color: theme.colors.textOnAction}]}>
+              {displayTitle}
+            </BaseText>
           </View>
         </View>
-        <View style={styles.paymentSentFooter}>
+        <View
+          style={[
+            styles.paymentSentFooter,
+            {borderTopColor: theme.colors.textOnAction},
+          ]}>
           <CloseButtonContainer
             testID="payment-sent-close"
             accessibilityRole="button"
             style={closeButtonStyle}
             onPress={handleClose}>
-            <BaseText style={styles.closeText}>{closeButtonText}</BaseText>
+            <BaseText
+              style={[styles.closeText, {color: theme.colors.textOnAction}]}>
+              {closeButtonText}
+            </BaseText>
           </CloseButtonContainer>
         </View>
       </View>
