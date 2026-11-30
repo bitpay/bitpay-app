@@ -72,7 +72,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           reporter: github-pr-review
           eslint_flags: '--ext .js,.jsx,.ts,.tsx src/'
-          fail_on_error: true
+          fail_level: error
           filter_mode: diff_context
 
   unit-tests:
