@@ -3667,6 +3667,7 @@ const SwapCryptoRoot: React.FC = () => {
       chainTo: toWalletSelected.chain.toLowerCase(),
       addressTo: txData.addressTo,
       walletIdTo: toWalletSelected.id,
+      walletIdFrom: fromWalletSelected.id,
       // amountFrom comes from a fiat conversion and can carry 18 decimals
       amountFrom: Number(amountFrom!.toFixed(8)),
       coinFrom: fromWalletSelected.currencyAbbreviation.toLowerCase(),

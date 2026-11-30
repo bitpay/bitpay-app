@@ -77,6 +77,8 @@ export interface moonpaySwapTxData {
   chainTo?: string;
   addressTo: string;
   walletIdTo: string;
+  // BWS only serves the status of a swap to the wallet that created it
+  walletIdFrom?: string;
   amountFrom: number;
   coinFrom: string;
   chainFrom?: string;

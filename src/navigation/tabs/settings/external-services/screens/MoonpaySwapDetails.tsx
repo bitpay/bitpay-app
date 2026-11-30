@@ -23,7 +23,7 @@ import {SwapCryptoActions} from '../../../../../store/swap-crypto';
 import {Status} from '../../../../../navigation/services/swap-crypto/utils/thorswap-utils';
 import {
   getMoonpaySwapChainId,
-  getMoonpaySwapError,
+  getMoonpaySwapStatusWallet,
   moonpaySwapEnv,
   moonpaySwapGetStatusColor,
   moonpaySwapGetStatusDetails,
@@ -59,7 +59,7 @@ import {
   MoonpaySwapStatusRequestData,
 } from '../../../../../store/swap-crypto/models/moonpay-swap.models';
 import {RootState} from '../../../../../store';
-import {Key, Wallet} from '../../../../../store/wallet/wallet.models';
+import {Key} from '../../../../../store/wallet/wallet.models';
 
 export interface MoonpaySwapDetailsProps {
   swapTx: moonpaySwapTxData;
@@ -121,16 +121,16 @@ const MoonpaySwapDetails: React.FC = () => {
         : undefined;
     }
 
-    const walletIsSupported = (wallet: Wallet): boolean =>
-      !!(wallet.credentials && wallet.isComplete());
-
-    const selectedWallet = Object.values(allKeys)
-      .filter(key => key.backupComplete)
-      .flatMap(key => key.wallets ?? [])
-      .find(walletIsSupported);
+    const selectedWallet = getMoonpaySwapStatusWallet(
+      allKeys,
+      swapTx.walletIdFrom,
+    );
 
     if (!selectedWallet) {
-      logger.error('No supported wallet found for Moonpay Swap status');
+      // Keep showing the saved swap: no other wallet is allowed to read its status
+      logger.warn(
+        'Moonpay Swap status not refreshed: the wallet that created the swap is not available',
+      );
       return;
     }
 
@@ -141,12 +141,8 @@ const MoonpaySwapDetails: React.FC = () => {
         return;
       }
       const statusData: MoonpaySwapStatusData = (_raw as any)?.body ?? _raw;
-      const moonpayError = getMoonpaySwapError(statusData);
-      if (moonpayError || !statusData?.status) {
-        logger.error(
-          'Moonpay Swap getStatus Error: ' +
-            (moonpayError?.message ?? 'No status received'),
-        );
+      if (!statusData?.status) {
+        logger.error('Moonpay Swap getStatus Error: No status received');
         return;
       }
 

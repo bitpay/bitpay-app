@@ -152,29 +152,16 @@ export enum MoonpaySwapStatus {
   expired = 'expired',
 }
 
-export interface MoonpaySwapOnchainTx {
-  txHash: string;
-  chainId: number;
-  timestamp: number | string;
-  toAddress?: string;
-  value?: string;
-  paymentToken?: MoonpaySwapToken;
-  revertReason?: string;
-}
-
+// BWS returns these fields only, and only to the wallet that created the swap
 export interface MoonpaySwapStatusData {
   txId: string;
   status: MoonpaySwapStatus;
-  sender: string;
   srcChainId: number;
   dstChainId?: number | null;
   srcTxHash?: string | null;
   dstTxHash?: string | null;
-  srcTx?: MoonpaySwapOnchainTx | null;
-  dstTx?: MoonpaySwapOnchainTx | null;
+  refundTxHash?: string | null;
   estimatedSecondsRemaining?: number | null;
-  success?: boolean;
-  error?: MoonpaySwapError;
 }
 
 export interface MoonpaySwapRegisterTxsRequestData {

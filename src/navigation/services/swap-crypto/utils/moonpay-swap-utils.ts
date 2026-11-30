@@ -11,6 +11,7 @@ import {
   MoonpaySwapQuoteData,
   MoonpaySwapStatus,
 } from '../../../../store/swap-crypto/models/moonpay-swap.models';
+import {Key, Wallet} from '../../../../store/wallet/wallet.models';
 import {Status} from './thorswap-utils';
 
 export const moonpaySwapEnv: MoonpaySwapEnv = __DEV__
@@ -213,7 +214,9 @@ export const moonpaySwapToUnitAmount = (
   payment: Pick<MoonpaySwapPaymentData, 'amount' | 'decimals'>,
 ): number => Number(payment.amount) / 10 ** payment.decimals;
 
-// swaps.xyz answers errors with HTTP 4xx/5xx and {success: false, error: {...}}
+// BWS rejects a failed swaps.xyz request. Only the errors about the swap itself
+// (amount limits, no route, unsupported pair) come back as
+// {success: false, error: {code, message, details}}
 export const getMoonpaySwapError = (
   data: any,
 ): MoonpaySwapError | undefined => {
@@ -251,6 +254,26 @@ export const getMoonpaySwapErrorMessage = (
     default:
       return error.message || t('Unknown Error');
   }
+};
+
+// BWS only serves the status of a swap to the wallet that created it, so no
+// other wallet can stand in for it. Returns undefined if that wallet is gone,
+// or for a swap saved without it
+export const getMoonpaySwapStatusWallet = (
+  keys: {[key: string]: Key},
+  walletIdFrom: string | undefined,
+): Wallet | undefined => {
+  if (!walletIdFrom) {
+    return undefined;
+  }
+  return Object.values(keys ?? {})
+    .flatMap(key => key?.wallets ?? [])
+    .find(
+      wallet =>
+        wallet.id === walletIdFrom &&
+        !!wallet.credentials &&
+        wallet.isComplete(),
+    );
 };
 
 // Same format as THORSwap's estimated time

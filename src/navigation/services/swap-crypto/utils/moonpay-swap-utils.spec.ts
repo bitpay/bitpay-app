@@ -6,6 +6,7 @@ import {
   getMoonpaySwapChainId,
   getMoonpaySwapError,
   getMoonpaySwapErrorMessage,
+  getMoonpaySwapStatusWallet,
   getMoonpaySwapTokenAddress,
   isCoinSupportedByMoonpaySwap,
   isMoonpaySwapDepositFlow,
@@ -317,6 +318,54 @@ describe('moonpay-swap-utils', () => {
     expect(moonpaySwapToUnitAmount({amount: '1970330', decimals: 6})).toBe(
       1.97033,
     );
+  });
+
+  describe('getMoonpaySwapStatusWallet', () => {
+    const wallet = (id: string, opts: {complete?: boolean} = {}) =>
+      ({
+        id,
+        credentials: {walletId: id},
+        isComplete: () => opts.complete ?? true,
+      } as any);
+    const keys = {
+      key1: {backupComplete: true, wallets: [wallet('wallet-1')]},
+      key2: {
+        backupComplete: false,
+        wallets: [wallet('wallet-2'), wallet('wallet-3', {complete: false})],
+      },
+      key3: {backupComplete: true},
+    } as any;
+
+    it('returns the wallet that created the swap', () => {
+      expect(getMoonpaySwapStatusWallet(keys, 'wallet-1')?.id).toBe('wallet-1');
+    });
+
+    it('finds the wallet in a key that has no backup', () => {
+      expect(getMoonpaySwapStatusWallet(keys, 'wallet-2')?.id).toBe('wallet-2');
+    });
+
+    it('never falls back to another wallet', () => {
+      expect(getMoonpaySwapStatusWallet(keys, 'wallet-gone')).toBeUndefined();
+      expect(getMoonpaySwapStatusWallet(keys, undefined)).toBeUndefined();
+      expect(getMoonpaySwapStatusWallet(keys, '')).toBeUndefined();
+    });
+
+    it('skips a wallet that can not sign requests', () => {
+      expect(getMoonpaySwapStatusWallet(keys, 'wallet-3')).toBeUndefined();
+      expect(
+        getMoonpaySwapStatusWallet(
+          {key1: {wallets: [{id: 'wallet-4', isComplete: () => true}]}} as any,
+          'wallet-4',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('handles an empty key list', () => {
+      expect(getMoonpaySwapStatusWallet({}, 'wallet-1')).toBeUndefined();
+      expect(
+        getMoonpaySwapStatusWallet(undefined as any, 'wallet-1'),
+      ).toBeUndefined();
+    });
   });
 
   describe('errors', () => {

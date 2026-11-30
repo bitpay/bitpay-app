@@ -14,6 +14,7 @@ const moonpayTx = (txId: string): moonpaySwapTxData => ({
   chainTo: 'base',
   addressTo: '0xto',
   walletIdTo: 'wallet-to',
+  walletIdFrom: 'wallet-from',
   amountFrom: 0.05357334,
   coinFrom: 'sol',
   chainFrom: 'sol',
