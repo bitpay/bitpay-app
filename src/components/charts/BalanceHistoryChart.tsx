@@ -19,7 +19,6 @@ import InteractiveLineChart, {
 } from './InteractiveLineChart';
 import ChartSelectionDot from './ChartSelectionDot';
 import ChartChangeRow from './ChartChangeRow';
-import {Action, LinkBlue, White} from '../../styles/colors';
 import {isNumberSharedValue, type NumberSharedValue} from './sharedValueGuards';
 import {
   BALANCE_HISTORY_CHART_SCOPE_IDENTITY_KEY,
@@ -329,9 +328,11 @@ const BalanceHistoryChart = ({
     [MinAxisLabel, minAxisLabelZeroBalanceAnimatedStyle],
   );
 
-  const chartColor = lineColor || (theme.dark ? LinkBlue : Action);
-  const gradientBackgroundColor =
-    gradientStartColor || (theme.dark ? 'transparent' : White);
+  const chartColor = lineColor || theme.colors.iconAccent;
+  // The fill under the line fades into the screen color; in dark mode it is
+  // left out (transparent).
+  const chartFadeColor = theme.dark ? 'transparent' : theme.colors.bgScreen;
+  const gradientBackgroundColor = gradientStartColor || chartFadeColor;
 
   const sharedTimeframeSelectorOpacity = isNumberSharedValue(
     timeframeSelectorOpacity,
@@ -391,10 +392,7 @@ const BalanceHistoryChart = ({
         lineThickness={lineThickness}
         strokeScale={strokeScale}
         minStrokeScale={minStrokeScale}
-        gradientFillColors={[
-          gradientBackgroundColor,
-          theme.dark ? 'transparent' : White,
-        ]}
+        gradientFillColors={[gradientBackgroundColor, chartFadeColor]}
         showFirstPointGuideLine={displayModel.hasRenderableSeries}
         firstPointGuideLineOpacity={
           zeroBalanceAxisLabelOpacity as NumberSharedValue

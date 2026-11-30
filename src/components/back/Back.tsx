@@ -2,10 +2,9 @@ import React from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 import {Circle, Color, G, Path, Svg} from 'react-native-svg';
 import {useTheme} from '../../contexts';
-import {LightBlack, NeutralSlate, SlateDark, White} from '../../styles/colors';
 
 interface BackSvgProps {
-  color: Color | null | undefined;
+  color: Color;
   background: Color | undefined;
   opacity: number | undefined;
 }
@@ -17,7 +16,7 @@ interface Props {
 }
 
 const BackSvg: React.FC<BackSvgProps> = ({color, background, opacity}) => {
-  const fill = color || SlateDark;
+  const fill = color;
   const backgroundFill = background;
   const circleOpacity = opacity || 0.100000001;
   return (
@@ -75,8 +74,8 @@ const Back = ({
   stackNavigation,
 }: Props & {stackNavigation?: boolean}) => {
   const theme = useTheme();
-  const themedColor = theme.dark ? White : null;
-  const themedBackground = theme.dark ? LightBlack : NeutralSlate;
+  const themedColor = theme.colors.iconDefault;
+  const themedBackground = theme.colors.bgSubtle;
 
   return (
     <View

@@ -118,7 +118,7 @@ const AmountText: React.FC<
       maxFontSizeMultiplier={1.3}
       style={[
         styles.amountText,
-        {fontSize: bigAmount ? 35 : 50, color: theme.colors.text},
+        {fontSize: bigAmount ? 35 : 50, color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -165,7 +165,7 @@ const CurrencyText: React.FC<
       maxFontSizeMultiplier={1.3}
       style={[
         styles.currencyText,
-        {fontSize: bigAmount ? 12 : 20, color: theme.colors.text},
+        {fontSize: bigAmount ? 12 : 20, color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}

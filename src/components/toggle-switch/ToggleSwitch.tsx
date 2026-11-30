@@ -1,6 +1,5 @@
 import React from 'react';
 import {StyleSheet, Switch, View} from 'react-native';
-import {White} from '../../styles/colors';
 import {useTheme} from '../../contexts';
 
 interface Props {
@@ -28,8 +27,8 @@ const ToggleSwitch = ({onChange, isEnabled, isDisabled}: Props) => {
           false: theme.colors.controlOff,
         }}
         ios_backgroundColor={theme.colors.controlOff}
-        thumbColor={White}
-        thumbTintColor={White}
+        thumbColor={theme.colors.iconOnFill}
+        thumbTintColor={theme.colors.iconOnFill}
         disabled={isDisabled}
       />
     </View>

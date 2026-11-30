@@ -9,6 +9,7 @@ import InteractiveLineChart, {
   REFRESHING_LINE_OPACITY,
 } from './InteractiveLineChart';
 import {SlateDark} from '../../styles/colors';
+import {LightColorRoles} from '../../themes/colorRoles';
 import {withTiming} from 'react-native-reanimated';
 import {GRAPH_DRAWABLE_EPSILON} from '../../portfolio/core/lineChartMath';
 
@@ -118,6 +119,7 @@ jest.mock('react-native-svg', () => {
 const theme = {
   dark: false,
   colors: {
+    ...LightColorRoles,
     text: '#000000',
   },
 };
