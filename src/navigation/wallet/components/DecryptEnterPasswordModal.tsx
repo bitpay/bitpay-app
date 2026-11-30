@@ -8,7 +8,6 @@ import {
   ScreenGutter,
   WIDTH,
 } from '../../../components/styled/Containers';
-import {LightBlack, White} from '../../../styles/colors';
 import yup from '../../../lib/yup';
 import {yupResolver} from '@hookform/resolvers/yup';
 import {Controller, useForm} from 'react-hook-form';
@@ -143,7 +142,7 @@ const DecryptEnterPasswordModalContent = React.memo(() => {
       <View
         style={[
           styles.decryptFormContainer,
-          {backgroundColor: theme.dark ? LightBlack : White},
+          {backgroundColor: theme.colors.bgSheet},
         ]}>
         <View style={styles.passwordFormContainer}>
           <HeaderTitle>{t('Enter encryption password')}</HeaderTitle>
@@ -152,7 +151,7 @@ const DecryptEnterPasswordModalContent = React.memo(() => {
             <Paragraph
               style={[
                 styles.passwordFormDescription,
-                {color: theme.colors.text},
+                {color: theme.colors.textPrimary},
               ]}>
               {description}
             </Paragraph>

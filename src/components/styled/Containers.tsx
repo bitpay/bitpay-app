@@ -26,12 +26,12 @@ import {
   LuckySevens,
   Slate30,
   Black,
-  Success25,
   LinkBlue,
   Caution,
 } from '../../styles/colors';
 import {BaseText} from './Text';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
+import DoneCheckSvg from '../../../assets/img/check-green.svg';
 export {ActiveOpacity} from '@components/base/TouchableOpacity';
 
 export const {height: HEIGHT, width: WIDTH} = Dimensions.get('window');
@@ -1499,25 +1499,27 @@ TSSStepRail.displayName = 'TSSStepRail';
 interface TSSStepIndicatorProps {
   active?: boolean;
   completed?: boolean;
+  // Inside a sheet the gray circle uses the sheet's subtle fill (bgSubtle
+  // matches the dark-mode sheet itself). The number inside carries the state.
+  onSheet?: boolean;
 }
 
+// Same circle + content pairs as elsewhere in the app: done = solid success
+// circle with a white check (TSSStepDoneCheck, as on status icons),
+// in progress = highlight tint (like "create" buttons), waiting = subtle gray
+// (like header buttons).
 export const TSSStepIndicator = React.forwardRef<
   View,
   TSSStepIndicatorProps & React.ComponentProps<typeof View>
->(({active, completed, style, ...rest}, ref) => {
-  const theme = useTheme();
-  const dark = theme.dark;
+>(({active, completed, onSheet, style, ...rest}, ref) => {
+  const {colors} = useTheme();
   const backgroundColor = active
-    ? dark
-      ? '#2240C440'
-      : LightBlue
+    ? colors.bgHighlight
     : completed
-    ? dark
-      ? '#004D27'
-      : Success25
-    : dark
-    ? '#2A2A2A'
-    : '#F5F5F5';
+    ? colors.iconSuccess
+    : onSheet
+    ? colors.bgSubtleOnSheet
+    : colors.bgSubtle;
   return (
     <View
       ref={ref}
@@ -1528,6 +1530,20 @@ export const TSSStepIndicator = React.forwardRef<
 });
 TSSStepIndicator.displayName = 'TSSStepIndicator';
 
+// The one check used inside every done circle (step circles and the smaller
+// co-signer dots), so size, placement and color always match.
+export const TSSStepDoneCheck = ({small}: {small?: boolean}) => {
+  const {colors} = useTheme();
+  return (
+    <DoneCheckSvg
+      width={small ? 15 : 20}
+      height={small ? 12 : 16}
+      color={colors.iconOnFill}
+    />
+  );
+};
+TSSStepDoneCheck.displayName = 'TSSStepDoneCheck';
+
 interface TSSStepConnectorProps {
   completed?: boolean;
 }
@@ -1536,15 +1552,8 @@ export const TSSStepConnector = React.forwardRef<
   View,
   TSSStepConnectorProps & React.ComponentProps<typeof View>
 >(({completed, style, ...rest}, ref) => {
-  const theme = useTheme();
-  const dark = theme.dark;
-  const backgroundColor = completed
-    ? dark
-      ? '#004D27'
-      : Success25
-    : dark
-    ? '#2A2A2A'
-    : '#F5F5F5';
+  const {colors} = useTheme();
+  const backgroundColor = completed ? colors.iconSuccess : colors.borderDefault;
   return (
     <View
       ref={ref}
@@ -1656,7 +1665,7 @@ export const TSSStepNumber = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[styles.tssStepNumber, {color: theme.dark ? White : Black}, style]}
+      style={[styles.tssStepNumber, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );

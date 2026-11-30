@@ -1,18 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Animated, Easing, StyleSheet, View} from 'react-native';
 import {useTheme} from '../../../contexts';
-import {
-  White,
-  Black,
-  Slate,
-  SlateDark,
-  Slate30,
-  Success25,
-  Action,
-  LightBlue,
-  BitPay,
-  Midnight,
-} from '../../../styles/colors';
 import {useTranslation} from 'react-i18next';
 import {
   TSSSigningStatus,
@@ -24,12 +12,8 @@ import {
   TouchableOpacity,
 } from '@components/base/TouchableOpacity';
 import {GetAmTimeAgo} from '../../../store/wallet/utils/time';
-import ClockLightIcon from '../../../../assets/img/clock-light-outline.svg';
-import ClockDarkIcon from '../../../../assets/img/clock-darkmode-outline.svg';
-import SuccessLightIcon from '../../../../assets/img/check-green.svg';
-import RefreshLightIcon from '../../../../assets/img/refresh.svg';
-import RefreshDarkIcon from '../../../../assets/img/refresh-dark.svg';
-import SuccessDarkIcon from '../../../../assets/img/check-light-green.svg';
+import ClockIcon from '../../../../assets/img/clock-light-outline.svg';
+import RefreshIcon from '../../../../assets/img/refresh.svg';
 import ChevronDownSvg from '../../../../assets/img/chevron-down.svg';
 import InfoIcon from '../../../components/icons/info/Info';
 import {BaseText, H4} from '../../../components/styled/Text';
@@ -37,6 +21,8 @@ import {
   TSSStepRow as StepRow,
   TSSStepRail as StepRail,
   TSSStepIndicator as StepIndicator,
+  TSSStepDoneCheck as DoneCheck,
+  TSSStepConnector as StepConnector,
   TSSStepContent as StepContent,
   TSSStepNumber as StepNumber,
 } from '../../../components/styled/Containers';
@@ -93,10 +79,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   stepConnector: {
-    width: 2,
-    flex: 1,
     minHeight: 20,
-    marginTop: 0,
   },
   stepTitle: {
     fontSize: 16,
@@ -160,7 +143,7 @@ const TimeAgo: React.FC<{date: Date}> = ({date}) => {
     return () => clearInterval(interval);
   }, [date]);
   return (
-    <BaseText style={[styles.stepTime, {color: theme.colors.description}]}>
+    <BaseText style={[styles.stepTime, {color: theme.colors.textSecondary}]}>
       {label}
     </BaseText>
   );
@@ -210,7 +193,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
   // breaking the fade-out animation; keep it uncompiled.
   'use no memo';
   const {t} = useTranslation();
-  const theme = useTheme();
+  const {colors} = useTheme();
   const [internalIsVisible, setInternalIsVisible] = useState(false);
 
   const isModalVisible = externalIsVisible ?? internalIsVisible;
@@ -316,10 +299,6 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
-
-  const ClockIcon = theme.dark ? ClockDarkIcon : ClockLightIcon;
-  const SuccessIcon = theme.dark ? SuccessDarkIcon : SuccessLightIcon;
-  const RefreshIcon = theme.dark ? RefreshDarkIcon : RefreshLightIcon;
 
   const getButtonText = (): string => {
     switch (status) {
@@ -427,7 +406,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
             onPress={() => setModalVisible(true)}
             style={[
               styles.progressButton,
-              {borderColor: theme.dark ? SlateDark : Slate30},
+              {borderColor: colors.borderDefault},
               context === 'swapCrypto'
                 ? styles.progressButtonMarginSwap
                 : styles.progressButtonMarginDefault,
@@ -438,29 +417,28 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                 {
                   backgroundColor:
                     status === 'complete'
-                      ? theme.dark
-                        ? '#004D27'
-                        : Success25
-                      : theme.dark
-                      ? '#2240C440'
-                      : LightBlue,
+                      ? colors.iconSuccess
+                      : colors.bgHighlight,
                 },
               ]}>
               {status === 'complete' ? (
-                <SuccessIcon width={20} height={16} />
+                <DoneCheck />
               ) : (
-                <ClockIcon width={28} height={28} />
+                <ClockIcon width={28} height={28} color={colors.iconAccent} />
               )}
             </View>
             <View style={{flex: 1, marginRight: 12}}>
               <BaseText
-                style={[styles.progressButtonText, {color: theme.colors.text}]}>
+                style={[
+                  styles.progressButtonText,
+                  {color: colors.textPrimary},
+                ]}>
                 {getButtonText()}
               </BaseText>
               <View
                 style={[
                   styles.progressBarContainer,
-                  {backgroundColor: theme.dark ? '#2A2A2A' : '#E5E5E5'},
+                  {backgroundColor: colors.bgSubtle},
                   {marginTop: 6},
                 ]}>
                 <View
@@ -470,10 +448,8 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                       width: `${getProgressPercentage()}%`,
                       backgroundColor:
                         status === 'complete'
-                          ? theme.dark
-                            ? '#00A651'
-                            : '#2FCF6E'
-                          : Action,
+                          ? colors.iconSuccess
+                          : colors.spinner,
                     },
                   ]}
                 />
@@ -489,14 +465,11 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
       <SheetModal
         isVisible={isModalVisible}
         onBackdropPress={handleClose}
-        // Keeps the darker sheet (bgCard) for now: the gray step circles and
-        // lines here vanish on bgSheet until this screen moves to the roles.
-        backgroundColor={theme.colors.bgCard}
         modalLibrary="bottom-sheet">
         <View style={styles.modalContainer}>
           <View style={styles.header}>
             <View style={{width: 24}} />
-            <H4 style={{color: theme.colors.text}}>
+            <H4 style={{color: colors.textPrimary}}>
               {t('Transaction Progress')}
             </H4>
             <View style={{width: 24}} />
@@ -514,36 +487,36 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                 <View key={index}>
                   <StepRow style={{alignItems: 'stretch'}}>
                     <StepRail>
-                      <StepIndicator active={isActive} completed={isComplete}>
+                      <StepIndicator
+                        active={isActive}
+                        completed={isComplete}
+                        onSheet>
                         {isComplete ? (
-                          <SuccessIcon width={20} height={16} />
+                          <DoneCheck />
                         ) : isActive && index === 2 ? (
                           <Animated.View
                             style={{transform: [{rotate: spinInterpolate}]}}>
-                            <RefreshIcon width={24} height={24} />
+                            <RefreshIcon
+                              width={24}
+                              height={24}
+                              color={colors.iconAccent}
+                            />
                           </Animated.View>
                         ) : isActive ? (
-                          <ClockIcon width={28} height={28} />
+                          <ClockIcon
+                            width={28}
+                            height={28}
+                            color={colors.iconAccent}
+                          />
                         ) : (
                           <StepNumber>{index + 1}</StepNumber>
                         )}
                       </StepIndicator>
                       {index < steps.length - 1 &&
                         !(index === 2 && showSigningHelp) && (
-                          <View
-                            style={[
-                              styles.stepConnector,
-                              {
-                                backgroundColor:
-                                  getStepStatus(index + 1) !== 'pending'
-                                    ? theme.dark
-                                      ? '#004D27'
-                                      : Success25
-                                    : theme.dark
-                                    ? '#2A2A2A'
-                                    : LightBlue,
-                              },
-                            ]}
+                          <StepConnector
+                            completed={getStepStatus(index + 1) !== 'pending'}
+                            style={styles.stepConnector}
                           />
                         )}
                     </StepRail>
@@ -554,7 +527,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                         <BaseText
                           style={[
                             styles.stepTitle,
-                            {color: theme.dark ? White : Black},
+                            {color: colors.textPrimary},
                           ]}>
                           {step.title}
                         </BaseText>
@@ -563,9 +536,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                             activeOpacity={ActiveOpacity}
                             onPress={() => setShowSigningHelp(v => !v)}
                             style={styles.helpButton}>
-                            <InfoIcon
-                              bgColor={theme.dark ? Slate : undefined}
-                            />
+                            <InfoIcon bgColor={colors.iconDefault} />
                           </TouchableOpacity>
                         )}
                         {step.time &&
@@ -577,15 +548,13 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                           style={[
                             styles.helpBanner,
                             {
-                              backgroundColor: theme.dark
-                                ? Midnight
-                                : LightBlue,
+                              backgroundColor: colors.bgHighlight,
                             },
                           ]}>
                           <BaseText
                             style={[
                               styles.helpBannerText,
-                              {color: theme.dark ? White : BitPay},
+                              {color: colors.textPrimary},
                             ]}>
                             {t(
                               'All co-signers must have the app open and active during signing. If the session gets stuck, delete this proposal and create a new one.',
@@ -597,7 +566,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                         <BaseText
                           style={[
                             styles.stepSubtitle,
-                            {color: theme.dark ? White : SlateDark},
+                            {color: colors.textSecondary},
                           ]}>
                           {index === 0 && creatorCopayerName
                             ? `${step.subtitle} - ${t(
@@ -624,14 +593,12 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                                       styles.copayerIndicator,
                                       {
                                         backgroundColor: copayer.signed
-                                          ? theme.dark
-                                            ? '#004D27'
-                                            : Success25
+                                          ? colors.iconSuccess
                                           : 'transparent',
                                       },
                                     ]}>
                                     {copayer.signed ? (
-                                      <SuccessIcon width={12} height={12} />
+                                      <DoneCheck small />
                                     ) : (
                                       <Loader size={16} spinning />
                                     )}
@@ -641,12 +608,8 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                                       styles.copayerName,
                                       {
                                         color: copayer.signed
-                                          ? theme.dark
-                                            ? White
-                                            : Black
-                                          : theme.dark
-                                          ? White
-                                          : SlateDark,
+                                          ? colors.textPrimary
+                                          : colors.textSecondary,
                                       },
                                     ]}>
                                     {copayer.name}
