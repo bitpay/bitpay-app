@@ -284,7 +284,8 @@ export const NavIconButtonContainer: React.FC<
     <TouchableOpacity
       style={[
         styles.navIconButtonContainer,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+        // Header button rule: gray circle + gray icon.
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}

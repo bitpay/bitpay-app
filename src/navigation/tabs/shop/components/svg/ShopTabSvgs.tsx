@@ -6,9 +6,9 @@ import {
   Green500,
   LightBlue,
   Midnight,
-  SlateDark,
   White,
 } from '../../../../../styles/colors';
+import type {BitPayTheme} from '../../../../../themes/bitpay';
 
 const getOptionIconFill = (theme: Theme) => {
   return theme.dark ? White : Action;
@@ -64,8 +64,9 @@ export const ExternalLinkSvg = ({theme}: {theme: Theme}) => {
   );
 };
 
-export const CloseSvg = ({theme}: {theme: Theme}) => {
-  const rectColor = theme.dark ? White : SlateDark;
+// Header close icon: gray (iconDefault), on the gray circle of NavIconButtonContainer.
+export const CloseSvg = ({theme}: {theme: BitPayTheme}) => {
+  const rectColor = theme.colors.iconDefault;
   return (
     <Svg width="40" height="40" viewBox="0 0 40 40" fill="none">
       <Rect

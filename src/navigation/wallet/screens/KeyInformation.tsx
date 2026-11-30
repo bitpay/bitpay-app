@@ -8,8 +8,6 @@ import {useTranslation} from 'react-i18next';
 import ChevronDownSvg from '../../../../assets/img/chevron-down.svg';
 import ChevronUpSvg from '../../../../assets/img/chevron-up.svg';
 import {TouchableOpacity} from '../../../components/base/TouchableOpacity';
-import {LightBlack, Slate30} from '../../../styles/colors';
-import ErrorIcon from '../../../../assets/img/error.svg';
 import {StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import Banner from '../../../components/banner/Banner';
@@ -59,9 +57,7 @@ const TitleInfoContainer: React.FC<
 
 const Title: React.FC<React.ComponentProps<typeof H5>> = ({style, ...rest}) => {
   const theme = useTheme();
-  return (
-    <H5 style={[{color: theme.dark ? Slate30 : LightBlack}, style]} {...rest} />
-  );
+  return <H5 style={[{color: theme.colors.textPrimary}, style]} {...rest} />;
 };
 
 const KeyParagraph: React.FC<React.ComponentProps<typeof Paragraph>> = ({
@@ -122,12 +118,13 @@ const KeyInformation = () => {
         ))}
         <Banner
           height={130}
-          type={'error'}
+          // A warning, not an error: amber, with the banner's own warning icon
+          // (same as the other warning banners).
+          type={'warning'}
           title={t('Warning')}
           description={t(
             'If your device is hacked or infected with malware, your private keys can be compromised and you may lose your crypto.',
           )}
-          icon={ErrorIcon}
           titleFontSize={18}
           descriptionFontSize={16}
         />

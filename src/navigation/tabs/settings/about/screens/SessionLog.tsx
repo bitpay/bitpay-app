@@ -42,9 +42,7 @@ import {AboutGroupParamList, AboutScreens} from '../AboutGroup';
 import Settings from '../../../../../components/settings/Settings';
 import SheetModal from '../../../../../components/modal/base/sheet/SheetModal';
 import SendIcon from '../../../../../../assets/img/send-icon.svg';
-import SendIconWhite from '../../../../../../assets/img/send-icon-white.svg';
 import ShareIcon from '../../../../../../assets/img/share-icon.svg';
-import ShareIconWhite from '../../../../../../assets/img/share-icon-white.svg';
 import {ListHeader} from '../../general/screens/customize-home/Shared';
 import {sessionLogsStorage as storage} from '../../../../../utils/sessionLogs';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
@@ -538,7 +536,7 @@ const SessionLogs = ({}: SessionLogsScreenProps) => {
         <SheetContainer placement={'bottom'}>
           <OptionContainer placement={'bottom'} onPress={showShareDisclaimer}>
             <OptionIconContainer>
-              {theme.dark ? <ShareIconWhite /> : <ShareIcon />}
+              <ShareIcon color={theme.dark ? White : Action} />
             </OptionIconContainer>
             <OptionTextContainer>
               <OptionTitleText>{t('Share File')}</OptionTitleText>
@@ -547,7 +545,7 @@ const SessionLogs = ({}: SessionLogsScreenProps) => {
           {!IS_DESKTOP && (
             <OptionContainer placement={'bottom'} onPress={showEmailDisclaimer}>
               <OptionIconContainer>
-                {theme.dark ? <SendIconWhite /> : <SendIcon />}
+                <SendIcon color={theme.dark ? White : Action} />
               </OptionIconContainer>
               <OptionTextContainer>
                 <OptionTitleText>{t('Send Logs By Email')}</OptionTitleText>
