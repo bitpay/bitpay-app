@@ -8,7 +8,6 @@ import {BaseText} from '../../components/styled/Text';
 import SwapButton from '../../components/swap-button/SwapButton';
 import VirtualKeyboard from '../../components/virtual-keyboard/VirtualKeyboard';
 import {ParseAmount} from '../../store/wallet/effects/amount/amount';
-import {Caution, Slate30, SlateDark} from '../../styles/colors';
 import {
   formatCurrencyAbbreviation,
   formatFiatAmount,
@@ -70,7 +69,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 12,
     fontWeight: '700',
-    color: Caution,
     paddingVertical: 4,
     paddingHorizontal: 8,
   },
@@ -137,7 +135,7 @@ const AmountEquivText: React.FC<
       bigAmount={bigAmount}
       style={[
         styles.amountEquivText,
-        {borderColor: theme.dark ? SlateDark : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -148,7 +146,15 @@ const AmountEquivText: React.FC<
 const WarnMsgText: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
-}) => <BaseText style={[styles.warnMsgText, style]} {...rest} />;
+}) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[styles.warnMsgText, {color: theme.colors.textDanger}, style]}
+      {...rest}
+    />
+  );
+};
 
 const CurrencyText: React.FC<
   {bigAmount?: boolean} & React.ComponentProps<typeof BaseText>

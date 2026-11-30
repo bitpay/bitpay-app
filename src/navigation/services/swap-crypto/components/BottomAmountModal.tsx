@@ -1,7 +1,6 @@
 import React from 'react';
 import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
 import {useTheme} from '../../../../contexts';
-import {Black, White} from '../../../../styles/colors';
 import BottomAmount, {BottomAmountProps, LimitsOpts} from './BottomAmount';
 import {Platform, StyleSheet, ViewProps} from 'react-native';
 import {
@@ -26,7 +25,7 @@ const StyledAmountModalContainer: React.FC<ViewProps> = ({style, ...rest}) => {
       edges={ALL_EDGES}
       style={[
         styles.amountModalContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}
