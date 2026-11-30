@@ -57,7 +57,6 @@ export interface MoonpaySwapPathsData {
     supportsExactAmountIn?: boolean;
     supportsExactAmountOut?: boolean;
   }[];
-  error?: MoonpaySwapError;
 }
 
 export interface MoonpaySwapQuoteRequestData {
@@ -80,16 +79,13 @@ export interface MoonpaySwapActionRequestData
   slippage: number;
 }
 
+// Built from the MOONPAY_SWAP_ERROR BWS rejects with. code is the swaps.xyz one
 export interface MoonpaySwapError {
   code: string;
-  name?: string;
   message: string;
-  title?: string;
-  statusCode?: number;
   details?: {
-    minAmount?: number;
-    maxAmount?: number;
-    [key: string]: any;
+    minAmount?: number | string;
+    maxAmount?: number | string;
   };
 }
 
@@ -107,8 +103,6 @@ export interface MoonpaySwapQuoteData {
   estimatedPriceImpact: number | null;
   requiresTokenApproval: boolean;
   requiresRegisterTransaction: boolean;
-  success?: boolean;
-  error?: MoonpaySwapError;
 }
 
 export interface MoonpaySwapEvmTransaction {

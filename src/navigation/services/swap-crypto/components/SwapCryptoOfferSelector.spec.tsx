@@ -83,15 +83,13 @@ const ethToBtcQuote = {
   requiresRegisterTransaction: true,
 };
 
-// Captured from https://api-v2.swaps.xyz/api/getQuote: 0.00001 BTC -> ETH
-const amountTooLowQuote = {
-  success: false,
-  error: {
-    code: 'AMOUNT_TOO_LOW',
-    message: 'The specified amount is too low.',
-    statusCode: 400,
-    details: {minAmount: 0.00002232},
-  },
+// What BWC rejects with when BWS answers 400 MOONPAY_SWAP_ERROR. The minimum
+// was captured from https://api-v2.swaps.xyz/api/getQuote: 0.00001 BTC -> ETH
+const amountTooLowError = () => {
+  const err: any = new Error('The amount is below the minimum for this swap');
+  err.name = 'bwc.ErrorMOONPAY_SWAP_ERROR';
+  err.messageData = {code: 'AMOUNT_TOO_LOW', minAmount: 0.00002232};
+  return err;
 };
 
 const coin = (currencyAbbreviation: string, chain: string) => ({
@@ -204,7 +202,8 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
   });
 
   it('asks for a deposit address when swapping from a non-EVM chain', async () => {
-    const walletFrom = makeWallet('btc', 'btc', amountTooLowQuote);
+    const walletFrom = makeWallet('btc', 'btc', undefined);
+    walletFrom.moonpaySwapGetQuote.mockRejectedValue(amountTooLowError());
     const walletTo = makeWallet('eth', 'eth', undefined);
     const onSelectOffer = jest.fn();
 
@@ -226,7 +225,8 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
   });
 
   it('does not select an offer when MoonPay rejects the amount', async () => {
-    const walletFrom = makeWallet('btc', 'btc', amountTooLowQuote);
+    const walletFrom = makeWallet('btc', 'btc', undefined);
+    walletFrom.moonpaySwapGetQuote.mockRejectedValue(amountTooLowError());
     const walletTo = makeWallet('eth', 'eth', undefined);
     const onSelectOffer = jest.fn();
 
@@ -269,8 +269,8 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     // The rejection arrives after the offers were reset for the new amount
     walletFrom.moonpaySwapGetQuote.mockImplementation(
       () =>
-        new Promise(resolve =>
-          setTimeout(() => resolve({body: amountTooLowQuote}), 1000),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(amountTooLowError()), 1000),
         ),
     );
     onSelectOffer.mockClear();

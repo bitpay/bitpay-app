@@ -370,18 +370,73 @@ describe('moonpay-swap-utils', () => {
 
   describe('errors', () => {
     const tooLow = {
-      success: false,
       error: {
         code: 'AMOUNT_TOO_LOW',
-        message: 'The specified amount is too low.',
+        message: 'The amount is below the minimum for this swap',
         details: {minAmount: 0.00002232},
       },
     };
+    // What BWC rejects with for a 400 MOONPAY_SWAP_ERROR from BWS
+    const bwcError = (messageData?: any, message = tooLow.error.message) => {
+      const err: any = new Error(message);
+      err.name = 'bwc.ErrorMOONPAY_SWAP_ERROR';
+      err.messageData = messageData;
+      return err;
+    };
 
-    it('reads the swaps.xyz error envelope', () => {
-      expect(getMoonpaySwapError(tooLow)).toEqual(tooLow.error);
+    it('reads the swap error BWC rejects with', () => {
+      expect(
+        getMoonpaySwapError(
+          bwcError({code: 'AMOUNT_TOO_LOW', minAmount: 0.00002232}),
+        ),
+      ).toEqual(tooLow.error);
+      expect(
+        getMoonpaySwapError(
+          bwcError({code: 'AMOUNT_TOO_HIGH', maxAmount: '12.5'}),
+        ),
+      ).toEqual({
+        code: 'AMOUNT_TOO_HIGH',
+        message: tooLow.error.message,
+        details: {maxAmount: '12.5'},
+      });
+      expect(
+        getMoonpaySwapError(bwcError({code: 'NO_AVAILABLE_ROUTE'})),
+      ).toEqual({
+        code: 'NO_AVAILABLE_ROUTE',
+        message: tooLow.error.message,
+        details: {},
+      });
+    });
+
+    it('ignores any other error', () => {
+      expect(
+        getMoonpaySwapError(new Error('Failed to get Moonpay Swap quote')),
+      ).toBeUndefined();
+      const other: any = new Error('Not found');
+      other.name = 'bwc.ErrorNOT_FOUND';
+      other.messageData = {code: 'AMOUNT_TOO_LOW', minAmount: 1};
+      expect(getMoonpaySwapError(other)).toBeUndefined();
       expect(getMoonpaySwapError({amountOut: {}})).toBeUndefined();
+      expect(
+        getMoonpaySwapError({success: false, error: tooLow.error}),
+      ).toBeUndefined();
+      expect(getMoonpaySwapError('MOONPAY_SWAP_ERROR')).toBeUndefined();
       expect(getMoonpaySwapError(undefined)).toBeUndefined();
+    });
+
+    it('falls back to the generic message when BWC drops the details', () => {
+      const generic = {
+        code: 'MOONPAY_SWAP_ERROR',
+        message: 'Could not get crypto offer. Please try again later.',
+      };
+      // A BWC without MOONPAY_SWAP_ERROR in its error spec
+      const plain = new Error(
+        'MOONPAY_SWAP_ERROR: The amount is below the minimum for this swap',
+      );
+      expect(getMoonpaySwapError(plain)).toEqual(generic);
+      expect(getMoonpaySwapError(bwcError(undefined))).toEqual(generic);
+      expect(getMoonpaySwapError(bwcError({minAmount: 1}))).toEqual(generic);
+      expect(getMoonpaySwapErrorMessage(generic, 'btc')).toBe(generic.message);
     });
 
     it('names the minimum when swaps.xyz gives one', () => {
@@ -393,7 +448,7 @@ describe('moonpay-swap-utils', () => {
     it('falls back to the swaps.xyz message without a minimum', () => {
       expect(
         getMoonpaySwapErrorMessage({...tooLow.error, details: {}}, 'btc'),
-      ).toBe('The specified amount is too low.');
+      ).toBe('The amount is below the minimum for this swap');
     });
 
     it('shows a generic message for missing routes', () => {

@@ -12,6 +12,7 @@ import {
   MoonpaySwapStatus,
 } from '../../../../store/swap-crypto/models/moonpay-swap.models';
 import {Key, Wallet} from '../../../../store/wallet/wallet.models';
+import {getErrorName} from '../../../../constants/BWCError';
 import {Status} from './thorswap-utils';
 
 export const moonpaySwapEnv: MoonpaySwapEnv = __DEV__
@@ -214,16 +215,39 @@ export const moonpaySwapToUnitAmount = (
   payment: Pick<MoonpaySwapPaymentData, 'amount' | 'decimals'>,
 ): number => Number(payment.amount) / 10 ** payment.decimals;
 
-// BWS rejects a failed swaps.xyz request. Only the errors about the swap itself
-// (amount limits, no route, unsupported pair) come back as
-// {success: false, error: {code, message, details}}
-export const getMoonpaySwapError = (
-  data: any,
-): MoonpaySwapError | undefined => {
-  if (data && data.success === false && data.error) {
-    return data.error;
+export const MOONPAY_SWAP_ERROR = 'MOONPAY_SWAP_ERROR';
+
+// BWS rejects every failed swaps.xyz request. The errors about the swap itself
+// (amount limits, no route, unsupported pair) are a 400 MOONPAY_SWAP_ERROR,
+// with the swaps.xyz code and the limits in messageData. Returns undefined for
+// any other error. A BWC that doesn't know the error turns it into a plain
+// Error without messageData, which gets the generic message
+export const getMoonpaySwapError = (err: any): MoonpaySwapError | undefined => {
+  if (!err || typeof err !== 'object') {
+    return undefined;
   }
-  return undefined;
+  const isSwapError =
+    getErrorName(err) === MOONPAY_SWAP_ERROR ||
+    (typeof err?.message === 'string' &&
+      err.message.startsWith(MOONPAY_SWAP_ERROR + ':'));
+  if (!isSwapError) {
+    return undefined;
+  }
+  const data = err.messageData;
+  if (typeof data?.code !== 'string') {
+    return {
+      code: MOONPAY_SWAP_ERROR,
+      message: t('Could not get crypto offer. Please try again later.'),
+    };
+  }
+  const details: MoonpaySwapError['details'] = {};
+  if (data.minAmount !== undefined && data.minAmount !== null) {
+    details.minAmount = data.minAmount;
+  }
+  if (data.maxAmount !== undefined && data.maxAmount !== null) {
+    details.maxAmount = data.maxAmount;
+  }
+  return {code: data.code, message: err.message, details};
 };
 
 export const getMoonpaySwapErrorMessage = (

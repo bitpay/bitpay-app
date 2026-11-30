@@ -1238,11 +1238,9 @@ const SwapCryptoRoot: React.FC = () => {
     });
     const pathsData: MoonpaySwapPathsData = (_data as any)?.body ?? _data;
 
-    const moonpayError = getMoonpaySwapError(pathsData);
-    if (moonpayError || !pathsData?.paths?.length) {
+    if (!pathsData?.paths?.length) {
       return Promise.reject(
-        '[Moonpay Swap] getPaths Error: ' +
-          (moonpayError?.message ?? 'No paths available'),
+        '[Moonpay Swap] getPaths Error: No paths available',
       );
     }
 
@@ -2792,10 +2790,19 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
-      const reason = 'moonpaySwapGetAction Catch Error';
+      // A swap that can't be made (amount limits, no route) is a rejection too
+      const moonpayError = getMoonpaySwapError(err);
+      const reason = moonpayError
+        ? 'moonpaySwapGetAction Error. ' + moonpayError.code
+        : 'moonpaySwapGetAction Catch Error';
       logger.error('Moonpay Swap getAction Error: ' + errMsg);
       showError({
-        msg: t('Could not get crypto offer. Please try again later.'),
+        msg: moonpayError
+          ? getMoonpaySwapErrorMessage(
+              moonpayError,
+              fromWalletSelected.currencyAbbreviation,
+            )
+          : t('Could not get crypto offer. Please try again later.'),
         reason,
         errorMsgLog: errMsg,
         goBack: true,
@@ -2809,23 +2816,12 @@ const SwapCryptoRoot: React.FC = () => {
       return;
     }
 
-    const moonpayError = getMoonpaySwapError(actionData);
-    if (moonpayError || !actionData?.tx || !actionData?.txId) {
-      const reason =
-        'moonpaySwapGetAction Error. ' +
-        (moonpayError?.code ?? 'Necessary data not included.');
-      logger.error(
-        'Moonpay Swap getAction Error: ' + JSON.stringify(moonpayError),
-      );
+    if (!actionData?.tx || !actionData?.txId) {
+      const reason = 'moonpaySwapGetAction Error. Necessary data not included.';
+      logger.error('Moonpay Swap getAction Error: ' + reason);
       showError({
-        msg: moonpayError
-          ? getMoonpaySwapErrorMessage(
-              moonpayError,
-              fromWalletSelected.currencyAbbreviation,
-            )
-          : t('Could not get crypto offer. Please try again later.'),
+        msg: t('Could not get crypto offer. Please try again later.'),
         reason,
-        errorMsgLog: moonpayError?.message,
         goBack: true,
         fireAnalytics: true,
       });

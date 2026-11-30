@@ -1021,22 +1021,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       const moonpayQuoteData: MoonpaySwapQuoteData =
         (_data as any)?.body ?? _data;
 
-      const moonpayError = getMoonpaySwapError(moonpayQuoteData);
-      if (moonpayError) {
-        const msg = getMoonpaySwapErrorMessage(moonpayError, coinFrom);
-        if (['AMOUNT_TOO_LOW', 'AMOUNT_TOO_HIGH'].includes(moonpayError.code)) {
-          offers.moonpay.outOfLimitMsg = msg;
-          clearMoonpayQuote();
-          setFinishedMoonpay(true);
-          return;
-        }
-        showMoonpayError(
-          msg,
-          'moonpaySwapGetQuote Error. ' + moonpayError.code,
-        );
-        return;
-      }
-
       if (!moonpayQuoteData?.amountOut?.amount) {
         const reason =
           'moonpaySwapGetQuote Error. Necessary data not included.';
@@ -1108,6 +1092,22 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       logger.debug('Moonpay Swap getting quote: SUCCESS');
       setFinishedMoonpay(true);
     } catch (err) {
+      // A swap that can't be quoted (amount limits, no route) is a rejection too
+      const moonpayError = getMoonpaySwapError(err);
+      if (moonpayError) {
+        const msg = getMoonpaySwapErrorMessage(moonpayError, coinFrom);
+        if (['AMOUNT_TOO_LOW', 'AMOUNT_TOO_HIGH'].includes(moonpayError.code)) {
+          offers.moonpay.outOfLimitMsg = msg;
+          clearMoonpayQuote();
+          setFinishedMoonpay(true);
+          return;
+        }
+        showMoonpayError(
+          msg,
+          'moonpaySwapGetQuote Error. ' + moonpayError.code,
+        );
+        return;
+      }
       const reason = 'moonpaySwapGetQuote Error';
       showMoonpayError(err, reason);
     } finally {
