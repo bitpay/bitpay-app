@@ -27,6 +27,11 @@ source 'https://github.com/SumSubstance/Specs.git'
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
+# react-native-screens experimental ("gamma") components. Needed for
+# ScrollViewMarker, which hands each native tab its ScrollView so UIKit can
+# minimize the Liquid Glass tab bar on scroll.
+ENV['RNS_GAMMA_ENABLED'] ||= '1'
+
 # Setup permissions you need
 setup_permissions([
 'AppTrackingTransparency',
