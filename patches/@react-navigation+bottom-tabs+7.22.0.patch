@@ -1,0 +1,84 @@
+diff --git a/node_modules/@react-navigation/bottom-tabs/lib/module/unstable/NativeBottomTabView.native.js b/node_modules/@react-navigation/bottom-tabs/lib/module/unstable/NativeBottomTabView.native.js
+index 4024126..85d359d 100644
+--- a/node_modules/@react-navigation/bottom-tabs/lib/module/unstable/NativeBottomTabView.native.js
++++ b/node_modules/@react-navigation/bottom-tabs/lib/module/unstable/NativeBottomTabView.native.js
+@@ -316,6 +316,8 @@ const TabScene = /*#__PURE__*/React.memo(function TabScene({
+     tabBarActiveIndicatorWidth,
+     tabBarActiveIndicatorHeight,
+     tabBarBadge,
++    tabBarButtonTestID,
++    tabBarAccessibilityLabel,
+     tabBarSystemItem,
+     tabBarRole,
+     tabBarSearchAutoFocus,
+@@ -404,6 +406,8 @@ const TabScene = /*#__PURE__*/React.memo(function TabScene({
+     preventNativeSelection: tabBarSelectionEnabled === false,
+     badgeValue: tabBarBadge?.toString(),
+     title: tabTitle,
++    tabBarItemTestID: tabBarButtonTestID,
++    tabBarItemAccessibilityLabel: tabBarAccessibilityLabel,
+     style: {
+       backgroundColor: colors.background
+     },
+diff --git a/node_modules/@react-navigation/bottom-tabs/lib/typescript/src/unstable/types.d.ts b/node_modules/@react-navigation/bottom-tabs/lib/typescript/src/unstable/types.d.ts
+index d5d13a5..f987b50 100644
+--- a/node_modules/@react-navigation/bottom-tabs/lib/typescript/src/unstable/types.d.ts
++++ b/node_modules/@react-navigation/bottom-tabs/lib/typescript/src/unstable/types.d.ts
+@@ -238,6 +238,14 @@ export type NativeBottomTabNavigationOptions = NativeHeaderOptions & {
+      * Text to show in a badge on the tab icon.
+      */
+     tabBarBadge?: number | string;
++    /**
++     * ID to locate the tab bar item in tests (accessibilityIdentifier on iOS, viewIdResourceName on Android).
++     */
++    tabBarButtonTestID?: string;
++    /**
++     * Accessibility label for the tab bar item. Read by screen readers.
++     */
++    tabBarAccessibilityLabel?: string;
+     /**
+      * Custom style for the tab bar badge.
+      * You can specify a background color or text color here.
+diff --git a/node_modules/@react-navigation/bottom-tabs/src/unstable/NativeBottomTabView.native.tsx b/node_modules/@react-navigation/bottom-tabs/src/unstable/NativeBottomTabView.native.tsx
+index d037e8b..616718f 100644
+--- a/node_modules/@react-navigation/bottom-tabs/src/unstable/NativeBottomTabView.native.tsx
++++ b/node_modules/@react-navigation/bottom-tabs/src/unstable/NativeBottomTabView.native.tsx
+@@ -482,6 +482,8 @@ const TabScene = React.memo(function TabScene({
+     tabBarActiveIndicatorWidth,
+     tabBarActiveIndicatorHeight,
+     tabBarBadge,
++    tabBarButtonTestID,
++    tabBarAccessibilityLabel,
+     tabBarSystemItem,
+     tabBarRole,
+     tabBarSearchAutoFocus,
+@@ -584,6 +586,8 @@ const TabScene = React.memo(function TabScene({
+       preventNativeSelection={tabBarSelectionEnabled === false}
+       badgeValue={tabBarBadge?.toString()}
+       title={tabTitle}
++      tabBarItemTestID={tabBarButtonTestID}
++      tabBarItemAccessibilityLabel={tabBarAccessibilityLabel}
+       style={{ backgroundColor: colors.background }}
+       specialEffects={{
+         repeatedTabSelection: {
+diff --git a/node_modules/@react-navigation/bottom-tabs/src/unstable/types.tsx b/node_modules/@react-navigation/bottom-tabs/src/unstable/types.tsx
+index 68b2621..db6e1b2 100644
+--- a/node_modules/@react-navigation/bottom-tabs/src/unstable/types.tsx
++++ b/node_modules/@react-navigation/bottom-tabs/src/unstable/types.tsx
+@@ -288,6 +288,16 @@ export type NativeBottomTabNavigationOptions = NativeHeaderOptions & {
+    */
+   tabBarBadge?: number | string;
+ 
++  /**
++   * ID to locate the tab bar item in tests (accessibilityIdentifier on iOS, viewIdResourceName on Android).
++   */
++  tabBarButtonTestID?: string;
++
++  /**
++   * Accessibility label for the tab bar item. Read by screen readers.
++   */
++  tabBarAccessibilityLabel?: string;
++
+   /**
+    * Custom style for the tab bar badge.
+    * You can specify a background color or text color here.

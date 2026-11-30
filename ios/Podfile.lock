@@ -2409,7 +2409,7 @@ PODS:
     - ReactNativeDependencies
     - RNWorklets
     - Yoga
-  - RNScreens (4.27.0):
+  - RNScreens (4.30.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2431,9 +2431,9 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNScreens/common (= 4.27.0)
+    - RNScreens/common (= 4.30.1)
     - Yoga
-  - RNScreens/common (4.27.0):
+  - RNScreens/common (4.30.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3240,7 +3240,7 @@ SPEC CHECKSUMS:
   RNRate: ef3bcff84f39bb1d1e41c5593d3eea4aab2bd73a
   RNReactNativeHapticFeedback: 1e3efeca9628ff9876ee7cdd9edec1b336913f8c
   RNReanimated: 7dde9b7b1c4eea6dc8edade25db1942593feb0ba
-  RNScreens: 2b9596ab195e431f33241a94b71cfed0fcd63073
+  RNScreens: fb4021a205c5781f67b987e4bd09162bc708b90e
   RNSentry: b1c527a870d8bff8a756dd5f87b4f247755da5c2
   RNShare: 73a75192bfbae7d68a100699487efd43c8edad23
   RNSVG: df7b2c0679ac7b9a668af6c6b40e2c6cb4df88f5
@@ -3253,6 +3253,6 @@ SPEC CHECKSUMS:
   VisionCamera: 05e4bc4783174689a5878a0797015ab32afae9e4
   Yoga: 58b502c52b14ad3c4468805d461fc37d275c2a42
 
-PODFILE CHECKSUM: e5fdab54a0057e58882c06dfcffad75eaa54b9c0
+PODFILE CHECKSUM: f13d66f5eabbcc177e727cc2b3a2dc64eb524bfa
 
 COCOAPODS: 1.15.2

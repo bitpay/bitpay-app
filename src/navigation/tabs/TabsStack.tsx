@@ -1,12 +1,14 @@
 import React from 'react';
 import {markOnce as perfMarkOnce} from '../../perf/PerfMonitor';
-import {StyleSheet, View, TouchableOpacity} from 'react-native';
+import {Platform, StyleSheet, View, TouchableOpacity} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {NavigatorScreenParams, useTheme} from '@react-navigation/native';
+import {useTheme} from '@react-navigation/native';
 
 import HomeRoot from './home/HomeRoot';
-import ShopRoot, {ShopStackParamList} from './shop/ShopStack';
+import ShopRoot from './shop/ShopStack';
+import NativeTabsStack from './NativeTabsStack';
+import {TabsScreens, TabsStackParamList} from './TabsStackRoutes';
 import SettingsStack from './settings/SettingsStack';
 
 import {SvgProps} from 'react-native-svg';
@@ -67,31 +69,13 @@ const tabScreenLayout = ({children}: {children: React.ReactElement}) => (
   <ThemeRelay>{children}</ThemeRelay>
 );
 
-export enum TabsScreens {
-  HOME = 'Home',
-  SHOP = 'Shop',
-  TRANSACT_BUTTON = 'TransactButton',
-  BILLS = 'Bills',
-  SETTINGS = 'Settings',
-  CAMERA = 'Camera',
-}
-
-export type TabsStackParamList = {
-  Home:
-    | {
-        currencyAbbreviation?: string;
-      }
-    | undefined;
-  Shop: NavigatorScreenParams<ShopStackParamList> | undefined;
-  TransactButton: undefined;
-  Bills: undefined;
-  Settings: undefined;
-  Camera: undefined;
-};
+export {TabsScreens} from './TabsStackRoutes';
+export type {TabsStackParamList} from './TabsStackRoutes';
 
 export const Tab = createBottomTabNavigator<TabsStackParamList>();
 
-const TabsStack = () => {
+// The JS tab bar. Used on Android and iPad; iPhone uses NativeTabsStack.
+const JsTabsStack = () => {
   perfMarkOnce('bp_tabs_render');
   const dispatch = useAppDispatch();
   const theme = useTheme();
@@ -178,5 +162,11 @@ const TabsStack = () => {
     </Tab.Navigator>
   );
 };
+
+// iPhone gets the native UITabBarController (Liquid Glass on iOS 26+). iPad
+// keeps the JS bar: UIKit would float the native bar over the top headers.
+const USE_NATIVE_TABS = Platform.OS === 'ios' && !Platform.isPad;
+
+const TabsStack = USE_NATIVE_TABS ? NativeTabsStack : JsTabsStack;
 
 export default TabsStack;

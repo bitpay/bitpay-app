@@ -60,6 +60,11 @@ import {SumSubSelectors} from '../../../store/sumsub';
 import GetVerifiedModal from './components/GetVerifiedModal';
 import {withErrorFallback} from '../TabScreenErrorFallback';
 import TabContainer from '../TabContainer';
+import {
+  NativeTabsScrollViewMarker,
+  useNativeTabBarInsets,
+  useNativeTabsScrollToTop,
+} from '../nativeTabBarInsets';
 import ArchaxFooter from '../../../components/archax/archax-footer';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -580,6 +585,12 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
 
   const scrollViewRef = useRef<ScrollView>(null);
   useScrollToTop(scrollViewRef);
+  useNativeTabsScrollToTop(scrollViewRef);
+  const {bottom: tabBarInset} = useNativeTabBarInsets();
+  const scrollBottomInset = useMemo(
+    () => ({top: 0, left: 0, right: 0, bottom: tabBarInset}),
+    [tabBarInset],
+  );
   const homeViewportHeightRef = useRef(0);
   const homeScrollOffsetYRef = useRef(0);
   const homeAssetsSectionLayoutRef = useRef<
@@ -795,127 +806,135 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
             <ProfileButton />
           </HeaderContainer>
           <View onLayout={onHomeViewportLayout} style={styles.viewport}>
-            <ScrollView
-              ref={scrollViewRef}
-              testID="home-scroll-view"
-              onScroll={onHomeScroll}
-              scrollEventThrottle={32}
-              // Prevent iOS from injecting automatic top insets which creates a gap
-              // between the Archax banner and the Home header when the scene is edge-to-edge
-              contentInsetAdjustmentBehavior="never"
-              refreshControl={
-                <RefreshControl
-                  tintColor={theme.dark ? White : SlateDark}
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                />
-              }>
-              {/* ////////////////////////////// KYC NOTIFICATION */}
-              <KycBannerGate />
+            <NativeTabsScrollViewMarker>
+              <ScrollView
+                ref={scrollViewRef}
+                testID="home-scroll-view"
+                onScroll={onHomeScroll}
+                scrollEventThrottle={32}
+                // Prevent iOS from injecting automatic top insets which creates a gap
+                // between the Archax banner and the Home header when the scene is edge-to-edge
+                contentInsetAdjustmentBehavior="never"
+                // With 'never', the native tab bar inset has to be applied by hand
+                contentInset={scrollBottomInset}
+                scrollIndicatorInsets={scrollBottomInset}
+                refreshControl={
+                  <RefreshControl
+                    tintColor={theme.dark ? White : SlateDark}
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                  />
+                }>
+                {/* ////////////////////////////// KYC NOTIFICATION */}
+                <KycBannerGate />
 
-              {/* ////////////////////////////// PORTFOLIO BALANCE */}
-              <HomeSection style={{marginTop: 20, marginBottom: 20}}>
-                <PerformanceProfiler
-                  id="Home:portfolio-balance"
-                  onRender={logReactProfiler}>
-                  <PortfolioBalance active={isHomeFocused} />
-                </PerformanceProfiler>
-              </HomeSection>
-
-              {hasKeys || onboardingKeyPending ? (
-                <HomeSection style={{marginBottom: 25}}>
+                {/* ////////////////////////////// PORTFOLIO BALANCE */}
+                <HomeSection style={{marginTop: 20, marginBottom: 20}}>
                   <PerformanceProfiler
-                    id="Home:linking-buttons"
+                    id="Home:portfolio-balance"
                     onRender={logReactProfiler}>
-                    <LinkingButtons
-                      receive={receiveLinkingButton}
-                      send={sendLinkingButton}
-                    />
+                    <PortfolioBalance active={isHomeFocused} />
                   </PerformanceProfiler>
                 </HomeSection>
-              ) : null}
 
-              <BackupBannerGate active={isHomeFocused && !appLocked} />
+                {hasKeys || onboardingKeyPending ? (
+                  <HomeSection style={{marginBottom: 25}}>
+                    <PerformanceProfiler
+                      id="Home:linking-buttons"
+                      onRender={logReactProfiler}>
+                      <LinkingButtons
+                        receive={receiveLinkingButton}
+                        send={sendLinkingButton}
+                      />
+                    </PerformanceProfiler>
+                  </HomeSection>
+                ) : null}
 
-              {/* ////////////////////////////// MARKETING */}
-              <PerformanceProfiler
-                id="Home:marketing"
-                onRender={logReactProfiler}>
-                <HomeMarketingSection />
-              </PerformanceProfiler>
+                <BackupBannerGate active={isHomeFocused && !appLocked} />
 
-              {/* ////////////////////////////// CRYPTO */}
-              <HomeSection>
+                {/* ////////////////////////////// MARKETING */}
                 <PerformanceProfiler
-                  id="Home:crypto"
+                  id="Home:marketing"
                   onRender={logReactProfiler}>
-                  <Crypto active={isHomeFocused} />
+                  <HomeMarketingSection />
                 </PerformanceProfiler>
-              </HomeSection>
 
-              {/* ////////////////////////////// SECURE WITH PASSKEY */}
-              <SecurePasskeyBannerGate />
+                {/* ////////////////////////////// CRYPTO */}
+                <HomeSection>
+                  <PerformanceProfiler
+                    id="Home:crypto"
+                    onRender={logReactProfiler}>
+                    <Crypto active={isHomeFocused} />
+                  </PerformanceProfiler>
+                </HomeSection>
 
-              {hasKeys ? (
-                <View
-                  onLayout={onHomeAssetsSectionLayout}
-                  style={
-                    shouldActivateHomeAssetsSection
-                      ? undefined
-                      : styles.portfolioPlaceholder
-                  }>
-                  {shouldActivateHomeAssetsSection ? (
-                    <>
-                      <HomeSection>
+                {/* ////////////////////////////// SECURE WITH PASSKEY */}
+                <SecurePasskeyBannerGate />
+
+                {hasKeys ? (
+                  <View
+                    onLayout={onHomeAssetsSectionLayout}
+                    style={
+                      shouldActivateHomeAssetsSection
+                        ? undefined
+                        : styles.portfolioPlaceholder
+                    }>
+                    {shouldActivateHomeAssetsSection ? (
+                      <>
+                        <HomeSection>
+                          <PerformanceProfiler
+                            id="Home:assets"
+                            onRender={logReactProfiler}>
+                            <HomeAssetsSection active={isHomeFocused} />
+                          </PerformanceProfiler>
+                        </HomeSection>
                         <PerformanceProfiler
-                          id="Home:assets"
+                          id="Home:allocation"
                           onRender={logReactProfiler}>
-                          <HomeAssetsSection active={isHomeFocused} />
+                          <HomeAllocationSection />
                         </PerformanceProfiler>
-                      </HomeSection>
-                      <PerformanceProfiler
-                        id="Home:allocation"
-                        onRender={logReactProfiler}>
-                        <HomeAllocationSection />
-                      </PerformanceProfiler>
-                    </>
+                      </>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                <View
+                  onLayout={onHomeDiscoverSectionLayout}
+                  style={
+                    shouldActivateHomeDiscoverSection
+                      ? undefined
+                      : styles.discoverPlaceholder
+                  }>
+                  {shouldActivateHomeDiscoverSection ? (
+                    <PerformanceProfiler
+                      id="Home:offers"
+                      onRender={logReactProfiler}>
+                      <HomeOffersSection />
+                    </PerformanceProfiler>
+                  ) : null}
+                  {shouldActivateHomeDiscoverSection ||
+                  !!currencyAbbreviation ? (
+                    <PerformanceProfiler
+                      id="Home:exchange-rates"
+                      onRender={logReactProfiler}>
+                      <HomeExchangeRatesSection
+                        currencyAbbreviation={currencyAbbreviation}
+                        navigation={navigation}
+                        forceReloadOnMountRef={
+                          forceExchangeRatesReloadOnMountRef
+                        }
+                        reloadRef={exchangeRatesReloadRef}
+                        active={isHomeFocused || !!currencyAbbreviation}
+                        visible={shouldActivateHomeDiscoverSection}
+                      />
+                    </PerformanceProfiler>
+                  ) : null}
+                  {shouldActivateHomeDiscoverSection ? (
+                    <HomeArchaxFooter />
                   ) : null}
                 </View>
-              ) : null}
-
-              <View
-                onLayout={onHomeDiscoverSectionLayout}
-                style={
-                  shouldActivateHomeDiscoverSection
-                    ? undefined
-                    : styles.discoverPlaceholder
-                }>
-                {shouldActivateHomeDiscoverSection ? (
-                  <PerformanceProfiler
-                    id="Home:offers"
-                    onRender={logReactProfiler}>
-                    <HomeOffersSection />
-                  </PerformanceProfiler>
-                ) : null}
-                {shouldActivateHomeDiscoverSection || !!currencyAbbreviation ? (
-                  <PerformanceProfiler
-                    id="Home:exchange-rates"
-                    onRender={logReactProfiler}>
-                    <HomeExchangeRatesSection
-                      currencyAbbreviation={currencyAbbreviation}
-                      navigation={navigation}
-                      forceReloadOnMountRef={forceExchangeRatesReloadOnMountRef}
-                      reloadRef={exchangeRatesReloadRef}
-                      active={isHomeFocused || !!currencyAbbreviation}
-                      visible={shouldActivateHomeDiscoverSection}
-                    />
-                  </PerformanceProfiler>
-                ) : null}
-                {shouldActivateHomeDiscoverSection ? (
-                  <HomeArchaxFooter />
-                ) : null}
-              </View>
-            </ScrollView>
+              </ScrollView>
+            </NativeTabsScrollViewMarker>
           </View>
         </>
       )}
