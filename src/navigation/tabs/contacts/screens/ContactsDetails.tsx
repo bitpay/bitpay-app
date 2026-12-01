@@ -13,8 +13,6 @@ import {getCurrencyAbbreviation, sleep} from '../../../../utils/helper-methods';
 import {BaseText, TextAlign} from '../../../../components/styled/Text';
 import {Hr} from '../../../../components/styled/Containers';
 import haptic from '../../../../components/haptic-feedback/haptic';
-// Address value keeps its current color for now.
-import {NeutralSlate} from '../../../../styles/colors';
 import {deleteContact} from '../../../../store/contact/contact.actions';
 import Settings from '../../../../components/settings/Settings';
 import {showBottomNotificationModal} from '../../../../store/app/app.actions';
@@ -114,9 +112,15 @@ const styles = StyleSheet.create({
   },
 });
 
-const Title: React.FC<{children?: React.ReactNode}> = ({children}) => (
-  <BaseText style={styles.title}>{children}</BaseText>
-);
+// Row label (Email, Name, Address, …): table label color (textSecondary).
+const Title: React.FC<{children?: React.ReactNode}> = ({children}) => {
+  const theme = useTheme();
+  return (
+    <BaseText style={[styles.title, {color: theme.colors.textSecondary}]}>
+      {children}
+    </BaseText>
+  );
+};
 
 const DetailInfo: React.FC<React.ComponentProps<typeof TextAlign>> = ({
   style,
@@ -132,7 +136,8 @@ const AddressText: React.FC<React.ComponentProps<typeof BaseText>> = ({
     <BaseText
       style={[
         styles.addressText,
-        {color: theme.dark ? NeutralSlate : '#6F7782'},
+        // The address is a value: primary text.
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}

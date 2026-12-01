@@ -4,8 +4,8 @@ import {useTranslation} from 'react-i18next';
 import {BillGroupParamList} from '../BillGroup';
 import {
   BaseText,
+  DetailLabel,
   H5,
-  H7,
   Paragraph,
 } from '../../../../../components/styled/Text';
 import {useTheme} from '../../../../../contexts';
@@ -136,9 +136,24 @@ const LineItem = ({style, ...rest}: React.ComponentProps<typeof View>) => {
   );
 };
 
-const LineItemLabel = ({style, ...rest}: React.ComponentProps<typeof H7>) => (
-  <H7 style={[styles.lineItemLabel, style]} {...rest} />
+// Row label (Sent to, Convenience fee, …): table label color.
+const LineItemLabel = ({
+  style,
+  ...rest
+}: React.ComponentProps<typeof DetailLabel>) => (
+  <DetailLabel style={[styles.lineItemLabel, style]} {...rest} />
 );
+
+// Row value (fee amount, date): primary text. Paragraph alone is gray.
+const LineItemValue = ({
+  style,
+  ...rest
+}: React.ComponentProps<typeof Paragraph>) => {
+  const theme = useTheme();
+  return (
+    <Paragraph style={[{color: theme.colors.textPrimary}, style]} {...rest} />
+  );
+};
 
 const Payment = ({
   navigation,
@@ -232,11 +247,11 @@ const Payment = ({
         </LineItem>
         <LineItem>
           <LineItemLabel>{t('Convenience fee')}</LineItemLabel>
-          <Paragraph>
+          <LineItemValue>
             {payment.convenienceFee
               ? formatFiatAmount(payment.convenienceFee, 'USD')
               : t('Waived')}
-          </Paragraph>
+          </LineItemValue>
         </LineItem>
         <LineItem>
           <LineItemLabel>{t('Status')}</LineItemLabel>
@@ -245,9 +260,9 @@ const Payment = ({
         {payment.estimatedCompletionDate ? (
           <LineItem>
             <LineItemLabel>{t('Estimated Posting Date')}</LineItemLabel>
-            <Paragraph>
+            <LineItemValue>
               {moment(payment.estimatedCompletionDate).format('MM/DD/YY')}
-            </Paragraph>
+            </LineItemValue>
           </LineItem>
         ) : null}
 

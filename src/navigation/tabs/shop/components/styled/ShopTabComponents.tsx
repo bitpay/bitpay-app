@@ -20,10 +20,8 @@ import {
 import {
   Black,
   Cloud,
-  Feather,
   LightBlack,
   NeutralSlate,
-  Slate,
   Slate10,
   Slate30,
   SlateDark,
@@ -137,10 +135,11 @@ const styles = StyleSheet.create({
   fieldGroup: {
     marginBottom: 10,
   },
+  // No extra fade: the textSecondary color already softens the label, and
+  // 75% opacity on top dropped it to 4.35:1 in light mode (below 4.5:1).
   fieldLabel: {
     fontSize: 14,
     fontWeight: '500',
-    opacity: 0.75,
   },
 });
 
@@ -364,11 +363,8 @@ export const FieldLabel = React.forwardRef<
   return (
     <Paragraph
       ref={ref}
-      style={[
-        {color: theme.dark ? Feather : LightBlack},
-        styles.fieldLabel,
-        style,
-      ]}
+      // Field label (First Name, Email, …): table label color.
+      style={[{color: theme.colors.textSecondary}, styles.fieldLabel, style]}
       {...rest}
     />
   );
@@ -383,7 +379,8 @@ export const FieldValue = React.forwardRef<
   return (
     <Paragraph
       ref={ref}
-      style={[{color: theme.dark ? Slate : SlateDark}, style]}
+      // The value in the field: primary text.
+      style={[{color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );

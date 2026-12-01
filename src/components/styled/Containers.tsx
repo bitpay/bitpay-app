@@ -709,6 +709,24 @@ export const SettingTitle = React.forwardRef<
 });
 SettingTitle.displayName = 'SettingTitle';
 
+// Label in a settings-style info table (Wallet Information, Storage Usage):
+// SettingTitle size in the secondary text color, so the value stands out.
+// Menu rows keep SettingTitle. Small detail tables use DetailLabel (Text.tsx).
+export const SettingLabel = React.forwardRef<
+  Text,
+  React.ComponentProps<typeof BaseText>
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <SettingTitle
+      ref={ref}
+      style={[{color: theme.colors.textSecondary}, style]}
+      {...rest}
+    />
+  );
+});
+SettingLabel.displayName = 'SettingLabel';
+
 export const SettingDescription = React.forwardRef<
   Text,
   React.ComponentProps<typeof BaseText>
