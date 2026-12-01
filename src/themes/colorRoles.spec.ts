@@ -38,6 +38,7 @@ const RULES: [Role, Role[], number][] = [
   ['borderInput', [...SURFACES, 'bgPressed'], 3],
   ['borderFocus', ['bgScreen', 'bgCard', 'bgSheet'], 3],
   ['borderSelected', ['bgScreen', 'bgCard', 'bgSheet'], 3],
+  ['borderSelected', ['bgHighlight'], 3],
   ['borderDanger', ['bgScreen', 'bgCard', 'bgSheet'], 3],
   ['iconDefault', ['bgScreen', 'bgCard', 'bgSheet'], 3],
   ['iconAccent', ['bgScreen', 'bgCard', 'bgSheet'], 3],

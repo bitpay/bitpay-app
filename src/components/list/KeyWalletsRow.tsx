@@ -2,7 +2,6 @@ import React, {ReactElement, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Badge, BaseText, H5} from '../styled/Text';
 import KeySvg from '../../../assets/img/key.svg';
-import {LightBlack, LightBlue, SlateDark, White} from '../../styles/colors';
 import {Wallet} from '../../store/wallet/wallet.models';
 import {WalletRowProps} from './WalletRow';
 import WalletRow from './WalletRow';
@@ -107,7 +106,7 @@ const KeyNameContainer: React.FC<
       style={[
         styles.keyNameContainer,
         {
-          borderBottomColor: theme.dark ? SlateDark : LightBlue,
+          borderBottomColor: theme.colors.borderDefault,
           borderBottomWidth: noBorder ? 0 : 1,
           marginLeft: noBorder ? 10 : undefined,
           paddingBottom: noBorder ? 0 : 10,
@@ -126,7 +125,7 @@ const KeyName: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.keyName, {color: theme.dark ? White : SlateDark}, style]}
+      style={[styles.keyName, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -134,20 +133,16 @@ const KeyName: React.FC<React.ComponentProps<typeof BaseText>> = ({
 
 const AccountChainsContainer: React.FC<
   React.ComponentProps<typeof TouchableOpacity> & {stacked?: boolean}
-> = ({stacked, style, ...rest}) => {
-  const theme = useTheme();
-  return (
-    <TouchableOpacity
-      style={[
-        styles.accountChainsContainer,
-        stacked && styles.accountChainsContainerStacked,
-        {borderBottomColor: theme.dark ? LightBlack : LightBlue},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
+> = ({stacked, style, ...rest}) => (
+  <TouchableOpacity
+    style={[
+      styles.accountChainsContainer,
+      stacked && styles.accountChainsContainerStacked,
+      style,
+    ]}
+    {...rest}
+  />
+);
 
 interface AccountContainerProps {
   isLast?: boolean;
@@ -163,7 +158,7 @@ const AccountContainer: React.FC<
       style={[
         styles.accountContainer,
         {
-          borderBottomColor: theme.dark ? '#333333' : LightBlue,
+          borderBottomColor: theme.colors.borderDefault,
           borderBottomWidth: isLast ? 0 : 1,
         },
         style,
@@ -181,7 +176,7 @@ const UtxoAccountContainer: React.FC<
     <View
       style={[
         {
-          borderBottomColor: theme.dark ? '#333333' : LightBlue,
+          borderBottomColor: theme.colors.borderDefault,
           borderBottomWidth: isLast ? 0 : 1,
           paddingBottom: isLast ? 0 : 12,
           marginTop: isSameChain ? -24 : 0,

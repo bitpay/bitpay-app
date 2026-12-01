@@ -28,7 +28,6 @@ import {
   Action,
   White,
   ProgressBlue,
-  Black,
   Slate,
   SlateDark,
   LinkBlue,
@@ -377,7 +376,7 @@ const GlobalSelectContainer: React.FC<ViewProps> = ({style, ...rest}) => {
     <View
       style={[
         styles.globalSelectContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}

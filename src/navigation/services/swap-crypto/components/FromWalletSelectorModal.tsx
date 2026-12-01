@@ -7,7 +7,6 @@ import {WalletGroupParamList} from '../../../../navigation/wallet/WalletGroup';
 import GlobalSelect, {
   GlobalSelectModalContext,
 } from '../../../wallet/screens/GlobalSelect';
-import {Black, LightBlack, White} from '../../../../styles/colors';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {
   Column,
@@ -53,7 +52,7 @@ const GlobalSelectContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.globalSelectContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}
@@ -70,7 +69,7 @@ const SwapCryptoHelpContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.swapCryptoHelpContainer,
-        {backgroundColor: theme.dark ? LightBlack : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}

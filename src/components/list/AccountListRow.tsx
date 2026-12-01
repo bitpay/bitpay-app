@@ -15,7 +15,7 @@ import {
   getProtocolName,
 } from '../../utils/helper-methods';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
-import {ProgressBlue} from '../../styles/colors';
+import {useTheme} from '../../contexts';
 import {WalletRowProps} from './WalletRow';
 import {SearchableItem} from '../chain-search/ChainSearch';
 import Animated, {FadeIn} from 'react-native-reanimated';
@@ -121,6 +121,7 @@ const AccountListRow = ({
   animateEntrance = true,
 }: Props) => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const stacked = useIsLargeFont();
   const balanceColumnStyle = stacked
     ? styles.balanceColumnStacked
@@ -250,7 +251,7 @@ const AccountListRow = ({
           )
         ) : (
           <View style={styles.spinnerContainer}>
-            <ActivityIndicator color={ProgressBlue} />
+            <ActivityIndicator color={theme.colors.spinner} />
           </View>
         )}
       </RowContainer>

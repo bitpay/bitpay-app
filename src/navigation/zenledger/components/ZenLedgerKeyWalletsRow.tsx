@@ -3,7 +3,6 @@ import {useTranslation} from 'react-i18next';
 import {useTheme} from '../../../contexts';
 import {FlatList, LayoutAnimation, View, StyleSheet} from 'react-native';
 import KeySvg from '../../../../assets/img/key.svg';
-import {SlateDark, White} from '../../../styles/colors';
 import {BaseText} from '../../../components/styled/Text';
 import ZenLedgerWalletRow from './ZenLedgerWalletRow';
 import haptic from '../../../components/haptic-feedback/haptic';
@@ -72,7 +71,7 @@ const KeyNameContainer = ({children}: {children: React.ReactNode}) => (
 const KeyName = ({children}: {children: React.ReactNode}) => {
   const theme = useTheme();
   return (
-    <BaseText style={[styles.keyName, {color: theme.dark ? White : SlateDark}]}>
+    <BaseText style={[styles.keyName, {color: theme.colors.textSecondary}]}>
       {children}
     </BaseText>
   );
