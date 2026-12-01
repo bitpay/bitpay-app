@@ -8,7 +8,7 @@ import {
   ActiveOpacity,
   WIDTH,
 } from '../../../components/styled/Containers';
-import {Black} from '../../../styles/colors';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import Button from '../../../components/button/Button';
 import {
   Disclaimer,
@@ -183,8 +183,8 @@ const AddressModal = ({
     <View>
       <Modal
         isVisible={!!receivingAddress}
-        backdropOpacity={theme.dark ? 0.8 : 0.6}
-        backdropColor={Black}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         animationIn={'fadeInUp'}
         animationOut={'fadeOutDown'}
         backdropTransitionOutTiming={0}

@@ -149,5 +149,3 @@ export const NotificationPrimary = '#1F3AB3';
 export const ProgressBlue = '#4F6EF7';
 export const LinkBlue = Blue500;
 export const LightBlue = Blue100;
-
-export const Overlay = '#111111';

@@ -189,7 +189,7 @@ const GetVerifiedModal: React.FC = () => {
       isVisible={isVisible}
       fullscreen={true}
       paddingTop={0}
-      backgroundColor={'rgba(0, 0, 0, 0.4)'}
+      backgroundColor="transparent"
       onBackdropPress={dismiss}
       onModalHide={handleModalHide}>
       <BackdropScroll>

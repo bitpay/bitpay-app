@@ -72,7 +72,6 @@ const OnGoingProcessModalContent: React.FC = React.memo(() => {
       deviceWidth={SCREEN_WIDTH}
       presentationStyle="overFullScreen"
       isVisible={appWasInit && isVisible}
-      backdropOpacity={0.4}
       coverScreen={true}
       statusBarTranslucent={true}
       animationIn={'fadeInRight'}

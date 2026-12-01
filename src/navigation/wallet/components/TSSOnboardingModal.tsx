@@ -413,7 +413,6 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
     <BaseModal
       id={'inAppMessage'}
       isVisible={isVisible}
-      backdropOpacity={0.75}
       animationIn={'fadeIn'}
       animationOut={'fadeOut'}
       backdropTransitionOutTiming={0}

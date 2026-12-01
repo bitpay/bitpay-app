@@ -89,7 +89,6 @@ const EnableLockWarningModal: React.FC<EnableLockWarningModalProps> = ({
     <BaseModal
       id={'inAppMessage'}
       isVisible={isVisible}
-      backdropOpacity={0.6}
       animationIn={'fadeIn'}
       animationOut={'fadeOut'}
       backdropTransitionOutTiming={0}

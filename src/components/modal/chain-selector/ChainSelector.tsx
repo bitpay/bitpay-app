@@ -407,7 +407,6 @@ const ChainSelectorModalContent = ({
       snapPoints={snapPoints}
       isVisible={isVisible}
       borderRadius={borderRadius}
-      backdropOpacity={0.4}
       onModalHide={handleContentModalHide}
       onBackdropPress={handleBackdropPress}>
       <View style={styles.chainSelectorContainer}>

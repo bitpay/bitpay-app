@@ -132,7 +132,6 @@ const DecryptEnterPasswordModalContent = React.memo(() => {
       accessibilityLabel={t('Enter encryption password')}
       id={'enterEncryptionPassword'}
       isVisible={isVisible}
-      backdropOpacity={0.4}
       animationIn={'fadeInUp'}
       animationOut={'fadeOutDown'}
       onModalHide={handleModalHide}

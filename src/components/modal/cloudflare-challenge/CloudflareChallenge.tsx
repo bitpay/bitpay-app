@@ -174,7 +174,6 @@ const CloudflareChallengeModal: React.FC = () => {
       modalLibrary={'bottom-sheet'}
       isVisible={state.isVisible && !!origin}
       fullscreen={true}
-      backdropOpacity={0.85}
       // A stray backdrop tap must not abandon a challenge mid-solve. Matches
       // RecaptchaModal, the sibling bot-challenge sheet in this same flow.
       enableBackdropDismiss={false}

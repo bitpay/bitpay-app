@@ -127,7 +127,6 @@ const InAppNotificationContent: React.FC = React.memo(() => {
     <BaseModal
       id={'inAppNotification'}
       isVisible={appWasInit && isVisible}
-      backdropOpacity={0.4}
       animationIn={'fadeInDown'}
       animationOut={'fadeOutUp'}
       backdropTransitionOutTiming={0}

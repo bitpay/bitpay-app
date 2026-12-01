@@ -9,6 +9,7 @@ import {
   WIDTH,
 } from '../../../../components/styled/Containers';
 import Button from '../../../../components/button/Button';
+import {BACKDROP_OPACITY} from '../../../../components/modal/base/backdrop';
 import ErrorSvg from '../../../../../assets/img/error.svg';
 import {useNavigation} from '@react-navigation/native';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
@@ -84,7 +85,8 @@ const KeyMigrationFailureModal: React.FC = () => {
   return (
     <Modal
       isVisible={showKeyMigrationFailureModal}
-      backdropOpacity={0.4}
+      backdropOpacity={BACKDROP_OPACITY}
+      backdropColor={theme.colors.bgOverlay}
       animationIn={'fadeInUp'}
       animationOut={'fadeOutDown'}
       backdropTransitionOutTiming={0}

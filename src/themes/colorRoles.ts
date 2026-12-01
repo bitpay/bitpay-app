@@ -25,7 +25,6 @@ import {
   LightBlack,
   LuckySevens,
   NeutralSlate,
-  Overlay,
   Pewter,
   Placeholder,
   Red100,
@@ -94,6 +93,7 @@ export type ColorRoles = {
   bgSkeleton: string;
   // A row or card while it is being pressed (shows on screen, card and sheet).
   bgPressed: string;
+  // The dim behind dialogs and sheets, used at BACKDROP_OPACITY (60%).
   bgOverlay: string;
   // Text
   textPrimary: string;
@@ -155,7 +155,7 @@ export const LightColorRoles: ColorRoles = {
   bgDisabled: Disabled,
   bgSkeleton: Slate30,
   bgPressed: NeutralSlate,
-  bgOverlay: Overlay,
+  bgOverlay: Black,
   textPrimary: Black,
   textSecondary: SlateDark,
   textPlaceholder: Placeholder,
@@ -206,7 +206,7 @@ export const DarkColorRoles: ColorRoles = {
   bgDisabled: DisabledDark,
   bgSkeleton: Graphite,
   bgPressed: Graphite,
-  bgOverlay: Overlay,
+  bgOverlay: Black,
   textPrimary: White,
   textSecondary: Slate30,
   textPlaceholder: Slate,

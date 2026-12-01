@@ -2,7 +2,7 @@ import React from 'react';
 import Modal from 'react-native-modal';
 import {useTheme} from '../../../contexts';
 import {WIDTH} from '../../../components/styled/Containers';
-import {Black} from '../../../styles/colors';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import {useTranslation} from 'react-i18next';
 import {H4, Paragraph, TextAlign} from '../../../components/styled/Text';
 import Button from '../../../components/button/Button';
@@ -80,8 +80,8 @@ const TwoFactorRequiredModal = ({
     <View>
       <Modal
         isVisible={isVisible}
-        backdropOpacity={theme.dark ? 0.8 : 0.6}
-        backdropColor={Black}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         animationIn={'fadeInUp'}
         animationOut={'fadeOutDown'}
         backdropTransitionOutTiming={0}

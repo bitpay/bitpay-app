@@ -19,6 +19,8 @@ import {BlurContainer} from '../../../blur/Blur';
 import {HEIGHT, SheetParams} from '../../../styled/Containers';
 import BaseModal from '../BaseModal';
 import {useLatestCallback} from '../../../../utils/hooks/useLatestCallback';
+import {changeOpacity} from '../../../../utils/helper-methods';
+import {BACKDROP_OPACITY} from '../backdrop';
 
 interface Props extends SheetParams {
   isVisible: boolean;
@@ -28,6 +30,7 @@ interface Props extends SheetParams {
   onModalHide?: () => void;
   children?: any;
   modalLibrary?: 'bottom-sheet' | 'modal';
+  // Only the swap keypad passes it (KEYPAD_BACKDROP_OPACITY).
   backdropOpacity?: number;
   backgroundColor?: string;
   borderRadius?: number;
@@ -39,8 +42,6 @@ interface Props extends SheetParams {
 
 type SheetModalProps = React.PropsWithChildren<Props>;
 
-const DEFAULT_BACKDROP_OPACITY = 0.5;
-const MODAL_LAYOUT_BACKDROP_OPACITY = 0.4;
 const MODAL_LAYOUT_SETTLE_DURATION = 300;
 const HIDE_FALLBACK_DELAY = 1000;
 const MODAL_LAYOUT_DETENTS: ModalDetent[] = [
@@ -68,7 +69,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
   onModalHide,
   placement,
   modalLibrary = 'modal',
-  backdropOpacity,
+  backdropOpacity = BACKDROP_OPACITY,
   backgroundColor,
   borderRadius,
   disableAnimations = false,
@@ -243,7 +244,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
       <BaseModal
         id={'sheetModal'}
         isVisible={isVisible}
-        backdropOpacity={MODAL_LAYOUT_BACKDROP_OPACITY}
+        backdropOpacity={backdropOpacity}
         backdropTransitionOutTiming={0}
         hideModalContentWhileAnimating={true}
         useNativeDriverForBackdrop={true}
@@ -272,11 +273,8 @@ const SheetModal: React.FC<SheetModalProps> = ({
       topInset={0}
       surface={usesModalLayout ? undefined : bottomSheetSurface}
       surfaceStyle={usesModalLayout ? undefined : bottomSheetSurfaceStyle}
-      scrimColor={`rgba(0, 0, 0, ${
-        usesModalLayout
-          ? MODAL_LAYOUT_BACKDROP_OPACITY
-          : backdropOpacity ?? DEFAULT_BACKDROP_OPACITY
-      })`}
+      // The same dim behind every sheet: bgOverlay at BACKDROP_OPACITY.
+      scrimColor={changeOpacity(theme.colors.bgOverlay, backdropOpacity)}
       scrimAccessibilityLabel={t('Dismiss modal')}
       scrollCoordination="none"
       settleDuration={
