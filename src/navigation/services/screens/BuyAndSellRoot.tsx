@@ -185,9 +185,9 @@ import {
   getTransakCoinFormat,
   getTransakHeadlessFallbackReason,
   getTransakHeadlessPaymentMethod,
+  getTransakHeadlessUnavailableReason,
   getTransakPaymentMethodFormat,
   isTransakHeadlessKycEnabled,
-  isTransakHeadlessPaymentMethodEnabled,
   isTransakHeadlessUserAuthValid,
   transakEnv,
 } from '../buy-crypto/utils/transak-utils';
@@ -3446,9 +3446,8 @@ const BuyAndSellRoot = ({
     // app. Whenever it cannot run (no session and the customer skips, KYC not
     // approved, Transak errors...) the purchase continues below with the
     // standard Transak widget.
-    if (
-      !skipHeadless &&
-      isTransakHeadlessPaymentMethodEnabled(
+    if (!skipHeadless) {
+      const headlessUnavailableReason = getTransakHeadlessUnavailableReason(
         paymentMethod?.method,
         buyCryptoConfig,
         locationData?.countryShortCode,
@@ -3457,15 +3456,22 @@ const BuyAndSellRoot = ({
             Platform.OS === 'ios' && getMoonpayEmbeddedApplePaySupported(),
           googlePaySupported: Platform.OS === 'android',
         },
-      )
-    ) {
-      const startedHeadless = await continueToTransakHeadless(
-        offer,
-        paymentMethod,
-        address,
       );
-      if (startedHeadless) {
-        return;
+      if (!headlessUnavailableReason) {
+        const startedHeadless = await continueToTransakHeadless(
+          offer,
+          paymentMethod,
+          address,
+        );
+        if (startedHeadless) {
+          return;
+        }
+      } else if (getTransakHeadlessPaymentMethod(paymentMethod?.method)) {
+        trackTransakHeadlessFallback(
+          offer,
+          paymentMethod,
+          headlessUnavailableReason,
+        );
       }
     }
 
@@ -3550,6 +3556,7 @@ const BuyAndSellRoot = ({
         paymentMethod: paymentMethod.method,
         coin: selectedWallet.currencyAbbreviation.toLowerCase(),
         chain: destinationChain?.toLowerCase(),
+        isEmbedded: false,
       }),
     );
 

@@ -4,6 +4,7 @@ import {
   getTransakHeadlessFallbackReason,
   getTransakHeadlessRedirectResult,
   getTransakHeadlessRedirectUrls,
+  getTransakHeadlessUnavailableReason,
   getTransakHeadlessUnsupportedTermsIds,
   getTransakLegalUrls,
   isSameTransakHeadlessQuoteForCustomer,
@@ -119,6 +120,68 @@ describe('isTransakHeadlessPaymentMethodEnabled', () => {
         support,
       ),
     ).toBe(false);
+  });
+});
+
+describe('getTransakHeadlessUnavailableReason', () => {
+  const support = {applePaySupported: true, googlePaySupported: true};
+
+  it('gives no reason when headless can run', () => {
+    expect(
+      getTransakHeadlessUnavailableReason('debitCard', headlessConfig, 'US'),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessUnavailableReason(
+        'applePay',
+        headlessConfig,
+        'US',
+        support,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('tells why headless cannot run', () => {
+    expect(
+      getTransakHeadlessUnavailableReason(
+        'creditCard',
+        {transak: {config: {headlessBuyDisabled: true}}},
+        'GB',
+      ),
+    ).toBe('headless disabled');
+    expect(
+      getTransakHeadlessUnavailableReason('creditCard', headlessConfig, 'GB'),
+    ).toBe('unsupported country');
+    expect(
+      getTransakHeadlessUnavailableReason(
+        'creditCard',
+        {transak: {config: {paymentMethods: {cardEmbedded: {disabled: true}}}}},
+        'US',
+      ),
+    ).toBe('payment method disabled');
+    expect(
+      getTransakHeadlessUnavailableReason(
+        'googlePay',
+        {
+          transak: {
+            config: {paymentMethods: {googlePayEmbedded: {disabled: true}}},
+          },
+        },
+        'US',
+      ),
+    ).toBe('payment method disabled');
+    expect(
+      getTransakHeadlessUnavailableReason('applePay', headlessConfig, 'US'),
+    ).toBe('device not supported');
+    expect(
+      getTransakHeadlessUnavailableReason('googlePay', headlessConfig, 'US'),
+    ).toBe('device not supported');
+    expect(
+      getTransakHeadlessUnavailableReason(
+        'sepaBankTransfer',
+        headlessConfig,
+        'DE',
+      ),
+    ).toBe('unsupported payment method');
   });
 });
 

@@ -397,39 +397,54 @@ export interface TransakHeadlessSupport {
 // headlessBuyDisabled is a kill switch for every method, and each method can
 // be turned off on its own, with the same keys as MoonPay embedded: headless
 // is used unless the config turns it off.
+export const getTransakHeadlessUnavailableReason = (
+  method: PaymentMethodKey | undefined,
+  buyCryptoConfig: BuyCryptoConfig | undefined,
+  country: string | undefined,
+  support: TransakHeadlessSupport = {},
+): string | undefined => {
+  const transakConfig = buyCryptoConfig?.transak?.config;
+  if (transakConfig?.headlessBuyDisabled === true) {
+    return 'headless disabled';
+  }
+  // UK customers must go through Transak's FCA journey, which only the widget
+  // implements (headless orders fail with 4016).
+  if (country === 'GB') {
+    return 'unsupported country';
+  }
+  const paymentMethods = transakConfig?.paymentMethods;
+  switch (getTransakHeadlessPaymentMethod(method)) {
+    case 'credit_debit_card':
+      return paymentMethods?.cardEmbedded?.disabled
+        ? 'payment method disabled'
+        : undefined;
+    case 'apple_pay':
+      if (paymentMethods?.applePayEmbedded?.disabled) {
+        return 'payment method disabled';
+      }
+      return support.applePaySupported ? undefined : 'device not supported';
+    case 'google_pay':
+      if (paymentMethods?.googlePayEmbedded?.disabled) {
+        return 'payment method disabled';
+      }
+      return support.googlePaySupported ? undefined : 'device not supported';
+    default:
+      return 'unsupported payment method';
+  }
+};
+
 export const isTransakHeadlessPaymentMethodEnabled = (
   method: PaymentMethodKey | undefined,
   buyCryptoConfig: BuyCryptoConfig | undefined,
   country: string | undefined,
   support: TransakHeadlessSupport = {},
-): boolean => {
-  const transakConfig = buyCryptoConfig?.transak?.config;
-  if (transakConfig?.headlessBuyDisabled === true) {
-    return false;
-  }
-  // UK customers must go through Transak's FCA journey, which only the widget
-  // implements (headless orders fail with 4016).
-  if (country === 'GB') {
-    return false;
-  }
-  const paymentMethods = transakConfig?.paymentMethods;
-  switch (getTransakHeadlessPaymentMethod(method)) {
-    case 'credit_debit_card':
-      return !paymentMethods?.cardEmbedded?.disabled;
-    case 'apple_pay':
-      return (
-        !paymentMethods?.applePayEmbedded?.disabled &&
-        !!support.applePaySupported
-      );
-    case 'google_pay':
-      return (
-        !paymentMethods?.googlePayEmbedded?.disabled &&
-        !!support.googlePaySupported
-      );
-    default:
-      return false;
-  }
-};
+): boolean =>
+  getTransakHeadlessUnavailableReason(
+    method,
+    buyCryptoConfig,
+    country,
+    support,
+  ) === undefined;
 
 export const isTransakHeadlessKycEnabled = (
   buyCryptoConfig: BuyCryptoConfig | undefined,
