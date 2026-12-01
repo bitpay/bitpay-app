@@ -492,7 +492,7 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
             {wallet.credentials.token?.address ? (
               <>
                 <ContractHeaderContainer>
-                  <TitleContainer>{t('Contract Address')}</TitleContainer>
+                  <TitleContainer label>{t('Contract Address')}</TitleContainer>
                   <LinkContainer>
                     <LinkIcon />
                     <ContractLink

@@ -140,6 +140,10 @@ interface Props {
 
 const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
   const {t} = useTranslation();
+  const theme = useTheme();
+  // Row labels (Total, Available, …) in the secondary color; values stay
+  // primary or their status color.
+  const labelColor = {color: theme.colors.textSecondary};
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
   const isTestnet = wallet.network === 'testnet';
   return (
@@ -179,7 +183,7 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
                 <View style={styles.row}>
                   <View style={styles.rowLabelContainer}>
                     <LockSvg width={30} height={20} />
-                    <BaseText style={styles.rowLabel}>
+                    <BaseText style={[styles.rowLabel, labelColor]}>
                       {t('XRP Locked Balance')}
                     </BaseText>
                   </View>
@@ -217,7 +221,7 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
                 <View style={styles.row}>
                   <View style={styles.rowLabelContainer}>
                     <LockSvg width={30} height={20} />
-                    <BaseText style={styles.rowLabel}>
+                    <BaseText style={[styles.rowLabel, labelColor]}>
                       {t('SOL Locked Balance')}
                     </BaseText>
                   </View>
@@ -253,7 +257,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <SigmaSvg width={30} height={20} />
-                <BaseText style={styles.rowLabel}>{t('Total')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Total')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance>
@@ -291,7 +297,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <CheckmarkSvg width={30} height={30} />
-                <BaseText style={styles.rowLabel}>{t('Available')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Available')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance type="success">
@@ -320,7 +328,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <ConfirmingSvg width={30} height={18} />
-                <BaseText style={styles.rowLabel}>{t('Confirming')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Confirming')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance type="warn">
@@ -350,7 +360,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <LockSvg width={30} height={20} />
-                <BaseText style={styles.rowLabel}>{t('Locked')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Locked')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance type="caution">

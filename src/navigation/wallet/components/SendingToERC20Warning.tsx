@@ -127,19 +127,22 @@ export const ContractHeaderContainer = ({
 interface TitleContainerProps {
   size?: number;
   marginLeft?: number;
+  // Label above a value (Network, Contract Address): table label color.
+  label?: boolean;
 }
 
 export const TitleContainer = React.forwardRef<
   Text,
   TitleContainerProps & TextProps
->(({size = 14, marginLeft = 0, style, ...rest}, ref) => {
+>(({size = 14, marginLeft = 0, label = false, style, ...rest}, ref) => {
   const theme = useTheme();
+  const color = label ? theme.colors.textSecondary : theme.colors.textPrimary;
   return (
     <BaseText
       ref={ref}
       style={[
         styles.titleContainer,
-        {fontSize: size, color: theme.colors.textPrimary, marginLeft},
+        {fontSize: size, color, marginLeft},
         style,
       ]}
       {...rest}
@@ -171,7 +174,8 @@ export const ContractAddressText = React.forwardRef<Text, TextProps>(
         style={[
           styles.contractAddressText,
           {
-            color: theme.colors.textSecondary,
+            // The contract address is a value: primary text.
+            color: theme.colors.textPrimary,
             borderColor: theme.colors.borderDefault,
           },
           style,
@@ -213,7 +217,8 @@ const SendingToNetwork = ({style, ...rest}: TextProps) => {
     <BaseText
       style={[
         styles.sendingToNetwork,
-        {color: theme.colors.textSecondary},
+        // The network name is a value: primary text.
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -290,7 +295,7 @@ const SendingToERC20Warning = ({isVisible, closeModal, wallet}: Props) => {
               },
             )}
           </SendingToDescription>
-          <TitleContainer>{t('Network')}</TitleContainer>
+          <TitleContainer label>{t('Network')}</TitleContainer>
           <SendingToNetworkBadgeContainer>
             <SendingToNetworkBadge>
               <CurrencyImage
@@ -303,7 +308,7 @@ const SendingToERC20Warning = ({isVisible, closeModal, wallet}: Props) => {
             </SendingToNetworkBadge>
           </SendingToNetworkBadgeContainer>
           <ContractHeaderContainer>
-            <TitleContainer>{t('Contract Address')}</TitleContainer>
+            <TitleContainer label>{t('Contract Address')}</TitleContainer>
             <LinkContainer>
               <LinkIcon />
               <ContractLink onPress={() => dispatch(viewOnBlockchain(wallet))}>

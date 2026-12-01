@@ -245,6 +245,23 @@ export const H7 = React.forwardRef<Text, HeadingProps & TextProps>(
 );
 H7.displayName = 'H7';
 
+// Label in a label/value table (details, confirm, summary, info screens):
+// H7 size in the secondary text color, so the value next to it (H7/H6 in
+// textPrimary) stands out. Status values keep their status color.
+export const DetailLabel = React.forwardRef<Text, HeadingProps & TextProps>(
+  ({style, ...rest}, ref) => {
+    const theme = useTheme();
+    return (
+      <H7
+        ref={ref}
+        style={[{color: theme.colors.textSecondary}, style]}
+        {...rest}
+      />
+    );
+  },
+);
+DetailLabel.displayName = 'DetailLabel';
+
 export const SubText = React.forwardRef<Text, TextProps>(
   ({style, ...rest}, ref) => {
     const theme = useTheme();

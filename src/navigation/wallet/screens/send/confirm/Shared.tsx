@@ -6,7 +6,13 @@ import {
   TxDetailsSendingTo,
   Wallet,
 } from '../../../../../store/wallet/wallet.models';
-import {H4, H5, H6, H7} from '../../../../../components/styled/Text';
+import {
+  DetailLabel,
+  H4,
+  H5,
+  H6,
+  H7,
+} from '../../../../../components/styled/Text';
 import SendToPill from '../../../components/SendToPill';
 import {
   Column,
@@ -52,7 +58,6 @@ import CopiedSvg from '../../../../../../assets/img/copied-success.svg';
 import {useTranslation} from 'react-i18next';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import AddressCard from '../../../components/AddressCard';
-import {LuckySevens} from '../../../../../styles/colors';
 import {IsERCToken} from '../../../../../store/wallet/utils/currency';
 import {CurrencyListIcons} from '../../../../../constants/SupportedCurrencyOptions';
 import ContactIcon from '../../../../tabs/contacts/components/ContactIcon';
@@ -191,7 +196,8 @@ export const ConfirmSubText: React.FC<React.ComponentProps<typeof H7>> = ({
   const theme = useTheme();
   return (
     <H7
-      style={[{color: theme.dark ? LuckySevens : theme.colors.text}, style]}
+      // Supporting line under a value (fiat equivalent, "% of total").
+      style={[{color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -302,7 +308,7 @@ export const SendingTo: React.FC<SendingToProps> = ({
     <>
       <DetailContainer height={83}>
         <DetailRow>
-          <H7>{t('Sending to')}</H7>
+          <DetailLabel>{t('Sending to')}</DetailLabel>
           <SendToPill
             onPress={() =>
               !recipientList
@@ -358,7 +364,7 @@ export const Fee = ({
         <Pressable disabled={!onPress} onPress={onPress}>
           <DetailContainer height={84}>
             <DetailRow>
-              <H7>{t('Miner fee')}</H7>
+              <DetailLabel>{t('Miner fee')}</DetailLabel>
               <DetailColumn>
                 {feeLevel && !hideFeeOptions ? <H5>{viewFee}</H5> : null}
                 <H6>{cryptoAmount}</H6>
@@ -410,7 +416,7 @@ export const SendingFrom: React.FC<SendingFromProps> = ({
     <>
       <DetailContainer height={83}>
         <DetailRow>
-          <H7>{t('Sending from')}</H7>
+          <DetailLabel>{t('Sending from')}</DetailLabel>
           <SendToPill onPress={onPress} icon={icon} description={walletName} />
         </DetailRow>
       </DetailContainer>
@@ -440,6 +446,7 @@ export const Amount = ({
   showInfoIcon?: boolean;
   infoIconOnPress?: () => void;
 }): React.JSX.Element | null => {
+  const theme = useTheme();
   if (amount && description) {
     const {cryptoAmount, fiatAmount} = amount;
     return (
@@ -448,7 +455,7 @@ export const Amount = ({
           <DetailRow>
             {fiatOnly ? (
               <>
-                <H7>{description}</H7>
+                <DetailLabel>{description}</DetailLabel>
                 {showInfoIcon ? (
                   <TouchableOpacity
                     onPress={infoIconOnPress}
@@ -459,7 +466,9 @@ export const Amount = ({
               </>
             ) : (
               <>
-                <H6>{description.toUpperCase()}</H6>
+                <H6 style={{color: theme.colors.textSecondary}}>
+                  {description.toUpperCase()}
+                </H6>
                 {showInfoIcon ? (
                   <TouchableOpacity
                     onPress={infoIconOnPress}
@@ -518,21 +527,22 @@ export const SharedDetailRow = ({
         <>
           <PressableDetailContainer onPress={onPress}>
             <DetailRow>
-              <H7>{description}</H7>
+              <DetailLabel>{description}</DetailLabel>
               {!secondary ? <H7>{value}</H7> : null}
             </DetailRow>
           </PressableDetailContainer>
-          {secondary ? <ConfirmSubText>{value}</ConfirmSubText> : null}
+          {/* A value shown under its row is still a value: primary text. */}
+          {secondary ? <H7>{value}</H7> : null}
         </>
       ) : (
         <>
           <DetailContainer height={height} minHeight={minHeight}>
             <DetailRow>
-              <H7>{description}</H7>
+              <DetailLabel>{description}</DetailLabel>
               {!secondary ? <H7>{value}</H7> : null}
             </DetailRow>
           </DetailContainer>
-          {secondary ? <ConfirmSubText>{value}</ConfirmSubText> : null}
+          {secondary ? <H7>{value}</H7> : null}
         </>
       )}
       {hr && <Hr />}
