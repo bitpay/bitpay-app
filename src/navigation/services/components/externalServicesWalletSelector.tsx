@@ -7,14 +7,6 @@ import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {RootState} from '../../../store';
 import {showBottomNotificationModal} from '../../../store/app/app.actions';
 import {Key, Wallet} from '../../../store/wallet/wallet.models';
-import {
-  Action,
-  White,
-  Slate,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-} from '../../../styles/colors';
 import SelectorArrowRight from '../../../../assets/img/selector-arrow-right.svg';
 import {
   getBadgeImg,
@@ -137,7 +129,7 @@ export const WalletSelector: React.FC<
       hitSlop={{top: 4, bottom: 4}}
       style={[
         styles.walletSelector,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}
@@ -163,7 +155,7 @@ export const WalletSelectorName = React.forwardRef<
       ref={ref}
       style={[
         styles.walletSelectorName,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textOnSubtle},
         style,
       ]}
       {...rest}
@@ -783,7 +775,7 @@ const ExternalServicesWalletSelector: React.FC<
         </WalletSelector>
       ) : (
         <WalletSelector
-          style={selectedWallet ? {} : {backgroundColor: Action}}
+          style={selectedWallet ? {} : {backgroundColor: theme.colors.bgAction}}
           onPressIn={
             context === 'buyCrypto' ? preloadBuyGlobalSelect : undefined
           }
@@ -814,7 +806,7 @@ const ExternalServicesWalletSelector: React.FC<
               <WalletSelectorName
                 ellipsizeMode="tail"
                 numberOfLines={1}
-                style={{fontWeight: '500', color: White}}>
+                style={{fontWeight: '500', color: theme.colors.textOnAction}}>
                 {t('Choose Crypto')}
               </WalletSelectorName>
             )}
@@ -826,10 +818,8 @@ const ExternalServicesWalletSelector: React.FC<
                   width: 5,
                   height: 9,
                   color: selectedWallet
-                    ? theme.dark
-                      ? Slate
-                      : SlateDark
-                    : White,
+                    ? theme.colors.iconDefault
+                    : theme.colors.iconOnFill,
                 }}
               />
             </ArrowContainer>

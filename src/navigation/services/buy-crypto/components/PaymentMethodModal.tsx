@@ -17,15 +17,6 @@ import {
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {BaseText} from '../../../../components/styled/Text';
 import Button from '../../../../components/button/Button';
-import {
-  Action,
-  Black,
-  CharcoalBlack,
-  LightBlack,
-  SlateDark,
-  White,
-  Slate30,
-} from '../../../../styles/colors';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {useTranslation} from 'react-i18next';
 import {
@@ -113,9 +104,6 @@ const styles = StyleSheet.create({
     marginRight: 6,
     letterSpacing: 0,
   },
-  paymentMethodProviderLink: {
-    color: Action,
-  },
 });
 
 const MenuContainer: React.FC<React.ComponentProps<typeof View>> = ({
@@ -127,7 +115,7 @@ const MenuContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.menuContainer,
-        {backgroundColor: theme.dark ? CharcoalBlack : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -144,8 +132,10 @@ const PaymentMethodCard: React.FC<
       style={[
         styles.paymentMethodCard,
         {
-          borderColor: selected ? Action : theme.dark ? SlateDark : Slate30,
-          backgroundColor: selected ? '#2240C440' : 'transparent',
+          borderColor: selected
+            ? theme.colors.borderSelected
+            : theme.colors.borderDefault,
+          backgroundColor: selected ? theme.colors.bgHighlight : 'transparent',
         },
         style,
       ]}
@@ -175,7 +165,7 @@ const PaymentMethodImgCircle: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.paymentMethodImgCircle,
-        {backgroundColor: theme.dark ? LightBlack : '#f0f0f0'},
+        {backgroundColor: theme.colors.bgSubtleOnSheet},
         style,
       ]}
       {...rest}
@@ -198,7 +188,7 @@ const PaymentMethodLabel: React.FC<React.ComponentProps<typeof BaseText>> = ({
     <BaseText
       style={[
         styles.paymentMethodLabel,
-        {color: theme.dark ? White : Black},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -219,20 +209,13 @@ const PaymentMethodProviderText: React.FC<
     <BaseText
       style={[
         styles.paymentMethodProviderText,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
     />
   );
 };
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const PaymentMethodProviderLink: React.FC<
-  React.ComponentProps<typeof BaseText>
-> = ({style, ...rest}) => (
-  <BaseText style={[styles.paymentMethodProviderLink, style]} {...rest} />
-);
 
 const PaymentMethodsModal = ({
   isVisible,
@@ -247,7 +230,6 @@ const PaymentMethodsModal = ({
 }: PaymentMethodsModalProps) => {
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const theme = useTheme();
   const locationData = useAppSelector(({LOCATION}) => LOCATION.locationData);
   const user = useAppSelector(
     ({APP, BITPAY_ID}) => BITPAY_ID.user[APP.network],
@@ -317,8 +299,7 @@ const PaymentMethodsModal = ({
     <SheetModal
       isVisible={isVisible}
       onBackdropPress={onBackdropPress ? onBackdropPress : () => {}}
-      enableBackdropDismiss={true}
-      backgroundColor={theme.dark ? Black : White}>
+      enableBackdropDismiss={true}>
       <MenuContainer
         style={{minHeight: 300, paddingTop: 10, paddingBottom: 50}}>
         <ModalHeader>

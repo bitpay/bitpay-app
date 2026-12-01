@@ -34,7 +34,6 @@ import {
   LightBlack,
   Slate10,
   Caution,
-  Slate30,
 } from '../../../../styles/colors';
 import {
   SwapCryptoCard,
@@ -414,6 +413,7 @@ const SwapCryptoRoot: React.FC = () => {
   const countDownRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const {t} = useTranslation();
   const theme = useTheme();
+  const {colors} = useStyledTheme();
   const _isSmallScreen = HEIGHT < 700;
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
@@ -4580,7 +4580,11 @@ const SwapCryptoRoot: React.FC = () => {
                       </OfferSelectorContainerLeft>
                       <OfferSelectorContainerRight>
                         {txData && !loadingCreateTx && !offersLoading ? (
-                          <OfferSelectorText style={{textAlign: 'right'}}>
+                          <OfferSelectorText
+                            style={{
+                              textAlign: 'right',
+                              color: colors.textPrimary,
+                            }}>
                             {displayInFiat && txData.minerFeeFiat ? (
                               <>{txData.minerFeeFiat}</>
                             ) : (
@@ -4613,7 +4617,11 @@ const SwapCryptoRoot: React.FC = () => {
                       </OfferSelectorContainerLeft>
                       <OfferSelectorContainerRight>
                         {txData && !loadingCreateTx && !offersLoading ? (
-                          <OfferSelectorText style={{textAlign: 'right'}}>
+                          <OfferSelectorText
+                            style={{
+                              textAlign: 'right',
+                              color: colors.textPrimary,
+                            }}>
                             {displayInFiat && txData.totalExchangeFeeFiat ? (
                               <>{txData.totalExchangeFeeFiat}</>
                             ) : (
@@ -4652,10 +4660,8 @@ const SwapCryptoRoot: React.FC = () => {
                                 style={{
                                   textAlign: 'right',
                                   color: paymentExpired
-                                    ? Caution
-                                    : theme.dark
-                                    ? Slate30
-                                    : SlateDark,
+                                    ? colors.textDanger
+                                    : colors.textPrimary,
                                 }}>
                                 {remainingTimeStr}
                               </OfferSelectorText>

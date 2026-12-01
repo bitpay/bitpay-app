@@ -7,28 +7,12 @@ import {
   Text,
   View,
   ViewProps,
-  TextProps,
 } from 'react-native';
 import {useTheme} from '../../../contexts';
 import {useAppDispatch, useAppSelector, useLogger} from '../../../utils/hooks';
 import CloseModal from '../../../../assets/img/close-modal-icon.svg';
 import InfoSvg from '../../../../assets/img/info.svg';
 import {Wallet} from '../../../store/wallet/wallet.models';
-import {
-  Action,
-  White,
-  Black,
-  Slate,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  ProgressBlue,
-  Slate30,
-  Success25,
-  LightBlue,
-  Caution,
-  CautionBright,
-} from '../../../styles/colors';
 import {formatFiatAmount} from '../../../utils/helper-methods';
 import {BuyCryptoExchangeKey} from '../buy-crypto/utils/buy-crypto-utils';
 import {useTranslation} from 'react-i18next';
@@ -83,7 +67,6 @@ const styles = StyleSheet.create({
     height: 41,
     width: 41,
     borderRadius: 50,
-    backgroundColor: '#9ba3ae33',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -201,12 +184,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 5,
   },
-  bestOfferTag: {
-    borderRadius: 50,
-    minHeight: 25,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-  },
   feesInfoTextContainer: {
     display: 'flex',
     flexDirection: 'row',
@@ -252,42 +229,6 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'flex-end',
   },
-  offerSelectorModalContainer: {
-    marginVertical: 8,
-    marginHorizontal: 16,
-    display: 'flex',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  walletSelector: {
-    minHeight: 36,
-    borderRadius: 27.5,
-    display: 'flex',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 8,
-    minWidth: 146,
-  },
-  walletSelectorLeft: {
-    display: 'flex',
-    justifyContent: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  walletSelectorRight: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  walletSelectorName: {
-    fontSize: 13,
-    fontWeight: '400',
-    letterSpacing: 0,
-    marginLeft: 8,
-  },
 });
 
 const SafeAreaView: React.FC<ViewProps> = ({style, ...rest}) => (
@@ -304,9 +245,19 @@ const CloseModalButtonContainer: React.FC<ViewProps> = ({style, ...rest}) => (
 
 const CloseModalButton: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => (
-  <TouchableOpacity style={[styles.closeModalButton, style]} {...rest} />
-);
+> = ({style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.closeModalButton,
+        {backgroundColor: theme.colors.bgSubtle},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 const ModalTitleContainer: React.FC<ViewProps> = ({style, ...rest}) => (
   <View style={[styles.modalTitleContainer, style]} {...rest} />
@@ -328,11 +279,7 @@ const SectionTitle = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[
-        styles.sectionTitle,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
+      style={[styles.sectionTitle, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -347,7 +294,7 @@ const PaymentMethodSelectorContainer: React.FC<
     <TouchableOpacity
       style={[
         styles.paymentMethodSelectorContainer,
-        {borderColor: theme.dark ? Slate : SlateDark},
+        {borderColor: theme.colors.borderInput},
         style,
       ]}
       {...rest}
@@ -382,7 +329,7 @@ const PaymentMethodSelectorText = React.forwardRef<
       ref={ref}
       style={[
         styles.paymentMethodSelectorText,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -403,11 +350,7 @@ const PartnersText = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[
-        styles.partnersText,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
+      style={[styles.partnersText, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -427,20 +370,10 @@ const BuyCryptoExpandibleCard: React.FC<
       style={[
         styles.buyCryptoExpandibleCard,
         {
-          borderColor: theme.dark
-            ? selected
-              ? Action
-              : SlateDark
-            : selected
-            ? Action
-            : Slate30,
-          backgroundColor: theme.dark
-            ? selected
-              ? '#2240C440'
-              : 'transparent'
-            : selected
-            ? LightBlue
-            : 'transparent',
+          borderColor: selected
+            ? theme.colors.borderSelected
+            : theme.colors.borderDefault,
+          backgroundColor: selected ? theme.colors.bgHighlight : 'transparent',
         },
         style,
       ]}
@@ -479,7 +412,7 @@ const BestOfferTagText = React.forwardRef<
   return (
     <Small
       ref={ref}
-      style={[{color: theme.dark ? Success25 : '#004D27'}, style]}
+      style={[{color: theme.colors.textSuccess}, style]}
       {...rest}
     />
   );
@@ -496,7 +429,7 @@ const FeesInfoText = React.forwardRef<Text, React.ComponentProps<typeof Small>>(
     return (
       <Small
         ref={ref}
-        style={[{color: theme.dark ? White : SlateDark}, style]}
+        style={[{color: theme.colors.textSecondary}, style]}
         {...rest}
       />
     );
@@ -512,7 +445,7 @@ const OfferDataCryptoAmount = React.forwardRef<
   return (
     <H5
       ref={ref}
-      style={[{color: theme.dark ? White : Black}, style]}
+      style={[{color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -533,7 +466,7 @@ const OfferDataInfoLabel = React.forwardRef<
       ref={ref}
       style={[
         styles.offerDataInfoLabel,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -556,7 +489,9 @@ const OfferDataWarningMsg = React.forwardRef<
       ref={ref}
       style={[
         styles.offerDataWarningMsg,
-        {color: theme.dark ? CautionBright : Caution},
+        // A heads-up you can continue past (e.g. paying in USD instead of
+        // EUR), so the warning color, not the error red.
+        {color: theme.colors.textWarning},
         style,
       ]}
       {...rest}
@@ -575,7 +510,7 @@ const OfferDataInfoText = React.forwardRef<
       ref={ref}
       style={[
         styles.offerDataInfoText,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -594,7 +529,7 @@ const OfferDataInfoTextSec = React.forwardRef<
       ref={ref}
       style={[
         styles.offerDataInfoTextSec,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -613,7 +548,7 @@ const OfferDataInfoTotal = React.forwardRef<
       ref={ref}
       style={[
         styles.offerDataInfoTotal,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -629,53 +564,6 @@ const OfferExpandibleItem: React.FC<ViewProps> = ({style, ...rest}) => (
 const OfferDataRightContainer: React.FC<ViewProps> = ({style, ...rest}) => (
   <View style={[styles.offerDataRightContainer, style]} {...rest} />
 );
-
-export const OfferSelectorModalContainer: React.FC<ViewProps> = ({
-  style,
-  ...rest
-}) => <View style={[styles.offerSelectorModalContainer, style]} {...rest} />;
-
-export const WalletSelector: React.FC<
-  React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => {
-  const theme = useTheme();
-  return (
-    <TouchableOpacity
-      style={[
-        styles.walletSelector,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
-
-export const WalletSelectorLeft: React.FC<ViewProps> = ({style, ...rest}) => (
-  <View style={[styles.walletSelectorLeft, style]} {...rest} />
-);
-
-export const WalletSelectorRight: React.FC<ViewProps> = ({style, ...rest}) => (
-  <View style={[styles.walletSelectorRight, style]} {...rest} />
-);
-
-export const WalletSelectorName = React.forwardRef<Text, TextProps>(
-  ({style, ...rest}, ref) => {
-    const theme = useTheme();
-    return (
-      <Text
-        ref={ref}
-        style={[
-          styles.walletSelectorName,
-          {color: theme.dark ? White : SlateDark},
-          style,
-        ]}
-        {...rest}
-      />
-    );
-  },
-);
-WalletSelectorName.displayName = 'WalletSelectorName';
 
 interface OfferSelectorModalScreenProps {
   modalContext: 'buyCrypto' | 'sellCrypto';
@@ -769,7 +657,7 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
               {...{
                 width: 20,
                 height: 20,
-                color: theme.dark ? 'white' : 'black',
+                color: theme.colors.iconDefault,
               }}
             />
           </CloseModalButton>
@@ -809,9 +697,17 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
             ) : null}
             <SelectorArrowContainer>
               {paymentMethodModalVisible ? (
-                <ArrowUpSvg {...{width: 13, height: 13}} />
+                <ArrowUpSvg
+                  width={13}
+                  height={13}
+                  color={theme.colors.iconDefault}
+                />
               ) : (
-                <ArrowDownSvg {...{width: 13, height: 13}} />
+                <ArrowDownSvg
+                  width={13}
+                  height={13}
+                  color={theme.colors.iconDefault}
+                />
               )}
             </SelectorArrowContainer>
           </PaymentMethodSelectorContainer>
@@ -821,9 +717,7 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
             <SectionTitle>{t('Partners')}</SectionTitle>
             {showOffersLoading ? (
               <SpinnerContainer>
-                <ActivityIndicator
-                  color={theme.dark ? Slate30 : ProgressBlue}
-                />
+                <ActivityIndicator color={theme.colors.spinner} />
               </SpinnerContainer>
             ) : null}
           </SectionTitleContainer>
@@ -921,9 +815,17 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
                               </FeesInfoText>
                               <SelectorArrowContainer>
                                 {offer.expanded ? (
-                                  <ArrowUpSvg {...{width: 11, height: 11}} />
+                                  <ArrowUpSvg
+                                    width={11}
+                                    height={11}
+                                    color={theme.colors.iconDefault}
+                                  />
                                 ) : (
-                                  <ArrowDownSvg {...{width: 11, height: 11}} />
+                                  <ArrowDownSvg
+                                    width={11}
+                                    height={11}
+                                    color={theme.colors.iconDefault}
+                                  />
                                 )}
                               </SelectorArrowContainer>
                             </FeesInfoTextContainer>
@@ -934,7 +836,7 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
                       !offer.errorMsg &&
                       !offer.outOfLimitMsg ? (
                         <SpinnerContainer>
-                          <ActivityIndicator color={ProgressBlue} />
+                          <ActivityIndicator color={theme.colors.spinner} />
                         </SpinnerContainer>
                       ) : null}
                       {!offer.fiatMoney && offer.outOfLimitMsg ? (
@@ -946,7 +848,8 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
                       ) : null}
                       {!offer.fiatMoney && offer.errorMsg ? (
                         <OfferDataContainer>
-                          <OfferDataInfoLabel>
+                          <OfferDataInfoLabel
+                            style={{color: theme.colors.textDanger}}>
                             {t('Error: ') + offer.errorMsg}
                           </OfferDataInfoLabel>
                         </OfferDataContainer>
@@ -979,7 +882,12 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
 
                       {offer.expanded ? (
                         <>
-                          <ItemDivisor style={{marginTop: 20}} />
+                          <ItemDivisor
+                            onHighlight={
+                              !!selectedOffer && selectedOffer.key === offer.key
+                            }
+                            style={{marginTop: 20}}
+                          />
                           <OfferExpandibleItem>
                             <OfferDataInfoLabel>
                               {modalContext === 'buyCrypto'
@@ -1030,7 +938,11 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
                               </OfferDataInfoTextSec>
                             </OfferDataRightContainer>
                           </OfferExpandibleItem>
-                          <ItemDivisor />
+                          <ItemDivisor
+                            onHighlight={
+                              !!selectedOffer && selectedOffer.key === offer.key
+                            }
+                          />
                           <OfferExpandibleItem>
                             {modalContext === 'buyCrypto' ? (
                               <>
@@ -1098,11 +1010,16 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
                               </>
                             ) : null}
                           </OfferExpandibleItem>
-                          <ItemDivisor />
+                          <ItemDivisor
+                            onHighlight={
+                              !!selectedOffer && selectedOffer.key === offer.key
+                            }
+                          />
                           <OfferExpandibleItem>
                             {modalContext === 'buyCrypto' ? (
                               <>
-                                <OfferDataInfoTotal>
+                                <OfferDataInfoTotal
+                                  style={{color: theme.colors.textSecondary}}>
                                   {t('TOTAL')}
                                 </OfferDataInfoTotal>
                                 <OfferDataInfoTotal>
@@ -1118,7 +1035,8 @@ const OfferSelectorModal: React.FC<OfferSelectorModalScreenProps> = ({
                             ) : null}
                             {modalContext === 'sellCrypto' ? (
                               <>
-                                <OfferDataInfoTotal>
+                                <OfferDataInfoTotal
+                                  style={{color: theme.colors.textSecondary}}>
                                   {t('Receiving')}
                                 </OfferDataInfoTotal>
                                 <OfferDataInfoTotal>

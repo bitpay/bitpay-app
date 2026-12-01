@@ -4,17 +4,11 @@ import {StyleSheet, Text, View} from 'react-native';
 import {useTheme} from '../../../../../contexts';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import haptic from '../../../../../components/haptic-feedback/haptic';
-import {BaseText, Link, Small} from '../../../../../components/styled/Text';
+import {BaseText, Link} from '../../../../../components/styled/Text';
 import {useAppDispatch} from '../../../../../utils/hooks';
 import {openUrlWithInAppBrowser} from '../../../../../store/app/app.effects';
 import {PaymentMethod} from '../../constants/BuyCryptoConstants';
 import {isEuCountry} from '../../../../../store/location/location.effects';
-import {
-  Black,
-  LuckySevens,
-  SlateDark,
-  White,
-} from '../../../../../styles/colors';
 import {BuyCryptoExchangeKey} from '../../utils/buy-crypto-utils';
 
 const styles = StyleSheet.create({
@@ -23,9 +17,6 @@ const styles = StyleSheet.create({
     paddingRight: 0,
     paddingBottom: 10,
     paddingLeft: 0,
-  },
-  termsText: {
-    lineHeight: 20,
   },
   exchangeTermsTitle: {
     fontSize: 16,
@@ -45,25 +36,6 @@ export const ExchangeTermsContainer = React.forwardRef<
 ));
 ExchangeTermsContainer.displayName = 'ExchangeTermsContainer';
 
-export const TermsText = React.forwardRef<
-  Text,
-  React.ComponentProps<typeof Small>
->(({style, ...rest}, ref) => {
-  const theme = useTheme();
-  return (
-    <Small
-      ref={ref}
-      style={[
-        styles.termsText,
-        {color: theme.dark ? LuckySevens : SlateDark},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-});
-TermsText.displayName = 'TermsText';
-
 export const ExchangeTermsTitle = React.forwardRef<
   Text,
   React.ComponentProps<typeof BaseText>
@@ -74,7 +46,7 @@ export const ExchangeTermsTitle = React.forwardRef<
       ref={ref}
       style={[
         styles.exchangeTermsTitle,
-        {color: theme.dark ? White : Black},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -93,7 +65,7 @@ export const ExchangeTermsText = React.forwardRef<
       ref={ref}
       style={[
         styles.exchangeTermsText,
-        {color: theme.dark ? White : Black},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}

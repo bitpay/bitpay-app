@@ -558,8 +558,8 @@ const WebViewModalHeader: React.FC<ViewProps & {topInset: number}> = ({
         styles.webViewModalHeader,
         {
           marginTop: topInset,
-          backgroundColor: theme.dark ? '#1a1a1a' : '#f8f8f8',
-          borderBottomColor: theme.dark ? '#333' : '#ddd',
+          backgroundColor: theme.colors.bgSubtle,
+          borderBottomColor: theme.colors.borderDefault,
         },
         style,
       ]}
@@ -579,7 +579,7 @@ const WebViewCloseText: React.FC<TextProps> = ({style, ...rest}) => {
     <BaseText
       style={[
         styles.webViewCloseText,
-        {color: theme.dark ? '#ccc' : '#333'},
+        {color: theme.colors.iconDefault},
         style,
       ]}
       {...rest}

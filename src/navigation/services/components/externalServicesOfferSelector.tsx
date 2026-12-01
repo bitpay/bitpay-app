@@ -2,15 +2,6 @@ import React, {memo, useEffect, useRef, useState} from 'react';
 import {offerSettleDelay} from '../utils/offer-settle';
 import uuid from 'react-native-uuid';
 import {useTheme} from '../../../contexts';
-import {
-  Caution,
-  LightBlack,
-  NeutralSlate,
-  Slate,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
 import {HEIGHT, ScreenGutter} from '../../../components/styled/Containers';
 import {useTranslation} from 'react-i18next';
 import {
@@ -227,7 +218,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 24,
-    color: Caution,
     flex: 1,
     minWidth: 0,
     flexShrink: 1,
@@ -259,7 +249,7 @@ const OfferSelectorContainer: React.FC<
         styles.offerSelectorContainer,
         {
           marginVertical: isSmallScreen ? 5 : 10,
-          backgroundColor: theme.dark ? LightBlack : NeutralSlate,
+          backgroundColor: theme.colors.bgSubtle,
           minHeight: isSmallScreen ? 40 : 56,
         },
         style,
@@ -283,7 +273,7 @@ const OfferSelectorText = React.forwardRef<
       ref={ref}
       style={[
         styles.offerSelectorText,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -295,9 +285,16 @@ OfferSelectorText.displayName = 'OfferSelectorText';
 const WarnMsgText = React.forwardRef<
   Text,
   React.ComponentProps<typeof BaseText>
->(({style, ...rest}, ref) => (
-  <BaseText ref={ref} style={[styles.warnMsgText, style]} {...rest} />
-));
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      ref={ref}
+      style={[styles.warnMsgText, {color: theme.colors.textDanger}, style]}
+      {...rest}
+    />
+  );
+});
 WarnMsgText.displayName = 'WarnMsgText';
 
 const ActivityIndicatorContainer: React.FC<ViewProps> = ({style, ...rest}) => (
@@ -3474,12 +3471,17 @@ const ExternalServicesOfferSelector: React.FC<
             <View style={{marginRight: 5}}>
               {selectedOffer?.logo ? selectedOffer.logo : null}
             </View>
-            <OfferSelectorText>{offerSelectorText}</OfferSelectorText>
+            <OfferSelectorText
+              style={
+                selectedOffer ? {color: theme.colors.textPrimary} : undefined
+              }>
+              {offerSelectorText}
+            </OfferSelectorText>
           </OfferSelectorContainerLeft>
         )}
         {offerWarnMsg ? null : selectedOfferLoading ? (
           <ActivityIndicatorContainer>
-            <ActivityIndicator color={theme.colors.description} />
+            <ActivityIndicator color={theme.colors.spinner} />
           </ActivityIndicatorContainer>
         ) : selectedOffer ? (
           <ArrowContainer style={{marginRight: 10}}>
@@ -3487,11 +3489,7 @@ const ExternalServicesOfferSelector: React.FC<
               {...{
                 width: 5,
                 height: 9,
-                color: selectedWallet
-                  ? theme.dark
-                    ? Slate
-                    : SlateDark
-                  : White,
+                color: theme.colors.iconDefault,
               }}
             />
           </ArrowContainer>

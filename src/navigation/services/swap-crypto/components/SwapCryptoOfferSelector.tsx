@@ -1,6 +1,5 @@
 import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {useTheme} from '../../../../contexts';
-import {Caution, Slate, SlateDark, White} from '../../../../styles/colors';
 import {useTranslation} from 'react-i18next';
 import {StyleSheet, Text, View, ViewProps} from 'react-native';
 import SelectorArrowRight from '../../../../../assets/img/selector-arrow-right.svg';
@@ -129,17 +128,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 24,
-    color: Caution,
     flex: 1,
     minWidth: 0,
     flexShrink: 1,
     flexWrap: 'wrap',
-  },
-  activityIndicatorContainer: {
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 15,
   },
   arrowContainer: {
     marginLeft: 10,
@@ -180,7 +172,7 @@ export const OfferSelectorText = React.forwardRef<
       ref={ref}
       style={[
         styles.offerSelectorText,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -199,7 +191,7 @@ const OfferSelectedLabel = React.forwardRef<
       ref={ref}
       style={[
         styles.offerSelectedLabel,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -211,9 +203,16 @@ OfferSelectedLabel.displayName = 'OfferSelectedLabel';
 const WarnMsgText = React.forwardRef<
   Text,
   React.ComponentProps<typeof BaseText>
->(({style, ...rest}, ref) => (
-  <BaseText ref={ref} style={[styles.warnMsgText, style]} {...rest} />
-));
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      ref={ref}
+      style={[styles.warnMsgText, {color: theme.colors.textDanger}, style]}
+      {...rest}
+    />
+  );
+});
 WarnMsgText.displayName = 'WarnMsgText';
 
 const ArrowContainer: React.FC<ViewProps> = ({style, ...rest}) => (
@@ -1469,11 +1468,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
                   {...{
                     width: 14,
                     height: 14,
-                    color: selectedWalletFrom
-                      ? theme.dark
-                        ? Slate
-                        : SlateDark
-                      : White,
+                    color: theme.colors.iconDefault,
                   }}
                 />
               </ArrowContainer>

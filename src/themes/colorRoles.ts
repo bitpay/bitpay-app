@@ -119,6 +119,11 @@ export type ColorRoles = {
   borderFocus: string;
   borderSelected: string;
   borderDanger: string;
+  // Divider lines inside a bgHighlight (selected) card: on the blue tint the
+  // standard divider all but disappears in light mode (1.04:1), so light uses
+  // one gray darker (Slate, 2.1:1); dark keeps the standard divider (1.7:1).
+  // Decorative.
+  borderOnHighlight: string;
   // Controls (on/off switches). Both states need 3:1 against the background.
   controlOn: string;
   controlOff: string;
@@ -176,6 +181,7 @@ export const LightColorRoles: ColorRoles = {
   borderFocus: Blue700,
   borderSelected: Blue700,
   borderDanger: Red700,
+  borderOnHighlight: Slate,
   controlOn: Blue700,
   controlOff: LuckySevens,
   iconDefault: SlateDark,
@@ -227,6 +233,7 @@ export const DarkColorRoles: ColorRoles = {
   borderFocus: Blue400,
   borderSelected: Blue400,
   borderDanger: Red400,
+  borderOnHighlight: SlateDark,
   controlOn: Blue500,
   controlOff: Pewter,
   iconDefault: Slate,
