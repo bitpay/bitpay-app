@@ -1,4 +1,6 @@
 import * as appActions from '../app/app.actions';
+import {Analytics} from '../analytics/analytics.effects';
+import {BuyCryptoActions} from '../buy-crypto';
 import {logManager} from '../../managers/LogManager';
 import * as Root from '../../Root';
 import * as PayPro from '../wallet/effects/paypro/paypro';
@@ -1950,6 +1952,47 @@ describe('incomingData', () => {
     );
     expect(navigationResetSpy).toHaveBeenCalled();
   });
+
+  it.each([
+    ['headless', true, true],
+    ['widget', undefined, false],
+  ])(
+    'Should track a Transak %s purchase with isEmbedded from the stored order',
+    async (_flow, isHeadless, isEmbedded) => {
+      const store = configureTestStore({});
+      store.dispatch(
+        BuyCryptoActions.successPaymentRequestTransak({
+          transakPaymentData: {
+            address: 'address1',
+            chain: 'eth',
+            created_on: 1,
+            crypto_amount: 0.01,
+            coin: 'ETH',
+            env: 'dev',
+            fiat_base_amount: 95,
+            fiat_total_amount: 100,
+            fiat_total_amount_currency: 'USD',
+            external_id: 'ord123',
+            status: 'paymentRequestSent',
+            user_id: 'wallet1',
+            payment_method: 'creditCard',
+            is_headless: isHeadless,
+          },
+        }),
+      );
+      const trackSpy = jest.spyOn(Analytics, 'track');
+      await store.dispatch(
+        incomingData(
+          'bitpay://transak?partnerOrderId=ord123&orderId=t456&status=COMPLETED',
+        ),
+      );
+      expect(trackSpy).toHaveBeenCalledWith(
+        'Purchased Buy Crypto',
+        expect.objectContaining({exchange: 'transak', isEmbedded}),
+      );
+      trackSpy.mockRestore();
+    },
+  );
 
   it('Should handle AddKey path URI and reset navigation', async () => {
     const data = 'bitpay://addKey';
