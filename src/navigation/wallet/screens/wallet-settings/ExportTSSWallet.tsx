@@ -17,7 +17,6 @@ import {
   ScreenGutter,
 } from '../../../../components/styled/Containers';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
-import {SlateDark, White, Black, Slate30} from '../../../../styles/colors';
 import yup from '../../../../lib/yup';
 import {Controller, useForm} from 'react-hook-form';
 import BoxInput from '../../../../components/form/BoxInput';
@@ -175,7 +174,7 @@ const ExportParagraph: React.FC<React.ComponentProps<typeof Paragraph>> = ({
     <Paragraph
       style={[
         styles.exportParagraph,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -193,7 +192,9 @@ const AdvancedOptionsText: React.FC<React.ComponentProps<typeof Paragraph>> = ({
   ...rest
 }) => {
   const theme = useTheme();
-  return <Paragraph style={[{color: theme.colors.text}, style]} {...rest} />;
+  return (
+    <Paragraph style={[{color: theme.colors.textPrimary}, style]} {...rest} />
+  );
 };
 
 const RowContainer: React.FC<React.ComponentProps<typeof TouchableOpacity>> = ({
@@ -230,7 +231,7 @@ const ModalWrapper: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.modalWrapper,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}
@@ -255,7 +256,7 @@ const ModalTitle: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.modalTitle, {color: theme.dark ? White : Black}, style]}
+      style={[styles.modalTitle, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -285,7 +286,7 @@ const SuccessDescription: React.FC<React.ComponentProps<typeof Paragraph>> = ({
     <Paragraph
       style={[
         styles.successDescription,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
