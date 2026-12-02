@@ -2989,17 +2989,6 @@ const BuyAndSellRoot = ({
     const destinationChain = selectedWallet.chain;
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
 
-    dispatch(
-      Analytics.track('Requested Crypto Purchase', {
-        exchange: 'moonpay',
-        fiatAmount: offer.fiatAmount,
-        fiatCurrency: offer.fiatCurrency,
-        paymentMethod: paymentMethod.method,
-        coin: selectedWallet.currencyAbbreviation.toLowerCase(),
-        chain: destinationChain?.toLowerCase(),
-      }),
-    );
-
     const moonpayFormatData = {
       currencyCodeMoonpayFormat: getMoonpayFixedCurrencyAbbreviation(
         coin.toLowerCase(),
