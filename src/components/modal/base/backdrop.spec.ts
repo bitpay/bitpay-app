@@ -21,9 +21,6 @@ const SHARED_PARTS = new Set([
 const ALLOWED: Record<string, number> = {
   // Privacy cover: hides the app while it is locked, so it stays solid.
   'components/modal/biometric/BiometricModal.tsx': 2,
-  // Unused dialogs (nothing renders them); to be deleted.
-  'navigation/onboarding/components/OnboardingFinishModal.tsx': 2,
-  'components/modal/base/top-popup/TopPopupModal.tsx': 2,
 };
 
 const listSourceFiles = (dir: string): string[] =>
