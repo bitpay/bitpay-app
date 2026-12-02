@@ -331,20 +331,27 @@ describe('signTx', () => {
     jest.restoreAllMocks();
   });
 
-  it('reports a rejected signature push and rejects with the same error', async () => {
-    const reportFailure = jest
-      .spyOn(PayPro, 'reportPayProVerificationFailure')
-      .mockResolvedValue();
-    const pushError = new Error('Server response could not be verified.');
-    const wallet: any = {
-      getRootPath: () => "m/44'/60'/0'",
-      pushSignatures: (_txp: any, _signatures: any, cb: any) => cb(pushError),
-    };
+  it('pushes the signatures through the PayPro fallback', async () => {
+    const pushWithFallback = jest
+      .spyOn(PayPro, 'pushSignaturesWithPayProFallback')
+      .mockResolvedValue({id: 'signed'} as any);
+    const wallet: any = {getRootPath: () => "m/44'/60'/0'"};
     const key: any = {methods: {sign: jest.fn().mockResolvedValue(['sig'])}};
     const txp = {id: 'txp-1', payProUrl: 'https://bitpay.com/i/abc'};
 
-    await expect(signTx(wallet, key, txp)).rejects.toBe(pushError);
-    expect(reportFailure).toHaveBeenCalledWith(wallet, txp, pushError);
+    await expect(signTx(wallet, key, txp)).resolves.toEqual({id: 'signed'});
+    expect(pushWithFallback).toHaveBeenCalledWith(wallet, txp, ['sig']);
+  });
+
+  it('rejects with the error the push returns', async () => {
+    const pushError = new Error('Server response could not be verified.');
+    jest
+      .spyOn(PayPro, 'pushSignaturesWithPayProFallback')
+      .mockRejectedValue(pushError);
+    const wallet: any = {getRootPath: () => "m/44'/60'/0'"};
+    const key: any = {methods: {sign: jest.fn().mockResolvedValue(['sig'])}};
+
+    await expect(signTx(wallet, key, {id: 'txp-1'})).rejects.toBe(pushError);
   });
 });
 

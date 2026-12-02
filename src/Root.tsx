@@ -168,6 +168,7 @@ import {isNarrowHeight} from './components/styled/Containers';
 import {useOngoingProcess} from './contexts';
 import {Keys} from './store/wallet/wallet.reducer';
 import {logManager} from './managers/LogManager';
+import {isBwcPayProVerificationFailureLog} from './store/wallet/effects/paypro/paypro';
 import * as Sentry from '@sentry/react-native';
 import {navigationRef} from './navigation/NavigationService';
 import {
@@ -731,6 +732,12 @@ export default () => {
               .join(' ');
             if (message.length < 800) {
               console.debug(`[BWC] ${message}`);
+            }
+            if (
+              level === 'warn' &&
+              isBwcPayProVerificationFailureLog(message)
+            ) {
+              logManager.warn(`[BWC] ${message.slice(0, 300)}`);
             }
           } catch {}
         };
