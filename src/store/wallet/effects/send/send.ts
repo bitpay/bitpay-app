@@ -63,7 +63,12 @@ import {
   getErrorName,
 } from '../../../../constants/BWCError';
 import {Invoice} from '../../../shop/shop.models';
-import {GetPayProDetails, HandlePayPro, PayProOptions} from '../paypro/paypro';
+import {
+  GetPayProDetails,
+  HandlePayPro,
+  PayProOptions,
+  reportPayProVerificationFailure,
+} from '../paypro/paypro';
 import {
   checkingBiometricForSending,
   dismissBottomNotificationModal,
@@ -1853,6 +1858,7 @@ export const signTx = (
         signatures,
         (err: Error, signedTxp: any) => {
           if (err) {
+            void reportPayProVerificationFailure(wallet, txp, err);
             reject(err);
           }
           resolve(signedTxp);

@@ -23,6 +23,7 @@ import {
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
 import {getErrorName} from '../../../../constants/BWCError';
+import {reportPayProVerificationFailure} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -678,6 +679,7 @@ export const startTSSSigning =
           const errMsg =
             error instanceof Error ? error.message : JSON.stringify(error);
           logManager.error(`[TSS Sign] Error pushing signatures: ${errMsg}`);
+          void reportPayProVerificationFailure(wallet, txp, error as Error);
           const errCode = (error as any)?.code ?? getErrorName(error as any);
           const RACE_CONDITION_CODES = new Set([
             'COPAYER_VOTED', // this copayer already voted in a prior session

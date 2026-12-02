@@ -6,6 +6,13 @@ import {logManager} from '../../../../managers/LogManager';
 import {t} from 'i18next';
 import {BASE_BITPAY_URLS} from '../../../../constants/config';
 import {Network} from '../../../../constants';
+import * as Sentry from '@sentry/react-native';
+import {BWCErrorName, getErrorName} from '../../../../constants/BWCError';
+import {
+  TransactionProposal,
+  TransactionProposalOutputs,
+  Wallet,
+} from '../../wallet.models';
 
 const BWC = BwcProvider.getInstance();
 
@@ -245,6 +252,171 @@ export const HandlePayPro =
       throw err;
     }
   };
+
+type PayProEntry = Pick<
+  TransactionProposalOutputs,
+  'toAddress' | 'amount' | 'data'
+>;
+
+const CALLDATA_LAYOUTS: {[selector: string]: {name: string; fields: string[]}} =
+  {
+    '0x095ea7b3': {name: 'approve', fields: ['spender', 'amount']},
+    '0xb6b4af05': {
+      name: 'pay',
+      fields: [
+        'value',
+        'gasPrice',
+        'expiration',
+        'payload',
+        'hash',
+        'v',
+        'r',
+        's',
+        'tokenContract',
+      ],
+    },
+  };
+
+const formatCalldataWord = (field: string, word: string): string => {
+  try {
+    if (field === 'spender' || field === 'tokenContract') {
+      return `0x${word.slice(24)}`;
+    }
+    if (['amount', 'value', 'gasPrice', 'v'].includes(field)) {
+      return BigInt(`0x${word}`).toString();
+    }
+    if (field === 'expiration') {
+      const seconds = Number(BigInt(`0x${word}`));
+      return `${seconds} (${new Date(seconds * 1000).toISOString()})`;
+    }
+  } catch {}
+  return `0x${word}`;
+};
+
+const decodeCalldata = (data?: string) => {
+  const hex = (data || '').toLowerCase();
+  const layout = CALLDATA_LAYOUTS[hex.slice(0, 10)];
+  const fields: {[field: string]: string} = {};
+  (hex.slice(10).match(/.{1,64}/g) || []).forEach((word, index) => {
+    const field = layout?.fields[index] ?? `word${index}`;
+    fields[field] = formatCalldataWord(field, word);
+  });
+  return {
+    name: layout?.name ?? (hex.length > 2 ? hex.slice(0, 10) : 'transfer'),
+    fields,
+  };
+};
+
+const describeEntries = (entries: PayProEntry[]) =>
+  entries.map(entry => decodeCalldata(entry.data).name).join(', ') || 'none';
+
+const describeEntryChanges = (
+  position: number,
+  built: PayProEntry,
+  sent: PayProEntry,
+): string[] => {
+  const builtCall = decodeCalldata(built.data);
+  const sentCall = decodeCalldata(sent.data);
+  const label = `#${position} ${sentCall.name}`;
+  const changes: string[] = [];
+  if (built.toAddress?.toLowerCase() !== sent.toAddress?.toLowerCase()) {
+    changes.push(`${label} to: ${built.toAddress} → ${sent.toAddress}`);
+  }
+  if (String(built.amount) !== String(sent.amount)) {
+    changes.push(`${label} amount: ${built.amount} → ${sent.amount}`);
+  }
+  if (built.data?.toLowerCase() !== sent.data?.toLowerCase()) {
+    if (builtCall.name !== sentCall.name) {
+      changes.push(`#${position} call: ${builtCall.name} → ${sentCall.name}`);
+    } else {
+      const fields = new Set([
+        ...Object.keys(builtCall.fields),
+        ...Object.keys(sentCall.fields),
+      ]);
+      fields.forEach(field => {
+        if (builtCall.fields[field] !== sentCall.fields[field]) {
+          changes.push(
+            `${label}.${field}: ${builtCall.fields[field]} → ${sentCall.fields[field]}`,
+          );
+        }
+      });
+    }
+  }
+  return changes;
+};
+
+const describePayProChanges = (
+  txp: TransactionProposal,
+  payProDetails: any,
+  built: PayProEntry[],
+  sent: PayProEntry[],
+): string[] => {
+  const changes: string[] = [];
+  if (payProDetails.chain?.toLowerCase() !== txp.chain?.toLowerCase()) {
+    changes.push(`chain: ${txp.chain} → ${payProDetails.chain}`);
+  }
+  if (payProDetails.network !== txp.network) {
+    changes.push(`network: ${txp.network} → ${payProDetails.network}`);
+  }
+  if (built.length !== sent.length) {
+    changes.push(
+      `instruction count: ${built.length} (${describeEntries(built)}) → ${
+        sent.length
+      } (${describeEntries(sent)})`,
+    );
+    return changes;
+  }
+  built.forEach((entry, index) =>
+    changes.push(...describeEntryChanges(index + 1, entry, sent[index])),
+  );
+  return changes;
+};
+
+export const reportPayProVerificationFailure = async (
+  wallet: Wallet,
+  txp: TransactionProposal,
+  err: Error,
+): Promise<void> => {
+  if (!txp.payProUrl || getErrorName(err) !== BWCErrorName.SERVER_COMPROMISED) {
+    return;
+  }
+  const built: PayProEntry[] = txp.outputs || [];
+  const lines = [
+    `PayPro verification failed for ${txp.payProUrl} (${txp.chain} / ${txp.coin} / ${txp.network})`,
+  ];
+  let sent: PayProEntry[] = [];
+  try {
+    const payProDetails: any = await wallet.getPayProV2(txp as any);
+    sent = payProDetails?.instructions || [];
+    const changes = describePayProChanges(txp, payProDetails, built, sent);
+    lines.push(
+      `BitPay sent: ${describeEntries(sent)} (${payProDetails?.chain} / ${
+        payProDetails?.currency
+      } / ${payProDetails?.network})`,
+      `We built:    ${describeEntries(built)}`,
+      ...(changes.length
+        ? ['Changed (we built → BitPay sent):', ...changes.map(c => `  ${c}`)]
+        : [
+            'No change in the PayPro instructions: the failure came from another check, most likely the proposal signature.',
+          ]),
+    );
+  } catch (fetchErr) {
+    lines.push(
+      `We built: ${describeEntries(built)}`,
+      `Could not ask BitPay again: ${
+        fetchErr instanceof Error ? fetchErr.message : String(fetchErr)
+      }`,
+    );
+  }
+  const summary = lines.join('\n');
+  logManager.error(summary);
+  Sentry.captureException(err, {
+    level: 'error',
+    fingerprint: ['paypro-verification-failed'],
+    tags: {paypro: 'verification-failed', chain: txp.chain, coin: txp.coin},
+    extra: {summary, weBuilt: built, bitpaySent: sent},
+  });
+};
 
 export const GetInvoiceCurrency = (c: string) => {
   switch (c.toUpperCase()) {
