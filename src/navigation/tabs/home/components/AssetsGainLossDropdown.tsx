@@ -12,13 +12,7 @@ import {useTheme} from '../../../../contexts';
 import {TouchableOpacity} from '../../../../components/base/TouchableOpacity';
 import {ActiveOpacity} from '../../../../components/styled/Containers';
 import {BaseText} from '../../../../components/styled/Text';
-import {
-  Black,
-  LightBlack,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../../styles/colors';
+import {Black} from '../../../../styles/colors';
 import ChevronDown from './ChevronDown';
 import type {GainLossMode} from '../../../../utils/portfolio/assets';
 
@@ -72,8 +66,8 @@ const Container: React.FC<
         styles.container,
         height ? {minHeight: height} : null,
         {
-          borderColor: theme.dark ? SlateDark : Slate30,
-          backgroundColor: theme.dark ? 'transparent' : White,
+          borderColor: theme.colors.borderInput,
+          backgroundColor: theme.colors.bgScreen,
         },
         style,
       ]}
@@ -85,7 +79,7 @@ const Container: React.FC<
 const Label: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
-    <BaseText style={[styles.label, {color: theme.dark ? White : SlateDark}]}>
+    <BaseText style={[styles.label, {color: theme.colors.textPrimary}]}>
       {children}
     </BaseText>
   );
@@ -94,8 +88,7 @@ const Label: React.FC<{children?: React.ReactNode}> = ({children}) => {
 const Menu: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
-    <View
-      style={[styles.menu, {backgroundColor: theme.dark ? LightBlack : White}]}>
+    <View style={[styles.menu, {backgroundColor: theme.colors.bgSheet}]}>
       {children}
     </View>
   );
@@ -109,7 +102,7 @@ const MenuItem: React.FC<React.ComponentProps<typeof TouchableOpacity>> = ({
 const MenuItemText: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
-    <BaseText style={[styles.menuItemText, {color: theme.colors.text}]}>
+    <BaseText style={[styles.menuItemText, {color: theme.colors.textPrimary}]}>
       {children}
     </BaseText>
   );
@@ -119,10 +112,7 @@ const Divider: React.FC = () => {
   const theme = useTheme();
   return (
     <View
-      style={[
-        styles.divider,
-        {backgroundColor: theme.dark ? SlateDark : Slate30},
-      ]}
+      style={[styles.divider, {backgroundColor: theme.colors.borderDefault}]}
     />
   );
 };

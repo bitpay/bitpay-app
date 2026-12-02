@@ -1142,6 +1142,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
           img: <Icons.Delete />,
           title: t('Delete'),
           description: t('Permanently deletes all wallets using this key.'),
+          destructive: true,
           onPress: () => {
             navigation.navigate('DeleteKey', {keyId});
           },

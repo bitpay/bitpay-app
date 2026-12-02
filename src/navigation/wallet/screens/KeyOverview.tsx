@@ -339,12 +339,12 @@ export const KeyToggle: React.FC<
 export const KeyDropdown: React.FC<
   React.ComponentProps<typeof SafeAreaView>
 > = ({style, ...rest}) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <SafeAreaView
       style={[
         styles.keyDropdown,
-        {backgroundColor: theme.dark ? LightBlack : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}

@@ -97,7 +97,6 @@ const styles = StyleSheet.create({
   emptySubtext: {
     marginTop: 8,
     textAlign: 'center',
-    opacity: 0.8,
   },
 });
 
@@ -118,8 +117,8 @@ const SearchInputContainer: React.FC<{children?: React.ReactNode}> = ({
       style={[
         styles.searchInputContainer,
         {
-          borderColor: theme.dark ? '#2C2F34' : '#E4E9EF',
-          backgroundColor: theme.dark ? 'transparent' : '#FFFFFF',
+          borderColor: theme.colors.borderInput,
+          backgroundColor: theme.colors.bgScreen,
         },
       ]}>
       {children}
@@ -134,7 +133,7 @@ const StyledTextInput: React.FC<React.ComponentProps<typeof TextInput>> = ({
   const theme = useTheme();
   return (
     <TextInput
-      style={[styles.styledTextInput, {color: theme.colors.text}, style]}
+      style={[styles.styledTextInput, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -151,7 +150,15 @@ const EmptyListContainer: React.FC<{children?: React.ReactNode}> = ({
 const EmptySubtext: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
-}) => <BaseText style={[styles.emptySubtext, style]} {...rest} />;
+}) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[styles.emptySubtext, {color: theme.colors.textSecondary}, style]}
+      {...rest}
+    />
+  );
+};
 
 const AllAssets: React.FC<Props> = ({navigation, route}) => {
   const {t} = useTranslation();
