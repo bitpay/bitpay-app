@@ -438,7 +438,7 @@ describe('SheetModal bottom-sheet lifecycle', () => {
     expect(onUnmount).toHaveBeenCalledTimes(1);
   });
 
-  it('reopens during a close without remounting children', () => {
+  it('finishes a close and reports its hide before reopening, without remounting children', () => {
     const onMount = jest.fn();
     const onUnmount = jest.fn();
     const content = <SheetContent onMount={onMount} onUnmount={onUnmount} />;
@@ -453,12 +453,51 @@ describe('SheetModal bottom-sheet lifecycle', () => {
     sheet.rerender(
       <SheetModal {...bottomSheetProps(true)}>{content}</SheetModal>,
     );
+
+    expect(mockModalBottomSheetProps.index).toBe(0);
+    expect(mockOnModalHide).not.toHaveBeenCalled();
+
     settleAt(0);
 
     expect(mockModalBottomSheetProps.index).toBe(1);
+    expect(mockOnModalHide).toHaveBeenCalledTimes(1);
     expect(sheet.getByTestId('sheet-content')).toBeTruthy();
     expect(onMount).toHaveBeenCalledTimes(1);
     expect(onUnmount).not.toHaveBeenCalled();
-    expect(mockOnModalHide).not.toHaveBeenCalled();
+
+    settleAt(0);
+    expect(mockOnModalHide).toHaveBeenCalledTimes(1);
+
+    sheet.rerender(
+      <SheetModal {...bottomSheetProps(false)}>{content}</SheetModal>,
+    );
+    settleAt(0);
+    expect(mockOnModalHide).toHaveBeenCalledTimes(2);
+  });
+
+  it('reopens after the hide deadline when the closed detent never settles', () => {
+    jest.useFakeTimers();
+    const sheet = render(
+      <SheetModal {...bottomSheetProps(true)}>
+        <SheetContent />
+      </SheetModal>,
+    );
+    sheet.rerender(
+      <SheetModal {...bottomSheetProps(false)}>
+        <SheetContent />
+      </SheetModal>,
+    );
+    sheet.rerender(
+      <SheetModal {...bottomSheetProps(true)}>
+        <SheetContent />
+      </SheetModal>,
+    );
+    expect(mockModalBottomSheetProps.index).toBe(0);
+
+    act(() => jest.advanceTimersByTime(1000));
+
+    expect(mockOnModalHide).toHaveBeenCalledTimes(1);
+    expect(mockModalBottomSheetProps.index).toBe(1);
+    expect(sheet.getByTestId('sheet-content')).toBeTruthy();
   });
 });

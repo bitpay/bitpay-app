@@ -96,6 +96,15 @@ const SheetModal: React.FC<SheetModalProps> = ({
   }
   const usesBaseModal = placement === 'top';
   const usesModalLayout = !usesBaseModal && modalLibrary === 'modal';
+  const isClosingRef = useRef(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const [wasVisible, setWasVisible] = useState(isVisible);
+  if (wasVisible !== isVisible) {
+    setWasVisible(isVisible);
+    if (!isVisible && !usesBaseModal) {
+      setIsClosing(true);
+    }
+  }
   const isCountedOpenRef = useRef(false);
   const setCountedOpen = useCallback((counted: boolean) => {
     if (isCountedOpenRef.current === counted) {
@@ -154,21 +163,27 @@ const SheetModal: React.FC<SheetModalProps> = ({
     (index: number) => {
       if (
         index !== 0 ||
-        desiredVisibleRef.current ||
-        !hasPendingHideRef.current
+        !hasPendingHideRef.current ||
+        (desiredVisibleRef.current && !isClosingRef.current)
       ) {
         return;
       }
-      hasPendingHideRef.current = false;
-      setCountedOpen(false);
-      setShouldRenderBottomSheetContent(false);
+      const reopening = desiredVisibleRef.current;
+      hasPendingHideRef.current = reopening;
+      isClosingRef.current = false;
+      setIsClosing(false);
+      if (!reopening) {
+        setCountedOpen(false);
+        setShouldRenderBottomSheetContent(false);
+      }
       notifyModalHide();
     },
     [notifyModalHide, setCountedOpen],
   );
 
   useEffect(() => {
-    if (usesBaseModal || isVisible || !hasPendingHideRef.current) {
+    isClosingRef.current = isClosing;
+    if (!isClosing) {
       return;
     }
     const timer = setTimeout(
@@ -176,7 +191,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
       HIDE_FALLBACK_DELAY,
     );
     return () => clearTimeout(timer);
-  }, [usesBaseModal, isVisible, handleBottomSheetSettle]);
+  }, [isClosing, handleBottomSheetSettle]);
 
   const bottomSheetDetents = useMemo<ModalDetent[]>(
     () => [
@@ -251,7 +266,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
   return (
     <ModalBottomSheet
       lazy
-      index={isVisible ? 1 : 0}
+      index={isVisible && !isClosing ? 1 : 0}
       detents={usesModalLayout ? MODAL_LAYOUT_DETENTS : bottomSheetDetents}
       topInset={0}
       surface={usesModalLayout ? undefined : bottomSheetSurface}

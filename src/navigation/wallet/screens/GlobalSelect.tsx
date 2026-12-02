@@ -1476,10 +1476,12 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   const openCryptoSelectorRef = useRef<
     (selectObj: GlobalSelectObj) => Promise<void>
   >(async () => undefined);
-  const openCryptoSelector = useCallback(
-    (selectObj: GlobalSelectObj) => openCryptoSelectorRef.current(selectObj),
-    [],
-  );
+  const openCryptoSelector = useCallback(async (selectObj: GlobalSelectObj) => {
+    if (pendingCryptoSelectorDismissActionRef.current) {
+      return;
+    }
+    await openCryptoSelectorRef.current(selectObj);
+  }, []);
 
   useEffect(() => {
     if (autoAdvanceReceiveRef.current) {
@@ -2378,6 +2380,9 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
           <View style={styles.closeModalButtonContainer}>
             <CloseModalButton
               onPress={() => {
+                if (pendingCryptoSelectorDismissActionRef.current) {
+                  return;
+                }
                 if (globalSelectOnDismiss) {
                   globalSelectOnDismiss(undefined);
                 }
