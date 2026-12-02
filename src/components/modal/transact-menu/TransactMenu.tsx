@@ -5,15 +5,6 @@ import {FlashList} from '@shopify/flash-list';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useTheme} from '../../../contexts';
 import TransactButtonIcon from '../../../../assets/img/tab-icons/transact-button.svg';
-import {
-  Action,
-  Midnight,
-  White,
-  Disabled,
-  DisabledDark,
-  LinkBlue,
-  LightBlue,
-} from '../../../styles/colors';
 import {ActiveOpacity, HEIGHT, SheetContainer} from '../../styled/Containers';
 import {BaseText, H6} from '../../styled/Text';
 import SheetModal from '../base/sheet/SheetModal';
@@ -260,12 +251,8 @@ const TransactMenuContent = React.memo(
               styles.itemIconContainer,
               {
                 backgroundColor: disabled
-                  ? theme.dark
-                    ? DisabledDark
-                    : Disabled
-                  : theme.dark
-                  ? Midnight
-                  : Action,
+                  ? theme.colors.bgDisabled
+                  : theme.colors.bgQuickAction,
               },
             ]}>
             {item.img({disabled})}
@@ -279,7 +266,7 @@ const TransactMenuContent = React.memo(
             <BaseText
               style={[
                 styles.itemDescriptionText,
-                {color: theme.colors.description},
+                {color: theme.colors.textSecondary},
               ]}>
               {item.description}
             </BaseText>
@@ -294,7 +281,6 @@ const TransactMenuContent = React.memo(
 
     return (
       <SheetModal
-        backgroundColor={theme.dark ? Midnight : LightBlue}
         modalLibrary={'bottom-sheet'}
         height={modalHeight}
         snapPoints={[`${Math.floor(modalHeightPercentage * 100)}%`]}
@@ -303,16 +289,13 @@ const TransactMenuContent = React.memo(
         onModalHide={onModalHide}>
         <SheetContainer
           testID="transact-menu-content"
-          style={[
-            styles.modalContainer,
-            {backgroundColor: theme.dark ? Midnight : LightBlue},
-          ]}>
+          style={styles.modalContainer}>
           <FlashList data={TransactMenuList} renderItem={renderItem} />
           <View style={styles.footerContainer}>
             <TouchableOpacity
               style={[
                 styles.scanButtonContainer,
-                {borderColor: theme.dark ? LinkBlue : Action},
+                {borderColor: theme.colors.borderSelected},
               ]}
               onPress={async () => {
                 hideModal();
@@ -323,10 +306,7 @@ const TransactMenuContent = React.memo(
                 <Icons.Scan />
               </View>
               <BaseText
-                style={[
-                  styles.scanButtonText,
-                  {color: theme.dark ? White : Action},
-                ]}>
+                style={[styles.scanButtonText, {color: theme.colors.textLink}]}>
                 {ScanButton.title}
               </BaseText>
             </TouchableOpacity>

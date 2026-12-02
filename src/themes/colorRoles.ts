@@ -54,8 +54,8 @@ import {
  * - buttons with white text: 700 in both modes
  * - soft danger button in dark mode: Red300 fill, Red800 text. Icons on it
  *   use textOnDanger too (iconOnFill, White, is 1.95:1 there).
- * - exception, Home quick actions: Blue700 circles in light mode and Blue900
- *   (a dark tint) in dark mode, with a White icon (8.1:1 and 14.7:1); the label
+ * - exception, Home quick actions: Blue700 circles in light mode and Blue800
+ *   in dark mode, with a White icon (8.1:1 and 10.5:1); the label
  *   under each circle is Blue900 in light mode.
  *
  * colorRoles.spec.ts checks the pairs listed there: text 4.5:1 and icons,
@@ -201,7 +201,9 @@ export const DarkColorRoles: ColorRoles = {
   bgSubtle: LightBlack,
   bgSubtleOnSheet: Graphite,
   bgHighlight: Blue900,
-  bgQuickAction: Blue900,
+  // Brighter than Blue900 so the circles show on the gray sheet and active
+  // vs disabled is clear.
+  bgQuickAction: Blue800,
   bgAction: Blue700,
   bgActionStrong: Blue800,
   bgDanger: Red300,
