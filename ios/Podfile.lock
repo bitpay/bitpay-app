@@ -2153,7 +2153,7 @@ PODS:
     - React-perflogger (= 0.87.1)
     - React-utils (= 0.87.1)
     - ReactNativeDependencies
-  - ReactNativeBottomSheet (1.1.0):
+  - ReactNativeBottomSheet (1.1.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3246,7 +3246,7 @@ SPEC CHECKSUMS:
   ReactAppDependencyProvider: 531dee09fa5ac21ef8a236a0c4767c3b2f9db977
   ReactCodegen: 35b96d81c5528b5774f73e938ce4be8eb879d7bd
   ReactCommon: 7d2d036b7250e66dce71d19f47160d4b31fbb92a
-  ReactNativeBottomSheet: 7092c99d46ce4d1e6de7566e3f13d875c249f432
+  ReactNativeBottomSheet: 3a1a7835dcaefca113343c9af813def42872bc00
   ReactNativeDependencies: 94c922c39e0e6150ee9ad05e2ca1946e0ef55783
   ReactNativeExceptionHandler: b11ff67c78802b2f62eed0e10e75cb1ef7947c60
   RNBootSplash: a71da0f01b0d371a46300b3d591778eac3840053

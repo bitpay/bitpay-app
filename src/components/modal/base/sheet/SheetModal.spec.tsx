@@ -107,6 +107,7 @@ describe('SheetModal bottom-sheet lifecycle', () => {
     render(<SheetModal {...bottomSheetProps(false)} />);
 
     expect(mockModalBottomSheetProps.index).toBe(0);
+    expect(mockModalBottomSheetProps.lazy).toBe(true);
   });
 
   it('opens and closes the sheet through parent visibility', () => {

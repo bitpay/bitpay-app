@@ -250,6 +250,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
 
   return (
     <ModalBottomSheet
+      lazy
       index={isVisible ? 1 : 0}
       detents={usesModalLayout ? MODAL_LAYOUT_DETENTS : bottomSheetDetents}
       topInset={0}

@@ -5009,10 +5009,10 @@
   dependencies:
     "@swc/counter" "^0.1.3"
 
-"@swmansion/react-native-bottom-sheet@1.1.0":
-  version "1.1.0"
-  resolved "https://registry.yarnpkg.com/@swmansion/react-native-bottom-sheet/-/react-native-bottom-sheet-1.1.0.tgz#3eabdb7aab0febf63e7304c03119f4b51fb23120"
-  integrity sha512-v5snAzLjR2MC7BnLMfztSk9/b5xPDOAL9RSrDF5kr2eVeDsPmdxouNcFa47O8IuxHeTr4+IXzwQmPj7rAQxKDw==
+"@swmansion/react-native-bottom-sheet@1.1.1":
+  version "1.1.1"
+  resolved "https://registry.yarnpkg.com/@swmansion/react-native-bottom-sheet/-/react-native-bottom-sheet-1.1.1.tgz#7c8f932b16cd95f30bc4923979d43cc5d7bb7728"
+  integrity sha512-kGgi2Sy9PdzhMVOQavcRlD+qo+mqdUUx+UDUYDb6s4sVqe6Y/Xmnyfz1hOipne/foWM1sbObamFZKdP7oj3WHw==
 
 "@testing-library/jest-native@^4.0.4":
   version "4.0.13"
