@@ -11,7 +11,8 @@ import {
   InfoTitle,
   TextAlign,
 } from '../../../components/styled/Text';
-import {NeutralSlate, SlateDark, Placeholder} from '../../../styles/colors';
+import {NeutralSlate, SlateDark} from '../../../styles/colors';
+import {useTheme as useStyledTheme} from '../../../contexts';
 import GhostSvg from '../../../../assets/img/ghost-straight-face.svg';
 import AddConnection from '../../../components/add/Add';
 import {HeaderTitle} from '../styled/WalletConnectText';
@@ -126,7 +127,7 @@ export type WalletConnectConnectionsParamList = {
 const WalletConnectConnections = () => {
   const {t} = useTranslation();
   const navigation = useNavigation();
-  const theme = useTheme();
+  const theme = useStyledTheme();
   const route = useRoute();
   const [showSessionOptions, setShowSessionOptions] = useState(false);
   const [imageError, setImageError] = useState({});
@@ -142,7 +143,7 @@ const WalletConnectConnections = () => {
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
 
   const [searchVal, setSearchVal] = useState('');
-  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
+  const placeHolderTextColor = theme.colors.textPlaceholder;
 
   const selectedChainFilterOption = useAppSelector(({APP}) =>
     ignoreGlobalListContextList.includes('walletconnect')

@@ -346,7 +346,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
           <StyledTextInput
             value={query}
             placeholder={t('Search assets')}
-            placeholderTextColor={theme.dark ? '#9BA3AE' : '#6B7280'}
+            placeholderTextColor={theme.colors.textPlaceholder}
             autoCapitalize="none"
             autoCorrect={false}
             onChangeText={setQuery}
@@ -363,7 +363,13 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
         ) : null}
       </FiltersRow>
     );
-  }, [gainLossMode, portfolioChartsEnabled, query, t, theme.dark]);
+  }, [
+    gainLossMode,
+    portfolioChartsEnabled,
+    query,
+    t,
+    theme.colors.textPlaceholder,
+  ]);
 
   const renderItem = useCallback(
     ({item, index}: ListRenderItemInfo<AssetRowItem>) => {

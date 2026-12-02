@@ -11,12 +11,7 @@ import {
   HeaderTitle,
   Paragraph,
 } from '../../../../components/styled/Text';
-import {
-  useIsFocused,
-  useNavigation,
-  useRoute,
-  useTheme,
-} from '@react-navigation/native';
+import {useIsFocused, useNavigation, useRoute} from '@react-navigation/native';
 import {
   ActiveOpacity,
   ScreenGutter,
@@ -26,7 +21,6 @@ import {
 import ScanSvg from '../../../../../assets/img/onboarding/scan.svg';
 import SendLightSvg from '../../../../../assets/img/send-icon-light.svg';
 import ContactsSvg from '../../../../../assets/img/tab-icons/contacts.svg';
-import {NeutralSlate, Placeholder} from '../../../../styles/colors';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../../WalletGroup';
 import {Effect, RootState} from '../../../../store';
@@ -240,8 +234,8 @@ const SendToContent = ({wallet}: {wallet: Wallet}) => {
     ({APP}) => APP.defaultAltCurrency.isoCode,
   );
   const hideAllBalances = useAppSelector(({APP}) => APP.hideAllBalances);
-  const theme = useTheme();
-  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
+  const theme = useStyledTheme();
+  const placeHolderTextColor = theme.colors.textPlaceholder;
   const [searchInput, setSearchInput] = useState('');
   const [walletSearchInput, setWalletSearchInput] = useState('');
   const [showWalletOptions, setShowWalletOptions] = useState(false);

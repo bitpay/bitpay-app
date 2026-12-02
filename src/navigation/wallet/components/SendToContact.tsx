@@ -8,7 +8,6 @@ import {
 import Button from '../../../components/button/Button';
 import {useTheme} from '../../../contexts';
 import {H5, SubText} from '../../../components/styled/Text';
-import {NeutralSlate, Placeholder} from '../../../styles/colors';
 import {useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../WalletGroup';
@@ -46,7 +45,7 @@ const SendToContact = () => {
   const {t} = useTranslation();
   const theme = useTheme();
   const allContacts = useAppSelector(({CONTACT}: RootState) => CONTACT.list);
-  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
+  const placeHolderTextColor = theme.colors.textPlaceholder;
   const [searchInput, setSearchInput] = useState('');
   const route = useRoute<RouteProp<WalletGroupParamList, 'SendToOptions'>>();
   const {wallet, context} = route.params;

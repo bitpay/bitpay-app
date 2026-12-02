@@ -1,12 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
-import {
-  RouteProp,
-  useNavigation,
-  useRoute,
-  useTheme,
-} from '@react-navigation/native';
+import {RouteProp, useNavigation, useRoute} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {
@@ -16,7 +11,7 @@ import {
 } from '../../../../components/styled/Containers';
 import ScanSvg from '../../../../../assets/img/onboarding/scan.svg';
 import ContactsSvg from '../../../../../assets/img/tab-icons/contacts.svg';
-import {NeutralSlate} from '../../../../styles/colors';
+import {useTheme} from '../../../../contexts';
 import haptic from '../../../../components/haptic-feedback/haptic';
 import ContactRow, {
   ContactRowProps,
@@ -91,7 +86,11 @@ const GlobalSendTo = () => {
   };
 
   const goToRecipientRef = useRef(goToRecipient);
-  goToRecipientRef.current = goToRecipient;
+  // Keep the ref on the latest goToRecipient without writing to it during
+  // render (react-hooks/refs). Its callers (paste and scan) run later.
+  useEffect(() => {
+    goToRecipientRef.current = goToRecipient;
+  });
 
   const debouncedValidateSearchInput = useDebouncedSendToValidation(text => {
     const data = text.trim();
@@ -182,7 +181,7 @@ const GlobalSendTo = () => {
             testID="global-send-to-address-input"
             accessibilityLabel={t('Recipient address')}
             placeholder={t('Search contact or enter address')}
-            placeholderTextColor={theme.dark ? NeutralSlate : '#6F7782'}
+            placeholderTextColor={theme.colors.textPlaceholder}
             value={searchInput}
             onChangeText={onSearchInputChange}
           />
