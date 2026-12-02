@@ -596,7 +596,7 @@ const TransactionLevel = ({
           ref={txSpeedScrollRef}
           extraScrollHeight={150}
           // KASV's automatic scroll assumes a full-screen ScrollView and stops
-          // short inside the sheet; scrollIntoView measures in window coordinates.
+          // short inside the sheet.
           keyboardOpeningTime={0}
           onKeyboardDidShow={() =>
             txSpeedScrollRef.current?.scrollIntoView(customFeeRef.current)

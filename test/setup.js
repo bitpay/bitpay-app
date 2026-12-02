@@ -354,7 +354,6 @@ jest.mock('ethers', () => {
 
 jest.mock('@swmansion/react-native-bottom-sheet', () => ({
   __esModule: true,
-  BottomSheet: ({children}) => children,
   BottomSheetProvider: ({children}) => children,
   ModalBottomSheet: ({children}) => children,
 }));
