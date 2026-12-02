@@ -2233,11 +2233,23 @@ export const createPayProTxProposal =
     message?: string;
   }): Promise<Effect<Promise<any>>> =>
   async dispatch => {
+    // BitPay's ERC-20 instructions depend on payload.address, and BWC verifies
+    // the proposal against the ones it gets for txp.from.
+    const payload =
+      IsEVMChain(wallet!.chain) &&
+      IsERCToken(wallet!.currencyAbbreviation, wallet!.chain)
+        ? {
+            address: await dispatch<Promise<string>>(
+              createWalletAddress({wallet: wallet!, newAddress: false}),
+            ),
+          }
+        : undefined;
     const payProDetails = await dispatch(
       GetPayProDetails({
         paymentUrl,
         coin: wallet!.currencyAbbreviation,
         chain: wallet!.chain,
+        payload,
       }),
     );
     const confirmScreenParams = await dispatch(

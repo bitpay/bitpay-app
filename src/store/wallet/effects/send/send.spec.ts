@@ -34,6 +34,7 @@ import configureTestStore from '@test/store';
 import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
   buildTransactionProposal,
+  createPayProTxProposal,
   createTxProposal,
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
   publishAndSign,
@@ -42,6 +43,8 @@ import {
   verifyIdentity,
 } from './send';
 import * as Root from '../../../../Root';
+import * as PayPro from '../paypro/paypro';
+import * as Address from '../address/address';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
 
@@ -364,6 +367,67 @@ describe('buildTransactionProposal for a native SOL send', () => {
 
     expect(txp.memo).toBeUndefined();
   });
+});
+
+describe('createPayProTxProposal', () => {
+  const PAYMENT_URL = 'https://bitpay.com/i/TestInvoice';
+  const stop = new Error('stop after GetPayProDetails');
+  let getPayProDetails: jest.SpyInstance;
+  let createWalletAddress: jest.SpyInstance;
+
+  beforeEach(() => {
+    getPayProDetails = jest
+      .spyOn(PayPro, 'GetPayProDetails')
+      .mockImplementation(() => () => Promise.reject(stop));
+    createWalletAddress = jest
+      .spyOn(Address, 'createWalletAddress')
+      .mockImplementation(() => async () => ACCOUNT_A);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const requestInstructions = async (wallet: any) => {
+    await expect(
+      dispatch(await createPayProTxProposal({wallet, paymentUrl: PAYMENT_URL})),
+    ).rejects.toBe(stop);
+    expect(getPayProDetails).toHaveBeenCalledTimes(1);
+    return getPayProDetails.mock.calls[0][0];
+  };
+
+  it('asks BitPay with the wallet address for an ERC-20 payment', async () => {
+    const wallet = {chain: 'eth', currencyAbbreviation: 'usdc'};
+
+    const params = await requestInstructions(wallet);
+
+    expect(createWalletAddress).toHaveBeenCalledWith({
+      wallet,
+      newAddress: false,
+    });
+    expect(params).toEqual({
+      paymentUrl: PAYMENT_URL,
+      coin: 'usdc',
+      chain: 'eth',
+      payload: {address: ACCOUNT_A},
+    });
+  });
+
+  it.each([
+    ['a native coin', 'eth', 'eth'],
+    ['a non-EVM token', 'sol', 'usdc'],
+  ])(
+    'asks BitPay without an address for %s payment',
+    async (_, chain, coin) => {
+      const params = await requestInstructions({
+        chain,
+        currencyAbbreviation: coin,
+      });
+
+      expect(createWalletAddress).not.toHaveBeenCalled();
+      expect(params.payload).toBeUndefined();
+    },
+  );
 });
 
 describe('sendCrypto', () => {
