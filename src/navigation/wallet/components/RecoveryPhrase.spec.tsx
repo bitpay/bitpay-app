@@ -1,6 +1,7 @@
 import React from 'react';
 import {AppState, InputAccessoryView, View} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import RecoveryPhrase from './RecoveryPhrase';
 import {logReactProfiler} from '../../../utils/reactPerformanceProfiler';
 import {backupRedirect} from '../screens/Backup';
@@ -943,5 +944,42 @@ describe('RecoveryPhrase', () => {
     expect(queryByText('about')).toBeNull();
     expect(getByTestId('phrase-word-counter').props.children).toBe('0 / 12');
     expect(mockClearSensitive).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a pasted phrase through the paste alert and clears it on the next inactive', async () => {
+    (Clipboard.getString as jest.Mock).mockResolvedValueOnce(validPhrase);
+    const {getByTestId, getByLabelText} = render(<RecoveryPhrase />);
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Paste recovery phrase'));
+    });
+    act(() => {
+      mockAppStateHandlers.forEach(handler => handler('inactive'));
+    });
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('12 / 12');
+
+    act(() => {
+      mockAppStateHandlers.forEach(handler => handler('active'));
+      mockAppStateHandlers.forEach(handler => handler('inactive'));
+    });
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('0 / 12');
+  });
+
+  it('clears a pasted phrase on an inactive a second after the paste', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(0);
+    (Clipboard.getString as jest.Mock).mockResolvedValueOnce(validPhrase);
+    const {getByTestId, getByLabelText} = render(<RecoveryPhrase />);
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Paste recovery phrase'));
+    });
+    now.mockReturnValue(1000);
+    act(() => {
+      mockAppStateHandlers.forEach(handler => handler('inactive'));
+    });
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('0 / 12');
   });
 });

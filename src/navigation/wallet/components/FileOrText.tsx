@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ScreenGutter} from '../../../components/styled/Containers';
 import Button, {ButtonState} from '../../../components/button/Button';
 import BoxInput, {INPUT_HEIGHT} from '../../../components/form/BoxInput';
@@ -69,6 +69,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 
 const BWCProvider = BwcProvider.getInstance();
 const Encryption = BWCProvider.getEncryption();
+const PASTE_ALERT_WINDOW_MS = 1000;
 
 const styles = StyleSheet.create({
   scrollViewContainer: {
@@ -237,11 +238,6 @@ interface FileOrTextFieldValues {
   password: string;
 }
 
-const schema = yup.object().shape({
-  text: yup.string().required(),
-  password: yup.string().required(),
-});
-
 const FileOrText = () => {
   const onPerformanceLayout = useScreenRenderPerformance('Import.FileOrText');
   const {t} = useTranslation();
@@ -260,6 +256,17 @@ const FileOrText = () => {
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [isFromClipboard, setIsFromClipboard] = useState(false);
   const [fileFocused, setFileFocused] = useState(false);
+  const pasteAlertGuardUntil = useRef(0);
+  const inputGeneration = useRef(0);
+
+  const schema = useMemo(
+    () =>
+      yup.object().shape({
+        text: yup.string().required(t('Required')),
+        password: yup.string().required(t('Required')),
+      }),
+    [t],
+  );
 
   const {
     control,
@@ -269,6 +276,7 @@ const FileOrText = () => {
   } = useForm<FileOrTextFieldValues>({resolver: yupResolver(schema)});
 
   const handleClearFile = useCallback(() => {
+    inputGeneration.current++;
     setUploadedFileName('');
     setIsFromClipboard(false);
     setValue('text', '');
@@ -396,7 +404,12 @@ const FileOrText = () => {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'inactive' || state === 'background') {
+      if (state === 'active') {
+        pasteAlertGuardUntil.current = 0;
+      } else if (
+        state === 'background' ||
+        (state === 'inactive' && Date.now() >= pasteAlertGuardUntil.current)
+      ) {
         clearSensitive();
       }
     });
@@ -498,10 +511,9 @@ const FileOrText = () => {
       });
 
       if (result.fileCopyUri) {
-        const fileContent = await RNFS.readFile(
-          decodeURIComponent(result.fileCopyUri),
-          'utf8',
-        );
+        const path = decodeURIComponent(result.fileCopyUri);
+        const fileContent = await RNFS.readFile(path, 'utf8');
+        RNFS.unlink(path).catch(() => {});
         const encryptedMatch = fileContent.match(/\{[^}]+\}/);
 
         if (encryptedMatch) {
@@ -526,8 +538,16 @@ const FileOrText = () => {
   };
 
   const handlePasteClipboard = async () => {
+    const generation = inputGeneration.current;
     try {
-      const clipboardContent = await Clipboard.getString();
+      pasteAlertGuardUntil.current = Infinity;
+      const clipboardContent = await Clipboard.getString().finally(() => {
+        pasteAlertGuardUntil.current = Date.now() + PASTE_ALERT_WINDOW_MS;
+      });
+
+      if (generation !== inputGeneration.current) {
+        return;
+      }
 
       if (!clipboardContent) {
         showErrorModal(t('Clipboard is empty'));
@@ -656,11 +676,7 @@ const FileOrText = () => {
           </FileInputContainer>
 
           {fileError ? (
-            <BaseText style={styles.errorText}>
-              {typeof fileError === 'string'
-                ? fileError.charAt(0).toUpperCase() + fileError.slice(1)
-                : String(fileError)}
-            </BaseText>
+            <BaseText style={styles.errorText}>{fileError}</BaseText>
           ) : null}
         </View>
 
