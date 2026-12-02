@@ -1000,6 +1000,46 @@ export const setNotifications =
     }
   };
 
+/**
+ * Moves the BWS push notification subscriptions of every wallet from one Braze
+ * EID to another (e.g. from the anonymous EID to the BitPay ID EID after
+ * login). The new EID is subscribed first, only if push notifications are
+ * enabled, and the old one is always unsubscribed, so BWS stops sending to a
+ * Braze user that no longer exists after the merge.
+ */
+export const movePushNotificationsSubscription =
+  (oldEid: string, newEid: string): Effect<Promise<void>> =>
+  async (dispatch, getState) => {
+    if (!oldEid || !newEid || oldEid === newEid) {
+      return;
+    }
+
+    try {
+      const {
+        WALLET: {keys},
+        APP,
+      } = getState();
+      const walletClients = await getAllWalletClients(keys);
+
+      walletClients.forEach(walletClient => {
+        if (APP.notificationsAccepted) {
+          dispatch(subscribePushNotifications(walletClient, newEid));
+        }
+        dispatch(unSubscribePushNotifications(walletClient, oldEid));
+      });
+
+      logManager.info(
+        `[movePushNotificationsSubscription] Moved ${walletClients.length} wallet subscriptions to the new EID.`,
+      );
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logManager.error(
+        '[movePushNotificationsSubscription] Failed to move push subscriptions.',
+        errMsg,
+      );
+    }
+  };
+
 export const setConfirmTxNotifications =
   (accepted: boolean): Effect =>
   async dispatch => {

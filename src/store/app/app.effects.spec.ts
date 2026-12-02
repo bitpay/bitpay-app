@@ -339,6 +339,7 @@ jest.mock('../../utils/sessionLogs', () => ({
 
 import {
   incomingLink,
+  movePushNotificationsSubscription,
   openExternalUrl,
   openUrlWithInAppBrowser,
   requestNotificationsPermissions,
@@ -352,7 +353,10 @@ import {Linking} from 'react-native';
 import {requestNotifications, RESULTS} from 'react-native-permissions';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import {navigationRef} from '../../Root';
-import {findWalletByIdHashed} from '../wallet/utils/wallet';
+import {
+  findWalletByIdHashed,
+  getAllWalletClients,
+} from '../wallet/utils/wallet';
 import {migrateWalletSecrets} from '../wallet-secrets/wallet-secrets.effects';
 import {flushPersistor} from '../persistor';
 import {
@@ -939,5 +943,91 @@ describe('incomingLink', () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe('movePushNotificationsSubscription', () => {
+  const makeWalletClient = (walletId: string) => ({
+    credentials: {walletId, walletName: walletId},
+    pushNotificationsSubscribe: jest.fn((_opts: any, cb: any) => cb()),
+    pushNotificationsUnsubscribe: jest.fn((_eid: string, cb: any) => cb()),
+  });
+
+  const run = async (
+    oldEid: string,
+    newEid: string,
+    notificationsAccepted: boolean,
+  ) => {
+    const getState = () =>
+      ({
+        APP: {notificationsAccepted},
+        WALLET: {keys: {}},
+      } as any);
+    const dispatch: any = (action: any) =>
+      typeof action === 'function'
+        ? action(dispatch, getState, undefined)
+        : action;
+    await movePushNotificationsSubscription(oldEid, newEid)(
+      dispatch,
+      getState,
+      undefined as any,
+    );
+  };
+
+  beforeEach(() => {
+    (getAllWalletClients as jest.Mock).mockReset();
+  });
+
+  it('subscribes every wallet to the new EID and unsubscribes the old one', async () => {
+    const wallets = [makeWalletClient('w1'), makeWalletClient('w2')];
+    (getAllWalletClients as jest.Mock).mockResolvedValue(wallets);
+
+    await run('anon-eid', 'bitpay-id-eid', true);
+
+    wallets.forEach(wallet => {
+      expect(wallet.pushNotificationsSubscribe).toHaveBeenCalledWith(
+        expect.objectContaining({
+          externalUserId: 'bitpay-id-eid',
+          walletId: wallet.credentials.walletId,
+        }),
+        expect.any(Function),
+      );
+      expect(wallet.pushNotificationsUnsubscribe).toHaveBeenCalledWith(
+        'anon-eid',
+        expect.any(Function),
+      );
+    });
+  });
+
+  it('only unsubscribes the old EID when push notifications are disabled', async () => {
+    const wallet = makeWalletClient('w1');
+    (getAllWalletClients as jest.Mock).mockResolvedValue([wallet]);
+
+    await run('anon-eid', 'bitpay-id-eid', false);
+
+    expect(wallet.pushNotificationsSubscribe).not.toHaveBeenCalled();
+    expect(wallet.pushNotificationsUnsubscribe).toHaveBeenCalledWith(
+      'anon-eid',
+      expect.any(Function),
+    );
+  });
+
+  it('does nothing when both EIDs are the same or one is missing', async () => {
+    await run('same-eid', 'same-eid', true);
+    await run('', 'bitpay-id-eid', true);
+
+    expect(getAllWalletClients).not.toHaveBeenCalled();
+  });
+
+  it('logs and does not throw when the wallets cannot be loaded', async () => {
+    (getAllWalletClients as jest.Mock).mockRejectedValue(new Error('boom'));
+
+    await expect(
+      run('anon-eid', 'bitpay-id-eid', true),
+    ).resolves.toBeUndefined();
+    expect(logManager.error).toHaveBeenCalledWith(
+      '[movePushNotificationsSubscription] Failed to move push subscriptions.',
+      'boom',
+    );
   });
 });
