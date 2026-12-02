@@ -1,15 +1,6 @@
 import React, {memo} from 'react';
 import {StyleSheet, TouchableHighlight, View} from 'react-native';
 import {BaseText} from '../styled/Text';
-import {
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-  Black,
-  Slate30,
-  GhostWhite,
-} from '../../styles/colors';
 import {useTheme} from '../../contexts';
 import {Column} from '../styled/Containers';
 import {useTranslation} from 'react-i18next';
@@ -33,6 +24,7 @@ const styles = StyleSheet.create({
     minWidth: 60,
     minHeight: 40,
     borderRadius: 27.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -67,15 +59,13 @@ interface Props {
 const AltCurrencyRow = ({altCurrency, selected, onPress}: Props) => {
   const {t} = useTranslation();
   const theme = useTheme();
-  const underlayColor = theme.colors.background;
+  const underlayColor = theme.colors.bgPressed;
   const {isoCode, name} = altCurrency;
   return (
     <TouchableHighlight
       style={[
         styles.altCurrencyContainer,
-        selected
-          ? {backgroundColor: theme.dark ? LightBlack : GhostWhite}
-          : null,
+        selected ? {backgroundColor: theme.colors.bgHighlight} : null,
       ]}
       underlayColor={underlayColor}
       onPress={onPress}>
@@ -83,17 +73,14 @@ const AltCurrencyRow = ({altCurrency, selected, onPress}: Props) => {
         <Column>
           {selected ? (
             <BaseText
-              style={[
-                styles.selectedLabel,
-                {color: theme.dark ? White : Black},
-              ]}>
+              style={[styles.selectedLabel, {color: theme.colors.textPrimary}]}>
               {t('Selected')}
             </BaseText>
           ) : null}
           <BaseText
             style={[
               styles.altCurrencyName,
-              {color: theme.dark ? White : Black},
+              {color: theme.colors.textPrimary},
               selected ? styles.altCurrencyNameSelected : null,
             ]}>
             {name}
@@ -102,15 +89,18 @@ const AltCurrencyRow = ({altCurrency, selected, onPress}: Props) => {
         <View
           style={[
             styles.altCurrencyIsoCodeContainer,
-            {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
-            selected
-              ? {backgroundColor: theme.dark ? SlateDark : Slate30}
-              : null,
+            // Same look as Badge (outline, no fill, gray text); on the selected
+            // row the outline uses the selected-card line color so it shows.
+            {
+              borderColor: selected
+                ? theme.colors.borderOnHighlight
+                : theme.colors.borderDefault,
+            },
           ]}>
           <BaseText
             style={[
               styles.isoCodeNameLabel,
-              {color: theme.dark ? White : SlateDark},
+              {color: theme.colors.textSecondary},
             ]}>
             {isoCode}
           </BaseText>

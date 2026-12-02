@@ -2,7 +2,6 @@ import React, {memo} from 'react';
 import {useTranslation} from 'react-i18next';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../../contexts';
-import {Slate30, SlateDark} from '../../styles/colors';
 import {CurrencyImage} from '../currency-image/CurrencyImage';
 import {H7} from '../styled/Text';
 import {CurrencyOpts} from '../../constants/currencies';
@@ -52,7 +51,7 @@ export const ChainSelectionRow: React.FC<ChainSelectionRowProps> = memo(
       <View
         style={[
           styles.chainSelectionRowContainer,
-          {borderColor: theme.dark ? SlateDark : Slate30},
+          {borderColor: theme.colors.borderDefault},
         ]}
         testID={`currency-selection-container-${chain}`}>
         <TouchableOpacity

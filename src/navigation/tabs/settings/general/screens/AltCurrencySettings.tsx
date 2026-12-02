@@ -28,7 +28,6 @@ import {setDefaultAltCurrency} from '../../../../../store/app/app.actions';
 import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 
 import {useNavigation} from '@react-navigation/native';
-import {Black, LightBlack, White} from '../../../../../styles/colors';
 import GhostSvg from '../../../../../../assets/img/ghost-cheeky.svg';
 import SearchSvg from '../../../../../../assets/img/search.svg';
 import {FormatKeyBalances} from '../../../../../store/wallet/effects/status/status';
@@ -58,7 +57,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     textTransform: 'uppercase',
-    opacity: 0.75,
     marginBottom: 6,
   },
   hr: {
@@ -100,7 +98,7 @@ const Label = ({style, ...rest}: React.ComponentProps<typeof BaseText>) => {
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.label, {color: theme.dark ? White : LightBlack}, style]}
+      style={[styles.label, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -124,7 +122,7 @@ const ListHeader = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.listHeader, {color: theme.dark ? White : Black}, style]}
+      style={[styles.listHeader, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );

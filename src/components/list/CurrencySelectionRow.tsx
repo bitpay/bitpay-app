@@ -5,7 +5,6 @@ import {useTheme} from '../../contexts';
 import {IS_ANDROID} from '../../constants';
 import {SupportedCurrencyOption} from '../../constants/SupportedCurrencyOptions';
 import {CurrencySelectionMode} from '../../navigation/wallet/screens/CurrencySelection';
-import {LightBlack, LuckySevens, Slate30, SlateDark} from '../../styles/colors';
 import {formatCurrencyAbbreviation} from '../../utils/helper-methods';
 import {CurrencyImage} from '../currency-image/CurrencyImage';
 import haptic from '../haptic-feedback/haptic';
@@ -99,11 +98,7 @@ const CurrencySelectionRow: React.FC<CurrencySelectionRowProps> = ({
 
   return (
     <TouchableOpacity
-      style={[
-        styles.rowContainer,
-        {borderColor: theme.dark ? LightBlack : Slate30},
-        {borderWidth: 0, marginBottom: 0},
-      ]}
+      style={[styles.rowContainer, {borderWidth: 0, marginBottom: 0}]}
       testID={`currency-selection-row-${currencyAbbreviation}-${chain}`}
       accessibilityLabel={t('{{currency}} currency selection', {
         currency: currencyName,
@@ -120,7 +115,7 @@ const CurrencySelectionRow: React.FC<CurrencySelectionRowProps> = ({
         <BaseText
           style={[
             styles.currencySubTitle,
-            {color: theme.dark ? LuckySevens : SlateDark},
+            {color: theme.colors.textSecondary},
           ]}>
           {description ?? formatCurrencyAbbreviation(currencyAbbreviation)}
         </BaseText>

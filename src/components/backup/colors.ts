@@ -27,7 +27,9 @@ export const useBackupColors = () => {
     surfaceAccent: dark ? Midnight : LightBlue,
     surfaceSuccess: Success25,
     surfaceCard: dark ? LightBlack : White,
-    surfacePill: dark ? Midnight : Air,
+    // Blue text only on the blue tint: same pair as bgHighlight + textOnHighlight
+    // (the All Networks pill), not on a light gray.
+    surfacePill: dark ? Midnight : LightBlue,
     textPill: dark ? White : Action,
     rowSelectedBg: dark ? Midnight : LightBlue,
     rowSelectedBorder: dark ? '#2240C440' : Action,
