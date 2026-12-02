@@ -52,7 +52,10 @@ import MoonpayConnectIcon from '../../../components/icons/external-services/moon
 import {FrameMessage} from '../components/MoonPayWebView';
 import {getErrorString} from '../../../utils/helper-methods';
 import {Analytics} from '../../../store/analytics/analytics.effects';
-import {MOONPAY_DEFAULT_FRAME_ORIGIN} from '../buy-crypto/utils/moonpay-utils';
+import {
+  getMoonpayUnavailableReason,
+  MOONPAY_DEFAULT_FRAME_ORIGIN,
+} from '../buy-crypto/utils/moonpay-utils';
 
 const MOONPAY_TERMS_URL = 'https://www.moonpay.com/legal/terms_of_use_usa';
 const MOONPAY_PRIVACY_URL = 'https://www.moonpay.com/legal/privacy_policy';
@@ -312,7 +315,7 @@ export interface MoonpayBuyEmbeddedOnboardingProps {
   user: User | undefined;
   anonymousCredentials: MoonpayClientCredentials;
   onConnectAccount: (newCredentials: MoonpayClientCredentials) => void;
-  onSkipConnection: (manualSkip: boolean) => void;
+  onSkipConnection: (manualSkip: boolean, reason?: string) => void;
 }
 
 const MoonpayBuyEmbeddedOnboarding = ({
@@ -516,7 +519,9 @@ const MoonpayBuyEmbeddedOnboarding = ({
               setConnectModalWebView({open: false, url: undefined});
               setOpeningBrowser(false);
               setButtonState(undefined);
-              onSkipConnection ? onSkipConnection(false) : null;
+              onSkipConnection
+                ? onSkipConnection(false, 'connect credentials missing')
+                : null;
               break;
             }
             try {
@@ -544,7 +549,9 @@ const MoonpayBuyEmbeddedOnboarding = ({
               setConnectModalWebView({open: false, url: undefined});
               setOpeningBrowser(false);
               setButtonState(undefined);
-              onSkipConnection ? onSkipConnection(false) : null;
+              onSkipConnection
+                ? onSkipConnection(false, 'connect credentials invalid')
+                : null;
             }
             break;
           }
@@ -559,7 +566,9 @@ const MoonpayBuyEmbeddedOnboarding = ({
             setConnectModalWebView({open: false, url: undefined});
             setOpeningBrowser(false);
             setButtonState(undefined);
-            onSkipConnection ? onSkipConnection(false) : null;
+            onSkipConnection
+              ? onSkipConnection(false, 'connect pending')
+              : null;
             break;
           }
 
@@ -573,7 +582,12 @@ const MoonpayBuyEmbeddedOnboarding = ({
             setConnectModalWebView({open: false, url: undefined});
             setOpeningBrowser(false);
             setButtonState(undefined);
-            onSkipConnection ? onSkipConnection(false) : null;
+            onSkipConnection
+              ? onSkipConnection(
+                  false,
+                  `connect unavailable: ${getMoonpayUnavailableReason(reason)}`,
+                )
+              : null;
             break;
           }
 
@@ -587,7 +601,7 @@ const MoonpayBuyEmbeddedOnboarding = ({
             setConnectModalWebView({open: false, url: undefined});
             setOpeningBrowser(false);
             setButtonState(undefined);
-            onSkipConnection ? onSkipConnection(false) : null;
+            onSkipConnection ? onSkipConnection(false, 'connect failed') : null;
             break;
           }
         }
@@ -620,7 +634,9 @@ const MoonpayBuyEmbeddedOnboarding = ({
         setConnectModalWebView({open: false, url: undefined});
         setOpeningBrowser(false);
         setButtonState(undefined);
-        onSkipConnection ? onSkipConnection(false) : null;
+        onSkipConnection
+          ? onSkipConnection(false, `connect error: ${code ?? 'unknown'}`)
+          : null;
         break;
       }
     }
