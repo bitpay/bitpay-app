@@ -1,7 +1,6 @@
 import React, {memo, useState} from 'react';
 import {useTheme} from '../../contexts';
 import {BaseText} from '../styled/Text';
-import {LightBlack, NotificationPrimary, White} from '../../styles/colors';
 import haptic from '../haptic-feedback/haptic';
 import SwapHorizontal from '../icons/swap-horizontal/SwapHorizontal';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
@@ -18,7 +17,7 @@ export const SwapButtonContainer: React.FC<
         {
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: theme.dark ? LightBlack : '#edf1fe',
+          backgroundColor: theme.colors.bgHighlight,
           height: isSmallScreen ? 30 : 39,
           paddingVertical: 0,
           paddingHorizontal: 15,
@@ -42,7 +41,7 @@ export const ButtonText: React.FC<
           marginLeft: 10,
           fontSize: isSmallScreen ? 12 : 18,
           fontWeight: '500',
-          color: theme.dark ? White : NotificationPrimary,
+          color: theme.colors.textOnHighlight,
         },
         style,
       ]}
@@ -57,6 +56,7 @@ export interface SwapButtonProps {
 }
 
 const SwapButton = ({swapList, onChange}: SwapButtonProps) => {
+  const theme = useTheme();
   const initText = swapList[0];
   const [text, setText] = useState(initText);
   const showArchaxBanner = useAppSelector(({APP}) => APP.showArchaxBanner);
@@ -76,7 +76,7 @@ const SwapButton = ({swapList, onChange}: SwapButtonProps) => {
     <SwapButtonContainer
       isSmallScreen={_isSmallScreen}
       onPress={() => swapText(text)}>
-      <SwapHorizontal />
+      <SwapHorizontal color={theme.colors.textOnHighlight} />
       <ButtonText isSmallScreen={_isSmallScreen}>{text}</ButtonText>
     </SwapButtonContainer>
   );

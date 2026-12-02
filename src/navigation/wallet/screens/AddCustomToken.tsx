@@ -32,7 +32,6 @@ import {
 import {Controller, useForm, useWatch} from 'react-hook-form';
 import {yupResolver} from '@hookform/resolvers/yup';
 import yup from '../../../lib/yup';
-import {NeutralSlate, SlateDark} from '../../../styles/colors';
 import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {
   CurrencyListIcons,
@@ -250,7 +249,7 @@ export const AddPillContainer: React.FC<{children?: React.ReactNode}> = ({
     <View
       style={[
         styles.addPillContainer,
-        {backgroundColor: theme.dark ? SlateDark : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
       ]}>
       {children}
     </View>
@@ -782,7 +781,7 @@ const AddCustomToken = ({
                           img={CurrencyListIcons[chain]}
                           size={20}
                         />
-                        <PillText accent={'action'}>
+                        <PillText>
                           {formatCryptoAddress(associatedWallet.receiveAddress)}
                         </PillText>
                       </AddPillContainer>

@@ -13,8 +13,6 @@ import {
   SettingTitle,
 } from '../../../../../components/styled/Containers';
 import {
-  Action,
-  Air,
   Black,
   Feather,
   LightBlack,
@@ -175,8 +173,8 @@ const StorageUsage: React.FC = () => {
   const isFocused = useIsFocused();
   const {t} = useTranslation();
   const theme = useTheme();
-  const metricBackgroundColor = theme.dark ? Midnight : Air;
-  const metricTextColor = theme.dark ? White : Action;
+  const metricBackgroundColor = theme.colors.bgHighlight;
+  const metricTextColor = theme.colors.textOnHighlight;
   const skeletonBackgroundColor = theme.dark ? Midnight : LightBlue;
   const renderValue = useCallback(
     (value: string, width?: number) => (

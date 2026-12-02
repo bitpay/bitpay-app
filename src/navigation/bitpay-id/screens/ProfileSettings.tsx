@@ -19,12 +19,9 @@ import {
 } from '../../../components/styled/Containers';
 import {BaseText, H3, H5, Paragraph} from '../../../components/styled/Text';
 import {
-  Action,
   LightBlack,
-  LightBlue,
   NeutralSlate,
   Slate,
-  Slate30,
   SlateDark,
 } from '../../../styles/colors';
 import {BitpayIdScreens, BitpayIdGroupParamList} from '../BitpayIdGroup';
@@ -169,7 +166,7 @@ const StatusPill = ({
     <TouchableOpacity
       style={[
         styles.statusPill,
-        {backgroundColor: theme.dark ? LightBlack : LightBlue},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -185,7 +182,7 @@ const StatusPillText = React.forwardRef<Text, TextProps>(
         ref={ref}
         style={[
           styles.statusPillText,
-          {color: theme.dark ? Slate30 : Action},
+          {color: theme.colors.textOnHighlight},
           style,
         ]}
         {...rest}
@@ -372,14 +369,14 @@ export const ProfileSettingsScreen = ({}: ProfileProps) => {
                   }
                 }}>
                 {kycUiState === 'success' ? (
-                  <IconHomeIdentityVerified width={16} color={Action} />
+                  <IconHomeIdentityVerified
+                    width={16}
+                    color={theme.colors.iconInfo}
+                  />
                 ) : null}
                 <StatusPillText>{pillConfig.label}</StatusPillText>
                 {pillConfig.navigable ? (
-                  <AngleRight
-                    width={20}
-                    color={theme.dark ? Slate30 : Action}
-                  />
+                  <AngleRight width={20} color={theme.colors.textOnHighlight} />
                 ) : null}
               </StatusPill>
             );

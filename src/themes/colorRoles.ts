@@ -217,7 +217,8 @@ export const DarkColorRoles: ColorRoles = {
   textSecondary: Slate30,
   textPlaceholder: Slate,
   textLink: Blue400,
-  textOnHighlight: White,
+  // Blue pill text matches its icon (light blue on the navy tint).
+  textOnHighlight: Blue400,
   textOnAction: White,
   textOnDanger: Red800,
   textDanger: Red400,

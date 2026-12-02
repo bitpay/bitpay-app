@@ -8,8 +8,7 @@ import {
 import {groupBy} from '../../utils/array';
 import {BaseText} from '../../components/styled/Text';
 import SearchSvg from '../../../assets/img/search.svg';
-import ChevronDownSvgLight from '../../../assets/img/chevron-down-lightmode.svg';
-import ChevronDownSvgDark from '../../../assets/img/chevron-down-darkmode.svg';
+import ChevronDownSvg from '../../../assets/img/chevron-down.svg';
 import {debounce} from '../../utils/debounce';
 import {AppActions} from '../../store/app';
 import {useTranslation} from 'react-i18next';
@@ -527,11 +526,11 @@ const SearchComponent = <T extends SearchableItem>({
             </SearchFilterLabel>
           </SearchFilterLabelContainer>
           <SearchFilterIconContainer>
-            {!theme.dark ? (
-              <ChevronDownSvgLight width={10} height={6} />
-            ) : (
-              <ChevronDownSvgDark width={10} height={6} />
-            )}
+            <ChevronDownSvg
+              width={10}
+              height={6}
+              color={theme.colors.textOnHighlight}
+            />
           </SearchFilterIconContainer>
         </RowFilterContainer>
       </SearchFilterContainer>
