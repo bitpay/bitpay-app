@@ -82,7 +82,9 @@ describe('BackupBannerGate', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
-    mockAppEffects.requestNotificationsPermissions.mockResolvedValue(true);
+    mockAppEffects.requestNotificationsPermissions.mockReturnValue(() =>
+      Promise.resolve(true),
+    );
     mockIsTransactMenuOpen.mockReturnValue(false);
   });
 

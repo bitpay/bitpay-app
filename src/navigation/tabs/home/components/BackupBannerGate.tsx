@@ -79,7 +79,7 @@ const BackupBannerGate = ({active}: {active: boolean}) => {
       return;
     }
     askingNotificationsRef.current = true;
-    AppEffects.requestNotificationsPermissions().then(accepted => {
+    dispatch(AppEffects.requestNotificationsPermissions()).then(accepted => {
       dispatch(AppActions.setNotificationsInteractionDone());
       dispatch(AppEffects.setNotifications(accepted));
       dispatch(
