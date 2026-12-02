@@ -1,6 +1,4 @@
 import {Rect, Svg} from 'react-native-svg';
-import {Theme} from '@react-navigation/native';
-import {LightBlack, SlateDark, White} from '../../../../../../styles/colors';
 import React from 'react';
 import {StyleSheet, View, ViewProps} from 'react-native';
 import {SafeAreaView} from '../../../../../../components/safe-area/SafeAreaView';
@@ -25,14 +23,7 @@ import ObfuscationShow from '../../../../../../../assets/img/obfuscation-show.sv
 import ObfuscationHide from '../../../../../../../assets/img/obfuscation-hide.svg';
 import {OptionName} from '../../../../../wallet/components/DropdownOption';
 
-export const CarouselSvg = ({
-  focused,
-  theme,
-}: {
-  focused: boolean;
-  theme: Theme;
-}) => {
-  const stroke = focused ? White : theme?.dark ? White : SlateDark;
+export const CarouselSvg = ({color}: {color: string}) => {
   return (
     <Svg width="17" height="10" viewBox="0 0 17 10" fill="none">
       <Rect
@@ -41,7 +32,7 @@ export const CarouselSvg = ({
         width="4.5"
         height="8.5"
         rx="1.25"
-        stroke={stroke}
+        stroke={color}
         stroke-width="1.5"
       />
       <Rect
@@ -50,29 +41,22 @@ export const CarouselSvg = ({
         width="7.5"
         height="8.5"
         rx="1.25"
-        stroke={stroke}
+        stroke={color}
         stroke-width="1.5"
       />
     </Svg>
   );
 };
 
-export const ListViewSvg = ({
-  focused,
-  theme,
-}: {
-  focused: boolean;
-  theme: Theme;
-}) => {
-  const fill = focused ? White : theme?.dark ? White : SlateDark;
+export const ListViewSvg = ({color}: {color: string}) => {
   return (
     <Svg width="15" height="10" viewBox="0 0 15 10" fill="none">
-      <Rect x="3" width="12" height="1.5" rx="0.75" fill={fill} />
-      <Rect width="1.5" height="1.5" rx="0.75" fill={fill} />
-      <Rect x="3" y="4" width="12" height="1.5" rx="0.75" fill={fill} />
-      <Rect y="4" width="1.5" height="1.5" rx="0.75" fill={fill} />
-      <Rect x="3" y="8" width="12" height="1.5" rx="0.75" fill={fill} />
-      <Rect y="8" width="1.5" height="1.5" rx="0.75" fill={fill} />
+      <Rect x="3" width="12" height="1.5" rx="0.75" fill={color} />
+      <Rect width="1.5" height="1.5" rx="0.75" fill={color} />
+      <Rect x="3" y="4" width="12" height="1.5" rx="0.75" fill={color} />
+      <Rect y="4" width="1.5" height="1.5" rx="0.75" fill={color} />
+      <Rect x="3" y="8" width="12" height="1.5" rx="0.75" fill={color} />
+      <Rect y="8" width="1.5" height="1.5" rx="0.75" fill={color} />
     </Svg>
   );
 };
@@ -225,7 +209,7 @@ export const LayoutToggleContainer = React.forwardRef<View, ViewProps>(
         ref={ref}
         style={[
           styles.layoutToggleContainer,
-          {borderBottomColor: theme.dark ? LightBlack : '#ebecee'},
+          {borderBottomColor: theme.colors.borderDefault},
           style,
         ]}
         {...rest}

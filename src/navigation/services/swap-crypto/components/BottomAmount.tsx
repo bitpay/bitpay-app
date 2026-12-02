@@ -94,14 +94,16 @@ const CtaContainer: React.FC<ViewProps & {isSmallScreen?: boolean}> = ({
   isSmallScreen,
   ...rest
 }) => {
-  const theme = useTheme();
   return (
     <View
       style={[
         styles.ctaContainer,
         {
           marginTop: isSmallScreen ? 0 : 20,
-          backgroundColor: theme.colors.bgSubtle,
+          // No fill of its own: the amount pills are filled gray (bgSubtle),
+          // so a gray strip behind them would hide them. The sheet behind is
+          // already the page color, like the Buy/Sell pills.
+          backgroundColor: 'transparent',
         },
         style,
       ]}

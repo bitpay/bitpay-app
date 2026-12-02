@@ -1,12 +1,6 @@
 import React, {memo} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../../../../contexts';
-import {
-  Action,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from '../../../../styles/colors';
 import {HEIGHT} from '../../../../components/styled/Containers';
 import {BaseText} from '../../../../components/styled/Text';
 import {useTranslation} from 'react-i18next';
@@ -62,23 +56,22 @@ const AmountPill: React.FC<
   ...rest
 }) => {
   const theme = useTheme();
+  const fillColor = disabled
+    ? theme.colors.bgDisabled
+    : isSelected
+    ? theme.colors.bgAction
+    : theme.colors.bgSubtle;
   return (
     <TouchableOpacity
       disabled={disabled}
       style={[
         styles.amountPill,
         {
-          backgroundColor: disabled
-            ? NeutralSlate
-            : isSelected
-            ? Action
-            : theme.dark
-            ? '#111518'
-            : '#FAF9FE',
+          backgroundColor: fillColor,
           minWidth: showMaxPill && !hideFiatPills ? '23%' : '23%',
           maxWidth: showMaxPill && !hideFiatPills ? 187 : 250,
           height: isSmallScreen ? 30 : 30.65,
-          borderColor: isSelected ? Action : theme.dark ? '#79787F' : '#8A8991',
+          borderColor: fillColor,
         },
         style,
       ]}
@@ -104,12 +97,10 @@ const AmountPillText: React.FC<
         {
           fontSize: isSmallScreen ? 14 : 14,
           color: disabled
-            ? SlateDark
+            ? theme.colors.textDisabled
             : isSelected
-            ? White
-            : theme.dark
-            ? '#C2C5CC'
-            : '#494C53',
+            ? theme.colors.textOnAction
+            : theme.colors.textOnSubtle,
         },
         style,
       ]}

@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: 1,
     borderRadius: 50,
     marginRight: 10,
     marginBottom: 12,

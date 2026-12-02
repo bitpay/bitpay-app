@@ -36,12 +36,6 @@ import {Analytics} from '../../../../../../store/analytics/analytics.effects';
 import {useOngoingProcess, useTheme} from '../../../../../../contexts';
 import {StyleSheet, View} from 'react-native';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
-import {
-  Action,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-} from '../../../../../../styles/colors';
 
 type LayoutType = 'carousel' | 'listView';
 
@@ -91,17 +85,24 @@ const LayoutSelector = memo(
       <View
         style={[
           styles.layoutSelector,
-          {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+          {backgroundColor: theme.colors.bgSubtle},
         ]}>
         {options.map(option => {
           const focused = option === layoutType;
+          const labelColor = focused
+            ? theme.colors.textOnAction
+            : theme.colors.textSecondary;
 
           return (
             <TouchableOpacity
               key={option}
               style={[
                 styles.layoutOption,
-                {backgroundColor: focused ? Action : 'transparent'},
+                {
+                  backgroundColor: focused
+                    ? theme.colors.bgAction
+                    : 'transparent',
+                },
               ]}
               onPress={() => {
                 if (option !== layoutType) {
@@ -110,21 +111,11 @@ const LayoutSelector = memo(
                 }
               }}>
               {option === 'carousel' ? (
-                <CarouselSvg focused={focused} theme={theme} />
+                <CarouselSvg color={labelColor} />
               ) : (
-                <ListViewSvg focused={focused} theme={theme} />
+                <ListViewSvg color={labelColor} />
               )}
-              <BaseText
-                style={[
-                  styles.layoutOptionText,
-                  {
-                    color: theme.dark
-                      ? NeutralSlate
-                      : focused
-                      ? NeutralSlate
-                      : SlateDark,
-                  },
-                ]}>
+              <BaseText style={[styles.layoutOptionText, {color: labelColor}]}>
                 {option === 'carousel' ? t('Carousel') : t('List View')}
               </BaseText>
             </TouchableOpacity>

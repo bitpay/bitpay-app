@@ -1,11 +1,3 @@
-import {
-  Action,
-  Black,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from './colors';
 import {Platform, useWindowDimensions} from 'react-native';
 import {MaterialTopTabNavigationOptions} from '@react-navigation/material-top-tabs';
 import {useTheme} from '../contexts';
@@ -30,7 +22,7 @@ export const ScreenOptions = (
     langAdjustments: false,
   },
 ): MaterialTopTabNavigationOptions => {
-  const {dark} = useTheme();
+  const {colors} = useTheme();
   const defaultLanguage = useAppSelector(({APP}) => APP.defaultLanguage);
   const {fontScale, width: screenWidth} = useWindowDimensions();
   const baseWidth = tabWidth * numTabs + gutter * 4;
@@ -86,14 +78,14 @@ export const ScreenOptions = (
           ? getLangAdjustments(defaultLanguage).tabBarIndicatorHeight
           : 46) * scale,
       borderRadius: 50,
-      backgroundColor: Action,
+      backgroundColor: colors.bgAction,
       width: tabWidth * scale,
       margin: gutter,
       marginHorizontal: marginHorizontal * scale,
     },
-    tabBarActiveTintColor: White,
-    tabBarInactiveTintColor: dark ? White : SlateDark,
-    tabBarPressColor: dark ? Black : NeutralSlate,
+    tabBarActiveTintColor: colors.textOnAction,
+    tabBarInactiveTintColor: colors.textSecondary,
+    tabBarPressColor: colors.bgPressed,
     tabBarLabelStyle: {
       fontSize: fontSize * scale,
       textTransform: 'none',
@@ -111,7 +103,7 @@ export const ScreenOptions = (
       width: totalWidth,
       alignSelf: 'center',
       borderRadius: 50,
-      backgroundColor: dark ? LightBlack : NeutralSlate,
+      backgroundColor: colors.bgSubtle,
       elevation: 0,
       height:
         (langAdjustments
