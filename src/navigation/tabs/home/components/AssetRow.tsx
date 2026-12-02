@@ -17,13 +17,8 @@ import {
   CharcoalBlack,
   GhostWhite,
   LightBlack,
-  LightBlue,
   NeutralSlate,
-  Slate30,
-  SlateDark,
-  White,
 } from '../../../../styles/colors';
-import {getDifferenceColor} from '../../../../components/percentage/Percentage';
 import {useAppSelector, useIsLargeFont} from '../../../../utils/hooks';
 import {maskIfHidden} from '../../../../utils/hideBalances';
 import ChevronRightSvg from './ChevronRightSvg';
@@ -154,7 +149,7 @@ const Row: React.FC<
         stacked && styles.rowStacked,
         {
           borderBottomWidth: isLast ? 0 : 1,
-          borderBottomColor: theme.dark ? LightBlack : LightBlue,
+          borderBottomColor: theme.colors.borderDefault,
         },
         style,
       ]}
@@ -183,7 +178,7 @@ const AssetName: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.assetName, {color: theme.colors.text}, style]}
+      style={[styles.assetName, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -196,11 +191,7 @@ const AssetAmount: React.FC<React.ComponentProps<typeof H7>> = ({
   const theme = useTheme();
   return (
     <H7
-      style={[
-        styles.assetAmount,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
+      style={[styles.assetAmount, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -226,7 +217,7 @@ const FiatAmount: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.fiatAmount, {color: theme.colors.text}, style]}
+      style={[styles.fiatAmount, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -240,10 +231,10 @@ const DeltaFiat: React.FC<
 > = ({isPositive, hasPnl, style, ...rest}) => {
   const theme = useTheme();
   const color = hasPnl
-    ? getDifferenceColor(isPositive, theme.dark)
-    : theme.dark
-    ? Slate30
-    : SlateDark;
+    ? isPositive
+      ? theme.colors.textGain
+      : theme.colors.textLoss
+    : theme.colors.textSecondary;
   return <BaseText style={[styles.deltaFiat, {color}, style]} {...rest} />;
 };
 
@@ -258,8 +249,8 @@ const PercentPill: React.FC<{
         styles.percentPill,
         stacked && styles.percentPillStacked,
         {
-          borderColor: theme.dark ? SlateDark : Slate30,
-          backgroundColor: theme.dark ? 'transparent' : White,
+          borderColor: theme.colors.borderDefault,
+          backgroundColor: 'transparent',
         },
       ]}>
       {children}
@@ -275,10 +266,10 @@ const PercentText: React.FC<
 > = ({isPositive, hasPnl, style, ...rest}) => {
   const theme = useTheme();
   const color = hasPnl
-    ? getDifferenceColor(isPositive, theme.dark)
-    : theme.dark
-    ? Slate30
-    : SlateDark;
+    ? isPositive
+      ? theme.colors.textGain
+      : theme.colors.textLoss
+    : theme.colors.textSecondary;
   return <BaseText style={[styles.deltaFiat, {color}, style]} {...rest} />;
 };
 
@@ -499,7 +490,7 @@ const AssetRow: React.FC<Props> = ({
         </PercentPill>
 
         <ChevronContainer visible={false} stacked={stacked}>
-          <ChevronRightSvg width={9} height={15} gray />
+          <ChevronRightSvg width={9} height={15} />
         </ChevronContainer>
       </Row>
     );
@@ -622,7 +613,7 @@ const AssetRow: React.FC<Props> = ({
       ) : null}
 
       <ChevronContainer visible={canNavigate} stacked={stacked}>
-        <ChevronRightSvg width={9} height={15} gray />
+        <ChevronRightSvg width={9} height={15} />
       </ChevronContainer>
     </Row>
   );

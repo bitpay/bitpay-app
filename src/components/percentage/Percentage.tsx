@@ -5,10 +5,24 @@ import {useTranslation} from 'react-i18next';
 import IncrementArrow from '../icons/trend-arrow/IncrementArrow';
 import DecrementArrow from '../icons/trend-arrow/DecrementArrow';
 import {BaseText} from '../styled/Text';
-import {Slate30, SlateDark} from '../../styles/colors';
+import {
+  ColorRoles,
+  DarkColorRoles,
+  LightColorRoles,
+} from '../../themes/colorRoles';
+
+const getChangeColorRoles = (isDarkMode: boolean) =>
+  isDarkMode ? DarkColorRoles : LightColorRoles;
+
+const getChangeColor = (colors: ColorRoles, percentageDifference: number) =>
+  !Number.isFinite(percentageDifference) || percentageDifference === 0
+    ? colors.textSecondary
+    : percentageDifference >= 0
+    ? colors.textGain
+    : colors.textLoss;
 
 export const getNeutralChangeColor = (isDarkMode: boolean) =>
-  isDarkMode ? Slate30 : SlateDark;
+  getChangeColorRoles(isDarkMode).textSecondary;
 
 const styles = StyleSheet.create({
   percentageContainer: {
@@ -35,7 +49,6 @@ const styles = StyleSheet.create({
 export interface PercentageProps {
   percentageDifference: number;
   hideArrow?: boolean;
-  hideSign?: boolean;
   priceChange?: string | number;
   rangeLabel?: string;
   suffix?: string;
@@ -45,7 +58,9 @@ export interface PercentageProps {
 }
 
 export const getDifferenceColor = (isPositive: boolean, isDarkMode: boolean) =>
-  isPositive ? (isDarkMode ? '#00954F' : '#004D27') : '#DA3636';
+  isPositive
+    ? getChangeColorRoles(isDarkMode).textGain
+    : getChangeColorRoles(isDarkMode).textLoss;
 
 export const getPercentageColor = ({
   percentageDifference,
@@ -53,15 +68,32 @@ export const getPercentageColor = ({
 }: {
   percentageDifference: number;
   isDarkMode: boolean;
-}) =>
-  !Number.isFinite(percentageDifference) || percentageDifference === 0
-    ? getNeutralChangeColor(isDarkMode)
-    : getDifferenceColor(percentageDifference >= 0, isDarkMode);
+}) => getChangeColor(getChangeColorRoles(isDarkMode), percentageDifference);
+
+// Intl.NumberFormat shows at most 3 decimals unless fractionDigits says otherwise.
+const DEFAULT_MAX_FRACTION_DIGITS = 3;
+
+// The change as it is shown: a value that rounds to zero at the shown decimals
+// counts as zero (gray, no arrow, no sign), so a tiny drop never reads "- 0.00%".
+export const getShownDifference = (
+  percentageDifference: number,
+  fractionDigits?: number,
+) => {
+  if (!Number.isFinite(percentageDifference)) {
+    return percentageDifference;
+  }
+  const digits =
+    typeof fractionDigits === 'number'
+      ? fractionDigits
+      : DEFAULT_MAX_FRACTION_DIGITS;
+  return Math.round(Math.abs(percentageDifference) * 10 ** digits) === 0
+    ? 0
+    : percentageDifference;
+};
 
 const Percentage = ({
   percentageDifference,
   hideArrow = false,
-  hideSign = false,
   priceChange,
   rangeLabel,
   suffix,
@@ -70,15 +102,18 @@ const Percentage = ({
   maxFontSizeMultiplier,
 }: PercentageProps) => {
   const theme = useTheme();
-  const isDarkMode = theme.dark;
   const {i18n} = useTranslation();
   const locale = i18n?.language;
 
   const isFiniteDifference = Number.isFinite(percentageDifference);
-  const safeDifference = isFiniteDifference ? percentageDifference : 0;
-  const percentageColor = getPercentageColor({
+  const shownDifference = getShownDifference(
     percentageDifference,
-    isDarkMode,
+    fractionDigits,
+  );
+  const safeDifference = isFiniteDifference ? shownDifference : 0;
+  const percentageColor = getPercentageColor({
+    percentageDifference: shownDifference,
+    isDarkMode: theme.dark,
   });
 
   const formatter = useMemo(() => {
@@ -98,8 +133,13 @@ const Percentage = ({
   const formattedPriceChange =
     priceChange == null ? undefined : String(priceChange);
   const shouldShowPriceChange = Boolean(formattedPriceChange?.length);
+  // A zero change is neutral: gray, no arrow and no sign.
   const signPrefix =
-    !isFiniteDifference || hideSign ? '' : safeDifference < 0 ? '- ' : '+ ';
+    !isFiniteDifference || safeDifference === 0
+      ? ''
+      : safeDifference < 0
+      ? '- '
+      : '+ ';
   const percentageValue = isFiniteDifference
     ? `${signPrefix}${formatter.format(Math.abs(safeDifference))}%`
     : '--';

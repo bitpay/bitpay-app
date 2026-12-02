@@ -7,7 +7,9 @@ const ChevronDown: React.FC<{width?: number; height?: number}> = ({
   height = 5,
 }) => {
   const theme = useTheme();
-  const fillColor = theme.colors.iconDefault;
+  // Inside the pill, the arrow matches the pill's text (icons in a pill use
+  // the text color).
+  const fillColor = theme.colors.textPrimary;
 
   return (
     <Svg width={width} height={height} viewBox="0 0 9 5" fill="none">

@@ -296,7 +296,6 @@ const PortfolioBalanceChangeRow = ({
       <Percentage
         percentageDifference={percent}
         hideArrow
-        hideSign
         priceChange={displayedDelta}
         rangeLabel={rangeLabel}
         fractionDigits={2}

@@ -2,7 +2,6 @@ import React from 'react';
 import {useTheme} from '../../../contexts';
 import Svg, {Rect, Path} from 'react-native-svg';
 import type {SvgProps} from 'react-native-svg';
-import {White} from '../../../styles/colors';
 
 export interface TrendArrowProps extends SvgProps {
   backgroundColor?: string;
@@ -17,9 +16,8 @@ const DecrementArrow: React.FC<TrendArrowProps> = ({
   ...rest
 }) => {
   const theme = useTheme();
-  const defaultBackground =
-    backgroundColor ?? (theme.dark ? '#DA3636' : '#FF647C');
-  const defaultArrowColor = arrowColor ?? White;
+  const defaultBackground = backgroundColor ?? theme.colors.iconDanger;
+  const defaultArrowColor = arrowColor ?? theme.colors.iconOnFill;
 
   return (
     <Svg

@@ -586,7 +586,7 @@ const AllocationSection: React.FC = () => {
           activeOpacity={ActiveOpacity}
           hitSlop={{top: 20, bottom: 20, left: 20, right: 20}}
           onPress={() => (navigation as any).navigate('Allocation')}>
-          <ChevronRightSvg width={13} height={19} gray />
+          <ChevronRightSvg width={13} height={19} />
         </HeaderAction>
       </Header>
 

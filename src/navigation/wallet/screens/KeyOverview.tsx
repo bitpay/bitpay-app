@@ -2006,7 +2006,7 @@ const KeyOverview = () => {
                         keyId: id,
                       })
                     }>
-                    <ChevronRightSvg width={13} height={19} gray />
+                    <ChevronRightSvg width={13} height={19} />
                   </AllocationHeaderAction>
                 </AllocationHeader>
               }
