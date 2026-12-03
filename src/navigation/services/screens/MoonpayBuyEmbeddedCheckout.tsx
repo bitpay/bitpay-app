@@ -2133,6 +2133,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                 challengeUrl={challengeUrl}
                 clientToken={credentials.clientToken}
                 theme={theme.dark ? 'dark' : 'light'}
+                enableGooglePay={isGooglePayPaymentMethod}
                 onReady={() => {
                   logger.debug('MoonPay challenge frame ready');
                 }}
