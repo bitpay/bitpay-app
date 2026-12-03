@@ -356,7 +356,17 @@ let transactMenuOpen = false;
 
 export const isTransactMenuOpen = () => transactMenuOpen;
 
-const TransactModal = () => {
+export interface TransactMenuState {
+  modalVisible: boolean;
+  hasOpened: boolean;
+  showModal: () => void;
+  hideModal: () => void;
+  handleModalHide: () => void;
+}
+
+// Open/close state of the transact sheet. Lets a caller other than the round
+// button (the iOS native tab bar item) open the same sheet.
+export const useTransactMenu = (): TransactMenuState => {
   const [modalVisible, setModalVisible] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
 
@@ -375,20 +385,36 @@ const TransactModal = () => {
     }
   }, []);
 
+  return {modalVisible, hasOpened, showModal, hideModal, handleModalHide};
+};
+
+// The content mounts lazily on the first open and unmounts once it has closed.
+export const TransactMenuSheet = ({
+  menu,
+}: {
+  menu: TransactMenuState;
+}): ReactElement | null =>
+  menu.hasOpened ? (
+    <TransactMenuContent
+      isVisible={menu.modalVisible}
+      hideModal={menu.hideModal}
+      onModalHide={menu.handleModalHide}
+    />
+  ) : null;
+
+const TransactModal = () => {
+  const menu = useTransactMenu();
+
   return (
     <>
       <View style={styles.transactButton}>
-        <TouchableOpacity testID="transact-menu-button" onPress={showModal}>
+        <TouchableOpacity
+          testID="transact-menu-button"
+          onPress={menu.showModal}>
           <TransactButtonIcon />
         </TouchableOpacity>
       </View>
-      {hasOpened ? (
-        <TransactMenuContent
-          isVisible={modalVisible}
-          hideModal={hideModal}
-          onModalHide={handleModalHide}
-        />
-      ) : null}
+      <TransactMenuSheet menu={menu} />
     </>
   );
 };

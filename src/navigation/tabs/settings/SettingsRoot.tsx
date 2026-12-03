@@ -18,6 +18,11 @@ import {SettingsScreens, SettingsGroupParamList} from './SettingsGroup';
 import {HeaderContainer} from '../../tabs/home/components/Styled';
 import {HeaderTitle} from '../../../components/styled/Text';
 import TabContainer from '../../tabs/TabContainer';
+import {
+  NativeTabsScrollViewMarker,
+  useNativeTabBarInsets,
+  useNativeTabsScrollToTop,
+} from '../nativeTabBarInsets';
 import {useAppSelector} from '../../../utils/hooks';
 
 export type SettingsListType =
@@ -50,6 +55,9 @@ const styles = StyleSheet.create({
   },
   settingsHomeContent: {
     paddingBottom: 100,
+  },
+  settingsHomeContentNativeTabs: {
+    paddingBottom: 20,
   },
   bitPayIdSettingsLink: {
     height: 'auto',
@@ -144,6 +152,9 @@ const SettingsHome: React.FC<SettingsHomeProps> = ({route, navigation}) => {
   const hasContacts = useAppSelector(({CONTACT}) => CONTACT.list.length > 0);
   const listRef = useRef<ScrollView>(null);
   useScrollToTop(listRef);
+  useNativeTabsScrollToTop(listRef);
+  // Under the native tab bar UIKit already insets the content by the bar.
+  const hasNativeTabBar = useNativeTabBarInsets().bottom > 0;
 
   const memoizedSettingsConfigs = useMemo<
     Array<{id: SettingsListType; title: string}>
@@ -257,12 +268,19 @@ const SettingsHome: React.FC<SettingsHomeProps> = ({route, navigation}) => {
         <HeaderTitle>{t('Settings')}</HeaderTitle>
       </HeaderContainer>
       <SettingsHomeContainer>
-        <ScrollView
-          ref={listRef}
-          contentContainerStyle={styles.settingsHomeContent}>
-          {listHeader}
-          {memoizedSettingsConfigs.map(renderSettingItem)}
-        </ScrollView>
+        <NativeTabsScrollViewMarker>
+          <ScrollView
+            ref={listRef}
+            contentInsetAdjustmentBehavior="automatic"
+            contentContainerStyle={
+              hasNativeTabBar
+                ? styles.settingsHomeContentNativeTabs
+                : styles.settingsHomeContent
+            }>
+            {listHeader}
+            {memoizedSettingsConfigs.map(renderSettingItem)}
+          </ScrollView>
+        </NativeTabsScrollViewMarker>
       </SettingsHomeContainer>
     </TabContainer>
   );
