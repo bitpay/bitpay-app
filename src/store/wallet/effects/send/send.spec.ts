@@ -38,10 +38,12 @@ import {
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
   publishAndSign,
   sendCrypto,
+  signTx,
   startSendPayment,
   verifyIdentity,
 } from './send';
 import * as Root from '../../../../Root';
+import * as PayPro from '../paypro/paypro';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
 
@@ -363,6 +365,35 @@ describe('buildTransactionProposal for a native SOL send', () => {
     const txp: any = await buildSolProposal();
 
     expect(txp.memo).toBeUndefined();
+  });
+});
+
+describe('signTx', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('pushes the signatures through the PayPro fallback', async () => {
+    const pushWithFallback = jest
+      .spyOn(PayPro, 'pushSignaturesWithPayProFallback')
+      .mockResolvedValue({id: 'signed'} as any);
+    const wallet: any = {getRootPath: () => "m/44'/60'/0'"};
+    const key: any = {methods: {sign: jest.fn().mockResolvedValue(['sig'])}};
+    const txp = {id: 'txp-1', payProUrl: 'https://bitpay.com/i/abc'};
+
+    await expect(signTx(wallet, key, txp)).resolves.toEqual({id: 'signed'});
+    expect(pushWithFallback).toHaveBeenCalledWith(wallet, txp, ['sig']);
+  });
+
+  it('rejects with the error the push returns', async () => {
+    const pushError = new Error('Server response could not be verified.');
+    jest
+      .spyOn(PayPro, 'pushSignaturesWithPayProFallback')
+      .mockRejectedValue(pushError);
+    const wallet: any = {getRootPath: () => "m/44'/60'/0'"};
+    const key: any = {methods: {sign: jest.fn().mockResolvedValue(['sig'])}};
+
+    await expect(signTx(wallet, key, {id: 'txp-1'})).rejects.toBe(pushError);
   });
 });
 
