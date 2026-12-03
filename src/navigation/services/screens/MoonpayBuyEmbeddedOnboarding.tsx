@@ -424,6 +424,12 @@ const MoonpayBuyEmbeddedOnboarding = ({
     }
   };
 
+  const closeConnectFrame = () => {
+    setConnectModalWebView({open: false, url: undefined});
+    setOpeningBrowser(false);
+    setButtonState(undefined);
+  };
+
   const skipConnection = () => {
     dispatch(
       Analytics.track('Moonpay Connect Frame: manual skip connection', {
@@ -639,6 +645,10 @@ const MoonpayBuyEmbeddedOnboarding = ({
           : null;
         break;
       }
+
+      case 'close':
+        closeConnectFrame();
+        break;
     }
   };
 
@@ -741,12 +751,7 @@ const MoonpayBuyEmbeddedOnboarding = ({
         }}>
         <WebViewModalContainer>
           <WebViewModalHeader topInset={insets.top}>
-            <WebViewCloseButton
-              onPress={() => {
-                setConnectModalWebView({open: false, url: undefined});
-                setOpeningBrowser(false);
-                setButtonState(undefined);
-              }}>
+            <WebViewCloseButton onPress={closeConnectFrame}>
               <WebViewCloseText>✕</WebViewCloseText>
             </WebViewCloseButton>
           </WebViewModalHeader>
