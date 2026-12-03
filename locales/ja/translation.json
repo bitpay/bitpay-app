@@ -1904,6 +1904,7 @@
   "The request could not be understood by the server": "サーバーがリクエストを理解できませんでした",
   "The response does not match the origin of the request": "応答がリクエストの送信元と一致しません",
   "The sales order has expired. Please create a new order and try to make payment on time.": "売却注文の期限が切れました。新しい注文を作成し、期限内に支払いを行ってください。",
+  "The selected coin is not available in your region for purchases through MoonPay at the moment.": "選択された通貨は現在、お住まいの地域では MoonPay を通じて購入できません。",
   "The selected coin is not available in your region for purchases through Ramp at the moment.": "選択された通貨は現在、お住まいの地域では Ramp を通じて購入できません。",
   "The selected wallet does not have enough spendable funds available to use this feature. Make sure you do not have funds locked by pending transaction proposals.": "選択したウォレットには、この機能を利用できるだけの残高がありません。保留中の取引提案によって資金がロックされていないかご確認ください。",
   "The selected wallet is currently not supported for buying cryptocurrencies": "選択されたウォレットは現在、暗号資産（仮想通貨）の購入がサポートされていません",

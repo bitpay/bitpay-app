@@ -1471,10 +1471,10 @@
     "@bitgo/sdk-lib-mpc" "^10.15.0"
     "@bitpay-labs/bitcore-lib" "^11.11.2"
 
-"@bitpay-labs/bitcore-wallet-client@11.11.7":
-  version "11.11.7"
-  resolved "https://registry.yarnpkg.com/@bitpay-labs/bitcore-wallet-client/-/bitcore-wallet-client-11.11.7.tgz#70fbc185759feed80194eaf438942ca7f6b042fd"
-  integrity sha512-/mSWUNrEo3lEgfWNFrU6gLu7SNn4sxKhhTaVOI9L3vuww8O7wcg5Vl9BPvy8yI1dP+Bf2jz/FIVkhHWTFT0ZgQ==
+"@bitpay-labs/bitcore-wallet-client@11.11.9":
+  version "11.11.9"
+  resolved "https://registry.yarnpkg.com/@bitpay-labs/bitcore-wallet-client/-/bitcore-wallet-client-11.11.9.tgz#fd73f5d3d38c4f50dc7e56b748d54e23773d566f"
+  integrity sha512-HYsEXJpkQ03HSHCdAdohDiaix0mNULPd/Mz0ztlFJE+Y0O+rTwYJf8HEmlA7CAUKcSAKX9IqkOFq3SjJZJX71A==
   dependencies:
     "@bitpay-labs/bitcore-mnemonic" "^11.11.2"
     "@bitpay-labs/bitcore-tss" "^11.11.5"

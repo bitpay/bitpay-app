@@ -1915,6 +1915,7 @@
   "The request could not be understood by the server": "Het verzoek kon niet worden begrepen door de server",
   "The response does not match the origin of the request": "Het antwoord komt niet overeen met de oorsprong van het verzoek",
   "The sales order has expired. Please create a new order and try to make payment on time.": "De verkooporder is verlopen. Maak een nieuwe order aan en zorg dat u op tijd betaalt.",
+  "The selected coin is not available in your region for purchases through MoonPay at the moment.": "De gekozen cryptovaluta is momenteel in uw regio niet beschikbaar voor aankopen via MoonPay.",
   "The selected coin is not available in your region for purchases through Ramp at the moment.": "De gekozen cryptovaluta is momenteel in uw regio niet beschikbaar voor aankopen via Ramp.",
   "The selected wallet does not have enough spendable funds available to use this feature. Make sure you do not have funds locked by pending transaction proposals.": "De geselecteerde wallet heeft niet genoeg besteedbaar saldo voor deze functie. Controleer of er geen saldo vergrendeld is door openstaande transactievoorstellen.",
   "The selected wallet is currently not supported for buying cryptocurrencies": "De geselecteerde wallet wordt momenteel niet ondersteund voor het kopen van cryptovaluta",

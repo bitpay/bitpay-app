@@ -1921,6 +1921,7 @@
   "The request could not be understood by the server": "O servidor não compreende o pedido",
   "The response does not match the origin of the request": "A resposta não corresponde à origem do pedido",
   "The sales order has expired. Please create a new order and try to make payment on time.": "A ordem de venda expirou. Crie uma nova ordem e tente fazer o pagamento dentro do prazo.",
+  "The selected coin is not available in your region for purchases through MoonPay at the moment.": "No momento, a moeda selecionada não está disponível na sua região para compras pela MoonPay.",
   "The selected coin is not available in your region for purchases through Ramp at the moment.": "No momento, a moeda selecionada não está disponível na sua região para compras pela Ramp.",
   "The selected wallet does not have enough spendable funds available to use this feature. Make sure you do not have funds locked by pending transaction proposals.": "A carteira selecionada não tem fundos disponíveis suficientes para usar este recurso. Verifique se não há fundos bloqueados por propostas de transação pendentes.",
   "The selected wallet is currently not supported for buying cryptocurrencies": "A carteira selecionada não é atualmente suportada para a compra de criptomoedas",

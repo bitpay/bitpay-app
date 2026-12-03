@@ -30,9 +30,22 @@ export type MoonpayEmbeddedCheckStatus =
   | 'connectionRequired'
   | 'pending'
   | 'unavailable'
-  | 'failed';
+  | 'failed'
+  | 'termsAcceptanceRequired'
+  | 'error';
 
 let _moonpayEmbeddedStatus: MoonpayEmbeddedCheckStatus | undefined;
+
+type MoonpayEmbeddedStatusListener = (
+  status: MoonpayEmbeddedCheckStatus | undefined,
+) => void;
+
+const _moonpayEmbeddedStatusListeners =
+  new Set<MoonpayEmbeddedStatusListener>();
+
+let _moonpayEmbeddedCheckReason: string | undefined;
+
+let _moonpayEmbeddedDisabledReason: string | undefined;
 
 // Anonymous credentials returned when the user is not yet connected.
 let _moonpayEmbeddedAnonymousCredentials: MoonpayClientCredentials | undefined;
@@ -69,6 +82,25 @@ export const setMoonpayEmbeddedStatus = (
   status: MoonpayEmbeddedCheckStatus | undefined,
 ): void => {
   _moonpayEmbeddedStatus = status;
+  _moonpayEmbeddedStatusListeners.forEach(listener => listener(status));
+};
+
+export const getMoonpayEmbeddedCheckReason = (): string | undefined =>
+  _moonpayEmbeddedCheckReason;
+
+export const setMoonpayEmbeddedCheckReason = (
+  reason: string | undefined,
+): void => {
+  _moonpayEmbeddedCheckReason = reason;
+};
+
+export const getMoonpayEmbeddedDisabledReason = (): string | undefined =>
+  _moonpayEmbeddedDisabledReason;
+
+export const setMoonpayEmbeddedDisabledReason = (
+  reason: string | undefined,
+): void => {
+  _moonpayEmbeddedDisabledReason = reason;
 };
 
 export const getMoonpayEmbeddedAnonymousCredentials = ():
@@ -198,6 +230,38 @@ export const registerMoonpayEmbeddedRecheckListener = (
 /** Call this after a reset/unlink to make the manager create a new session. */
 export const requestMoonpayEmbeddedRecheck = (): void => {
   _moonpayEmbeddedRecheckListener?.();
+};
+
+const isMoonpayEmbeddedStatusSettled = (
+  status: MoonpayEmbeddedCheckStatus | undefined,
+): boolean => status !== undefined && status !== 'checking';
+
+export const waitForMoonpayEmbeddedCheck = (
+  timeoutMs: number,
+): Promise<MoonpayEmbeddedCheckStatus | undefined> => {
+  const needsRecheck =
+    _moonpayEmbeddedStatus === 'error' ||
+    (_moonpayEmbeddedStatus === 'active' &&
+      !isMoonpayEmbeddedCredentialsValid());
+  if (needsRecheck) {
+    requestMoonpayEmbeddedRecheck();
+  } else if (_moonpayEmbeddedStatus !== 'checking') {
+    return Promise.resolve(_moonpayEmbeddedStatus);
+  }
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timeout);
+      _moonpayEmbeddedStatusListeners.delete(listener);
+      resolve(_moonpayEmbeddedStatus);
+    };
+    const listener: MoonpayEmbeddedStatusListener = status => {
+      if (isMoonpayEmbeddedStatusSettled(status)) {
+        finish();
+      }
+    };
+    const timeout = setTimeout(finish, timeoutMs);
+    _moonpayEmbeddedStatusListeners.add(listener);
+  });
 };
 // ---------------------------------------------------------------------------
 
