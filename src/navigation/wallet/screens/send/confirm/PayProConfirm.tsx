@@ -7,11 +7,7 @@ import {
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {WalletScreens, WalletGroupParamList} from '../../../WalletGroup';
-import {
-  useAppDispatch,
-  useAppSelector,
-  useLogger,
-} from '../../../../../utils/hooks';
+import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import SecureLockIcon from '../../../../../../assets/img/secure-lock.svg';
 import {
   Recipient,
@@ -27,7 +23,6 @@ import {
   createPayProTxProposal,
   handleCreateTxProposalError,
   handleSendError,
-  removeTxp,
   showConfirmAmountInfoSheet,
   startSendPayment,
 } from '../../../../../store/wallet/effects/send/send';
@@ -100,7 +95,6 @@ const PayProConfirm = () => {
   'use no memo';
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const logger = useLogger();
   const navigation = useNavigation();
   const {showPaymentSent, hidePaymentSent} = usePaymentSent();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
@@ -341,16 +335,6 @@ const PayProConfirm = () => {
       handleSendError({error, onDismiss: () => reshowWalletSelector()}),
     );
     if (!handled) {
-      if (wallet && txp) {
-        await removeTxp(wallet, txp).catch(removeErr =>
-          logger.error(
-            'Error deleting txp: ' +
-              (removeErr instanceof Error
-                ? removeErr.message
-                : JSON.stringify(removeErr)),
-          ),
-        );
-      }
       updateTxDetails(undefined);
       updateTxp(undefined);
       setWallet(undefined);
