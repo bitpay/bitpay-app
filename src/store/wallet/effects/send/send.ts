@@ -127,6 +127,7 @@ import {
 import {isHiddenByTestnetMode} from '../../utils/testnet';
 
 const HAS_CONFIRMING_TXS_MAX_AGE_MS = 10 * 1000;
+const PAYPRO_GAS_LIMIT_BUFFER_PERCENT = 10;
 
 export const createProposalAndBuildTxDetails =
   (
@@ -1044,6 +1045,9 @@ export const buildTransactionProposal =
             break;
           case 'paypro':
             txp.payProUrl = payProUrl;
+            if (IsEVMChain(chain)) {
+              txp.gasLimitBuffer = PAYPRO_GAS_LIMIT_BUFFER_PERCENT;
+            }
             const {instructions} = tx.payProDetails;
             for (const instruction of instructions) {
               txp.outputs.push({

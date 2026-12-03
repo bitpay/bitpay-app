@@ -397,6 +397,33 @@ describe('signTx', () => {
   });
 });
 
+const buildPayProProposal = (chain: string, currency: string) =>
+  dispatch(
+    buildTransactionProposal({
+      chain,
+      currency,
+      context: 'paypro',
+      payProUrl: 'https://bitpay.com/i/invoice-1',
+      payProDetails: {
+        instructions: [{toAddress: ACCOUNT_B, amount: 0, data: '0x'}],
+      },
+    } as any),
+  );
+
+describe('buildTransactionProposal for a PayPro payment', () => {
+  it('adds a gas limit buffer on an EVM chain', async () => {
+    const txp: any = await buildPayProProposal('eth', 'usdt');
+
+    expect(txp.gasLimitBuffer).toBe(10);
+  });
+
+  it('adds no gas limit buffer on a UTXO chain', async () => {
+    const txp: any = await buildPayProProposal('btc', 'btc');
+
+    expect(txp.gasLimitBuffer).toBeUndefined();
+  });
+});
+
 describe('sendCrypto', () => {
   const getState = () =>
     ({

@@ -393,6 +393,7 @@ export interface TransactionProposal {
   fees: number;
   from: string;
   gasLimit?: number;
+  gasLimitBuffer?: number;
   gasPrice?: number;
   hasMultiplesOutputs: boolean;
   id: string;
