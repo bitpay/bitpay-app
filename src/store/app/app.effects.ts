@@ -2,11 +2,12 @@ import {mark as perfMark} from '../../perf/PerfMonitor';
 import {whenStartupSettled} from '../../utils/startupSignals';
 import BitAuth from 'bitauth';
 import i18n, {t} from 'i18next';
-import {debounce} from '../../utils/debounce';
+import {debounce, throttle} from '../../utils/debounce';
 import {
   DeviceEventEmitter,
   EmitterSubscription,
   Linking,
+  NativeModules,
   Platform,
 } from 'react-native';
 import {shareNative} from '../../utils/share';
@@ -94,6 +95,7 @@ import {
 } from '../wallet/effects/status/status';
 import {createWalletAddress} from '../wallet/effects/address/address';
 import {DeviceEmitterEvents} from '../../constants/device-emitter-events';
+import {LOCK_AUTHORIZED_TIME} from '../../constants/Lock';
 import {
   APP_DEEPLINK_PREFIX,
   APP_NAME,
@@ -957,17 +959,24 @@ export const renewSubscription = (): Effect => (dispatch, getState) => {
   }
 };
 
-export const requestNotificationsPermissions = async (): Promise<boolean> => {
-  const {status} = await requestNotifications([
-    'alert',
-    'badge',
-    'sound',
-  ]).catch(() => ({
-    status: null,
-  }));
+export const requestNotificationsPermissions =
+  (): Effect<Promise<boolean>> => async dispatch => {
+    const timeSinceBoot = await NativeModules.Timer.getRelativeTime();
+    dispatch(
+      AppActions.lockAuthorizedUntil(
+        Number(timeSinceBoot) + LOCK_AUTHORIZED_TIME,
+      ),
+    );
+    const {status} = await requestNotifications([
+      'alert',
+      'badge',
+      'sound',
+    ]).catch(() => ({
+      status: null,
+    }));
 
-  return status?.toLowerCase() === RESULTS.GRANTED;
-};
+    return status?.toLowerCase() === RESULTS.GRANTED;
+  };
 
 export const setNotifications =
   (accepted: boolean): Effect =>
@@ -1081,15 +1090,25 @@ const _createWalletAddress = debounce(
   {leading: true, trailing: false},
 );
 
-const _startUpdateWalletStatus = debounce(
-  async (dispatch, keyObj, wallet) => {
+const createWalletStatusUpdate = () =>
+  throttle(async (dispatch, keyObj, wallet) => {
     await dispatch(startUpdateWalletStatus({key: keyObj, wallet, force: true}));
     dispatch(updatePortfolioBalance());
     DeviceEventEmitter.emit(DeviceEmitterEvents.WALLET_LOAD_HISTORY);
-  },
-  5000,
-  {leading: true, trailing: false},
-);
+  }, 5000);
+
+const walletStatusUpdates: {
+  [walletId: string]: ReturnType<typeof createWalletStatusUpdate>;
+} = {};
+
+const _startUpdateWalletStatus = (
+  dispatch: AppDispatch,
+  keyObj: Key,
+  wallet: Wallet,
+) => {
+  walletStatusUpdates[wallet.id] ??= createWalletStatusUpdate();
+  walletStatusUpdates[wallet.id](dispatch, keyObj, wallet);
+};
 
 const _setScanFinishedForWallet = async (
   dispatch: AppDispatch,
@@ -1146,6 +1165,7 @@ export const handleBwsEvent =
         case 'NewOutgoingTx':
         case 'NewTxProposal':
         case 'TxConfirmation':
+        case 'IncomingTxConfirmed':
           _startUpdateWalletStatus(dispatch, keyObj, wallet);
           break;
         case 'NewIncomingTx':

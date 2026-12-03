@@ -57,11 +57,13 @@ import {
   getMoonpayEmbeddedSepaSupported,
   resolveMoonpayEmbeddedCapabilities,
   getMoonpayEmbeddedEnabled,
-  getMoonpayEmbeddedStatus,
+  getMoonpayEmbeddedCheckReason,
+  getMoonpayEmbeddedDisabledReason,
   isMoonpayEmbeddedCredentialsValid,
   roundUpNice,
   setMoonpayEmbeddedCredentials,
   setMoonpayEmbeddedStatus,
+  waitForMoonpayEmbeddedCheck,
 } from '../../../store/buy-crypto/buy-crypto.effects';
 import KeyEvent from 'react-native-keyevent';
 import ArchaxFooter from '../../../components/archax/archax-footer';
@@ -147,9 +149,11 @@ import {
 } from '../../../constants/config';
 import {BuyCryptoActions} from '../../../store/buy-crypto';
 import {
+  getMoonpayEmbeddedCheckFallbackReason,
+  getMoonpayEmbeddedUnavailableReason,
   getMoonpayFixedCurrencyAbbreviation,
   getMoonpayPaymentMethodFormat,
-  isMoonpayEmbeddedPaymentMethodEnabled,
+  isMoonpayEmbeddedPaymentMethodKey,
   moonpayEnv,
 } from '../buy-crypto/utils/moonpay-utils';
 import {
@@ -250,12 +254,12 @@ import Modal from 'react-native-modal';
 import {
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   StyleSheet,
   TextProps,
   View,
   ViewProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import WebView, {
   WebViewMessageEvent,
@@ -680,6 +684,8 @@ export interface BuyAndSellRootProps {
 
 let buyCryptoConfig: BuyCryptoConfig | undefined;
 let sellCryptoConfig: SellCryptoConfig | undefined;
+
+const MOONPAY_EMBEDDED_CHECK_WAIT_MS = 12 * 1000;
 
 const BuyAndSellRoot = ({
   route,
@@ -2633,6 +2639,23 @@ const BuyAndSellRoot = ({
     continueToMoonpay(offer, paymentMethod, false);
   };
 
+  const trackMoonpayEmbeddedFallback = (
+    offer: CryptoOffer,
+    paymentMethod: PaymentMethod,
+    reason: string,
+  ) => {
+    dispatch(
+      Analytics.track('Moonpay Embedded: fallback to widget', {
+        reason,
+        paymentMethod: paymentMethod?.method || '',
+        amount: Number(offer.fiatAmount) || '',
+        coin: selectedWallet?.currencyAbbreviation?.toLowerCase() || '',
+        chain: selectedWallet?.chain?.toLowerCase() || '',
+        fiatCurrency: offer.fiatCurrency || '',
+      }),
+    );
+  };
+
   const continueToMoonpay = async (
     offer: CryptoOffer,
     paymentMethod: PaymentMethod,
@@ -2669,20 +2692,21 @@ const BuyAndSellRoot = ({
       // capability can only be read from MoonPay once there are credentials —
       // requiring it here would make it impossible to ever reach the connect
       // screen. It is assumed possible and enforced below instead.
-      const isMoonpayEmbeddedPaymentMethod =
-        isMoonpayEmbeddedPaymentMethodEnabled(
-          paymentMethod?.method,
-          buyCryptoConfig,
-          {
-            applePaySupported: getMoonpayEmbeddedApplePaySupported(),
-            googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
-            sepaHeadlessSupported: true,
-          },
-        );
+      const embeddedUnavailableReason = moonpayEmbeddedEnabled
+        ? getMoonpayEmbeddedUnavailableReason(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            {
+              applePaySupported: getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
+              sepaHeadlessSupported: true,
+            },
+          )
+        : getMoonpayEmbeddedDisabledReason() ?? 'embedded disabled';
 
       // Whether it can actually run embedded, runtime capabilities included.
-      const canRunEmbedded = () =>
-        isMoonpayEmbeddedPaymentMethodEnabled(
+      const getRuntimeUnavailableReason = () =>
+        getMoonpayEmbeddedUnavailableReason(
           paymentMethod?.method,
           buyCryptoConfig,
           {
@@ -2691,9 +2715,25 @@ const BuyAndSellRoot = ({
             sepaHeadlessSupported: getMoonpayEmbeddedSepaSupported(),
           },
         );
-      if (moonpayEmbeddedEnabled && isMoonpayEmbeddedPaymentMethod) {
-        const embeddedStatus = getMoonpayEmbeddedStatus();
+      if (
+        embeddedUnavailableReason &&
+        isMoonpayEmbeddedPaymentMethodKey(paymentMethod?.method)
+      ) {
+        trackMoonpayEmbeddedFallback(
+          offer,
+          paymentMethod,
+          embeddedUnavailableReason,
+        );
+      }
+      if (!embeddedUnavailableReason) {
+        const embeddedStatus = await waitForMoonpayEmbeddedCheck(
+          MOONPAY_EMBEDDED_CHECK_WAIT_MS,
+        );
+        if (!navigation.isFocused()) {
+          return;
+        }
         const cachedCredentials = getMoonpayEmbeddedCredentials();
+        const runtimeUnavailableReason = getRuntimeUnavailableReason();
         logger.debug(
           '[MoonpayEmbeddedBuy] enabled with status: ' + embeddedStatus,
         );
@@ -2702,7 +2742,7 @@ const BuyAndSellRoot = ({
           embeddedStatus === 'active' &&
           isMoonpayEmbeddedCredentialsValid() &&
           cachedCredentials &&
-          canRunEmbedded()
+          !runtimeUnavailableReason
         ) {
           dispatch(
             Analytics.track('Requested Crypto Purchase', {
@@ -2757,9 +2797,16 @@ const BuyAndSellRoot = ({
                     );
                   }
 
-                  if (!canRunEmbedded()) {
+                  const connectedUnavailableReason =
+                    getRuntimeUnavailableReason();
+                  if (connectedUnavailableReason) {
                     logger.debug(
                       '[MoonpayEmbeddedBuy] Connected, but the payment method cannot run embedded. Falling back to standard Moonpay flow.',
+                    );
+                    trackMoonpayEmbeddedFallback(
+                      offer,
+                      paymentMethod,
+                      connectedUnavailableReason,
                     );
                     navigation.goBack();
                     await sleep(1000);
@@ -2785,7 +2832,17 @@ const BuyAndSellRoot = ({
                     newCredentials,
                   );
                 },
-                onSkipConnection: async (manualSkip: boolean) => {
+                onSkipConnection: async (
+                  manualSkip: boolean,
+                  reason?: string,
+                ) => {
+                  trackMoonpayEmbeddedFallback(
+                    offer,
+                    paymentMethod,
+                    manualSkip
+                      ? 'connect skipped'
+                      : reason ?? 'connect not completed',
+                  );
                   hasInitializedRef.current = true;
                   navigation.goBack();
                   logger.debug(
@@ -2825,9 +2882,19 @@ const BuyAndSellRoot = ({
           );
         }
         // If still checking / unavailable / failed → fall through to standard MoonPay flow
+        const fallbackReason =
+          runtimeUnavailableReason &&
+          embeddedStatus === 'active' &&
+          isMoonpayEmbeddedCredentialsValid()
+            ? runtimeUnavailableReason
+            : getMoonpayEmbeddedCheckFallbackReason(
+                embeddedStatus,
+                getMoonpayEmbeddedCheckReason(),
+              );
         logger.debug(
-          `[MoonpayEmbeddedBuy] enabled but not available (status: ${embeddedStatus}). Falling back to standard Moonpay flow.`,
+          `[MoonpayEmbeddedBuy] enabled but not available (${fallbackReason}). Falling back to standard Moonpay flow.`,
         );
+        trackMoonpayEmbeddedFallback(offer, paymentMethod, fallbackReason);
       }
     }
 
@@ -2938,17 +3005,6 @@ const BuyAndSellRoot = ({
 
     const destinationChain = selectedWallet.chain;
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
-
-    dispatch(
-      Analytics.track('Requested Crypto Purchase', {
-        exchange: 'moonpay',
-        fiatAmount: offer.fiatAmount,
-        fiatCurrency: offer.fiatCurrency,
-        paymentMethod: paymentMethod.method,
-        coin: selectedWallet.currencyAbbreviation.toLowerCase(),
-        chain: destinationChain?.toLowerCase(),
-      }),
-    );
 
     const moonpayFormatData = {
       currencyCodeMoonpayFormat: getMoonpayFixedCurrencyAbbreviation(
