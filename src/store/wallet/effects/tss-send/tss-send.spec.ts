@@ -1181,6 +1181,52 @@ describe('startTSSSigning', () => {
     expect(wallet.pushSignatures.mock.calls[0][1]).toHaveLength(2);
   });
 
+  it('signs every raw transaction of a multi-transaction EVM proposal', async () => {
+    const getSighash = jest.fn(() => 'ab'.repeat(32));
+    mockBwcInstance.getCore.mockReturnValue(makeFakeCore({getSighash}));
+    mockBwcInstance.getUtils.mockReturnValue({
+      buildTx: jest.fn(() => ({
+        uncheckedSerialize: () => ['raw-approve-hex', 'raw-pay-hex'],
+      })),
+    });
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(1);
+    tssSignInstances[0].getSignature.mockReturnValue({r: 'approve', s: 's'});
+    driveToComplete(tssSignInstances[0]);
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(2);
+    expect(tssSignInstances[1].start).toHaveBeenCalledWith(
+      expect.objectContaining({id: 'txp-1:input1'}),
+    );
+    tssSignInstances[1].getSignature.mockReturnValue({r: 'pay', s: 's'});
+    driveToComplete(tssSignInstances[1]);
+
+    await resultPromise;
+
+    expect(getSighash).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({tx: 'raw-approve-hex', index: 0}),
+    );
+    expect(getSighash).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({tx: 'raw-pay-hex', index: 0}),
+    );
+    expect(wallet.pushSignatures.mock.calls[0][1]).toEqual([
+      expect.stringContaining('"r":"approve"'),
+      expect.stringContaining('"r":"pay"'),
+    ]);
+  });
+
   it('pushSignatures: resolves with the current proposal when a race-condition code leaves it accepted', async () => {
     const store = configureTestStore();
     const raceErr: any = new Error('copayer already voted');
