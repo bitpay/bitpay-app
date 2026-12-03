@@ -1,6 +1,6 @@
 {
   "name": "bitpay",
-  "version": "14.48.0",
+  "version": "14.48.6",
   "private": true,
   "engines": {
     "node": "^22.13.0 || ^24.3.0 || >=26.0.0"
@@ -55,11 +55,10 @@
     "translation:check": "node --test scripts/check-translations.test.js scripts/translation-catalog.test.js scripts/merge-translations.test.js && node scripts/check-translations.js"
   },
   "dependencies": {
-    "@bitpay-labs/bitcore-wallet-client": "11.11.3",
+    "@bitpay-labs/bitcore-wallet-client": "11.11.9",
     "@braze/react-native-sdk": "20.1.0",
     "@ethersproject/shims": "5.7.0",
     "@freakycoder/react-native-bounceable": "0.2.5",
-    "@gorhom/bottom-sheet": "5.2.14",
     "@hookform/resolvers": "2.8.3",
     "@json-rpc-tools/utils": "1.7.6",
     "@peculiar/webcrypto": "1.5.0",
@@ -69,6 +68,7 @@
     "@react-native-community/blur": "4.4.1",
     "@react-native-community/netinfo": "11.4.1",
     "@react-native-community/slider": "5.0.1",
+    "@react-native-google-signin/google-signin": "17.0.0",
     "@react-native-masked-view/masked-view": "0.3.2",
     "@react-native/new-app-screen": "0.87.1",
     "@react-navigation/bottom-tabs": "7.4.7",
@@ -87,7 +87,10 @@
     "@solana/webcrypto-ed25519-polyfill": "2.1.1",
     "@sumsub/fisherman": "2.1.0",
     "@sumsub/react-native-mobilesdk-module": "1.45.1",
+    "@swmansion/react-native-bottom-sheet": "1.1.1",
     "@tradle/react-native-http": "2.0.1",
+    "@transak/ui-components-core": "0.11.0",
+    "@transak/ui-components-rn": "0.11.0",
     "@walletconnect/jsonrpc-types": "1.0.4",
     "@walletconnect/react-native-compat": "2.21.8",
     "asyncstorage-down": "4.2.0",
@@ -100,7 +103,7 @@
     "countries-list": "2.6.1",
     "crypto-js": "4.2.0",
     "eth-sig-util": "3.0.1",
-    "ethers": "5.7.2",
+    "ethers": "5.8.0",
     "events": "3.3.0",
     "fast-text-encoding": "1.0.6",
     "flatted": "3.2.5",
@@ -120,6 +123,7 @@
     "react-native-appsflyer": "6.17.9",
     "react-native-biometrics": "3.0.1",
     "react-native-bootsplash": "6.3.7",
+    "react-native-cloud-storage": "3.3.0",
     "react-native-config": "1.5.0",
     "react-native-device-info": "8.4.7",
     "react-native-document-picker": "9.3.1",

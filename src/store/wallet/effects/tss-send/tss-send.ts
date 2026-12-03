@@ -23,6 +23,7 @@ import {
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
 import {getErrorName} from '../../../../constants/BWCError';
+import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -587,12 +588,14 @@ export const startTSSSigning =
         const network = wallet.credentials.network;
         const isUtxo = IsUtxoChain(chain);
 
-        const inputPaths =
-          isUtxo && txp.inputPaths?.length ? txp.inputPaths : ['m/0/0'];
-
         const tx = utils.buildTx(txp);
         const txHex = tx.uncheckedSerialize();
-        const rawTx = Array.isArray(txHex) ? txHex[0] : txHex;
+        const rawTxs: string[] = Array.isArray(txHex) ? txHex : [txHex];
+
+        const inputPaths =
+          isUtxo && txp.inputPaths?.length
+            ? txp.inputPaths
+            : rawTxs.map(() => 'm/0/0');
         // TODO: need to remove for BCH
         // const SIGHASH_TYPE =
         //   Bitcore.crypto.Signature.SIGHASH_ALL |
@@ -625,8 +628,8 @@ export const startTSSSigning =
           const sighashHex = CWC.Transactions.getSighash({
             chain,
             network,
-            tx: rawTx,
-            index: i,
+            tx: isUtxo ? rawTxs[0] : rawTxs[i],
+            index: isUtxo ? i : 0,
             utxos: txp.inputs,
             pubKey,
             // sigtype: SIGHASH_TYPE,
@@ -660,21 +663,10 @@ export const startTSSSigning =
         // and the actual signers (who are not the creator) must push.
         let signedTXP: TransactionProposal | null = null;
         try {
-          signedTXP = await new Promise<TransactionProposal>(
-            (resolvePush, rejectPush) => {
-              wallet.pushSignatures(
-                txp,
-                signatures,
-                (err: Error, result: TransactionProposal) => {
-                  if (err) {
-                    rejectPush(err);
-                  } else {
-                    resolvePush(result);
-                  }
-                },
-                null,
-              );
-            },
+          signedTXP = await pushSignaturesWithPayProFallback(
+            wallet,
+            txp,
+            signatures,
           );
         } catch (error) {
           const errMsg =

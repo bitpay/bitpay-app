@@ -91,8 +91,20 @@ export const MoonPayBuyFrame = forwardRef<BuyFrameRef, MoonPayBuyFrameProps>(
             onReady?.();
             break;
           case 'complete': {
-            const payload = data.payload as BuyFrameCompletePayload;
-            onComplete(payload);
+            const payload = data.payload as {
+              transaction: BuyFrameCompletePayload['transaction'] & {
+                failureCode?: string;
+                failureReason?: string;
+              };
+            };
+            if (payload?.transaction?.status === 'failed') {
+              onError({
+                code: payload.transaction.failureCode ?? 'transactionFailed',
+                message: payload.transaction.failureReason ?? '',
+              });
+            } else {
+              onComplete(payload);
+            }
             break;
           }
           case 'challenge': {
