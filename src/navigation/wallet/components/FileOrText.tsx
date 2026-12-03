@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ScreenGutter} from '../../../components/styled/Containers';
 import Button, {ButtonState} from '../../../components/button/Button';
 import BoxInput, {INPUT_HEIGHT} from '../../../components/form/BoxInput';
@@ -72,6 +72,7 @@ import {PassphraseOptions} from '../../../components/backup/PassphraseOptions';
 
 const BWCProvider = BwcProvider.getInstance();
 const Encryption = BWCProvider.getEncryption();
+const PASTE_ALERT_WINDOW_MS = 1000;
 
 const styles = StyleSheet.create({
   scrollViewContainer: {
@@ -258,6 +259,8 @@ const FileOrText = () => {
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [isFromClipboard, setIsFromClipboard] = useState(false);
   const [fileFocused, setFileFocused] = useState(false);
+  const pasteAlertGuardUntil = useRef(0);
+  const inputGeneration = useRef(0);
   const [isCloudBackup, setIsCloudBackup] = useState(false);
   const [passwordError, setPasswordError] = useState<string>();
   const [passphrase, setPassphrase] = useState('');
@@ -294,6 +297,7 @@ const FileOrText = () => {
   } = useForm<FileOrTextFieldValues>({resolver: yupResolver(schema)});
 
   const handleClearFile = useCallback(() => {
+    inputGeneration.current++;
     setUploadedFileName('');
     setIsFromClipboard(false);
     setIsCloudBackup(false);
@@ -486,7 +490,12 @@ const FileOrText = () => {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'background') {
+      if (state === 'active') {
+        pasteAlertGuardUntil.current = 0;
+      } else if (
+        state === 'background' ||
+        (state === 'inactive' && Date.now() >= pasteAlertGuardUntil.current)
+      ) {
         clearSensitive();
       }
     });
@@ -604,8 +613,16 @@ const FileOrText = () => {
   };
 
   const handlePasteClipboard = async () => {
+    const generation = inputGeneration.current;
     try {
-      const clipboardContent = await Clipboard.getString();
+      pasteAlertGuardUntil.current = Infinity;
+      const clipboardContent = await Clipboard.getString().finally(() => {
+        pasteAlertGuardUntil.current = Date.now() + PASTE_ALERT_WINDOW_MS;
+      });
+
+      if (generation !== inputGeneration.current) {
+        return;
+      }
 
       if (!clipboardContent) {
         showErrorModal(t('Clipboard is empty'));

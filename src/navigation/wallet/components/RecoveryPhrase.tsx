@@ -143,6 +143,7 @@ const WORD_SEPARATOR = /[\u3000\s]+/;
 const NON_WORD_CHARACTERS = /[0-9.,;:\-_|"'()[\]]+/g;
 const EXTENDED_PRIVATE_KEY = /[xt]prv/;
 const SUGGESTION_COUNT = 3;
+const PASTE_ALERT_WINDOW_MS = 1000;
 
 const toPhraseWords = (text: string) =>
   text
@@ -584,6 +585,7 @@ const RecoveryPhrase = () => {
     () => !!route.params?.importQrCodeData && !chips.length,
   );
   const inputGeneration = useRef(0);
+  const pasteAlertGuardUntil = useRef(0);
   const committedInput = useRef('');
   const [typed, setTyped] = useState('');
   const [phraseMessage, setPhraseMessage] = useState<string | null>(null);
@@ -717,7 +719,10 @@ const RecoveryPhrase = () => {
 
   const pasteFromClipboard = async () => {
     const generation = inputGeneration.current;
-    const text = await Clipboard.getString();
+    pasteAlertGuardUntil.current = Infinity;
+    const text = await Clipboard.getString().finally(() => {
+      pasteAlertGuardUntil.current = Date.now() + PASTE_ALERT_WINDOW_MS;
+    });
     if (generation === inputGeneration.current) {
       pastePhrase(text);
     }
@@ -1229,7 +1234,12 @@ const RecoveryPhrase = () => {
     };
     const unsubscribe = navigation.addListener('blur', clearImport);
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'inactive' || state === 'background') {
+      if (state === 'active') {
+        pasteAlertGuardUntil.current = 0;
+      } else if (
+        state === 'background' ||
+        (state === 'inactive' && Date.now() >= pasteAlertGuardUntil.current)
+      ) {
         clearImport();
       }
     });

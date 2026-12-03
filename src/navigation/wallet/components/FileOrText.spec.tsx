@@ -89,6 +89,43 @@ describe('FileOrText', () => {
     jest.restoreAllMocks();
   });
 
+  it('keeps a pasted backup through the paste alert and clears it on the next inactive', async () => {
+    const changeAppState = mockAppStateChanges();
+    (Clipboard.getString as jest.Mock).mockResolvedValueOnce(exportedBackup);
+    const {getByText, queryByText} = render(<FileOrText />);
+
+    await act(async () => {
+      fireEvent.press(getByText('Paste'));
+    });
+    changeAppState('inactive');
+
+    expect(getByText('Clipboard')).toBeTruthy();
+
+    changeAppState('active');
+    changeAppState('inactive');
+
+    expect(queryByText('Clipboard')).toBeNull();
+  });
+
+  it('drops a paste that resolves after the app went to the background', async () => {
+    const changeAppState = mockAppStateChanges();
+    let resolvePaste: (text: string) => void = () => {};
+    (Clipboard.getString as jest.Mock).mockReturnValueOnce(
+      new Promise<string>(resolve => {
+        resolvePaste = resolve;
+      }),
+    );
+    const {getByText, queryByText} = render(<FileOrText />);
+
+    fireEvent.press(getByText('Paste'));
+    changeAppState('background');
+    await act(async () => {
+      resolvePaste(exportedBackup);
+    });
+
+    expect(queryByText('Clipboard')).toBeNull();
+  });
+
   it('keeps a pasted backup when the app becomes inactive, and clears it in background', async () => {
     const changeAppState = mockAppStateChanges();
     const {getByTestId, getByText, queryByText} = render(<FileOrText />);
