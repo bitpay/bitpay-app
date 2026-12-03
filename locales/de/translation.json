@@ -1856,6 +1856,7 @@
   "The request could not be understood by the server": "Die Anfrage konnte vom Server nicht verstanden werden",
   "The response does not match the origin of the request": "Die Antwort stimmt nicht mit dem Ursprung der Anfrage überein",
   "The sales order has expired. Please create a new order and try to make payment on time.": "Der Verkaufsauftrag ist abgelaufen. Bitte erstellen Sie einen neuen Auftrag und leisten Sie die Zahlung rechtzeitig.",
+  "The selected coin is not available in your region for purchases through MoonPay at the moment.": "Die gewählte Kryptowährung ist derzeit in Ihrer Region nicht für Käufe über MoonPay verfügbar.",
   "The selected coin is not available in your region for purchases through Ramp at the moment.": "Die gewählte Kryptowährung ist derzeit in Ihrer Region nicht für Käufe über Ramp verfügbar.",
   "The selected wallet does not have enough spendable funds available to use this feature. Make sure you do not have funds locked by pending transaction proposals.": "Das ausgewählte Wallet verfügt nicht über genügend verfügbares Guthaben für diese Funktion. Prüfen Sie, ob Guthaben durch ausstehende Transaktionsvorschläge gesperrt ist.",
   "The selected wallet is currently not supported for buying cryptocurrencies": "Das ausgewählte Wallet wird derzeit nicht für den Kauf von Kryptowährungen unterstützt",
