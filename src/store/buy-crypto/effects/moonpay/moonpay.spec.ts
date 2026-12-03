@@ -69,4 +69,31 @@ describe('moonpayGetQuoteEmbedded', () => {
     });
     expect(logManager.error).toHaveBeenCalled();
   });
+
+  it('keeps the status when the error response is not JSON', async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new SyntaxError('JSON Parse error: Unexpected character: <');
+      },
+    });
+    await expect(moonpayGetQuoteEmbedded(requestData)).rejects.toMatchObject({
+      status: 502,
+      message: '502 unknown: no message',
+    });
+  });
+
+  it('rejects when a successful response is not JSON', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError('JSON Parse error: Unexpected character: <');
+      },
+    });
+    await expect(moonpayGetQuoteEmbedded(requestData)).rejects.toBeInstanceOf(
+      SyntaxError,
+    );
+  });
 });
