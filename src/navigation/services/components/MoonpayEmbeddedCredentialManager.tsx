@@ -35,11 +35,14 @@ import {
   setMoonpayEmbeddedGooglePaySupported,
   setMoonpayEmbeddedEnabled,
   setMoonpayEmbeddedStatus,
+  setMoonpayEmbeddedCheckReason,
+  setMoonpayEmbeddedDisabledReason,
 } from '../../../store/buy-crypto/buy-crypto.effects';
 import {MoonPayCheckFrame} from './MoonpayEmbeddedCheckConnection';
 import {MoonPayResetFrame} from './MoonPayResetFrame';
 import {
-  isAnyMoonpayEmbeddedPaymentMethodEnabled,
+  getMoonpayEmbeddedDisabledReason,
+  getMoonpayUnavailableReason,
   moonpayEnv,
 } from '../buy-crypto/utils/moonpay-utils';
 import {MoonpayClientCredentials} from '../utils/moonpayFrameCrypto';
@@ -68,6 +71,8 @@ const BUY_AND_SELL_ROUTE = 'BuyAndSellRoot';
 /** Refresh credentials this many ms before expiry. */
 const EXPIRY_BUFFER_MS = 5 * 60 * 1000; // 5 min
 
+const CHECK_RETRY_DELAYS_MS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
+
 export function MoonpayEmbeddedCredentialManager() {
   const network = useAppSelector(({APP}) => APP.network);
   const user: User = useAppSelector(({BITPAY_ID}) => BITPAY_ID.user[network]);
@@ -94,6 +99,10 @@ export function MoonpayEmbeddedCredentialManager() {
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const retryCountRef = useRef(0);
   const userEid = user?.eid ?? anonymousEid;
   // The check mounts an invisible WebView (on Android, the process's first
   // WebView initialises Chromium on the UI thread — 300 ms frames on a
@@ -127,8 +136,6 @@ export function MoonpayEmbeddedCredentialManager() {
   const cachedConfigObj = getCachedExternalServicesConfig();
   const cachedConfig: ExternalServicesConfig | undefined =
     cachedConfigObj?.config;
-  const embeddedBuyDisabled =
-    cachedConfig?.buyCrypto?.moonpay?.config?.embeddedBuyDisabled;
 
   // Apple Pay embedded additionally needs native wallet support.
   const applePaySupportConditionsMet =
@@ -139,21 +146,20 @@ export function MoonpayEmbeddedCredentialManager() {
   // reports back as 'unsupported' when it is missing.
   const googlePaySupportConditionsMet = Platform.OS === 'android';
 
-  // Embedded buy is available for all Moonpay supported countries except UK.
-  const localConditionsMet = !!country && country !== 'GB';
-
   // No point connecting if the global switch is off, or if every specific
   // embedded payment method (Apple Pay, Google Pay, Cards, SEPA) has been
   // disabled by config (or, for the wallets, unsupported on this device).
-  const moonpayEmbeddedEnabled =
-    localConditionsMet &&
-    !!userEid &&
-    (!cachedConfigObj ||
-      (embeddedBuyDisabled !== true &&
-        isAnyMoonpayEmbeddedPaymentMethodEnabled(cachedConfig?.buyCrypto, {
-          applePaySupported: applePaySupportConditionsMet,
-          googlePaySupported: googlePaySupportConditionsMet,
-        })));
+  const moonpayEmbeddedDisabledReason = getMoonpayEmbeddedDisabledReason({
+    country,
+    customerId: userEid,
+    buyCryptoConfig: cachedConfig?.buyCrypto,
+    configLoaded: !!cachedConfigObj,
+    support: {
+      applePaySupported: applePaySupportConditionsMet,
+      googlePaySupported: googlePaySupportConditionsMet,
+    },
+  });
+  const moonpayEmbeddedEnabled = !moonpayEmbeddedDisabledReason;
 
   // -------------------------------------------------------------------------
   // Keep module-level cache in sync with the derived flags
@@ -161,6 +167,10 @@ export function MoonpayEmbeddedCredentialManager() {
   useEffect(() => {
     setMoonpayEmbeddedEnabled(moonpayEmbeddedEnabled);
   }, [moonpayEmbeddedEnabled]);
+
+  useEffect(() => {
+    setMoonpayEmbeddedDisabledReason(moonpayEmbeddedDisabledReason);
+  }, [moonpayEmbeddedDisabledReason]);
 
   useEffect(() => {
     setMoonpayEmbeddedApplePaySupported(applePaySupportConditionsMet);
@@ -174,16 +184,43 @@ export function MoonpayEmbeddedCredentialManager() {
   // Register recheck listener so external screens (e.g. MoonpayConnectionSettings)
   // can trigger a new session after an unlink/reset.
   // -------------------------------------------------------------------------
-  useEffect(() => {
-    const unregister = registerMoonpayEmbeddedRecheckListener(() => {
-      clearMoonpayEmbeddedCredentials();
-      setMoonpayEmbeddedAnonymousCredentials(undefined);
-      setMoonpayEmbeddedStatus(undefined);
-      setSessionToken(undefined);
-      setCheckTrigger(t => t + 1);
-    });
-    return unregister;
+  const restartCheck = useCallback(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    clearMoonpayEmbeddedCredentials();
+    setMoonpayEmbeddedAnonymousCredentials(undefined);
+    setMoonpayEmbeddedStatus(undefined);
+    setSessionToken(undefined);
+    setCheckTrigger(t => t + 1);
   }, []);
+
+  useEffect(() => {
+    const unregister = registerMoonpayEmbeddedRecheckListener(restartCheck);
+    return unregister;
+  }, [restartCheck]);
+
+  const failCheck = useCallback(
+    (reason: string) => {
+      setMoonpayEmbeddedCheckReason(reason);
+      setMoonpayEmbeddedStatus('error');
+      const delay = CHECK_RETRY_DELAYS_MS[retryCountRef.current];
+      if (delay === undefined) {
+        logManager.debug(
+          `[MoonpayEmbeddedCredentialManager]: check failed (${reason}), no more automatic retries.`,
+        );
+        return;
+      }
+      retryCountRef.current += 1;
+      logManager.debug(
+        `[MoonpayEmbeddedCredentialManager]: check failed (${reason}), retrying in ${
+          delay / 1000
+        }s.`,
+      );
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = setTimeout(restartCheck, delay);
+    },
+    [restartCheck],
+  );
 
   // -------------------------------------------------------------------------
   // Check Apple Pay availability once (or when context changes)
@@ -216,11 +253,7 @@ export function MoonpayEmbeddedCredentialManager() {
 
       if (refreshIn <= 0) {
         // Already near or past expiry — refresh immediately
-        clearMoonpayEmbeddedCredentials();
-        setMoonpayEmbeddedAnonymousCredentials(undefined);
-        setMoonpayEmbeddedStatus(undefined);
-        setSessionToken(undefined);
-        setCheckTrigger(t => t + 1);
+        restartCheck();
         return;
       }
 
@@ -228,14 +261,10 @@ export function MoonpayEmbeddedCredentialManager() {
         logManager.debug(
           '[MoonpayEmbeddedCredentialManager]: credentials near expiry — refreshing.',
         );
-        clearMoonpayEmbeddedCredentials();
-        setMoonpayEmbeddedAnonymousCredentials(undefined);
-        setMoonpayEmbeddedStatus(undefined);
-        setSessionToken(undefined);
-        setCheckTrigger(t => t + 1);
+        restartCheck();
       }, refreshIn);
     },
-    [],
+    [restartCheck],
   );
 
   // -------------------------------------------------------------------------
@@ -258,77 +287,79 @@ export function MoonpayEmbeddedCredentialManager() {
     const currentStatus = getMoonpayEmbeddedStatus();
     if (currentStatus !== undefined && currentStatus !== 'checking') return;
 
+    const keysList: Key[] = Object.values(allKeys).filter(
+      key => key.backupComplete,
+    );
+
+    let selectedWallet: Wallet | undefined;
+    if (keysList[0]) {
+      const walletIsSupported = (wallet: Wallet): boolean => {
+        return wallet.credentials && wallet.isComplete();
+      };
+
+      const keyHasSupportedWallets = (wallets: Wallet[]): boolean => {
+        const supportedWallets = wallets.filter(wallet =>
+          walletIsSupported(wallet),
+        );
+        return !!supportedWallets[0];
+      };
+
+      const availableKeys = keysList.filter(key => {
+        return key.wallets && keyHasSupportedWallets(key.wallets);
+      });
+
+      if (availableKeys[0]) {
+        const firstKey = availableKeys[0];
+
+        const firstKeyAllWallets: Wallet[] = firstKey?.wallets ?? [];
+        let allowedWallets = firstKeyAllWallets.filter(wallet =>
+          walletIsSupported(wallet),
+        );
+
+        selectedWallet = allowedWallets[0];
+      }
+    }
+
+    if (!selectedWallet) {
+      logManager.debug(
+        `[MoonpayEmbeddedCredentialManager]: session creation failed. No eligible wallets found for user ${userEid}.`,
+      );
+      setMoonpayEmbeddedCheckReason('no eligible wallet');
+      setMoonpayEmbeddedStatus(undefined);
+      return;
+    }
+    const sessionWallet = selectedWallet;
+
     let cancelled = false;
 
     const createSession = async () => {
       try {
+        setMoonpayEmbeddedCheckReason(undefined);
         setMoonpayEmbeddedStatus('checking');
-        const keysList: Key[] = Object.values(allKeys).filter(
-          key => key.backupComplete,
-        );
+        let reqData: MoonpayCreateSessionRequestData = {
+          env: moonpayEnv,
+          externalCustomerId: userEid,
+        };
 
-        let selectedWallet: Wallet | undefined;
-        if (keysList[0]) {
-          const walletIsSupported = (wallet: Wallet): boolean => {
-            return wallet.credentials && wallet.isComplete();
-          };
-
-          const keyHasSupportedWallets = (wallets: Wallet[]): boolean => {
-            const supportedWallets = wallets.filter(wallet =>
-              walletIsSupported(wallet),
-            );
-            return !!supportedWallets[0];
-          };
-
-          const availableKeys = keysList.filter(key => {
-            return key.wallets && keyHasSupportedWallets(key.wallets);
-          });
-
-          if (availableKeys[0]) {
-            const firstKey = availableKeys[0];
-
-            const firstKeyAllWallets: Wallet[] = firstKey?.wallets ?? [];
-            let allowedWallets = firstKeyAllWallets.filter(wallet =>
-              walletIsSupported(wallet),
-            );
-
-            selectedWallet = allowedWallets[0];
-          }
+        if (user?.email && user?.phone) {
+          reqData.phoneNumber = user.phone;
+          reqData.email = user.email;
         }
+        const _data: any = await sessionWallet.moonpayCreateSession(reqData);
+        const data: MoonpayCreateSessionData = _data?.body ?? _data;
 
-        if (selectedWallet) {
-          let reqData: MoonpayCreateSessionRequestData = {
-            env: moonpayEnv,
-            externalCustomerId: userEid,
-          };
-
-          if (user?.email && user?.phone) {
-            reqData.phoneNumber = user.phone;
-            reqData.email = user.email;
-          }
-          const _data: any = await selectedWallet.moonpayCreateSession(reqData);
-          const data: MoonpayCreateSessionData = _data?.body ?? _data;
-
-          if (!data?.sessionToken) {
-            if (!cancelled) {
-              logManager.debug(
-                `[MoonpayEmbeddedCredentialManager]: session creation failed. No session token returned for user ${userEid}.`,
-              );
-              setMoonpayEmbeddedStatus(undefined);
-            }
-            return;
-          }
-
-          if (!cancelled) {
-            setSessionToken(data.sessionToken);
-          }
-        } else {
+        if (!data?.sessionToken) {
           if (!cancelled) {
             logManager.debug(
-              `[MoonpayEmbeddedCredentialManager]: session creation failed. No eligible wallets found for user ${userEid}.`,
+              `[MoonpayEmbeddedCredentialManager]: session creation failed. No session token returned for user ${userEid}.`,
             );
-            setMoonpayEmbeddedStatus(undefined);
+            failCheck('no session token');
           }
+          return;
+        }
+
+        if (!cancelled) {
+          setSessionToken(data.sessionToken);
         }
       } catch (err) {
         if (!cancelled) {
@@ -337,7 +368,7 @@ export function MoonpayEmbeddedCredentialManager() {
               err instanceof Error ? err.message : JSON.stringify(err)
             }`,
           );
-          setMoonpayEmbeddedStatus(undefined);
+          failCheck('session request failed');
         }
       }
     };
@@ -366,6 +397,7 @@ export function MoonpayEmbeddedCredentialManager() {
   useEffect(() => {
     return () => {
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
   }, []);
 
@@ -391,7 +423,7 @@ export function MoonpayEmbeddedCredentialManager() {
             `[MoonpayEmbeddedCredentialManager]: reset error [${error.code}] ${error.message}`,
           );
           setRunReset(false);
-          setMoonpayEmbeddedStatus(undefined);
+          failCheck('reset error');
         }}
       />
     );
@@ -402,12 +434,14 @@ export function MoonpayEmbeddedCredentialManager() {
 
   return (
     <MoonPayCheckFrame
+      key={sessionToken}
       sessionToken={sessionToken}
       onActive={(credentials, _channelId) => {
         logManager.debug(
           '[MoonpayEmbeddedCredentialManager]: active — credentials stored.',
         );
         setSessionToken(undefined); // token consumed (single-use)
+        retryCountRef.current = 0;
         setMoonpayEmbeddedCredentials(credentials);
         setMoonpayEmbeddedStatus('active');
         scheduleRefresh(credentials);
@@ -418,6 +452,7 @@ export function MoonpayEmbeddedCredentialManager() {
           '[MoonpayEmbeddedCredentialManager]: connectionRequired — anonymous credentials stored.',
         );
         setSessionToken(undefined); // token consumed (single-use)
+        retryCountRef.current = 0;
         setMoonpayEmbeddedAnonymousCredentials(anonymousCredentials);
         setMoonpayEmbeddedStatus('connectionRequired');
         // Schedule re-check when anonymous credentials expire
@@ -433,17 +468,34 @@ export function MoonpayEmbeddedCredentialManager() {
           error.message === 'Current customer unexpected response'
         ) {
           setRunReset(true);
-        } else {
+        } else if (error.code === 'failed') {
           setMoonpayEmbeddedStatus('failed');
+        } else {
+          failCheck(error.code || 'unknown');
         }
       }}
       onPending={() => {
         setSessionToken(undefined);
+        retryCountRef.current = 0;
         setMoonpayEmbeddedStatus('pending');
       }}
-      onUnavailable={() => {
+      onUnavailable={reason => {
+        const unavailableReason = getMoonpayUnavailableReason(reason);
+        logManager.debug(
+          `[MoonpayEmbeddedCredentialManager]: unavailable (${unavailableReason}).`,
+        );
         setSessionToken(undefined);
+        retryCountRef.current = 0;
+        setMoonpayEmbeddedCheckReason(unavailableReason);
         setMoonpayEmbeddedStatus('unavailable');
+      }}
+      onTermsAcceptanceRequired={() => {
+        logManager.debug(
+          '[MoonpayEmbeddedCredentialManager]: termsAcceptanceRequired — MoonPay terms must be accepted again.',
+        );
+        setSessionToken(undefined);
+        retryCountRef.current = 0;
+        setMoonpayEmbeddedStatus('termsAcceptanceRequired');
       }}
     />
   );

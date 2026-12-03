@@ -18,6 +18,7 @@ const mockPopulateWallets = jest.fn();
 const mockCancel = jest.fn();
 const mockGetPortfolioPopulateDecisionsForWallets = jest.fn();
 const mockWaitForStartupWalletStoreInitForPortfolio = jest.fn();
+const mockAddMemoryBreadcrumb = jest.fn();
 
 jest.mock('../../portfolio/service', () => ({
   PortfolioPopulateService: jest.fn(() => ({
@@ -120,6 +121,10 @@ jest.mock('../wallet/utils/currency', () => ({
 jest.mock('../wallet/effects/init/init', () => ({
   waitForStartupWalletStoreInitForPortfolio: (...args: any[]) =>
     mockWaitForStartupWalletStoreInitForPortfolio(...args),
+}));
+
+jest.mock('../../utils/memoryBreadcrumbs', () => ({
+  addMemoryBreadcrumb: (...args: any[]) => mockAddMemoryBreadcrumb(...args),
 }));
 
 jest.mock('../../managers/LogManager', () => ({
@@ -873,6 +878,19 @@ describe('portfolio runtime effects lock deferral', () => {
     expectFinishedFullPopulate();
   });
 
+  it('marks the runtime populate stages with memory breadcrumbs', async () => {
+    const state = makeState();
+    const {dispatch} = makeStore(state);
+
+    await dispatch(populatePortfolioWithRuntime({quoteCurrency: 'USD'}));
+
+    expect(mockAddMemoryBreadcrumb.mock.calls).toEqual([
+      ['portfolio populate start'],
+      ['portfolio history job end'],
+      ['portfolio populate end'],
+    ]);
+  });
+
   it('updates the completed full-populate timestamp on later full populates', async () => {
     const state = makeState({
       PORTFOLIO: {lastFullPopulateCompletedAt: 1000},
@@ -979,6 +997,12 @@ describe('portfolio runtime effects lock deferral', () => {
     expect(startPayloads).toEqual([
       {quoteCurrency: 'USD'},
       {quoteCurrency: 'GBP'},
+    ]);
+    expect(mockAddMemoryBreadcrumb.mock.calls).toEqual([
+      ['portfolio populate start'],
+      ['portfolio populate start'],
+      ['portfolio history job end'],
+      ['portfolio populate end'],
     ]);
   });
 

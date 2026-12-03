@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   BaseText,
   H4,
@@ -42,7 +42,6 @@ import {
   White,
 } from '../../../../styles/colors';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import BoxInput from '../../../../components/form/BoxInput';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
@@ -71,9 +70,8 @@ const gutter = parseInt(ScreenGutter, 10);
 
 const styles = StyleSheet.create({
   txSpeedContainer: {
-    flex: 1,
     justifyContent: 'flex-start',
-    padding: 0,
+    paddingHorizontal: 0,
   },
   txSpeedScroll: {
     marginTop: 0,
@@ -156,7 +154,7 @@ const TxSpeedContainer: React.FC<
 );
 
 const TxSpeedScroll: React.FC<
-  React.ComponentProps<typeof KeyboardAwareScrollView>
+  React.ComponentPropsWithRef<typeof KeyboardAwareScrollView>
 > = ({style, ...rest}) => (
   <KeyboardAwareScrollView style={[styles.txSpeedScroll, style]} {...rest} />
 );
@@ -322,8 +320,11 @@ const TransactionLevel = ({
   const {img, badgeImg, currencyAbbreviation, network, chain} = wallet;
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const txSpeedScrollRef = useRef<
+    KeyboardAwareScrollView & {scrollIntoView: (element: View | null) => void}
+  >(null);
+  const customFeeRef = useRef<View>(null);
 
   const [speedUpMinFeePerKb, setSpeedUpMinFeePerKb] = useState<number>();
   const {feeUnit, feeUnitAmount, blockTime} = GetFeeUnits(chain);
@@ -592,9 +593,16 @@ const TransactionLevel = ({
     <SheetModal isVisible={isVisible} onBackdropPress={onClose}>
       <TxSpeedContainer>
         <TxSpeedScroll
+          ref={txSpeedScrollRef}
           extraScrollHeight={150}
+          // KASV's automatic scroll assumes a full-screen ScrollView and stops
+          // short inside the sheet.
+          keyboardOpeningTime={0}
+          onKeyboardDidShow={() =>
+            txSpeedScrollRef.current?.scrollIntoView(customFeeRef.current)
+          }
           keyboardShouldPersistTaps={'handled'}>
-          <SheetHeaderContainer style={{marginTop: insets.top}}>
+          <SheetHeaderContainer>
             <TouchableOpacity
               style={{marginLeft: 15}}
               activeOpacity={ActiveOpacity}
@@ -718,7 +726,7 @@ const TransactionLevel = ({
 
                 <DetailsList>
                   {selectedLevel === 'custom' ? (
-                    <ActionContainer>
+                    <ActionContainer ref={customFeeRef}>
                       <BoxInput
                         keyboardType={'number-pad'}
                         type="number"
