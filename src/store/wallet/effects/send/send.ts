@@ -63,7 +63,12 @@ import {
   getErrorName,
 } from '../../../../constants/BWCError';
 import {Invoice} from '../../../shop/shop.models';
-import {GetPayProDetails, HandlePayPro, PayProOptions} from '../paypro/paypro';
+import {
+  GetPayProDetails,
+  HandlePayPro,
+  PayProOptions,
+  pushSignaturesWithPayProFallback,
+} from '../paypro/paypro';
 import {
   checkingBiometricForSending,
   dismissBottomNotificationModal,
@@ -1851,17 +1856,7 @@ export const signTx = (
       const rootPath = wallet.getRootPath();
       const signatures = await key.methods?.sign(rootPath, txp, password);
 
-      wallet.pushSignatures(
-        txp,
-        signatures,
-        (err: Error, signedTxp: any) => {
-          if (err) {
-            reject(err);
-          }
-          resolve(signedTxp);
-        },
-        null,
-      );
+      resolve(await pushSignaturesWithPayProFallback(wallet, txp, signatures));
     } catch (err) {
       reject(err);
     }

@@ -23,6 +23,7 @@ import {
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
 import {getErrorName} from '../../../../constants/BWCError';
+import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -660,21 +661,10 @@ export const startTSSSigning =
         // and the actual signers (who are not the creator) must push.
         let signedTXP: TransactionProposal | null = null;
         try {
-          signedTXP = await new Promise<TransactionProposal>(
-            (resolvePush, rejectPush) => {
-              wallet.pushSignatures(
-                txp,
-                signatures,
-                (err: Error, result: TransactionProposal) => {
-                  if (err) {
-                    rejectPush(err);
-                  } else {
-                    resolvePush(result);
-                  }
-                },
-                null,
-              );
-            },
+          signedTXP = await pushSignaturesWithPayProFallback(
+            wallet,
+            txp,
+            signatures,
           );
         } catch (error) {
           const errMsg =

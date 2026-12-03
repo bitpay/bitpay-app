@@ -1276,6 +1276,46 @@ describe('startTSSSigning', () => {
     await expect(resultPromise).rejects.toThrow('server exploded');
   });
 
+  it('pushSignatures: goes through the PayPro fallback for PayPro proposals', async () => {
+    const store = configureTestStore();
+    const verificationErr = Object.assign(
+      new Error('Server response could not be verified.'),
+      {name: 'bwc.ErrorSERVER_COMPROMISED'},
+    );
+    const pushSignatures = jest
+      .fn()
+      .mockImplementationOnce((_txp: any, _sigs: any, cb: any) =>
+        cb(verificationErr, undefined),
+      )
+      .mockImplementation((_txp: any, _sigs: any, cb: any) =>
+        cb(null, {..._txp, status: 'accepted'}),
+      );
+    const pay = {to: '0xInvoice', value: 0, data: '0xb6b4af05'};
+    const wallet = makeTssWallet({
+      pushSignatures,
+      getPayProV2: jest.fn().mockResolvedValue({
+        chain: 'eth',
+        network: 'livenet',
+        instructions: [{...pay, toAddress: pay.to, amount: pay.value}],
+      }),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({
+      payProUrl: 'https://bitpay.com/i/abc',
+      amount: 0,
+      outputs: [{toAddress: pay.to, amount: 0, data: pay.data}],
+    });
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+    driveToComplete(tssSignInstances[0]);
+
+    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
+    expect(pushSignatures).toHaveBeenCalledTimes(2);
+  });
+
   it('fires onCopayerStatusChange when the other signer reports copayerReady', async () => {
     const store = configureTestStore();
     const wallet = makeTssWallet();
