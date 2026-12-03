@@ -1846,6 +1846,7 @@
   "The request could not be understood by the server": "Серверу не удалось распознать запрос",
   "The response does not match the origin of the request": "Ответ не соответствует источнику запроса",
   "The sales order has expired. Please create a new order and try to make payment on time.": "Срок действия заявки на продажу истек. Создайте новую заявку и выполните оплату вовремя.",
+  "The selected coin is not available in your region for purchases through MoonPay at the moment.": "Выбранная монета сейчас недоступна в вашем регионе для покупок через MoonPay.",
   "The selected coin is not available in your region for purchases through Ramp at the moment.": "Выбранная монета сейчас недоступна в вашем регионе для покупок через Ramp.",
   "The selected wallet does not have enough spendable funds available to use this feature. Make sure you do not have funds locked by pending transaction proposals.": "У выбранного кошелька недостаточно доступных средств для использования этой функции. Убедитесь, что средства не заблокированы ожидающими предложениями транзакций.",
   "The selected wallet is currently not supported for buying cryptocurrencies": "Для выбранного кошелька в настоящий момент не поддерживается покупка криптовалюты",

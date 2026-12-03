@@ -167,6 +167,16 @@ export const moonpayGetQuoteEmbedded = async (
       body: JSON.stringify(body),
     });
     const jsonData = await data.json();
+    if (!data.ok) {
+      throw Object.assign(
+        new Error(
+          `${data.status} ${jsonData?.code ?? 'unknown'}: ${
+            jsonData?.message ?? 'no message'
+          }`,
+        ),
+        {code: jsonData?.code, status: data.status},
+      );
+    }
     return Promise.resolve(jsonData?.data ?? jsonData);
   } catch (err: any) {
     const errStr = err instanceof Error ? err.message : JSON.stringify(err);

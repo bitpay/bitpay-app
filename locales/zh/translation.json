@@ -1828,6 +1828,7 @@
   "The request could not be understood by the server": "服务器无法理解该请求",
   "The response does not match the origin of the request": "响应与请求的来源不匹配",
   "The sales order has expired. Please create a new order and try to make payment on time.": "出售订单已过期。请创建新订单并按时付款。",
+  "The selected coin is not available in your region for purchases through MoonPay at the moment.": "所选币种目前在您所在地区无法通过 MoonPay 购买。",
   "The selected coin is not available in your region for purchases through Ramp at the moment.": "所选币种目前在您所在地区无法通过 Ramp 购买。",
   "The selected wallet does not have enough spendable funds available to use this feature. Make sure you do not have funds locked by pending transaction proposals.": "所选钱包没有足够的可用资金来使用此功能。请确认资金未被待处理的交易提案锁定。",
   "The selected wallet is currently not supported for buying cryptocurrencies": "所选钱包目前无法用于购买加密货币",

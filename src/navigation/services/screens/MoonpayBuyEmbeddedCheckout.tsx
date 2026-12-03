@@ -790,9 +790,20 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
     };
     quoteReqDataRef.current = reqData;
 
-    const quoteData: MoonpayQuoteEmbeddedData = await moonpayGetQuoteEmbedded(
-      reqData,
-    );
+    let quoteData: MoonpayQuoteEmbeddedData;
+    try {
+      quoteData = await moonpayGetQuoteEmbedded(reqData);
+    } catch (err: any) {
+      showError(
+        err?.code === 'asset_not_available_in_region'
+          ? t(
+              'The selected coin is not available in your region for purchases through MoonPay at the moment.',
+            )
+          : undefined,
+        `quoteFailed:${err?.code ?? err?.status ?? 'unknown'}`,
+      );
+      return;
+    }
 
     if (quoteData?.source?.amount && quoteData?.fees) {
       const receivingFiatAmount =
