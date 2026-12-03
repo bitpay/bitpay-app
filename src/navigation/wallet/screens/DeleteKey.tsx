@@ -3,7 +3,7 @@ import {HeaderTitle, H5, Paragraph} from '../../../components/styled/Text';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {CommonActions, RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../WalletGroup';
-import {StyleSheet} from 'react-native';
+import {Platform, StyleSheet} from 'react-native';
 import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useAndroidBackHandler} from 'react-navigation-backhandler';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
@@ -79,7 +79,9 @@ const DeleteKey = () => {
     params: {keyId, confirmed},
   } = useRoute<RouteProp<WalletGroupParamList, 'DeleteKey'>>();
   const [keyName] = useState(() => keys[keyId]?.keyName || '');
+  const [hadCloudBackup] = useState(() => !!keys[keyId]?.cloudBackupTimestamp);
   const [deleted, setDeleted] = useState(false);
+  const cloudName = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
 
   useLayoutEffect(() => {
     navigation.setOptions(
@@ -152,10 +154,17 @@ const DeleteKey = () => {
   if (confirmed) {
     return deleted ? (
       <ResultView
+        tone="neutral"
+        icon="check"
         title={t('Key deleted')}
-        message={t('{{keyName}} has been removed from this phone.', {
-          keyName,
-        })}
+        message={
+          hadCloudBackup
+            ? t(
+                '{{keyName}} was removed from this phone. Your {{cloudName}} backup is still there if you need it.',
+                {keyName, cloudName},
+              )
+            : t('{{keyName}} has been removed from this phone.', {keyName})
+        }
         primary={t('Done')}
         onPrimary={goHome}
       />
