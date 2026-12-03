@@ -1,8 +1,7 @@
 import React from 'react';
-import {StyleSheet, useWindowDimensions} from 'react-native';
+import {ScrollView, StyleSheet, useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
-import {BottomSheetScrollView} from '@gorhom/bottom-sheet';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import Button from '../../../../components/button/Button';
 import {
@@ -55,7 +54,7 @@ export const KeysToBackUpSheet = ({
       isVisible={isVisible}
       onBackdropPress={onClose}
       backgroundColor={backgroundColor}>
-      <BottomSheetScrollView
+      <ScrollView
         style={[
           styles.container,
           {
@@ -94,7 +93,7 @@ export const KeysToBackUpSheet = ({
             </React.Fragment>
           );
         })}
-      </BottomSheetScrollView>
+      </ScrollView>
     </SheetModal>
   );
 };
