@@ -81,6 +81,9 @@ export interface CurrencyOpts {
     isUtxo: boolean;
     isERCToken: boolean;
     isStableCoin: boolean;
+    // Fiat currency a stablecoin is pegged to. Only fiat-pegged stablecoins
+    // are displayed like fiat (2 decimals); e.g. BTC or gold pegs are not.
+    fiatPeg?: 'USD' | 'EUR';
     singleAddress: boolean;
     isCustom?: boolean;
   };
@@ -132,6 +135,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -175,6 +179,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -213,6 +218,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -256,6 +262,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -294,6 +301,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -448,6 +456,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'EUR',
       singleAddress: true,
       isCustom: false,
     },
@@ -526,6 +535,7 @@ export const BitpaySupportedEthereumTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -567,6 +577,7 @@ export const BitpaySupportedMaticTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -606,6 +617,7 @@ export const BitpaySupportedMaticTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -645,6 +657,7 @@ export const BitpaySupportedMaticTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -684,6 +697,7 @@ export const BitpaySupportedMaticTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -859,6 +873,7 @@ export const BitpaySupportedSolTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -899,6 +914,7 @@ export const BitpaySupportedSolTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -941,6 +957,7 @@ export const BitpaySupportedArbTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -1022,6 +1039,7 @@ export const BitpaySupportedArbTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -1106,6 +1124,7 @@ export const BitpaySupportedBaseTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -1182,6 +1201,7 @@ export const BitpaySupportedOpTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {
@@ -1263,6 +1283,7 @@ export const BitpaySupportedOpTokens: {[key in string]: CurrencyOpts} = {
       isUtxo: false,
       isERCToken: true,
       isStableCoin: true,
+      fiatPeg: 'USD',
       singleAddress: true,
     },
     paymentInfo: {

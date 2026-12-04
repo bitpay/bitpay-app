@@ -4,7 +4,6 @@ import {
   H6,
   HeaderTitle,
   Link,
-  H2,
   H4,
 } from '../../../components/styled/Text';
 import React, {useEffect, useLayoutEffect, useState} from 'react';
@@ -40,8 +39,10 @@ import {
   GetBlockExplorerLink,
   GetBlockExplorerUrl,
   IsCustomERCToken,
+  IsFiatStableCoin,
 } from '../../../store/wallet/utils/currency';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
+import TxDetailsAmount from '../components/TxDetailsAmount';
 import {TransactionIcons} from '../../../constants/TransactionIcons';
 import Button from '../../../components/button/Button';
 import {openUrlWithInAppBrowser} from '../../../store/app/app.effects';
@@ -607,7 +608,16 @@ const TransactionDetailsContent = ({
           keyboardShouldPersistTaps={'handled'}
           extraScrollHeight={80}>
           <>
-            {!isForFee ? <H2 medium={true}>{txs.amountStr}</H2> : null}
+            {!isForFee ? (
+              <TxDetailsAmount
+                amountStr={txs.amountStr}
+                isFiatStableCoin={IsFiatStableCoin(
+                  currencyAbbreviation,
+                  chain,
+                  tokenAddress,
+                )}
+              />
+            ) : null}
 
             {!IsCustomERCToken(tokenAddress, chain) && !isForFee ? (
               <SubTitle>
