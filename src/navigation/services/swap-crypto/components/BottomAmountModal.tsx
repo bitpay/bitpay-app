@@ -12,8 +12,9 @@ import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {BottomAmountPillsProps} from './BottomAmountPills';
 
 const styles = StyleSheet.create({
+  // No flex: 1 here. The sheet sizes itself to its content, and a flexible
+  // root has no height of its own, so the sheet would measure as 0 tall.
   amountModalContainer: {
-    flex: 1,
     marginBottom: Platform.OS === 'ios' ? 25 : 10,
   },
 });
@@ -56,6 +57,8 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
       <StyledAmountModalContainer>{props.children}</StyledAmountModalContainer>
     );
   },
+  // gestureHandlerRootHOC defaults the root to flex: 1; size it to content.
+  {flex: 0},
 );
 
 const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
