@@ -172,7 +172,7 @@ android {
         applicationId "com.bitpay.wallet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 91212455
+        versionCode 91212460
         versionName "14.49.0"
         missingDimensionStrategy 'react-native-camera', 'mlkit'
         // A perf build allows screenshots (no FLAG_SECURE) and is profileable, so
