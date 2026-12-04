@@ -13,6 +13,7 @@ import {
 import {logManager} from '../../../../managers/LogManager';
 import {mapWithConcurrency} from '../../../../utils/concurrency';
 import {WALLET_REQUEST_CONCURRENCY} from '../../../../constants/wallet';
+import {addMemoryBreadcrumb} from '../../../../utils/memoryBreadcrumbs';
 
 export const clearWalletBalances =
   (): Effect<Promise<void>> => async (dispatch, getState) => {
@@ -253,12 +254,13 @@ export const getAndDispatchUpdatedWalletBalances =
   }): Effect<Promise<void>> =>
   async dispatch => {
     try {
-      // Update rates if needed
       if (!skipRateUpdate) {
         await dispatch(startGetRates({context, force: forceRateUpdate}));
       }
 
-      // Get updated balances
+      if (context === 'init') {
+        void addMemoryBreadcrumb('wallet status start');
+      }
       const balances = await dispatch(
         getUpdatedWalletBalances({
           context,
@@ -268,13 +270,15 @@ export const getAndDispatchUpdatedWalletBalances =
           tokenAddress,
         }),
       );
-      // Update UI with collected balance data and wallet statuses in a single dispatch
       dispatch(
         successUpdateWalletBalancesAndStatus({
           keyBalances: balances.keyBalances,
           walletBalances: balances.walletBalances,
         }),
       );
+      if (context === 'init') {
+        void addMemoryBreadcrumb('wallet status end');
+      }
       if (balances.error) {
         throw balances.error;
       }

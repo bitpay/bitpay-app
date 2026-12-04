@@ -63,7 +63,12 @@ import {
   getErrorName,
 } from '../../../../constants/BWCError';
 import {Invoice} from '../../../shop/shop.models';
-import {GetPayProDetails, HandlePayPro, PayProOptions} from '../paypro/paypro';
+import {
+  GetPayProDetails,
+  HandlePayPro,
+  PayProOptions,
+  pushSignaturesWithPayProFallback,
+} from '../paypro/paypro';
 import {
   checkingBiometricForSending,
   dismissBottomNotificationModal,
@@ -122,6 +127,7 @@ import {
 import {isHiddenByTestnetMode} from '../../utils/testnet';
 
 const HAS_CONFIRMING_TXS_MAX_AGE_MS = 10 * 1000;
+const PAYPRO_GAS_LIMIT_BUFFER_PERCENT = 10;
 
 export const createProposalAndBuildTxDetails =
   (
@@ -1039,6 +1045,9 @@ export const buildTransactionProposal =
             break;
           case 'paypro':
             txp.payProUrl = payProUrl;
+            if (IsEVMChain(chain)) {
+              txp.gasLimitBuffer = PAYPRO_GAS_LIMIT_BUFFER_PERCENT;
+            }
             const {instructions} = tx.payProDetails;
             for (const instruction of instructions) {
               txp.outputs.push({
@@ -1851,17 +1860,7 @@ export const signTx = (
       const rootPath = wallet.getRootPath();
       const signatures = await key.methods?.sign(rootPath, txp, password);
 
-      wallet.pushSignatures(
-        txp,
-        signatures,
-        (err: Error, signedTxp: any) => {
-          if (err) {
-            reject(err);
-          }
-          resolve(signedTxp);
-        },
-        null,
-      );
+      resolve(await pushSignaturesWithPayProFallback(wallet, txp, signatures));
     } catch (err) {
       reject(err);
     }

@@ -2,11 +2,7 @@ import React, {useEffect, useLayoutEffect, useMemo, useState} from 'react';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {HeaderRightContainer} from '../../../../../components/styled/Containers';
 import {RouteProp, StackActions} from '@react-navigation/core';
-import {
-  useAppDispatch,
-  useAppSelector,
-  useLogger,
-} from '../../../../../utils/hooks';
+import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import {
   TransactionProposal,
   TxDetails,
@@ -19,7 +15,6 @@ import {
   createPayProTxProposal,
   handleCreateTxProposalError,
   handleSendError,
-  removeTxp,
   startSendPayment,
 } from '../../../../../store/wallet/effects/send/send';
 import {
@@ -84,7 +79,6 @@ const BillConfirm: React.FC<
   'use no memo';
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const logger = useLogger();
   const navigator = useNavigation();
   const route =
     useRoute<RouteProp<BillGroupParamList, BillScreens.BILL_CONFIRM>>();
@@ -347,16 +341,6 @@ const BillConfirm: React.FC<
       handleSendError({error, onDismiss: () => openWalletSelector(400)}),
     );
     if (!handled) {
-      if (wallet && txp) {
-        await removeTxp(wallet, txp).catch(removeErr =>
-          logger.error(
-            'Error deleting txp: ' +
-              (removeErr instanceof Error
-                ? removeErr.message
-                : JSON.stringify(removeErr)),
-          ),
-        );
-      }
       updateTxDetails(undefined);
       updateTxp(undefined);
       setWallet(undefined);

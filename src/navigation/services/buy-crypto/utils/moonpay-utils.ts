@@ -8,6 +8,7 @@ import {getCurrencyAbbreviation} from '../../../../utils/helper-methods';
 import {externalServicesCoinMapping} from '../../utils/external-services-utils';
 import {PaymentMethodKey} from '../constants/BuyCryptoConstants';
 import {BuyCryptoConfig} from '../../../../store/external-services/external-services.types';
+import type {MoonpayEmbeddedCheckStatus} from '../../../../store/buy-crypto/buy-crypto.effects';
 
 export const moonpayEnv = __DEV__ ? 'sandbox' : 'production';
 
@@ -352,25 +353,51 @@ export interface MoonpayEmbeddedSupport {
   sepaHeadlessSupported?: boolean;
 }
 
+const MOONPAY_EMBEDDED_PAYMENT_METHODS: PaymentMethodKey[] = [
+  'applePay',
+  'googlePay',
+  'creditCard',
+  'debitCard',
+  'sepaBankTransfer',
+];
+
+export const isMoonpayEmbeddedPaymentMethodKey = (
+  method: PaymentMethodKey | undefined,
+): boolean => !!method && MOONPAY_EMBEDDED_PAYMENT_METHODS.includes(method);
+
+export const getMoonpayEmbeddedUnavailableReason = (
+  method: PaymentMethodKey | undefined,
+  buyCryptoConfig: BuyCryptoConfig | undefined,
+  support: MoonpayEmbeddedSupport = {},
+): string | undefined => {
+  if (buyCryptoConfig?.moonpay?.config?.embeddedBuyDisabled === true) {
+    return 'embedded disabled';
+  }
+  if (!isMoonpayEmbeddedPaymentMethodKey(method)) {
+    return 'unsupported payment method';
+  }
+  if (!isMoonpayEmbeddedPaymentMethodEnabledByConfig(method, buyCryptoConfig)) {
+    return 'payment method disabled';
+  }
+  switch (method) {
+    case 'applePay':
+      return support.applePaySupported ? undefined : 'wallet not supported';
+    case 'googlePay':
+      return support.googlePaySupported ? undefined : 'wallet not supported';
+    case 'sepaBankTransfer':
+      return support.sepaHeadlessSupported ? undefined : 'sepa requires widget';
+    default:
+      return undefined;
+  }
+};
+
 export const isMoonpayEmbeddedPaymentMethodEnabled = (
   method: PaymentMethodKey | undefined,
   buyCryptoConfig: BuyCryptoConfig | undefined,
   support: MoonpayEmbeddedSupport = {},
-): boolean => {
-  if (!isMoonpayEmbeddedPaymentMethodEnabledByConfig(method, buyCryptoConfig)) {
-    return false;
-  }
-  switch (method) {
-    case 'applePay':
-      return !!support.applePaySupported;
-    case 'googlePay':
-      return !!support.googlePaySupported;
-    case 'sepaBankTransfer':
-      return !!support.sepaHeadlessSupported;
-    default:
-      return true;
-  }
-};
+): boolean =>
+  getMoonpayEmbeddedUnavailableReason(method, buyCryptoConfig, support) ===
+  undefined;
 
 // Whether it's worth connecting to MoonPay's embedded flow at all. SEPA's
 // runtime capability is only known after connecting, so only its config flag
@@ -393,6 +420,78 @@ export const isAnyMoonpayEmbeddedPaymentMethodEnabled = (
     'sepaBankTransfer',
     buyCryptoConfig,
   );
+
+export const getMoonpayEmbeddedDisabledReason = ({
+  country,
+  customerId,
+  buyCryptoConfig,
+  configLoaded,
+  support,
+}: {
+  country: string | undefined;
+  customerId: string | undefined;
+  buyCryptoConfig: BuyCryptoConfig | undefined;
+  configLoaded: boolean;
+  support: MoonpayEmbeddedSupport;
+}): string | undefined => {
+  if (!country) {
+    return 'unknown country';
+  }
+  // Embedded buy is available for all Moonpay supported countries except UK.
+  if (country === 'GB') {
+    return 'unsupported country';
+  }
+  if (!customerId) {
+    return 'no customer id';
+  }
+  if (!configLoaded) {
+    return undefined;
+  }
+  if (buyCryptoConfig?.moonpay?.config?.embeddedBuyDisabled === true) {
+    return 'embedded disabled';
+  }
+  if (!isAnyMoonpayEmbeddedPaymentMethodEnabled(buyCryptoConfig, support)) {
+    return 'no embedded payment method';
+  }
+  return undefined;
+};
+
+const MOONPAY_UNAVAILABLE_REASONS = [
+  'unsupportedRegion',
+  'duplicateAccount',
+  'generic',
+];
+
+export const getMoonpayUnavailableReason = (reason: unknown): string =>
+  typeof reason === 'string' && MOONPAY_UNAVAILABLE_REASONS.includes(reason)
+    ? reason
+    : 'generic';
+
+export const getMoonpayEmbeddedCheckFallbackReason = (
+  status: MoonpayEmbeddedCheckStatus | undefined,
+  checkReason: string | undefined,
+): string => {
+  switch (status) {
+    case 'active':
+      return 'credentials expired';
+    case 'connectionRequired':
+      return 'no anonymous credentials';
+    case 'pending':
+      return 'check pending';
+    case 'unavailable':
+      return `check unavailable: ${checkReason ?? 'generic'}`;
+    case 'failed':
+      return 'check failed';
+    case 'termsAcceptanceRequired':
+      return 'check terms acceptance required';
+    case 'error':
+      return `check error: ${checkReason ?? 'unknown'}`;
+    case 'checking':
+      return 'check in progress';
+    default:
+      return checkReason ? `check not run: ${checkReason}` : 'check not run';
+  }
+};
 
 export const getMoonpayCardBrandLabel = (brand: MoonpayCardBrand): string => {
   switch (brand) {

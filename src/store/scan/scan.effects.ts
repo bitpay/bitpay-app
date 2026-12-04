@@ -2430,6 +2430,7 @@ const handleMoonpayUri =
               order?.fiat_base_amount &&
               Number(order.fiat_base_amount) / Number(order.crypto_amount)) ||
             '',
+          isEmbedded: !!order?.is_embedded,
         }),
       );
 
@@ -2840,6 +2841,7 @@ const handleTransakUri =
               order?.fiat_base_amount &&
               Number(order.fiat_base_amount) / Number(order.crypto_amount)) ||
             '',
+          isEmbedded: !!order?.is_headless,
         }),
       );
     }
