@@ -1475,7 +1475,6 @@ const RecoveryPhrase = () => {
                 autoCorrect={false}
                 spellCheck={false}
                 autoComplete="off"
-                textContentType={IS_IOS ? 'password' : undefined}
                 keyboardType={IS_ANDROID ? 'visible-password' : undefined}
                 importantForAutofill="no"
                 inputAccessoryViewID={IS_IOS ? suggestionsId : undefined}
@@ -1511,7 +1510,6 @@ const RecoveryPhrase = () => {
             autoCorrect={false}
             spellCheck={false}
             autoComplete="off"
-            textContentType={IS_IOS ? 'password' : undefined}
             keyboardType={IS_ANDROID ? 'visible-password' : undefined}
             importantForAutofill="no"
           />
@@ -1767,6 +1765,7 @@ const RecoveryPhrase = () => {
                       accessibilityLabel={t('Wallet password')}
                       placeholder={'strongPassword123'}
                       type={'password'}
+                      autoComplete="off"
                       onChangeText={(text: string) =>
                         setAdvancedOptions({
                           ...advancedOptions,
