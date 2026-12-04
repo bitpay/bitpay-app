@@ -344,6 +344,7 @@ const styles = StyleSheet.create({
   assetsDataContainer: {
     display: 'flex',
     flexDirection: 'row',
+    flexWrap: 'wrap-reverse',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -2196,7 +2197,12 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
             </WalletListHeader>
           </HeaderListContainer>
           {isSvmAccount || (isSmallScreen && showPortfolioValue) ? null : (
-            <View style={{flexDirection: 'row', justifyContent: 'flex-end'}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'flex-end',
+                marginLeft: 'auto',
+              }}>
               {isAllocationTab ? (
                 <SearchComponent<Partial<AssetsByChainListProps>>
                   searchVal={searchVal}

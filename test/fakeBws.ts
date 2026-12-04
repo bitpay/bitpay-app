@@ -311,6 +311,18 @@ const routes: Array<
     },
   ],
   [
+    'get',
+    /^\/v2\/txproposals$/,
+    (_match, _body, copayerId) => {
+      const wallet = walletOf(copayerId);
+      return [...state.txps.values()].filter(
+        txp =>
+          txp.walletId === wallet.id &&
+          ['pending', 'accepted'].includes(txp.status),
+      );
+    },
+  ],
+  [
     'post',
     /^\/v2\/txproposals\/([^/]+)\/publish$/,
     ([, id], {proposalSignature}) =>

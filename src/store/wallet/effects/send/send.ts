@@ -1555,9 +1555,13 @@ export const publishAndSign =
             tssCallbacks?.onStatusChange('broadcasting');
             try {
               broadcastedTx = await broadcastTx(wallet, signedTx);
-            } catch {
+            } catch (broadcastError) {
               // Another copayer may have already broadcasted — poll for confirmed state.
-              broadcastedTx = await pollTxpUntilBroadcast(wallet, signedTx.id);
+              broadcastedTx = await pollTxpUntilBroadcast(
+                wallet,
+                signedTx.id,
+                broadcastError,
+              );
             }
             tssCallbacks?.onStatusChange('complete');
           } else {
@@ -2732,7 +2736,7 @@ export const handleSendError =
       case 'user denied transaction':
         return true;
       default:
-        const errorMessage = error?.message || error;
+        const errorMessage = error?.message ? BWCErrorMessage(error) : error;
         dispatch(
           AppActions.showBottomNotificationModal(
             CustomErrorMessage({
