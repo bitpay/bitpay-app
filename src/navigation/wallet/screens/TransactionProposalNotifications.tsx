@@ -663,6 +663,7 @@ const TransactionProposalNotifications = () => {
                       title: t('Uh oh, something went wrong'),
                     }),
                   );
+                  updateWalletsWithProposals().catch(() => {});
                 }
 
                 if (count.success > 0) {
@@ -705,6 +706,9 @@ const TransactionProposalNotifications = () => {
                       title: t('Uh oh, something went wrong'),
                     }),
                   );
+                  setSelectingProposalsWalletId('');
+                  setTxpsToSign([]);
+                  updateWalletsWithProposals().catch(() => {});
               }
             }
           }}

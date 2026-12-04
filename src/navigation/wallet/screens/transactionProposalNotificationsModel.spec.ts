@@ -130,4 +130,35 @@ describe('buildTransactionProposalNotificationSections', () => {
       'Rejected',
     ]);
   });
+
+  it('groups TSS proposals by the copayer action', () => {
+    const wallet = makeWallet({
+      tssKeyId: 'tss-key-1',
+      pendingTxps: [
+        makeProposal({
+          id: 'paypro',
+          requiredSignatures: 1,
+          payProUrl: 'https://merchant.example/pay',
+        }),
+        makeProposal({
+          id: 'accepted',
+          requiredSignatures: 1,
+          status: 'accepted',
+          actions: [{copayerId: 'copayer-1', type: 'accept'}],
+        }),
+      ],
+    });
+
+    const sections = buildTransactionProposalNotificationSections({
+      keys,
+      wallets: [wallet],
+      translate,
+    });
+
+    expect(sections.map(section => section.title)).toEqual([
+      'Payment Proposal',
+      'Accepted',
+    ]);
+    expect(sections[0].data[0].needSign).toBe(true);
+  });
 });
