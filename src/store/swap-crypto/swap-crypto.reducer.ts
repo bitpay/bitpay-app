@@ -65,12 +65,12 @@ export const swapCryptoReducer = (
       };
 
     case SwapCryptoActionTypes.SUCCESS_TX_MOONPAY:
-      const {moonpaySwapTxData} = action.payload;
+      const {moonpaySwapTxData: moonpaySwapTx} = action.payload;
       return {
         ...state,
         moonpay: {
           ...state.moonpay,
-          [moonpaySwapTxData.txId]: moonpaySwapTxData,
+          [moonpaySwapTx.txId]: moonpaySwapTx,
         },
       };
 

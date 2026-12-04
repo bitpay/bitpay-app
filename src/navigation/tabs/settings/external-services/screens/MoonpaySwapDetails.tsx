@@ -149,6 +149,7 @@ const MoonpaySwapDetails: React.FC = () => {
       let shouldUpdate = false;
       if (statusData.status !== swapTx.status) {
         logger.debug('Updating status to: ' + statusData.status);
+        // eslint-disable-next-line react-hooks/immutability -- updates the swap record from the route in place before saving it to the store
         swapTx.status = statusData.status;
         updateStatusDescription();
         shouldUpdate = true;
@@ -178,7 +179,9 @@ const MoonpaySwapDetails: React.FC = () => {
     setRefreshing(false);
   };
 
+  // eslint-disable-next-line react-hooks/immutability -- mount effect; getStatus updates the swap record in place
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sets the status text for the saved swap on mount
     updateStatusDescription();
     getStatus();
   }, []);
@@ -218,6 +221,7 @@ const MoonpaySwapDetails: React.FC = () => {
           <RefreshControl
             tintColor={theme.dark ? White : SlateDark}
             refreshing={refreshing}
+            // eslint-disable-next-line react-hooks/immutability -- pull-to-refresh; getStatus updates the swap record in place
             onRefresh={onRefresh}
           />
         }>

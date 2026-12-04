@@ -335,6 +335,7 @@ const ExternalServicesSettingsGroup = ({
         name={ExternalServicesSettingsScreens.THORSWAP_DETAILS}
         component={ThorswapDetails}
         options={{
+          // eslint-disable-next-line react/no-unstable-nested-components -- header title, same as every other screen in this group
           headerTitle: () => <HeaderTitle>{t('Order Details')}</HeaderTitle>,
         }}
       />
@@ -342,6 +343,7 @@ const ExternalServicesSettingsGroup = ({
         name={ExternalServicesSettingsScreens.MOONPAY_SWAP_SETTINGS}
         component={MoonpaySwapSettings}
         options={{
+          // eslint-disable-next-line react/no-unstable-nested-components -- header title, same as every other screen in this group
           headerTitle: () => <HeaderTitle>{t('Moonpay')}</HeaderTitle>,
         }}
       />
@@ -349,6 +351,7 @@ const ExternalServicesSettingsGroup = ({
         name={ExternalServicesSettingsScreens.MOONPAY_SWAP_DETAILS}
         component={MoonpaySwapDetails}
         options={{
+          // eslint-disable-next-line react/no-unstable-nested-components -- header title, same as every other screen in this group
           headerTitle: () => <HeaderTitle>{t('Order Details')}</HeaderTitle>,
         }}
       />

@@ -2703,6 +2703,7 @@ const SwapCryptoRoot: React.FC = () => {
     amountFrom,
     selectedOffer?.key,
   ].join('|');
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: async MoonPay callbacks compare against the checkout key of the current render
   moonpayCheckoutKeyRef.current = moonpayCheckoutKey;
 
   const createMoonpayTransaction = async () => {
@@ -2882,6 +2883,7 @@ const SwapCryptoRoot: React.FC = () => {
 
     const amountReceiving = moonpaySwapToUnitAmount(actionData.amountOut);
     setAmountTo(amountReceiving);
+    // eslint-disable-next-line react-hooks/immutability -- same in-place offer update the Changelly and Thorswap paths use
     selectedOffer.amountReceiving = amountReceiving
       .toFixed(4)
       .replace(/\.?0+$/, '');
@@ -2945,10 +2947,10 @@ const SwapCryptoRoot: React.FC = () => {
     let moonpayPayinAddress: string;
     let moonpayPayinExtraId: string | undefined;
     try {
-      let ctxp: TransactionProposal;
+      let moonpayCtxp: TransactionProposal;
       if (isMoonpaySwapEvmTx(actionData.tx)) {
         moonpayPayinAddress = actionData.tx.to;
-        ctxp = await createMoonpayEvmTx(
+        moonpayCtxp = await createMoonpayEvmTx(
           fromWalletSelected,
           actionData.tx,
           moonpayAddressFrom,
@@ -2970,7 +2972,7 @@ const SwapCryptoRoot: React.FC = () => {
           );
         }
         moonpayPayinExtraId = actionData.tx.toExtra || undefined;
-        ctxp = await createTx(
+        moonpayCtxp = await createTx(
           fromWalletSelected,
           moonpayPayinAddress,
           actionData.tx.value,
@@ -2987,8 +2989,8 @@ const SwapCryptoRoot: React.FC = () => {
       }
       // Set together so a swipe never pairs one checkout's txId with another's proposal
       setMoonpayActionData(actionData);
-      setCtxp(ctxp);
-      const minerFee = ctxp.fee;
+      setCtxp(moonpayCtxp);
+      const minerFee = moonpayCtxp.fee;
       let minerFeeFiat: string | undefined;
 
       try {
@@ -3037,8 +3039,8 @@ const SwapCryptoRoot: React.FC = () => {
 
       if (useSendMax) {
         showSendMaxWarning(
-          ctxp.coin,
-          ctxp.chain,
+          moonpayCtxp.coin,
+          moonpayCtxp.chain,
           fromWalletSelected.tokenAddress,
         );
       }
@@ -3152,8 +3154,8 @@ const SwapCryptoRoot: React.FC = () => {
         txp.feeLevel = 'priority';
       } // Avoid expired order due to slow TX confirmation
 
-      const ctxp = await dispatch(createTxProposal(wallet, txp));
-      return Promise.resolve(ctxp);
+      const createdTxp = await dispatch(createTxProposal(wallet, txp));
+      return Promise.resolve(createdTxp);
     } catch (err: any) {
       const errStr =
         err instanceof Error
@@ -3708,6 +3710,7 @@ const SwapCryptoRoot: React.FC = () => {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time init; loads cached swap options or fetches them
     init();
 
     return () => {
@@ -3731,12 +3734,14 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fetches limits only when the selected wallets change
   }, [fromWalletSelected, toWalletSelected]);
 
+  // eslint-disable-next-line react-hooks/immutability -- resets the countdown ref and pending proposal whenever a new offer is selected
   useEffect(() => {
     if (selectedOffer) {
       if (countDownRef.current) {
         clearInterval(countDownRef.current);
         countDownRef.current = null;
       }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the loader and clears the previous proposal as soon as a new offer is selected
       setLoadingCreateTx(true);
       // Never keep the previous partner's proposal around for the new offer
       setCtxp(undefined);

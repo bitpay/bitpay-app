@@ -42,6 +42,7 @@ const MoonpaySwapSettings: React.FC = () => {
   useEffect(() => {
     if (isFocused) {
       const moonpaySwapTransactions = Object.values(moonpaySwapHistory);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reloads the sorted swap history from the store on focus
       setSwapTxs(moonpaySwapTransactions.sort((a, b) => b.date - a.date));
     }
   }, [isFocused]);
