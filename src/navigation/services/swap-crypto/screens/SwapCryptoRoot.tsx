@@ -828,6 +828,8 @@ const SwapCryptoRoot: React.FC = () => {
         logger.debug(
           'No wallet with positive balance found among supported coins',
         );
+        // Nothing to preselect: stop the From skeleton, or it loads forever.
+        setLoadingWalletFromStatus(false);
       }
     }
     hideOngoingProcess();

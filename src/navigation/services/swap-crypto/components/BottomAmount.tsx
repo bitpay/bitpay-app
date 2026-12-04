@@ -22,9 +22,9 @@ import {AltCurrenciesRowProps} from '../../../../components/list/AltCurrenciesRo
 import BottomAmountPills, {BottomAmountPillsProps} from './BottomAmountPills';
 
 const styles = StyleSheet.create({
-  amountContainer: {
-    flex: 1,
-  },
+  // The keypad sits in a sheet sized to its content, so these containers
+  // must not flex or take a percentage height: either measures as 0 there.
+  amountContainer: {},
   testContainer: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -62,7 +62,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   viewContainer: {
-    height: '100%',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'space-between',
