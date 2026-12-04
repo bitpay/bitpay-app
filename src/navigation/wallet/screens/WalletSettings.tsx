@@ -3,7 +3,8 @@ import {BaseText, HeaderTitle} from '../../../components/styled/Text';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../WalletGroup';
-import {SafeAreaView, ScrollView, StyleSheet, View} from 'react-native';
+import {ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useTheme} from '../../../contexts';
 import {
   ActiveOpacity,
@@ -155,15 +156,17 @@ const WalletSettings = () => {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tracks wallet visibility from the store; state is also toggled locally
     setHadVisibleWallet(wallets.some(w => !w.hideWallet && IsVMChain(w.chain)));
   }, [wallets]);
 
   useEffect(() => {
     if (wallet.receiveAddress) {
-      const {hideAccount, accountToggleSelected} =
+      const {hideAccount: accountHidden, accountToggleSelected: accountToggle} =
         evmAccountsInfo?.[wallet.receiveAddress] || {};
-      setHideAccount(hideAccount ?? false);
-      setAccountToggleSelected(accountToggleSelected ?? false);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- re-syncs locally toggled switch state from the store when it changes
+      setHideAccount(accountHidden ?? false);
+      setAccountToggleSelected(accountToggle ?? false);
     }
   }, [evmAccountsInfo, wallet.receiveAddress]);
 
@@ -210,10 +213,10 @@ const WalletSettings = () => {
   };
 
   const handleToggleAndUpdateAccount = (
-    keyId: string,
+    accountKeyId: string,
     accountAddress: string,
   ) => {
-    dispatch(toggleHideAccount({keyId, accountAddress}));
+    dispatch(toggleHideAccount({keyId: accountKeyId, accountAddress}));
     dispatch(
       startUpdateAllWalletStatusForKey({
         key,

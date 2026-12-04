@@ -21,6 +21,7 @@ export enum WalletActionTypes {
   SUCCESS_IMPORT = 'WALLET/SUCCESS_IMPORT',
   FAILED_IMPORT = 'WALLET/FAILED_IMPORT',
   SET_BACKUP_COMPLETE = 'WALLET/SET_BACKUP_COMPLETE',
+  SET_CLOUD_BACKUP_COMPLETE = 'WALLET/SET_CLOUD_BACKUP_COMPLETE',
   DELETE_KEY = 'WALLET/DELETE_KEY',
   SUCCESS_ENCRYPT_OR_DECRYPT_PASSWORD = 'WALLET/SUCCESS_ENCRYPT_OR_DECRYPT_PASSWORD',
   SUCCESS_GET_CUSTOM_TOKEN_OPTIONS = 'WALLET/SUCCESS_GET_CUSTOM_TOKEN_OPTIONS',
@@ -61,7 +62,7 @@ export enum WalletActionTypes {
   REMOVE_PENDING_TSS_SESSION = 'WALLET/REMOVE_PENDING_TSS_SESSION',
   SET_PENDING_JOINER_SESSION = 'WALLET/SET_PENDING_JOINER_SESSION',
   REMOVE_PENDING_JOINER_SESSION = 'WALLET/REMOVE_PENDING_JOINER_SESSION',
-  SET_TSS_ENABLED = 'WALLET/SET_TSS_ENABLED',
+  CLEAR_TSS_SESSION_SECRETS = 'WALLET/CLEAR_TSS_SESSION_SECRETS',
   SET_SHOW_TESTNET_WALLETS = 'WALLET/SET_SHOW_TESTNET_WALLETS',
   SET_SECRETS_MIGRATED = 'WALLET/SET_SECRETS_MIGRATED',
   SUCCESS_MIGRATE_WALLET_SECRETS = 'WALLET/SUCCESS_MIGRATE_WALLET_SECRETS',
@@ -119,6 +120,11 @@ interface failedImport {
 interface setBackupComplete {
   type: typeof WalletActionTypes.SET_BACKUP_COMPLETE;
   payload: string;
+}
+
+interface setCloudBackupComplete {
+  type: typeof WalletActionTypes.SET_CLOUD_BACKUP_COMPLETE;
+  payload: {keyId: string; timestamp: number};
 }
 
 interface successEncryptOrDecryptPassword {
@@ -355,14 +361,14 @@ interface removePendingJoinerSession {
   type: typeof WalletActionTypes.REMOVE_PENDING_JOINER_SESSION;
 }
 
+interface clearTssSessionSecrets {
+  type: typeof WalletActionTypes.CLEAR_TSS_SESSION_SECRETS;
+  payload: {keyIds: string[]};
+}
+
 interface setPendingJoinerSession {
   type: typeof WalletActionTypes.SET_PENDING_JOINER_SESSION;
   payload: PendingJoinerSession | null;
-}
-
-interface setTssEnabled {
-  type: typeof WalletActionTypes.SET_TSS_ENABLED;
-  payload: boolean;
 }
 
 interface setShowTestnetWallets {
@@ -409,6 +415,7 @@ export type WalletActionType =
   | successImport
   | failedImport
   | setBackupComplete
+  | setCloudBackupComplete
   | successEncryptOrDecryptPassword
   | deleteKey
   | successGetCustomTokenOptions
@@ -443,5 +450,5 @@ export type WalletActionType =
   | successUpdateWalletBalancesAndStatus
   | setPendingJoinerSession
   | removePendingJoinerSession
-  | setTssEnabled
+  | clearTssSessionSecrets
   | setShowTestnetWallets;

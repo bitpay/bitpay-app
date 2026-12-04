@@ -54,6 +54,7 @@ import {
 } from '../../../navigation/wallet/screens/AccountDetails';
 import {logManager} from '../../../managers/LogManager';
 import {areTestnetWalletsVisible, isTestnetWallet} from './testnet';
+import {buildTokenWalletId, findByTokenWalletId} from './token-wallet-id';
 
 export const mapAbbreviationAndName =
   (
@@ -797,10 +798,7 @@ export const findWalletByIdHashed = (
   return new Promise(resolve => {
     getAllWalletClients(keys).then(wallets => {
       const wallet = wallets.find(w => {
-        if (
-          (tokenAddress && tokenAddress !== 'null') ||
-          (multisigContractAddress && multisigContractAddress !== 'null')
-        ) {
+        if (multisigContractAddress && multisigContractAddress !== 'null') {
           const walletId = w.credentials.walletId;
           const lastHyphenPosition = walletId.lastIndexOf('-');
           const walletIdWithoutTokenAddress = walletId.substring(
@@ -817,6 +815,18 @@ export const findWalletByIdHashed = (
         }
         return walletIdHashed === walletIdHash;
       });
+
+      if (wallet && tokenAddress && tokenAddress !== 'null') {
+        const tokenWallet = findByTokenWalletId(
+          keys[wallet.keyId]?.wallets,
+          buildTokenWalletId(wallet.credentials.walletId, tokenAddress),
+          (w: Wallet) => w.credentials.walletId,
+        );
+        return resolve({
+          wallet: tokenWallet,
+          keyId: tokenWallet ? wallet.keyId : undefined,
+        });
+      }
 
       return resolve({wallet, keyId: wallet?.keyId});
     });
@@ -861,7 +871,7 @@ export const buildUIFormattedWallet: (
     tssMetadata,
   } = wallet;
 
-  const buildUIFormattedWallet = {
+  const uiFormattedWallet = {
     id,
     keyId,
     img,
@@ -941,27 +951,25 @@ export const buildUIFormattedWallet: (
     const fiatPendingBalanceData = computeAndFormatFiatBalance(
       balance.satPending,
     );
-    buildUIFormattedWallet.fiatBalance = fiatBalanceData.fiatAmount;
-    buildUIFormattedWallet.fiatLockedBalance = fiatLockedBalanceData.fiatAmount;
-    buildUIFormattedWallet.fiatConfirmedLockedBalance =
+    uiFormattedWallet.fiatBalance = fiatBalanceData.fiatAmount;
+    uiFormattedWallet.fiatLockedBalance = fiatLockedBalanceData.fiatAmount;
+    uiFormattedWallet.fiatConfirmedLockedBalance =
       fiatConfirmedLockedBalanceData.fiatAmount;
-    buildUIFormattedWallet.fiatSpendableBalance =
+    uiFormattedWallet.fiatSpendableBalance =
       fiatSpendableBalanceData.fiatAmount;
-    buildUIFormattedWallet.fiatPendingBalance =
-      fiatPendingBalanceData.fiatAmount;
+    uiFormattedWallet.fiatPendingBalance = fiatPendingBalanceData.fiatAmount;
 
-    buildUIFormattedWallet.fiatBalanceFormat = fiatBalanceData.formatted;
-    buildUIFormattedWallet.fiatLockedBalanceFormat =
-      fiatLockedBalanceData.formatted;
-    buildUIFormattedWallet.fiatConfirmedLockedBalanceFormat =
+    uiFormattedWallet.fiatBalanceFormat = fiatBalanceData.formatted;
+    uiFormattedWallet.fiatLockedBalanceFormat = fiatLockedBalanceData.formatted;
+    uiFormattedWallet.fiatConfirmedLockedBalanceFormat =
       fiatConfirmedLockedBalanceData.formatted;
-    buildUIFormattedWallet.fiatSpendableBalanceFormat =
+    uiFormattedWallet.fiatSpendableBalanceFormat =
       fiatSpendableBalanceData.formatted;
-    buildUIFormattedWallet.fiatPendingBalanceFormat =
+    uiFormattedWallet.fiatPendingBalanceFormat =
       fiatPendingBalanceData.formatted;
   }
 
-  return buildUIFormattedWallet;
+  return uiFormattedWallet;
 };
 
 export const getWalletAccountVisibilityKey = (
@@ -1241,8 +1249,8 @@ export const buildAccountList = (
     });
   }
 
-  const sortedAccountMap = Object.keys(accountMap).reduce((acc, key) => {
-    const account = {...accountMap[key]};
+  const sortedAccountMap = Object.keys(accountMap).reduce((acc, accountKey) => {
+    const account = {...accountMap[accountKey]};
     if (!account.wallets) {
       return acc;
     }
@@ -1269,7 +1277,7 @@ export const buildAccountList = (
       }
     });
     // @ts-ignore
-    acc[key] = account;
+    acc[accountKey] = account;
     return acc;
   }, {}) as {
     [key: string]: Partial<AccountRowProps>;

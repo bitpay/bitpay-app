@@ -181,6 +181,7 @@ const MoonpaySwapDetails: React.FC = () => {
   useEffect(() => {
     updateStatusDescription();
     getStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sets the initial status and polls it once on mount
   }, []);
 
   useEffect(() => {

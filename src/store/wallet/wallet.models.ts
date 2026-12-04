@@ -68,6 +68,7 @@ export interface Key {
   properties: KeyProperties | undefined;
   methods: KeyMethods | undefined;
   backupComplete?: boolean;
+  cloudBackupTimestamp?: number;
   show?: boolean;
   totalBalance: number;
   totalBalanceLastDay: number;
@@ -393,6 +394,7 @@ export interface TransactionProposal {
   fees: number;
   from: string;
   gasLimit?: number;
+  gasLimitBuffer?: number;
   gasPrice?: number;
   hasMultiplesOutputs: boolean;
   id: string;
@@ -602,7 +604,6 @@ export interface TssSessionData {
   network: string;
   m: number;
   n: number;
-  password?: string;
   myName: string;
   walletName?: string;
   createdAt: number;

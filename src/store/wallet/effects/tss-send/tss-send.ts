@@ -23,8 +23,11 @@ import {
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
 import {getErrorName} from '../../../../constants/BWCError';
+import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
+import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {t} from 'i18next';
 
 const TSS_SESSION_PREFIX = 'TSS_SIGN_SESSION_';
 
@@ -560,7 +563,7 @@ export const startTSSSigning =
     callbacks: TSSSigningCallbacks;
     password?: string | undefined;
   }): Effect<Promise<TransactionProposal>> =>
-  async (dispatch, getState): Promise<TransactionProposal> => {
+  async (): Promise<TransactionProposal> => {
     const {key, wallet, txp, callbacks, password} = opts;
 
     return new Promise(async (resolve, reject) => {
@@ -585,12 +588,14 @@ export const startTSSSigning =
         const network = wallet.credentials.network;
         const isUtxo = IsUtxoChain(chain);
 
-        const inputPaths =
-          isUtxo && txp.inputPaths?.length ? txp.inputPaths : ['m/0/0'];
-
         const tx = utils.buildTx(txp);
         const txHex = tx.uncheckedSerialize();
-        const rawTx = Array.isArray(txHex) ? txHex[0] : txHex;
+        const rawTxs: string[] = Array.isArray(txHex) ? txHex : [txHex];
+
+        const inputPaths =
+          isUtxo && txp.inputPaths?.length
+            ? txp.inputPaths
+            : rawTxs.map(() => 'm/0/0');
         // TODO: need to remove for BCH
         // const SIGHASH_TYPE =
         //   Bitcore.crypto.Signature.SIGHASH_ALL |
@@ -623,8 +628,8 @@ export const startTSSSigning =
           const sighashHex = CWC.Transactions.getSighash({
             chain,
             network,
-            tx: rawTx,
-            index: i,
+            tx: isUtxo ? rawTxs[0] : rawTxs[i],
+            index: isUtxo ? i : 0,
             utxos: txp.inputs,
             pubKey,
             // sigtype: SIGHASH_TYPE,
@@ -658,21 +663,10 @@ export const startTSSSigning =
         // and the actual signers (who are not the creator) must push.
         let signedTXP: TransactionProposal | null = null;
         try {
-          signedTXP = await new Promise<TransactionProposal>(
-            (resolvePush, rejectPush) => {
-              wallet.pushSignatures(
-                txp,
-                signatures,
-                (err: Error, result: TransactionProposal) => {
-                  if (err) {
-                    rejectPush(err);
-                  } else {
-                    resolvePush(result);
-                  }
-                },
-                null,
-              );
-            },
+          signedTXP = await pushSignaturesWithPayProFallback(
+            wallet,
+            txp,
+            signatures,
           );
         } catch (error) {
           const errMsg =
@@ -692,6 +686,14 @@ export const startTSSSigning =
           if (!RACE_CONDITION_CODES.has(errCode)) {
             throw error;
           }
+          const currentTxp = await getTx(wallet, txp.id);
+          if (
+            currentTxp.status !== 'accepted' &&
+            currentTxp.status !== 'broadcasted'
+          ) {
+            throw error;
+          }
+          signedTXP = currentTxp;
         }
 
         logManager.debug('[TSS Sign] TSS signing completed successfully');
@@ -701,6 +703,20 @@ export const startTSSSigning =
         const errorStr =
           err instanceof Error ? err.message : JSON.stringify(err);
         logManager.error(`[TSS Sign] Error: ${errorStr}`);
+        if (errorStr?.startsWith('TSS_MAX_PARTICIPANTS_REACHED')) {
+          try {
+            resolve(await pollTxpUntilBroadcast(wallet, txp.id));
+          } catch {
+            reject(
+              new Error(
+                t(
+                  'Other co-signers are already signing this proposal. Check its status in a few minutes.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
         reject(err);
       }
     });
@@ -718,7 +734,7 @@ export const pollTxpUntilBroadcast = async (
       if (updatedTxp.status === 'broadcasted') {
         return updatedTxp;
       }
-    } catch (_) {}
+    } catch {}
   }
   throw new Error(
     'It seems there was a problem broadcasting the transaction. Please try creating a new one.',
@@ -734,6 +750,7 @@ export const joinTSSSigningSession =
     setShowTSSProgressModal: (show: boolean) => void;
   }): Effect<Promise<TransactionProposal>> =>
   async (dispatch, getState): Promise<TransactionProposal> => {
+    assertDeviceIntegrityForSensitiveAction('crypto-sign');
     requestDklsWorkerMount();
     const {APP} = getState();
     const {key, wallet, txp, callbacks, setShowTSSProgressModal} = opts;
@@ -794,7 +811,7 @@ export const joinTSSSigningSession =
         logManager.debug('[TSS Join] Broadcast complete');
         await callbacks.onStatusChange('complete');
         return broadcastedTx as TransactionProposal;
-      } catch (_) {
+      } catch {
         // Another participant may have broadcasted already — poll for it.
         logManager.debug(
           '[TSS Join] Broadcast failed, polling for broadcasted status',

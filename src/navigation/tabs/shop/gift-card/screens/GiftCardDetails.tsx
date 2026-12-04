@@ -12,7 +12,8 @@ import RNPrint from 'react-native-print';
 import RenderHtml from 'react-native-render-html';
 import TimeAgo from 'react-native-timeago';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {SafeAreaView, StyleSheet, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../../../components/safe-area/SafeAreaView';
 import {useTheme} from '../../../../../contexts';
 import Button from '../../../../../components/button/Button';
 import {
@@ -339,16 +340,16 @@ const GiftCardDetails = ({
 
   const showCopiedNotification = (
     copiedValue: string,
-    cardConfig: CardConfig,
+    copiedCardConfig: CardConfig,
     customMessage?: string,
   ) => {
     const redeemInstructions =
       customMessage ||
-      cardConfig.redeemInstructions ||
+      copiedCardConfig.redeemInstructions ||
       t(
         'Paste this code on . This gift card cannot be recovered if your claim code is lost.',
         {
-          website: cardConfig.website,
+          website: copiedCardConfig.website,
         },
       );
     const containsHtml =

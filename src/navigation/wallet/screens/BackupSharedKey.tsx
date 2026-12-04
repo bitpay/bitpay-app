@@ -1,5 +1,6 @@
 import React, {useLayoutEffect} from 'react';
-import {SafeAreaView, ScrollView, StyleSheet, View} from 'react-native';
+import {ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {H3, Paragraph, TextAlign} from '../../../components/styled/Text';
 import {
   CtaContainer as _CtaContainer,
@@ -181,7 +182,8 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
           </HeaderRightContainer>
         ) : null,
     });
-  }, [navigation, t, context]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- header is set when navigation, t or context change; gotoBackup and navigateToKeyOverview are read at that time
+  }, [navigation, t, context, dispatch]);
 
   useAndroidBackHandler(() => true);
 

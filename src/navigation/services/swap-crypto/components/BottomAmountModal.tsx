@@ -3,7 +3,11 @@ import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
 import {useTheme} from '../../../../contexts';
 import {Black, White} from '../../../../styles/colors';
 import BottomAmount, {BottomAmountProps, LimitsOpts} from './BottomAmount';
-import {Platform, SafeAreaView, StyleSheet, ViewProps} from 'react-native';
+import {Platform, StyleSheet, ViewProps} from 'react-native';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../../components/safe-area/SafeAreaView';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {BottomAmountPillsProps} from './BottomAmountPills';
 
@@ -18,6 +22,7 @@ const StyledAmountModalContainer: React.FC<ViewProps> = ({style, ...rest}) => {
   const theme = useTheme();
   return (
     <SafeAreaView
+      edges={ALL_EDGES}
       style={[
         styles.amountModalContainer,
         {backgroundColor: theme.dark ? Black : White},
@@ -58,7 +63,8 @@ const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
     onBackdropPress,
     onSendMaxPressed,
     isVisible,
-    modalTitle,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to keep modalTitle out of amountProps
+    modalTitle: _modalTitle,
     limitsOpts,
     initialAmount,
     onAmountChange,

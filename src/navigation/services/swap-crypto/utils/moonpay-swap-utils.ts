@@ -205,7 +205,7 @@ export const getMoonpaySwapActionMismatch = (
         return 'value';
       }
     }
-  } catch (err) {
+  } catch {
     return 'unreadable amounts';
   }
   return undefined;

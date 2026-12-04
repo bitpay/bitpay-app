@@ -33,6 +33,7 @@ import {
   NeutralSlate,
   SlateDark,
   White,
+  Placeholder,
 } from '../../../../styles/colors';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../../WalletGroup';
@@ -45,7 +46,8 @@ import {
   ValidateCoinAddress,
   ValidateURI,
 } from '../../../../store/wallet/utils/validations';
-import {SafeAreaView, ScrollView, StyleSheet, View} from 'react-native';
+import {ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import haptic from '../../../../components/haptic-feedback/haptic';
 import {GetPayProUrl} from '../../../../store/wallet/utils/decode-uri';
@@ -248,7 +250,7 @@ const SendToContent = ({wallet}: {wallet: Wallet}) => {
   );
   const hideAllBalances = useAppSelector(({APP}) => APP.hideAllBalances);
   const theme = useTheme();
-  const placeHolderTextColor = theme.dark ? NeutralSlate : '#6F7782';
+  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
   const [searchInput, setSearchInput] = useState('');
   const [walletSearchInput, setWalletSearchInput] = useState('');
   const [showWalletOptions, setShowWalletOptions] = useState(false);
@@ -583,7 +585,10 @@ const SendToContent = ({wallet}: {wallet: Wallet}) => {
   };
 
   const validateAndNavigateToConfirmRef = useRef(validateAndNavigateToConfirm);
-  validateAndNavigateToConfirmRef.current = validateAndNavigateToConfirm;
+  // Latest-callback ref: only read from event handlers / debounced callbacks.
+  useLayoutEffect(() => {
+    validateAndNavigateToConfirmRef.current = validateAndNavigateToConfirm;
+  });
 
   const debouncedValidateSearchInput = useDebouncedSendToValidation(text => {
     setWalletSearchInput(text);

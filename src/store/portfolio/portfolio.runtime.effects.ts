@@ -13,6 +13,7 @@ import {
   buildPortfolioExcessiveBalanceMismatchMarker,
   getPortfolioPopulateDecisionsForWallets,
   getPortfolioInvalidDecimalsMessage,
+  stampMismatchVerifiedAfterPopulate,
   type PortfolioPopulateDecision,
   type PortfolioSnapshotBalanceMismatch,
   type PortfolioUnitDecimalsResolution,
@@ -29,6 +30,7 @@ import {
   toPortfolioStoredWallet,
 } from '../../portfolio/adapters/rn/walletMappers';
 import {logManager} from '../../managers/LogManager';
+import {addMemoryBreadcrumb} from '../../utils/memoryBreadcrumbs';
 import {
   cancelPopulatePortfolio,
   clearPortfolio,
@@ -726,6 +728,7 @@ const isSettledInitialBaselineNoopDecision = (
 ): boolean =>
   decision.reason === 'up_to_date' ||
   decision.reason === 'unchanged_balance_mismatch' ||
+  decision.reason === 'drift_within_recheck_interval' ||
   decision.reason === 'zero_balance_no_history' ||
   decision.reason === 'invalid_history' ||
   decision.reason === 'invalid_decimals' ||
@@ -991,7 +994,13 @@ const buildSnapshotBalanceHealthUpdatesAfterPopulate = async (args: {
         previousQuarantine?.reason === 'excessive_balance_mismatch'
           ? previousQuarantine
           : undefined;
-      updates.mismatchByWalletId[decision.walletId] = decision.mismatch;
+      // This mismatch survived the populate that just completed.
+      updates.mismatchByWalletId[decision.walletId] =
+        stampMismatchVerifiedAfterPopulate(
+          decision.mismatch,
+          decision.index,
+          detectedAt,
+        );
       updates.quarantinesByWalletId[decision.walletId] =
         buildPortfolioExcessiveBalanceMismatchMarker({
           mismatch: decision.mismatch,
@@ -1786,6 +1795,7 @@ export const populatePortfolioWithRuntime =
     };
 
     try {
+      void addMemoryBreadcrumb('portfolio populate start');
       const result = await service.populateWallets({
         wallets: storedWallets,
         onProgress: async status => {
@@ -1798,6 +1808,7 @@ export const populatePortfolioWithRuntime =
       if (!isCurrentPopulateService()) {
         return;
       }
+      void addMemoryBreadcrumb('portfolio history job end');
 
       const finalStatus = result.status;
       const completedWalletIds = normalizeWalletIds([
@@ -1903,6 +1914,7 @@ export const populatePortfolioWithRuntime =
       );
     } finally {
       if (activeRuntimePopulateService === service) {
+        void addMemoryBreadcrumb('portfolio populate end');
         activeRuntimePopulateService = undefined;
         await drainPendingScopedPopulateRequests(dispatch, getState);
       }

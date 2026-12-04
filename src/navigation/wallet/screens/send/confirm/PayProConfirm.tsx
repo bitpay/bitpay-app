@@ -7,11 +7,7 @@ import {
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {WalletScreens, WalletGroupParamList} from '../../../WalletGroup';
-import {
-  useAppDispatch,
-  useAppSelector,
-  useLogger,
-} from '../../../../../utils/hooks';
+import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import SecureLockIcon from '../../../../../../assets/img/secure-lock.svg';
 import {
   Recipient,
@@ -27,7 +23,6 @@ import {
   createPayProTxProposal,
   handleCreateTxProposalError,
   handleSendError,
-  removeTxp,
   showConfirmAmountInfoSheet,
   startSendPayment,
 } from '../../../../../store/wallet/effects/send/send';
@@ -61,6 +56,7 @@ import {
   SendingTo,
   WalletSelector,
 } from './Shared';
+import {ALL_EDGES} from '../../../../../components/safe-area/SafeAreaView';
 import {AppActions} from '../../../../../store/app';
 import {Analytics} from '../../../../../store/analytics/analytics.effects';
 import {PayProOptions} from '../../../../../store/wallet/effects/paypro/paypro';
@@ -91,9 +87,14 @@ export interface PayProConfirmParamList {
 }
 
 const PayProConfirm = () => {
+  // React Compiler opt-out: the hardware-wallet flow relies on render-time
+  // latest-value refs (transportRef / disconnectFnRef, read mid-await while a
+  // transport may be swapped) and on onDisconnect re-attaching itself as a
+  // stable listener. Rewriting that to satisfy the compiler would change
+  // transport/disconnect timing, so keep the existing semantics.
+  'use no memo';
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const logger = useLogger();
   const navigation = useNavigation();
   const {showPaymentSent, hidePaymentSent} = usePaymentSent();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
@@ -192,6 +193,7 @@ const PayProConfirm = () => {
         address: string;
       });
       if (fee) {
+        // eslint-disable-next-line react-hooks/immutability -- checkHighFees is declared later but only called after an await, when it already exists
         checkHighFees(selectedWallet, newTxp, fee);
       }
       dispatch(
@@ -223,7 +225,9 @@ const PayProConfirm = () => {
     useCallback(() => {
       wallet
         ? createTxp(wallet)
-        : setTimeout(() => openKeyWalletSelector(), 500);
+        : // eslint-disable-next-line react-hooks/immutability -- openKeyWalletSelector is declared below but only called from a timeout, when it already exists
+          setTimeout(() => openKeyWalletSelector(), 500);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each focus with the initial wallet; adding wallet/createTxp would rebuild the txp whenever createTxp updates the wallet
     }, []),
   );
 
@@ -331,16 +335,6 @@ const PayProConfirm = () => {
       handleSendError({error, onDismiss: () => reshowWalletSelector()}),
     );
     if (!handled) {
-      if (wallet && txp) {
-        await removeTxp(wallet, txp).catch(removeErr =>
-          logger.error(
-            'Error deleting txp: ' +
-              (removeErr instanceof Error
-                ? removeErr.message
-                : JSON.stringify(removeErr)),
-          ),
-        );
-      }
       updateTxDetails(undefined);
       updateTxp(undefined);
       setWallet(undefined);
@@ -356,17 +350,24 @@ const PayProConfirm = () => {
     );
   };
 
-  const checkHighFees = async (wallet: Wallet, txp: any, fee: TxDetailsFee) => {
-    const {feeUnitAmount} = GetFeeUnits(wallet.chain);
+  const checkHighFees = async (
+    txWallet: Wallet,
+    proposal: any,
+    txFee: TxDetailsFee,
+  ) => {
+    const {feeUnitAmount} = GetFeeUnits(txWallet.chain);
     let feePerKb: number;
-    if (txp.feePerKb) {
-      feePerKb = txp.feePerKb;
+    if (proposal.feePerKb) {
+      feePerKb = proposal.feePerKb;
     } else {
-      feePerKb = await getFeeRatePerKb({wallet, feeLevel: fee.feeLevel});
+      feePerKb = await getFeeRatePerKb({
+        wallet: txWallet,
+        feeLevel: txFee.feeLevel,
+      });
     }
     setShowHighFeeWarningMessage(
-      feePerKb / feeUnitAmount >= HIGH_FEE_LIMIT[wallet.chain] &&
-        Number(txp.amount) !== 0,
+      feePerKb / feeUnitAmount >= HIGH_FEE_LIMIT[txWallet.chain] &&
+        Number(proposal.amount) !== 0,
     );
   };
 
@@ -390,7 +391,7 @@ const PayProConfirm = () => {
   }, [resetSwipeButton]);
 
   return (
-    <ConfirmContainer>
+    <ConfirmContainer edges={ALL_EDGES}>
       <ConfirmScrollView
         extraScrollHeight={50}
         contentContainerStyle={{paddingBottom: 50}}

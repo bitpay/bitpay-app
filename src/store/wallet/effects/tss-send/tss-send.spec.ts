@@ -91,6 +91,10 @@ jest.mock('../send/send', () => ({
   getTx: jest.fn(() => Promise.resolve({status: 'pending'})),
 }));
 
+jest.mock('../../../../utils/deviceIntegrity', () => ({
+  assertDeviceIntegrityForSensitiveAction: jest.fn(),
+}));
+
 // ─── Fake BWC primitives ────────────────────────────────────────────────────
 
 let tssSignInstances: any[] = [];
@@ -891,6 +895,53 @@ describe('startTSSSigning', () => {
     );
   });
 
+  it('resolves with the broadcasted proposal when start() fails because the other co-signers already filled the session', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+    const broadcastedTxp = {id: 'txp-1', status: 'broadcasted'};
+    jest
+      .requireMock('../send/send')
+      .getTx.mockResolvedValueOnce(broadcastedTxp);
+
+    configureNextTssSign(instance => {
+      instance.start.mockRejectedValue(
+        new Error(
+          'TSS_MAX_PARTICIPANTS_REACHED: Maximum number of participants reached',
+        ),
+      );
+    });
+
+    const result = await store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    expect(result).toBe(broadcastedTxp);
+  });
+
+  it('rejects with an actionable message when the other co-signers filled the session and the proposal is never broadcast', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+
+    configureNextTssSign(instance => {
+      instance.start.mockRejectedValue(
+        new Error(
+          'TSS_MAX_PARTICIPANTS_REACHED: Maximum number of participants reached',
+        ),
+      );
+    });
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+      ),
+    ).rejects.toThrow(
+      'Other co-signers are already signing this proposal. Check its status in a few minutes.',
+    );
+  });
+
   it('recovers from a mid-session TSS_ROUND_ALREADY_DONE error event via getSignatureFromServer', async () => {
     const store = configureTestStore();
     const wallet = makeTssWallet();
@@ -1130,10 +1181,58 @@ describe('startTSSSigning', () => {
     expect(wallet.pushSignatures.mock.calls[0][1]).toHaveLength(2);
   });
 
-  it('pushSignatures: swallows race-condition error codes and resolves with the original txp', async () => {
+  it('signs every raw transaction of a multi-transaction EVM proposal', async () => {
+    const getSighash = jest.fn(() => 'ab'.repeat(32));
+    mockBwcInstance.getCore.mockReturnValue(makeFakeCore({getSighash}));
+    mockBwcInstance.getUtils.mockReturnValue({
+      buildTx: jest.fn(() => ({
+        uncheckedSerialize: () => ['raw-approve-hex', 'raw-pay-hex'],
+      })),
+    });
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(1);
+    tssSignInstances[0].getSignature.mockReturnValue({r: 'approve', s: 's'});
+    driveToComplete(tssSignInstances[0]);
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(2);
+    expect(tssSignInstances[1].start).toHaveBeenCalledWith(
+      expect.objectContaining({id: 'txp-1:input1'}),
+    );
+    tssSignInstances[1].getSignature.mockReturnValue({r: 'pay', s: 's'});
+    driveToComplete(tssSignInstances[1]);
+
+    await resultPromise;
+
+    expect(getSighash).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({tx: 'raw-approve-hex', index: 0}),
+    );
+    expect(getSighash).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({tx: 'raw-pay-hex', index: 0}),
+    );
+    expect(wallet.pushSignatures.mock.calls[0][1]).toEqual([
+      expect.stringContaining('"r":"approve"'),
+      expect.stringContaining('"r":"pay"'),
+    ]);
+  });
+
+  it('pushSignatures: resolves with the current proposal when a race-condition code leaves it accepted', async () => {
     const store = configureTestStore();
     const raceErr: any = new Error('copayer already voted');
     raceErr.code = 'COPAYER_VOTED';
+    const acceptedTxp = {id: 'txp-1', status: 'accepted'};
+    jest.requireMock('../send/send').getTx.mockResolvedValueOnce(acceptedTxp);
     const wallet = makeTssWallet({
       pushSignatures: jest.fn((_txp: any, _sigs: any, cb: any) =>
         cb(raceErr, undefined),
@@ -1149,13 +1248,17 @@ describe('startTSSSigning', () => {
     driveToComplete(tssSignInstances[0]);
 
     const result = await resultPromise;
-    expect(result).toBe(txp);
+    expect(result).toBe(acceptedTxp);
   });
 
-  it('pushSignatures: swallows race-condition errors identified by bwc.Error name (no code)', async () => {
+  it('pushSignatures: recognizes race-condition errors by bwc.Error name (no code)', async () => {
     const store = configureTestStore();
     const raceErr: any = new Error('tx not accepted');
     raceErr.name = 'bwc.ErrorTX_NOT_ACCEPTED'; // BWS-style error: name, no code
+    const broadcastedTxp = {id: 'txp-1', status: 'broadcasted'};
+    jest
+      .requireMock('../send/send')
+      .getTx.mockResolvedValueOnce(broadcastedTxp);
     const wallet = makeTssWallet({
       pushSignatures: jest.fn((_txp: any, _sigs: any, cb: any) =>
         cb(raceErr, undefined),
@@ -1171,7 +1274,32 @@ describe('startTSSSigning', () => {
     driveToComplete(tssSignInstances[0]);
 
     const result = await resultPromise;
-    expect(result).toBe(txp);
+    expect(result).toBe(broadcastedTxp);
+  });
+
+  it('pushSignatures: rethrows a race-condition error while the proposal is still pending', async () => {
+    const store = configureTestStore();
+    const raceErr: any = new Error('bad signatures');
+    raceErr.code = 'BAD_SIGNATURES';
+    const wallet = makeTssWallet({
+      pushSignatures: jest.fn((_txp: any, _sigs: any, cb: any) =>
+        cb(raceErr, undefined),
+      ),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+    driveToComplete(tssSignInstances[0]);
+
+    await expect(resultPromise).rejects.toThrow('bad signatures');
+    expect(jest.requireMock('../send/send').getTx).toHaveBeenCalledWith(
+      wallet,
+      txp.id,
+    );
   });
 
   it('pushSignatures: rethrows non-race-condition errors', async () => {
@@ -1192,6 +1320,46 @@ describe('startTSSSigning', () => {
     driveToComplete(tssSignInstances[0]);
 
     await expect(resultPromise).rejects.toThrow('server exploded');
+  });
+
+  it('pushSignatures: goes through the PayPro fallback for PayPro proposals', async () => {
+    const store = configureTestStore();
+    const verificationErr = Object.assign(
+      new Error('Server response could not be verified.'),
+      {name: 'bwc.ErrorSERVER_COMPROMISED'},
+    );
+    const pushSignatures = jest
+      .fn()
+      .mockImplementationOnce((_txp: any, _sigs: any, cb: any) =>
+        cb(verificationErr, undefined),
+      )
+      .mockImplementation((_txp: any, _sigs: any, cb: any) =>
+        cb(null, {..._txp, status: 'accepted'}),
+      );
+    const pay = {to: '0xInvoice', value: 0, data: '0xb6b4af05'};
+    const wallet = makeTssWallet({
+      pushSignatures,
+      getPayProV2: jest.fn().mockResolvedValue({
+        chain: 'eth',
+        network: 'livenet',
+        instructions: [{...pay, toAddress: pay.to, amount: pay.value}],
+      }),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({
+      payProUrl: 'https://bitpay.com/i/abc',
+      amount: 0,
+      outputs: [{toAddress: pay.to, amount: 0, data: pay.data}],
+    });
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+    driveToComplete(tssSignInstances[0]);
+
+    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
+    expect(pushSignatures).toHaveBeenCalledTimes(2);
   });
 
   it('fires onCopayerStatusChange when the other signer reports copayerReady', async () => {
@@ -1503,6 +1671,39 @@ describe('joinTSSSigningSession', () => {
 
     driveToComplete(tssSignInstances[0]);
     await resultPromise;
+  });
+
+  it('rejects before any authentication or signing when the device fails the integrity check', async () => {
+    const store = configureTestStore({APP: {biometricLockActive: true}});
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet], isPrivKeyEncrypted: true});
+
+    const {assertDeviceIntegrityForSensitiveAction} = jest.requireMock(
+      '../../../../utils/deviceIntegrity',
+    );
+    assertDeviceIntegrityForSensitiveAction.mockImplementationOnce(() => {
+      throw new Error('device compromised');
+    });
+    const {checkBiometricForSending} = jest.requireMock('../send/send');
+
+    await expect(
+      store.dispatch(
+        joinTSSSigningSession({
+          key,
+          wallet,
+          txp: makeTxp(),
+          callbacks: noopCallbacks(),
+          setShowTSSProgressModal: jest.fn(),
+        }),
+      ),
+    ).rejects.toThrow('device compromised');
+
+    expect(assertDeviceIntegrityForSensitiveAction).toHaveBeenCalledWith(
+      'crypto-sign',
+    );
+    expect(checkBiometricForSending).not.toHaveBeenCalled();
+    expect(findShowDecryptAction(store)).toBeUndefined();
+    expect(tssSignInstances).toHaveLength(0);
   });
 
   it('rethrows without ever calling startTSSSigning when the biometric check fails', async () => {

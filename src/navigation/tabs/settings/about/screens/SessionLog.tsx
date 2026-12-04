@@ -12,14 +12,8 @@ import {useNavigation} from '@react-navigation/native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {FlashList} from '@shopify/flash-list';
 import {useTranslation} from 'react-i18next';
-import {
-  Alert,
-  Platform,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import {Alert, Platform, StyleSheet, Text, View} from 'react-native';
+import {SafeAreaView} from '../../../../../components/safe-area/SafeAreaView';
 import Mailer from 'react-native-mail';
 import {useTheme} from '../../../../../contexts';
 import {
@@ -30,7 +24,11 @@ import {
 import {BaseText} from '../../../../../components/styled/Text';
 import {IS_ANDROID, IS_DESKTOP, IS_IOS} from '../../../../../constants';
 import {APP_NAME_UPPERCASE, APP_VERSION} from '../../../../../constants/config';
-import {LogEntry, LogLevel} from '../../../../../store/log/log.models';
+import {
+  LogEntry,
+  LogLevel,
+  sanitizeLogEntries,
+} from '../../../../../store/log/log.models';
 import {
   Action,
   Caution,
@@ -496,7 +494,7 @@ const SessionLogs = ({}: SessionLogsScreenProps) => {
     try {
       const parsedLogs = JSON.parse(value);
       if (Array.isArray(parsedLogs)) {
-        setPersistedLogs(parsedLogs);
+        setPersistedLogs(sanitizeLogEntries(parsedLogs));
       }
     } catch (err) {
       const errorMessage =

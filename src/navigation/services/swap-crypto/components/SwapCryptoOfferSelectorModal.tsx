@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   SafeAreaView as RNSafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -39,7 +40,6 @@ import {
 } from '../../../../components/styled/Text';
 import ArrowDownSvg from '../../../../../assets/img/chevron-down.svg';
 import ArrowUpSvg from '../../../../../assets/img/chevron-up.svg';
-import {BottomSheetScrollView} from '@gorhom/bottom-sheet';
 import {SwapCryptoExchangeKey} from '../utils/swap-crypto-utils';
 
 const styles = StyleSheet.create({
@@ -310,7 +310,7 @@ const SwapCryptoExpandibleCard: React.FC<
               : SlateDark
             : selected
             ? Action
-            : '#e6e8ec',
+            : Slate30,
           backgroundColor: theme.dark
             ? selected
               ? '#2240C440'
@@ -546,8 +546,6 @@ const SwapCryptoOfferSelectorModal: React.FC<
   amountFrom,
   showOffersLoading,
   selectedOffer,
-  country,
-  preSetPartner,
   offerSelectorOnDismiss,
 }) => {
   const {t} = useTranslation();
@@ -556,7 +554,7 @@ const SwapCryptoOfferSelectorModal: React.FC<
   const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>(
     {},
   );
-  const [forceRerender, setForceRerender] = useState(0);
+  const [, setForceRerender] = useState(0);
   useEffect(() => {
     setForceRerender(f => f + 1);
   }, [amountFrom, selectedOffer?.amountReceiving]);
@@ -620,7 +618,7 @@ const SwapCryptoOfferSelectorModal: React.FC<
             )}
           </PartnersText>
         </SectionContainer>
-        <BottomSheetScrollView>
+        <ScrollView>
           {offers && !showOffersLoading
             ? Object.values(offers)
                 .sort(
@@ -747,7 +745,7 @@ const SwapCryptoOfferSelectorModal: React.FC<
                   ) : null;
                 })
             : null}
-        </BottomSheetScrollView>
+        </ScrollView>
       </SafeAreaView>
     </>
   );

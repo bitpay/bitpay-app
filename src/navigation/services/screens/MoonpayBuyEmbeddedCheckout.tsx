@@ -9,10 +9,10 @@ import {
   View,
   StyleSheet,
   Text,
-  SafeAreaView,
   ViewProps,
   TextProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import Modal from 'react-native-modal';
 import {
   useTheme,
@@ -541,6 +541,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
   const applePayFrameRef = useRef<ApplePayFrameRef>(null);
   const googlePayFrameRef = useRef<GooglePayFrameRef>(null);
   const buyFrameRef = useRef<BuyFrameRef>(null);
+  const payButtonClickedRef = useRef(false);
   const quoteRefreshTimerRef = useRef<
     ReturnType<typeof setTimeout> | undefined
   >(undefined);
@@ -639,15 +640,15 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
 
   const setExpirationTime = (
     expirationTime: number,
-    countDown?: NodeJS.Timeout,
+    intervalId?: NodeJS.Timeout,
   ): void => {
     const now = Math.floor(Date.now() / 1000);
 
     if (now > expirationTime) {
       setPaymentExpired(true);
       setRemainingTimeStr('expired');
-      if (countDown) {
-        clearInterval(countDown);
+      if (intervalId) {
+        clearInterval(intervalId);
       }
       return;
     }
@@ -790,9 +791,20 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
     };
     quoteReqDataRef.current = reqData;
 
-    const quoteData: MoonpayQuoteEmbeddedData = await moonpayGetQuoteEmbedded(
-      reqData,
-    );
+    let quoteData: MoonpayQuoteEmbeddedData;
+    try {
+      quoteData = await moonpayGetQuoteEmbedded(reqData);
+    } catch (err: any) {
+      showError(
+        err?.code === 'asset_not_available_in_region'
+          ? t(
+              'The selected coin is not available in your region for purchases through MoonPay at the moment.',
+            )
+          : undefined,
+        `quoteFailed:${err?.code ?? err?.status ?? 'unknown'}`,
+      );
+      return;
+    }
 
     if (quoteData?.source?.amount && quoteData?.fees) {
       const receivingFiatAmount =
@@ -1302,6 +1314,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
         clearTimeout(quoteRefreshTimerRef.current);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount; cleanup clears timers on unmount
   }, []);
 
   useEffect(() => {
@@ -1317,7 +1330,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
         );
       }
     });
-  }, [embeddedQuoteData?.paymentDisclosures]);
+  }, [embeddedQuoteData?.paymentDisclosures, logger]);
 
   useEffect(() => {
     if (
@@ -1339,7 +1352,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
       );
       setExpiredAnalyticSent(true);
     }
-  }, [remainingTimeStr, expiredAnalyticSent, challengeUrl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on expiry state changes only; offer/wallet/paymentMethod are read at that time for the analytics payload
+  }, [remainingTimeStr, expiredAnalyticSent, challengeUrl, dispatch]);
 
   // SEPA: once the purchase is registered the customer still has to send the
   // money, so the screen turns into the deposit instructions.
@@ -1958,7 +1972,23 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                 }}
                 onQuoteExpired={refreshQuote}
                 onButtonPressed={() => {
+                  if (payButtonClickedRef.current) {
+                    return;
+                  }
+                  payButtonClickedRef.current = true;
                   logger.debug('MoonPay Google Pay button pressed');
+                  dispatch(
+                    Analytics.track('Clicked Buy Crypto Pay Button', {
+                      exchange: 'moonpay',
+                      context: 'MoonpayBuyEmbeddedCheckout',
+                      paymentMethod: paymentMethod?.method || '',
+                      amount: Number((offer as CryptoOffer)?.fiatAmount) || '',
+                      coin: wallet?.currencyAbbreviation?.toLowerCase() || '',
+                      chain: wallet?.chain?.toLowerCase() || '',
+                      fiatCurrency: offer?.fiatCurrency || '',
+                      isEmbedded: true,
+                    }),
+                  );
                 }}
                 onCancelled={(code?: string) => {
                   logger.debug(
@@ -2131,6 +2161,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                 challengeUrl={challengeUrl}
                 clientToken={credentials.clientToken}
                 theme={theme.dark ? 'dark' : 'light'}
+                enableGooglePay={isGooglePayPaymentMethod}
                 onReady={() => {
                   logger.debug('MoonPay challenge frame ready');
                 }}

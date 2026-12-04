@@ -1,17 +1,21 @@
 import {DarkTheme, DefaultTheme, Theme} from '@react-navigation/native';
 import {
   Action,
-  Air,
   BitPay,
   Black,
   LinkBlue,
+  Slate30,
   SlateDark,
   White,
 } from '../styles/colors';
+import {ColorRoles, DarkColorRoles, LightColorRoles} from './colorRoles';
+
+// The color roles live in colorRoles.ts; re-exported here for convenience.
+export type {ColorRoles} from './colorRoles';
+export {DarkColorRoles, LightColorRoles} from './colorRoles';
 
 export type BitPayTheme = Theme & {
-  colors: {
-    // TODO: add additional color use cases
+  colors: ColorRoles & {
     link: string;
     description: string;
   };
@@ -21,6 +25,7 @@ export const BitPayLightTheme: BitPayTheme = {
   dark: false,
   colors: {
     ...DefaultTheme.colors,
+    ...LightColorRoles,
 
     primary: BitPay,
     background: White,
@@ -38,13 +43,14 @@ export const BitPayDarkTheme: BitPayTheme = {
   dark: true,
   colors: {
     ...DarkTheme.colors,
+    ...DarkColorRoles,
 
     primary: BitPay,
     background: Black,
     card: DarkTheme.colors.card,
     text: White,
     link: LinkBlue,
-    description: Air,
+    description: Slate30,
     border: DarkTheme.colors.border,
     notification: DarkTheme.colors.notification,
   },

@@ -18,6 +18,7 @@ import {
   HomeCarouselConfig,
   HomeCarouselLayoutType,
   InAppNotificationContextType,
+  OnboardingKeyStatus,
 } from './app.models';
 import {AppActionType, AppActionTypes} from './app.types';
 import {uniqBy} from '../../utils/array';
@@ -56,6 +57,7 @@ export const appReduxPersistBlackList: Array<keyof AppState> = [
   'hasViewedTSSOnboarding',
   'showKycGetVerifiedModal',
   'kycGetVerifiedModalShown',
+  'onboardingKeyStatus',
 ];
 
 export type ModalId =
@@ -64,7 +66,8 @@ export type ModalId =
   | 'ongoingProcess'
   | 'pin'
   | 'inAppNotification'
-  | 'inAppMessage';
+  | 'inAppMessage'
+  | 'backupBusy';
 
 export type FeedbackType = {
   time: number;
@@ -134,6 +137,7 @@ export interface AppState {
   currentPin: string | undefined;
   currentSalt: string | undefined;
   pinBannedUntil: number | undefined;
+  pinFailedAttempts: number;
   showBlur: boolean;
   colorScheme: AppColorScheme;
   defaultLanguage: string;
@@ -177,6 +181,10 @@ export interface AppState {
   dismissedMarketingCardIds: string[];
   showKycGetVerifiedModal: boolean;
   kycGetVerifiedModalShown: boolean;
+  onboardingKeyStatus: OnboardingKeyStatus;
+  backupNudgeShown: boolean;
+  backupPasswordBannedUntil: number | undefined;
+  backupPasswordFailedAttempts: number;
 }
 
 const initialState: AppState = {
@@ -237,6 +245,7 @@ const initialState: AppState = {
   currentPin: undefined,
   currentSalt: undefined,
   pinBannedUntil: undefined,
+  pinFailedAttempts: 0,
   showBlur: false,
   colorScheme: 'unspecified',
   defaultLanguage: i18n.language || 'en',
@@ -280,6 +289,10 @@ const initialState: AppState = {
   dismissedMarketingCardIds: [],
   showKycGetVerifiedModal: false,
   kycGetVerifiedModalShown: false,
+  onboardingKeyStatus: 'idle',
+  backupNudgeShown: false,
+  backupPasswordBannedUntil: undefined,
+  backupPasswordFailedAttempts: 0,
 };
 
 export const appReducer = (
@@ -546,6 +559,12 @@ export const appReducer = (
       return {
         ...state,
         pinBannedUntil: action.payload,
+      };
+
+    case AppActionTypes.PIN_FAILED_ATTEMPTS:
+      return {
+        ...state,
+        pinFailedAttempts: action.payload,
       };
 
     case AppActionTypes.SHOW_BLUR:
@@ -856,6 +875,30 @@ export const appReducer = (
         ...state,
         showKycGetVerifiedModal: false,
         kycGetVerifiedModalShown: false,
+      };
+
+    case AppActionTypes.SET_ONBOARDING_KEY_STATUS:
+      return {
+        ...state,
+        onboardingKeyStatus: action.payload,
+      };
+
+    case AppActionTypes.SET_BACKUP_NUDGE_SHOWN:
+      return {
+        ...state,
+        backupNudgeShown: true,
+      };
+
+    case AppActionTypes.BACKUP_PASSWORD_BANNED_UNTIL:
+      return {
+        ...state,
+        backupPasswordBannedUntil: action.payload,
+      };
+
+    case AppActionTypes.BACKUP_PASSWORD_FAILED_ATTEMPTS:
+      return {
+        ...state,
+        backupPasswordFailedAttempts: action.payload,
       };
 
     default:

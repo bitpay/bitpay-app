@@ -56,6 +56,14 @@ export const setBackupComplete = (keyId: string): WalletActionType => ({
   payload: keyId,
 });
 
+export const setCloudBackupComplete = (payload: {
+  keyId: string;
+  timestamp: number;
+}): WalletActionType => ({
+  type: WalletActionTypes.SET_CLOUD_BACKUP_COMPLETE,
+  payload,
+});
+
 export const successEncryptOrDecryptPassword = (payload: {
   key: Key;
 }): WalletActionType => ({
@@ -298,9 +306,9 @@ export const removePendingJoinerSession = () => ({
   type: WalletActionTypes.REMOVE_PENDING_JOINER_SESSION,
 });
 
-export const setTssEnabled = (payload: boolean): WalletActionType => ({
-  type: WalletActionTypes.SET_TSS_ENABLED,
-  payload,
+export const clearTssSessionSecrets = (keyIds: string[]): WalletActionType => ({
+  type: WalletActionTypes.CLEAR_TSS_SESSION_SECRETS,
+  payload: {keyIds},
 });
 
 export const setShowTestnetWallets = (payload: boolean): WalletActionType => ({

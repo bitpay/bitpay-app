@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   BaseText,
   H4,
@@ -42,7 +42,6 @@ import {
   White,
 } from '../../../../styles/colors';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import BoxInput from '../../../../components/form/BoxInput';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
@@ -71,9 +70,8 @@ const gutter = parseInt(ScreenGutter, 10);
 
 const styles = StyleSheet.create({
   txSpeedContainer: {
-    flex: 1,
     justifyContent: 'flex-start',
-    padding: 0,
+    paddingHorizontal: 0,
   },
   txSpeedScroll: {
     marginTop: 0,
@@ -156,7 +154,7 @@ const TxSpeedContainer: React.FC<
 );
 
 const TxSpeedScroll: React.FC<
-  React.ComponentProps<typeof KeyboardAwareScrollView>
+  React.ComponentPropsWithRef<typeof KeyboardAwareScrollView>
 > = ({style, ...rest}) => (
   <KeyboardAwareScrollView style={[styles.txSpeedScroll, style]} {...rest} />
 );
@@ -322,8 +320,11 @@ const TransactionLevel = ({
   const {img, badgeImg, currencyAbbreviation, network, chain} = wallet;
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const txSpeedScrollRef = useRef<
+    KeyboardAwareScrollView & {scrollIntoView: (element: View | null) => void}
+  >(null);
+  const customFeeRef = useRef<View>(null);
 
   const [speedUpMinFeePerKb, setSpeedUpMinFeePerKb] = useState<number>();
   const {feeUnit, feeUnitAmount, blockTime} = GetFeeUnits(chain);
@@ -367,6 +368,32 @@ const TransactionLevel = ({
       }
     }
     return _speedUpMinFeePerKb;
+  };
+
+  const setFeesRecommended = (_feeLevels: Fee[]): void => {
+    let {minValue, maxValue} = getRecommendedFees(_feeLevels);
+    setMaxFeeRecommended(maxValue);
+    setMinFeeRecommended(minValue);
+    setMaxFeeAllowed(maxValue * FEE_MULTIPLIER);
+  };
+
+  const getRecommendedFees = (
+    _feeLevels: Fee[],
+  ): {minValue: number; maxValue: number} => {
+    const value = _feeLevels.map(({feePerKb}: Fee) => feePerKb);
+    const maxValue = Math.max(...value);
+
+    let minValue;
+    if (isSpeedUpTx && speedUpMinFeePerKb) {
+      minValue = speedUpMinFeePerKb;
+    } else {
+      minValue = Math.min(...value);
+    }
+
+    return {
+      maxValue: parseInt((maxValue / feeUnitAmount).toFixed(), 10),
+      minValue: parseInt((minValue / feeUnitAmount).toFixed(), 10),
+    };
   };
 
   const setFeeRate = (_feeLevels: Fee[]) => {
@@ -447,7 +474,7 @@ const TransactionLevel = ({
       if (customFeePerKB) {
         setCustomSatsPerByte((customFeePerKB / feeUnitAmount).toFixed());
       }
-    } catch (e) {}
+    } catch {}
   };
 
   const checkFees = (
@@ -501,7 +528,9 @@ const TransactionLevel = ({
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- init() recomputes fee-level state from the wallet; refactoring to render-time derivation would change when fees load
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-runs only when wallet changes; init reads the current fee settings
   }, [wallet]);
 
   const onClose = () => {
@@ -529,32 +558,6 @@ const TransactionLevel = ({
     } else {
       onCloseModal(selectedLevel);
     }
-  };
-
-  const setFeesRecommended = (_feeLevels: Fee[]): void => {
-    let {minValue, maxValue} = getRecommendedFees(_feeLevels);
-    setMaxFeeRecommended(maxValue);
-    setMinFeeRecommended(minValue);
-    setMaxFeeAllowed(maxValue * FEE_MULTIPLIER);
-  };
-
-  const getRecommendedFees = (
-    _feeLevels: Fee[],
-  ): {minValue: number; maxValue: number} => {
-    const value = _feeLevels.map(({feePerKb}: Fee) => feePerKb);
-    const maxValue = Math.max(...value);
-
-    let minValue;
-    if (isSpeedUpTx && speedUpMinFeePerKb) {
-      minValue = speedUpMinFeePerKb;
-    } else {
-      minValue = Math.min(...value);
-    }
-
-    return {
-      maxValue: parseInt((maxValue / feeUnitAmount).toFixed(), 10),
-      minValue: parseInt((minValue / feeUnitAmount).toFixed(), 10),
-    };
   };
 
   const onSelectCustomFee = () => {
@@ -590,9 +593,16 @@ const TransactionLevel = ({
     <SheetModal isVisible={isVisible} onBackdropPress={onClose}>
       <TxSpeedContainer>
         <TxSpeedScroll
+          ref={txSpeedScrollRef}
           extraScrollHeight={150}
+          // KASV's automatic scroll assumes a full-screen ScrollView and stops
+          // short inside the sheet.
+          keyboardOpeningTime={0}
+          onKeyboardDidShow={() =>
+            txSpeedScrollRef.current?.scrollIntoView(customFeeRef.current)
+          }
           keyboardShouldPersistTaps={'handled'}>
-          <SheetHeaderContainer style={{marginTop: insets.top}}>
+          <SheetHeaderContainer>
             <TouchableOpacity
               style={{marginLeft: 15}}
               activeOpacity={ActiveOpacity}
@@ -716,7 +726,7 @@ const TransactionLevel = ({
 
                 <DetailsList>
                   {selectedLevel === 'custom' ? (
-                    <ActionContainer>
+                    <ActionContainer ref={customFeeRef}>
                       <BoxInput
                         keyboardType={'number-pad'}
                         type="number"

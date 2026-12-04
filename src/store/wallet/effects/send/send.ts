@@ -11,7 +11,6 @@ import {
   Wallet,
   TransactionOptionsContext,
   ProposalErrorHandlerContext,
-  KeyMethods,
 } from '../../wallet.models';
 import {
   FormatAmountStr,
@@ -64,7 +63,12 @@ import {
   getErrorName,
 } from '../../../../constants/BWCError';
 import {Invoice} from '../../../shop/shop.models';
-import {GetPayProDetails, HandlePayPro, PayProOptions} from '../paypro/paypro';
+import {
+  GetPayProDetails,
+  HandlePayPro,
+  PayProOptions,
+  pushSignaturesWithPayProFallback,
+} from '../paypro/paypro';
 import {
   checkingBiometricForSending,
   dismissBottomNotificationModal,
@@ -89,7 +93,7 @@ import {
   openUrlWithInAppBrowser,
   submitDeviceEvent,
 } from '../../../app/app.effects';
-import ReactNativeBiometrics, {BiometryTypes} from 'react-native-biometrics';
+import ReactNativeBiometrics from 'react-native-biometrics';
 import {BiometricErrorNotification} from '../../../../constants/BiometricError';
 import {DeviceEventEmitter, Platform} from 'react-native';
 import {Rates} from '../../../rate/rate.models';
@@ -123,6 +127,7 @@ import {
 import {isHiddenByTestnetMode} from '../../utils/testnet';
 
 const HAS_CONFIRMING_TXS_MAX_AGE_MS = 10 * 1000;
+const PAYPRO_GAS_LIMIT_BUFFER_PERCENT = 10;
 
 export const createProposalAndBuildTxDetails =
   (
@@ -164,7 +169,6 @@ export const createProposalAndBuildTxDetails =
             feeLevel: cachedFeeLevel,
             useUnconfirmedFunds,
             queuedTransactions,
-            enableReplaceByFee,
           },
         } = getState();
 
@@ -1041,6 +1045,9 @@ export const buildTransactionProposal =
             break;
           case 'paypro':
             txp.payProUrl = payProUrl;
+            if (IsEVMChain(chain)) {
+              txp.gasLimitBuffer = PAYPRO_GAS_LIMIT_BUFFER_PERCENT;
+            }
             const {instructions} = tx.payProDetails;
             for (const instruction of instructions) {
               txp.outputs.push({
@@ -1462,7 +1469,7 @@ export const publishAndSign =
             onRoundUpdate: (round, type) =>
               logManager.debug(`[TSS] Round ${round} ${type}`),
             onError: err => logManager.error(`[TSS] Error: ${err.message}`),
-            onComplete: sig => logManager.debug(`[TSS] Complete`),
+            onComplete: () => logManager.debug(`[TSS] Complete`),
           };
         }
         if (ataOwnerAddress && txp.tokenAddress && IsSVMChain(txp.chain)) {
@@ -1548,7 +1555,7 @@ export const publishAndSign =
             tssCallbacks?.onStatusChange('broadcasting');
             try {
               broadcastedTx = await broadcastTx(wallet, signedTx);
-            } catch (_) {
+            } catch {
               // Another copayer may have already broadcasted — poll for confirmed state.
               broadcastedTx = await pollTxpUntilBroadcast(wallet, signedTx.id);
             }
@@ -1578,6 +1585,9 @@ export const publishAndSign =
             );
           }, 3000);
         } else {
+          if (isTSSSigning && signedTx.status === 'broadcasted') {
+            tssCallbacks?.onStatusChange('complete');
+          }
           dispatch(startUpdateWalletStatus({key, wallet, force: true}));
         }
 
@@ -1850,17 +1860,7 @@ export const signTx = (
       const rootPath = wallet.getRootPath();
       const signatures = await key.methods?.sign(rootPath, txp, password);
 
-      wallet.pushSignatures(
-        txp,
-        signatures,
-        (err: Error, signedTxp: any) => {
-          if (err) {
-            reject(err);
-          }
-          resolve(signedTxp);
-        },
-        null,
-      );
+      resolve(await pushSignaturesWithPayProFallback(wallet, txp, signatures));
     } catch (err) {
       reject(err);
     }
@@ -2208,7 +2208,7 @@ export const handleCreateTxProposalError =
             ],
           });
       }
-    } catch (err2) {
+    } catch {
       return GeneralError();
     }
   };
@@ -2513,6 +2513,27 @@ export const checkBiometricForSending =
       dispatch(showBottomNotificationModal(BiometricErrorNotification(errMsg)));
       return Promise.reject('biometric check failed');
     }
+  };
+
+export const verifyIdentity =
+  (): Effect<Promise<void>> => async (dispatch, getState) => {
+    const {biometricLockActive, pinLockActive, showPinModal} = getState().APP;
+    if (biometricLockActive) {
+      await dispatch(checkBiometricForSending());
+      return;
+    }
+    if (!pinLockActive || showPinModal) {
+      throw new Error('PIN verification is unavailable');
+    }
+    await new Promise<void>((resolve, reject) =>
+      dispatch(
+        AppActions.showPinModal({
+          type: 'check',
+          onClose: checked =>
+            checked ? resolve() : reject(new Error('PIN check cancelled')),
+        }),
+      ),
+    );
   };
 
 export const sendCrypto =

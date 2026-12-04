@@ -37,7 +37,8 @@ import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {IS_DESKTOP} from '../../../../constants';
 import {ShareOptions} from 'react-native-share';
 import {shareFile as shareFileUtil} from '../../../../utils/share';
-import {Platform, SafeAreaView, StyleSheet, View} from 'react-native';
+import {Platform, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import RNFS from 'react-native-fs';
 import {APP_NAME_UPPERCASE} from '../../../../constants/config';
 import {logManager} from '../../../../managers/LogManager';
@@ -272,10 +273,10 @@ const ExportWallet = () => {
 
       const _sendWallet = walletExport(password);
       const {
-        credentials: {walletName: cWalletName, walletId},
+        credentials: {walletName: cWalletName, walletId: cWalletId},
         walletName,
       } = wallet;
-      let name = walletName || cWalletName || walletId;
+      let name = walletName || cWalletName || cWalletId;
 
       if (dontIncludePrivateKey) {
         name = name + ' ' + t('(No Private Key)');
@@ -337,10 +338,10 @@ const ExportWallet = () => {
       setSendButtonState('loading');
       const _sendWallet = walletExport(password);
       const {
-        credentials: {walletName: cWalletName, walletId},
+        credentials: {walletName: cWalletName, walletId: cWalletId},
         walletName,
       } = wallet;
-      let name = walletName || cWalletName || walletId;
+      let name = walletName || cWalletName || cWalletId;
 
       if (dontIncludePrivateKey) {
         name = name + ' ' + t('(No Private Key)');

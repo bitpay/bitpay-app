@@ -1,11 +1,6 @@
 import React, {useEffect, useLayoutEffect, useState} from 'react';
-import {
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import {Platform, ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -314,6 +309,7 @@ const BuyGiftCard = ({
         ...(visibleCoupon && {visibleCoupon}),
       }),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- visibleCoupon is derived from cardConfig (already a dep) and is recreated each render
   }, [cardConfig, cardConfig.name, dispatch]);
 
   const showActivationFeeSheet = (

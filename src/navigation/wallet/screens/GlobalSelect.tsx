@@ -7,9 +7,8 @@ import React, {
   useLayoutEffect,
 } from 'react';
 import {useTheme} from '../../../contexts';
-import {useBottomSheetScrollableCreator} from '@gorhom/bottom-sheet';
 import {NavigationProp, RouteProp} from '@react-navigation/native';
-import {FlashList, type FlashListProps} from '@shopify/flash-list';
+import {FlashList} from '@shopify/flash-list';
 import {useAppDispatch, useAppSelector, useLogger} from '../../../utils/hooks';
 import {
   BitpaySupportedCoins,
@@ -26,13 +25,8 @@ import {
   getCurrencyAbbreviation,
   sleep,
 } from '../../../utils/helper-methods';
-import {
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import {Platform, ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import GlobalSelectRow from '../../../components/list/GlobalSelectRow';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
@@ -832,14 +826,16 @@ const buildSelectableWalletList = (
         ({chain: _chain}) => _chain === chain,
       )?.priority;
 
-      coinEntry.chains.forEach(chain => {
-        const wallet = filteredWallets.find(w => w.chain === chain);
-        if (!wallet || coinEntry.chainsImg[chain]?.priority) {
+      coinEntry.chains.forEach(entryChain => {
+        const wallet = filteredWallets.find(w => w.chain === entryChain);
+        if (!wallet || coinEntry.chainsImg[entryChain]?.priority) {
           return;
         }
-        coinEntry.chainsImg[chain] = {
+        coinEntry.chainsImg[entryChain] = {
           badgeUri:
-            IsVMChain(chain) && !wallet.badgeImg ? wallet.img : wallet.badgeImg,
+            IsVMChain(entryChain) && !wallet.badgeImg
+              ? wallet.img
+              : wallet.badgeImg,
           priority,
         };
       });
@@ -951,28 +947,6 @@ export const preloadCustomGlobalSelectList = ({
   });
 };
 
-type FlashListComponentProps<T> = FlashListProps<T> & {
-  inModal?: boolean;
-};
-
-const BottomSheetIntegratedFlashList = <T,>(
-  props: FlashListComponentProps<T>,
-) => {
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
-
-  return <FlashList {...props} renderScrollComponent={BottomSheetScrollable} />;
-};
-
-export const FlashListComponent = <T,>({
-  inModal,
-  ...props
-}: FlashListComponentProps<T>) =>
-  inModal ? (
-    <BottomSheetIntegratedFlashList {...props} />
-  ) : (
-    <FlashList {...props} />
-  );
-
 const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   useAsModal,
   modalTitle,
@@ -986,6 +960,13 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   navigation,
   route,
 }) => {
+  // React Compiler opt-out: customCurrenciesSupportedList reads and writes
+  // customGlobalSelectListCacheRef inside useMemo to reuse the previous list
+  // (structural sharing across renders), plus latest-value refs written during
+  // render. The compiler rejects ref access during render and could not
+  // preserve this screen's manual memoization; opting out keeps the current
+  // (uncompiled) behaviour.
+  'use no memo';
   const {t} = useTranslation();
   let {context, recipient, amount, selectedAccountAddress, assetContext} =
     route.params || {};
@@ -1025,6 +1006,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
     [
       customSupportedCurrencies,
       customTokenOptionsByAddress,
+      // eslint-disable-next-line react-hooks/preserve-manual-memoization -- see 'use no memo' above
       requiresCurrencyCatalog,
       tokenOptionsByAddress,
     ],
@@ -1104,6 +1086,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
 
   useEffect(() => {
     if (useAsModal) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs focus state from navigation (external) on mount/when mode changes
       setIsFocused(true);
       return;
     }
@@ -1380,8 +1363,10 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
         wallets,
         previous:
           preloadedCustomToSelectCurrenciesList ??
+          // eslint-disable-next-line react-hooks/refs -- see 'use no memo' above
           customGlobalSelectListCacheRef.current,
       });
+      // eslint-disable-next-line react-hooks/refs -- see 'use no memo' above
       customGlobalSelectListCacheRef.current = resolvedList;
       return resolvedList.data;
     } else {
@@ -1411,6 +1396,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
     }
 
     initialAccountSelectionHandledRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot initial account selection once the list is available
     setSelectedEVMAccount(initialAccountSelection.account);
     setSelectedAssetsFromAccount(
       initialAccountSelection.assetsByChain as AssetsByChainData[],
@@ -1485,26 +1471,12 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   const openCryptoSelectorRef = useRef<
     (selectObj: GlobalSelectObj) => Promise<void>
   >(async () => undefined);
-  const openCryptoSelector = useCallback(
-    (selectObj: GlobalSelectObj) => openCryptoSelectorRef.current(selectObj),
-    [],
-  );
-
-  useLayoutEffect(() => {
-    openCryptoSelectorRef.current = async (selectObj: GlobalSelectObj) => {
-      const availableKeys = Object.values(keys);
-      if (availableKeys.length > 1) {
-        openKeySelector(selectObj);
-      } else {
-        const selectedKey = availableKeys[0];
-        if (IsVMChain(selectObj.chains[0])) {
-          openAccountSelector(selectObj, selectedKey);
-        } else {
-          openAccountUtxoSelector(selectObj, selectedKey);
-        }
-      }
-    };
-  });
+  const openCryptoSelector = useCallback(async (selectObj: GlobalSelectObj) => {
+    if (pendingCryptoSelectorDismissActionRef.current) {
+      return;
+    }
+    await openCryptoSelectorRef.current(selectObj);
+  }, []);
 
   useEffect(() => {
     if (autoAdvanceReceiveRef.current) {
@@ -1667,11 +1639,15 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
                 wallet.currencyAbbreviation.toUpperCase(),
               chain: wallet.chain,
               tokenAddress: wallet.tokenAddress,
-              onAmountSelected: async (amount, setButtonState, amountOpts) => {
+              onAmountSelected: async (
+                selectedAmount,
+                setButtonState,
+                amountOpts,
+              ) => {
                 dispatch(
                   createProposalAndNavigate({
                     wallet,
-                    amount,
+                    amount: selectedAmount,
                     sendTo,
                     setButtonState,
                     opts: {...opts, ...amountOpts},
@@ -1748,6 +1724,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
     [context, navigation],
   );
   const preloadSendToRef = useRef(preloadSendTo);
+  // eslint-disable-next-line react-hooks/refs -- see 'use no memo' above
   preloadSendToRef.current = preloadSendTo;
   const stablePreloadSendTo = useCallback(
     (wallet: Wallet | undefined) => preloadSendToRef.current(wallet),
@@ -1760,6 +1737,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
       }`
     : undefined;
   const firstSendWalletRef = useRef(firstSendWallet);
+  // eslint-disable-next-line react-hooks/refs -- see 'use no memo' above
   firstSendWalletRef.current = firstSendWallet;
 
   useEffect(() => {
@@ -2203,6 +2181,25 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
     }
   };
 
+  // Declared after the selector helpers it references. There are no layout
+  // effects in between, and openCryptoSelector is only invoked from passive
+  // effects and handlers, so it still sees the latest implementation.
+  useLayoutEffect(() => {
+    openCryptoSelectorRef.current = async (selectObj: GlobalSelectObj) => {
+      const availableKeys = Object.values(keys);
+      if (availableKeys.length > 1) {
+        openKeySelector(selectObj);
+      } else {
+        const selectedKey = availableKeys[0];
+        if (IsVMChain(selectObj.chains[0])) {
+          openAccountSelector(selectObj, selectedKey);
+        } else {
+          openAccountUtxoSelector(selectObj, selectedKey);
+        }
+      }
+    };
+  });
+
   const openNetworkSelector = async (
     selectedAccount: AccountRowProps | undefined,
     selectedCurrency: GlobalSelectObj,
@@ -2254,11 +2251,11 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
       }
       // user is selecting address to receive funds if context === receive
       setCryptoSelectModalVisible(false);
-      const {keyId, wallets} = selectedAccount;
+      const {keyId, wallets: accountWallets} = selectedAccount;
       const walletFullObject = findWalletById(
         keys[keyId].wallets,
-        wallets[0].id,
-        wallets[0].copayerId,
+        accountWallets[0].id,
+        accountWallets[0].copayerId,
       ) as Wallet;
       onWalletSelect(walletFullObject, undefined);
       return;
@@ -2290,6 +2287,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
       // No wallets available
       // TODO: show warning
       if (useAsModal) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- dismisses the modal when no wallets are available
         closeModal();
       }
     }
@@ -2314,6 +2312,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
       );
 
     if (!selectedAccount) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reconciles the selected account when the list changes underneath it
       setSearchVal('');
       setSearchResults([]);
       setSelectedEVMAccount({} as Partial<AccountRowProps>);
@@ -2376,6 +2375,9 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
           <View style={styles.closeModalButtonContainer}>
             <CloseModalButton
               onPress={() => {
+                if (pendingCryptoSelectorDismissActionRef.current) {
+                  return;
+                }
                 if (globalSelectOnDismiss) {
                   globalSelectOnDismiss(undefined);
                 }
@@ -2424,8 +2426,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
           customCurrenciesSupportedList.length > 0) &&
           selectedAssetsFromAccount.length === 0 && (
             <FlashListCointainer>
-              <FlashListComponent
-                inModal={useAsModal}
+              <FlashList
                 contentContainerStyle={{paddingBottom: 150}}
                 data={flatListData}
                 extraData={hideAllBalances}
@@ -2462,8 +2463,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
                 ) : null}
               </TitleNameContainer>
               <FlashListCointainer style={{height: HEIGHT - 235}}>
-                <FlashListComponent
-                  inModal={useAsModal}
+                <FlashList
                   contentContainerStyle={{paddingBottom: 300}}
                   data={
                     !searchVal && !selectedChainFilterOption

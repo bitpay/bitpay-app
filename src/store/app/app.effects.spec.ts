@@ -13,7 +13,9 @@ jest.mock('react-native', () => ({
     getInitialURL: jest.fn(() => Promise.resolve(null)),
     openURL: jest.fn(),
   },
-  NativeModules: {},
+  NativeModules: {
+    Timer: {getRelativeTime: jest.fn(() => Promise.resolve('1000'))},
+  },
   Platform: {OS: 'ios', select: jest.fn(options => options?.ios)},
   Share: {share: jest.fn()},
 }));
@@ -25,6 +27,15 @@ jest.mock('@braze/react-native-sdk', () => ({
 }));
 
 jest.mock('react-native-bootsplash', () => ({hide: jest.fn()}));
+jest.mock('../../utils/deviceIntegrity', () => ({
+  getDeviceIntegrity: jest.fn(() => ({
+    isCompromised: false,
+    hookDetected: false,
+    mockLocationEnabled: false,
+    reason: null,
+  })),
+  reportDeviceIntegrityToSentry: jest.fn(),
+}));
 jest.mock('../wallet-secrets/wallet-secrets.effects', () => ({
   migrateWalletSecrets: jest.fn(() => async () => {}),
 }));
@@ -47,7 +58,7 @@ jest.mock('react-native-permissions', () => ({
   PERMISSIONS: {},
   request: jest.fn(),
   requestNotifications: jest.fn(),
-  RESULTS: {},
+  RESULTS: {GRANTED: 'granted', DENIED: 'denied', BLOCKED: 'blocked'},
 }));
 jest.mock('react-native-quick-actions', () => ({
   clearShortcutItems: jest.fn(),
@@ -286,6 +297,10 @@ jest.mock('./app.actions', () => ({
   appIsReadyForDeeplinking: jest.fn(() => ({type: 'APP_READY'})),
   failedAppInit: jest.fn(() => ({type: 'FAILED_APP_INIT'})),
   failedGenerateAppIdentity: jest.fn(() => ({type: 'FAILED_IDENTITY'})),
+  lockAuthorizedUntil: jest.fn(payload => ({
+    payload,
+    type: 'LOCK_AUTHORIZED_UNTIL',
+  })),
   setAnnouncementsAccepted: jest.fn(() => ({type: 'SET_ANNOUNCEMENTS'})),
   setAppFirstOpenEventComplete: jest.fn(() => ({type: 'SET_FIRST_OPEN_DONE'})),
   setAppFirstOpenEventDate: jest.fn(date => ({
@@ -329,9 +344,12 @@ jest.mock('../../utils/sessionLogs', () => ({
 }));
 
 import {
+  handleBwsEvent,
   incomingLink,
+  movePushNotificationsSubscription,
   openExternalUrl,
   openUrlWithInAppBrowser,
+  requestNotificationsPermissions,
   startAppInit,
   TOKEN_WALLET_LOOKUP_INTERVAL,
   TOKEN_WALLET_LOOKUP_TIMEOUT,
@@ -339,9 +357,15 @@ import {
 import {logManager} from '../../managers/LogManager';
 import {sleep} from '../../utils/helper-methods';
 import {Linking} from 'react-native';
+import {requestNotifications, RESULTS} from 'react-native-permissions';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import {navigationRef} from '../../Root';
-import {findWalletByIdHashed} from '../wallet/utils/wallet';
+import {
+  findKeyByKeyId,
+  findWalletByIdHashed,
+  getAllWalletClients,
+} from '../wallet/utils/wallet';
+import {startUpdateWalletStatus} from '../wallet/effects/status/status';
 import {migrateWalletSecrets} from '../wallet-secrets/wallet-secrets.effects';
 import {flushPersistor} from '../persistor';
 import {
@@ -398,6 +422,62 @@ const makeState = () =>
     },
   } as any);
 
+describe('requestNotificationsPermissions', () => {
+  const request = (dispatch = jest.fn()) =>
+    requestNotificationsPermissions()(dispatch, jest.fn(), undefined as any);
+
+  beforeEach(() => {
+    (requestNotifications as jest.Mock).mockReset();
+  });
+
+  it('extends the lock window before the system prompt makes the app inactive', async () => {
+    const dispatch = jest.fn();
+    (requestNotifications as jest.Mock).mockResolvedValueOnce({
+      status: RESULTS.GRANTED,
+    });
+
+    await request(dispatch);
+
+    expect(dispatch).toHaveBeenCalledWith({
+      payload: 1020,
+      type: 'LOCK_AUTHORIZED_UNTIL',
+    });
+    expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(
+      (requestNotifications as jest.Mock).mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each([
+    [RESULTS.GRANTED, true],
+    [RESULTS.DENIED, false],
+    [RESULTS.BLOCKED, false],
+  ])('resolves %s notifications as %s', async (status, accepted) => {
+    (requestNotifications as jest.Mock).mockResolvedValueOnce({status});
+
+    await expect(request()).resolves.toBe(accepted);
+
+    expect(requestNotifications).toHaveBeenCalledWith([
+      'alert',
+      'badge',
+      'sound',
+    ]);
+  });
+
+  it('resolves false when the native notification request rejects', async () => {
+    (requestNotifications as jest.Mock).mockRejectedValueOnce(
+      new Error('Native notification request failed'),
+    );
+
+    await expect(request()).resolves.toBe(false);
+
+    expect(requestNotifications).toHaveBeenCalledWith([
+      'alert',
+      'badge',
+      'sound',
+    ]);
+  });
+});
+
 describe('startAppInit', () => {
   const originalDev = global.__DEV__;
 
@@ -438,6 +518,28 @@ describe('startAppInit', () => {
     await initPromise;
 
     expect(mockCleanupDisabledSessionLogs).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the startup device-integrity report only once startup has settled', async () => {
+    const {getDeviceIntegrity} = jest.requireMock(
+      '../../utils/deviceIntegrity',
+    );
+    const startupSignals = jest.requireActual('../../utils/startupSignals');
+    startupSignals.resetStartupSignalsForTests();
+    const dispatch = jest.fn(action =>
+      typeof action === 'function'
+        ? action(dispatch, jest.fn(makeState), undefined)
+        : action,
+    );
+
+    await startAppInit()(dispatch, jest.fn(makeState), undefined as any);
+    expect(getDeviceIntegrity).not.toHaveBeenCalled();
+
+    startupSignals.markFirstScreenShown();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    await flushMicrotasks();
+
+    expect(getDeviceIntegrity).toHaveBeenCalledTimes(1);
   });
 
   it('does not clean session logs again after the production cleanup has run', async () => {
@@ -870,5 +972,168 @@ describe('incomingLink', () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe('movePushNotificationsSubscription', () => {
+  const makeWalletClient = (walletId: string) => ({
+    credentials: {walletId, walletName: walletId},
+    pushNotificationsSubscribe: jest.fn((_opts: any, cb: any) => cb()),
+    pushNotificationsUnsubscribe: jest.fn((_eid: string, cb: any) => cb()),
+  });
+
+  const run = async (
+    oldEid: string,
+    newEid: string,
+    notificationsAccepted: boolean,
+  ) => {
+    const getState = () =>
+      ({
+        APP: {notificationsAccepted},
+        WALLET: {keys: {}},
+      } as any);
+    const dispatch: any = (action: any) =>
+      typeof action === 'function'
+        ? action(dispatch, getState, undefined)
+        : action;
+    await movePushNotificationsSubscription(oldEid, newEid)(
+      dispatch,
+      getState,
+      undefined as any,
+    );
+  };
+
+  beforeEach(() => {
+    (getAllWalletClients as jest.Mock).mockReset();
+  });
+
+  it('subscribes every wallet to the new EID and unsubscribes the old one', async () => {
+    const wallets = [makeWalletClient('w1'), makeWalletClient('w2')];
+    (getAllWalletClients as jest.Mock).mockResolvedValue(wallets);
+
+    await run('anon-eid', 'bitpay-id-eid', true);
+
+    wallets.forEach(wallet => {
+      expect(wallet.pushNotificationsSubscribe).toHaveBeenCalledWith(
+        expect.objectContaining({
+          externalUserId: 'bitpay-id-eid',
+          walletId: wallet.credentials.walletId,
+        }),
+        expect.any(Function),
+      );
+      expect(wallet.pushNotificationsUnsubscribe).toHaveBeenCalledWith(
+        'anon-eid',
+        expect.any(Function),
+      );
+    });
+  });
+
+  it('only unsubscribes the old EID when push notifications are disabled', async () => {
+    const wallet = makeWalletClient('w1');
+    (getAllWalletClients as jest.Mock).mockResolvedValue([wallet]);
+
+    await run('anon-eid', 'bitpay-id-eid', false);
+
+    expect(wallet.pushNotificationsSubscribe).not.toHaveBeenCalled();
+    expect(wallet.pushNotificationsUnsubscribe).toHaveBeenCalledWith(
+      'anon-eid',
+      expect.any(Function),
+    );
+  });
+
+  it('does nothing when both EIDs are the same or one is missing', async () => {
+    await run('same-eid', 'same-eid', true);
+    await run('', 'bitpay-id-eid', true);
+
+    expect(getAllWalletClients).not.toHaveBeenCalled();
+  });
+
+  it('logs and does not throw when the wallets cannot be loaded', async () => {
+    (getAllWalletClients as jest.Mock).mockRejectedValue(new Error('boom'));
+
+    await expect(
+      run('anon-eid', 'bitpay-id-eid', true),
+    ).resolves.toBeUndefined();
+    expect(logManager.error).toHaveBeenCalledWith(
+      '[movePushNotificationsSubscription] Failed to move push subscriptions.',
+      'boom',
+    );
+  });
+});
+
+describe('handleBwsEvent', () => {
+  const key = {id: 'key-1'};
+  const makeWallet = (id: string) => ({
+    id,
+    keyId: 'key-1',
+    credentials: {walletId: id, addressType: 'P2PKH', coin: 'eth'},
+  });
+
+  const runBwsEvent = async (
+    wallet: ReturnType<typeof makeWallet>,
+    notification_type: string,
+  ) => {
+    (findWalletByIdHashed as jest.Mock).mockResolvedValue({
+      wallet,
+      keyId: 'key-1',
+    });
+    const getState = jest.fn(() => ({WALLET: {keys: {'key-1': key}}} as any));
+    const dispatch: any = jest.fn(action =>
+      typeof action === 'function' ? action(dispatch, getState) : action,
+    );
+    await handleBwsEvent({walletId: 'hashed', notification_type})(
+      dispatch,
+      getState,
+      undefined as any,
+    );
+    await flushMicrotasks();
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    (findKeyByKeyId as jest.Mock).mockResolvedValue(key);
+  });
+
+  afterEach(() => {
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  });
+
+  it('refreshes the wallet again when the incoming tx confirms inside the throttle window', async () => {
+    const wallet = makeWallet('wallet-1');
+
+    await runBwsEvent(wallet, 'NewIncomingTx');
+    await runBwsEvent(wallet, 'IncomingTxConfirmed');
+    expect(startUpdateWalletStatus).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(5000);
+    expect(startUpdateWalletStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps refreshing the wallet while events keep arriving', async () => {
+    const wallet = makeWallet('wallet-4');
+
+    for (let i = 0; i < 6; i++) {
+      await runBwsEvent(wallet, 'TxConfirmation');
+      jest.advanceTimersByTime(1000);
+    }
+
+    expect(startUpdateWalletStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes each wallet when events for different wallets arrive together', async () => {
+    const first = makeWallet('wallet-2');
+    const second = makeWallet('wallet-3');
+
+    await runBwsEvent(first, 'TxConfirmation');
+    await runBwsEvent(second, 'TxConfirmation');
+
+    expect(startUpdateWalletStatus).toHaveBeenCalledWith(
+      expect.objectContaining({wallet: first}),
+    );
+    expect(startUpdateWalletStatus).toHaveBeenCalledWith(
+      expect.objectContaining({wallet: second}),
+    );
   });
 });

@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
+import {findTokenByCoinAndChain} from '../utils/token-lookup';
 import SwapCurrenciesSvg from '../../../../assets/img/swap-currencies.svg';
 import Button, {ButtonState} from '../../../components/button/Button';
 import haptic from '../../../components/haptic-feedback/haptic';
@@ -56,11 +57,13 @@ import {
   getMoonpayEmbeddedSepaSupported,
   resolveMoonpayEmbeddedCapabilities,
   getMoonpayEmbeddedEnabled,
-  getMoonpayEmbeddedStatus,
+  getMoonpayEmbeddedCheckReason,
+  getMoonpayEmbeddedDisabledReason,
   isMoonpayEmbeddedCredentialsValid,
   roundUpNice,
   setMoonpayEmbeddedCredentials,
   setMoonpayEmbeddedStatus,
+  waitForMoonpayEmbeddedCheck,
 } from '../../../store/buy-crypto/buy-crypto.effects';
 import KeyEvent from 'react-native-keyevent';
 import ArchaxFooter from '../../../components/archax/archax-footer';
@@ -127,10 +130,14 @@ import {
   SimplexPaymentData,
   TransakAccessTokenData,
   TransakGetSignedUrlRequestData,
+  TransakHeadlessGetQuoteRequestData,
+  TransakHeadlessUserAuthData,
   TransakPaymentData,
   TransakSignedUrlData,
+  TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {cloneDeep} from '../../../utils/object';
+import {prepareTransakHeadlessCheckout} from '../../../store/buy-crypto/effects/transak/transak-headless';
 import {
   banxaEnv,
   getBanxaChainFormat,
@@ -142,9 +149,11 @@ import {
 } from '../../../constants/config';
 import {BuyCryptoActions} from '../../../store/buy-crypto';
 import {
+  getMoonpayEmbeddedCheckFallbackReason,
+  getMoonpayEmbeddedUnavailableReason,
   getMoonpayFixedCurrencyAbbreviation,
   getMoonpayPaymentMethodFormat,
-  isMoonpayEmbeddedPaymentMethodEnabled,
+  isMoonpayEmbeddedPaymentMethodKey,
   moonpayEnv,
 } from '../buy-crypto/utils/moonpay-utils';
 import {
@@ -178,7 +187,12 @@ import {
   getPassthroughUri,
   getTransakChainFormat,
   getTransakCoinFormat,
+  getTransakHeadlessFallbackReason,
+  getTransakHeadlessPaymentMethod,
+  getTransakHeadlessUnavailableReason,
   getTransakPaymentMethodFormat,
+  isTransakHeadlessKycEnabled,
+  isTransakHeadlessUserAuthValid,
   transakEnv,
 } from '../buy-crypto/utils/transak-utils';
 import {
@@ -207,6 +221,7 @@ import {MoonpayClientCredentials} from '../utils/moonpayFrameCrypto';
 import {
   getPayoutMethodKeyFromRampType,
   getRampSellCoinFormat,
+  getRampCheckoutHost,
   getRampSellCurrenciesFixedProps,
   rampSellEnv,
 } from '../sell-crypto/utils/ramp-sell-utils';
@@ -238,12 +253,13 @@ import {useTheme} from '../../../contexts';
 import Modal from 'react-native-modal';
 import {
   ActivityIndicator,
-  SafeAreaView,
+  Platform,
   StyleSheet,
   TextProps,
   View,
   ViewProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import WebView, {
   WebViewMessageEvent,
@@ -669,6 +685,8 @@ export interface BuyAndSellRootProps {
 let buyCryptoConfig: BuyCryptoConfig | undefined;
 let sellCryptoConfig: SellCryptoConfig | undefined;
 
+const MOONPAY_EMBEDDED_CHECK_WAIT_MS = 12 * 1000;
+
 const BuyAndSellRoot = ({
   route,
   navigation,
@@ -696,6 +714,13 @@ const BuyAndSellRoot = ({
   const allRates = useAppSelector(({RATE}) => RATE.rates);
   const accessTokenTransak: TransakAccessTokenData | undefined = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transak?.[transakEnv],
+  );
+  const transakHeadlessUserAuth: TransakHeadlessUserAuthData | undefined =
+    useAppSelector(
+      ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv],
+    );
+  const transakPaymentRequests = useAppSelector(
+    ({BUY_CRYPTO}) => BUY_CRYPTO.transak,
   );
   const buyCryptoOpts: BuyCryptoStateOpts = useAppSelector(
     ({BUY_CRYPTO}: RootState) => BUY_CRYPTO.opts,
@@ -888,10 +913,8 @@ const BuyAndSellRoot = ({
   ]);
   const [usingCurrency, setUsingCurrency] = useState<string>(fiatCurrency);
   const [usingCurrencyIsFiat, setUsingCurrencyIsFiat] = useState<boolean>(true);
-  const [loadingWalletFromStatus, setLoadingWalletFromStatus] =
-    useState<boolean>(false);
-  const [loadingEnterAmountBtn, setLoadingEnterAmountBtn] =
-    useState<boolean>(false);
+  const [, setLoadingWalletFromStatus] = useState<boolean>(false);
+  const [, setLoadingEnterAmountBtn] = useState<boolean>(false);
   const [sellLimits, setSellLimits] = useState<SellLimitsOpts>({
     maxWalletAmount: undefined,
     limits: {
@@ -964,31 +987,6 @@ const BuyAndSellRoot = ({
   };
   const updateAmountRef = useRef(updateAmount);
   updateAmountRef.current = updateAmount;
-
-  const onSwapCurrencies = (toCurrency: string) => {
-    let newPrimaryIsFiat = usingCurrencyIsFiat;
-    if (toCurrency === fiatCurrency) {
-      newPrimaryIsFiat = true;
-    } else {
-      newPrimaryIsFiat = false;
-    }
-
-    updateAmountConfig(current => ({
-      ...current,
-      currency: toCurrency,
-      primaryIsFiat: newPrimaryIsFiat,
-      displayAmount: '0',
-      displayEquivalentAmount: newPrimaryIsFiat
-        ? formatFiatAmount(0, fiatCurrency, {
-            currencyDisplay: 'symbol',
-          })
-        : '0',
-    }));
-
-    // reset amount on swap currencies
-    curValRef.current = '';
-    updateAmountRef.current('0');
-  };
 
   const onCellPress = useCallback((val: string) => {
     haptic('soft');
@@ -1170,7 +1168,8 @@ const BuyAndSellRoot = ({
     }
 
     return msg;
-  }, [selectedWallet, amountConfig.amount, limits, context, sellLimits]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed on wallet/amount/limits/context changes; fiatCurrency is read at that time
+  }, [selectedWallet, amountConfig.amount, limits, context, sellLimits, t]);
 
   const initAmount = () => {
     if (!usingCurrency) {
@@ -1188,12 +1187,10 @@ const BuyAndSellRoot = ({
   initAmountRef.current = initAmount;
 
   const getLogoUri = (_currencyAbbreviation: string, _chain: string) => {
-    const foundToken = (
-      Object.values(tokenDataByAddress) as CurrencyOpts[]
-    ).find(
-      token =>
-        token.coin === _currencyAbbreviation.toLowerCase() &&
-        token.chain === _chain,
+    const foundToken = findTokenByCoinAndChain(
+      tokenDataByAddress,
+      _currencyAbbreviation.toLowerCase(),
+      _chain,
     );
     if (
       SupportedCurrencyOptions.find(
@@ -1325,6 +1322,11 @@ const BuyAndSellRoot = ({
       ['asc'],
     );
 
+    // Built once, not per coin: each copy of the ~21k-token map cost ~10 ms.
+    const allTokens: {[key: string]: CurrencyOpts} = {
+      ...BitpaySupportedTokens,
+      ...tokenDataByAddress,
+    };
     try {
       const initialBuyCryptoSupportedCoinsFullObj: ToWalletSelectorCustomCurrency[] =
         supportedCoins
@@ -1336,12 +1338,7 @@ const BuyAndSellRoot = ({
             const isErc20Token = IsERCToken(coin, chain);
             let foundToken: CurrencyOpts | undefined;
             if (isErc20Token) {
-              foundToken = (
-                Object.values({
-                  ...BitpaySupportedTokens,
-                  ...tokenDataByAddress,
-                }) as CurrencyOpts[]
-              ).find(token => token.coin === coin && token.chain === chain);
+              foundToken = findTokenByCoinAndChain(allTokens, coin, chain);
             }
             return {
               currencyAbbreviation: coin,
@@ -1360,6 +1357,7 @@ const BuyAndSellRoot = ({
       setBuyCryptoSupportedCoinsFullObj(initialBuyCryptoSupportedCoinsFullObj);
       setIsInitializing(false);
     } catch (err) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so the JSON.stringify(err) evaluation (which can throw) is unchanged
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error(
         'Buy crypto Error when trying to build the list of supported coins from: ' +
@@ -2068,7 +2066,7 @@ const BuyAndSellRoot = ({
       let allLimits: SellLimits[] = [];
 
       if (responseByExchangeKey instanceof Array) {
-        responseByExchangeKey.forEach((e, index) => {
+        responseByExchangeKey.forEach(e => {
           if (e.promiseRes.status === 'rejected') {
             logger.debug(
               `Sell crypto getLimits[${
@@ -2315,6 +2313,7 @@ const BuyAndSellRoot = ({
       }
     });
     return () => KeyEvent.removeKeyUpListener();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-subscribes only when continueEnabled changes; onCellPress is a memoised keypad handler
   }, [continueEnabled]);
 
   useEffect(() => {
@@ -2338,6 +2337,7 @@ const BuyAndSellRoot = ({
     ) {
       setSelectedPillValue(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-checks only when the typed value changes; selectedPillValue is read at that time
   }, [curValRef.current]);
 
   useEffect(() => {
@@ -2392,19 +2392,19 @@ const BuyAndSellRoot = ({
         }
 
         const currency = selectedWallet.currencyAbbreviation.toUpperCase();
-        const fromChain = selectedWallet.chain;
+        const walletChain = selectedWallet.chain;
 
         setUsingCurrency(currency);
         setUsingCurrencyIsFiat(false);
 
         // if added for dev (hot reload)
         if (
-          getRateByCurrencyName(allRates, currency.toLowerCase(), fromChain)
+          getRateByCurrencyName(allRates, currency.toLowerCase(), walletChain)
         ) {
           const rateByCurrencyName = getRateByCurrencyName(
             allRates,
             currency.toLowerCase(),
-            fromChain,
+            walletChain,
             selectedWallet.tokenAddress, // TODO: review this
           );
           const fiatRateData = rateByCurrencyName.find(
@@ -2413,7 +2413,7 @@ const BuyAndSellRoot = ({
 
           if (!fiatRateData) {
             logger.warn(
-              `There is no fiatRateData for: ${currency.toLowerCase()} (${fromChain}) and ${fiatCurrency}. Setting rate to 0.`,
+              `There is no fiatRateData for: ${currency.toLowerCase()} (${walletChain}) and ${fiatCurrency}. Setting rate to 0.`,
             );
             setRate(0);
             return;
@@ -2424,7 +2424,8 @@ const BuyAndSellRoot = ({
         }
       }
     }
-  }, [selectedWallet, navigation, allRates, fiatCurrency, context]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the selected wallet, rates, fiat currency or context change; sellCryptoSupportedCoins and the helper functions are read at that time
+  }, [selectedWallet, navigation, allRates, fiatCurrency, context, logger]);
 
   const openCheckoutWithInAppBrowser = async (
     url: string,
@@ -2638,6 +2639,23 @@ const BuyAndSellRoot = ({
     continueToMoonpay(offer, paymentMethod, false);
   };
 
+  const trackMoonpayEmbeddedFallback = (
+    offer: CryptoOffer,
+    paymentMethod: PaymentMethod,
+    reason: string,
+  ) => {
+    dispatch(
+      Analytics.track('Moonpay Embedded: fallback to widget', {
+        reason,
+        paymentMethod: paymentMethod?.method || '',
+        amount: Number(offer.fiatAmount) || '',
+        coin: selectedWallet?.currencyAbbreviation?.toLowerCase() || '',
+        chain: selectedWallet?.chain?.toLowerCase() || '',
+        fiatCurrency: offer.fiatCurrency || '',
+      }),
+    );
+  };
+
   const continueToMoonpay = async (
     offer: CryptoOffer,
     paymentMethod: PaymentMethod,
@@ -2674,20 +2692,21 @@ const BuyAndSellRoot = ({
       // capability can only be read from MoonPay once there are credentials —
       // requiring it here would make it impossible to ever reach the connect
       // screen. It is assumed possible and enforced below instead.
-      const isMoonpayEmbeddedPaymentMethod =
-        isMoonpayEmbeddedPaymentMethodEnabled(
-          paymentMethod?.method,
-          buyCryptoConfig,
-          {
-            applePaySupported: getMoonpayEmbeddedApplePaySupported(),
-            googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
-            sepaHeadlessSupported: true,
-          },
-        );
+      const embeddedUnavailableReason = moonpayEmbeddedEnabled
+        ? getMoonpayEmbeddedUnavailableReason(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            {
+              applePaySupported: getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
+              sepaHeadlessSupported: true,
+            },
+          )
+        : getMoonpayEmbeddedDisabledReason() ?? 'embedded disabled';
 
       // Whether it can actually run embedded, runtime capabilities included.
-      const canRunEmbedded = () =>
-        isMoonpayEmbeddedPaymentMethodEnabled(
+      const getRuntimeUnavailableReason = () =>
+        getMoonpayEmbeddedUnavailableReason(
           paymentMethod?.method,
           buyCryptoConfig,
           {
@@ -2696,9 +2715,25 @@ const BuyAndSellRoot = ({
             sepaHeadlessSupported: getMoonpayEmbeddedSepaSupported(),
           },
         );
-      if (moonpayEmbeddedEnabled && isMoonpayEmbeddedPaymentMethod) {
-        const embeddedStatus = getMoonpayEmbeddedStatus();
+      if (
+        embeddedUnavailableReason &&
+        isMoonpayEmbeddedPaymentMethodKey(paymentMethod?.method)
+      ) {
+        trackMoonpayEmbeddedFallback(
+          offer,
+          paymentMethod,
+          embeddedUnavailableReason,
+        );
+      }
+      if (!embeddedUnavailableReason) {
+        const embeddedStatus = await waitForMoonpayEmbeddedCheck(
+          MOONPAY_EMBEDDED_CHECK_WAIT_MS,
+        );
+        if (!navigation.isFocused()) {
+          return;
+        }
         const cachedCredentials = getMoonpayEmbeddedCredentials();
+        const runtimeUnavailableReason = getRuntimeUnavailableReason();
         logger.debug(
           '[MoonpayEmbeddedBuy] enabled with status: ' + embeddedStatus,
         );
@@ -2707,7 +2742,7 @@ const BuyAndSellRoot = ({
           embeddedStatus === 'active' &&
           isMoonpayEmbeddedCredentialsValid() &&
           cachedCredentials &&
-          canRunEmbedded()
+          !runtimeUnavailableReason
         ) {
           dispatch(
             Analytics.track('Requested Crypto Purchase', {
@@ -2762,9 +2797,16 @@ const BuyAndSellRoot = ({
                     );
                   }
 
-                  if (!canRunEmbedded()) {
+                  const connectedUnavailableReason =
+                    getRuntimeUnavailableReason();
+                  if (connectedUnavailableReason) {
                     logger.debug(
                       '[MoonpayEmbeddedBuy] Connected, but the payment method cannot run embedded. Falling back to standard Moonpay flow.',
+                    );
+                    trackMoonpayEmbeddedFallback(
+                      offer,
+                      paymentMethod,
+                      connectedUnavailableReason,
                     );
                     navigation.goBack();
                     await sleep(1000);
@@ -2790,7 +2832,17 @@ const BuyAndSellRoot = ({
                     newCredentials,
                   );
                 },
-                onSkipConnection: async (manualSkip: boolean) => {
+                onSkipConnection: async (
+                  manualSkip: boolean,
+                  reason?: string,
+                ) => {
+                  trackMoonpayEmbeddedFallback(
+                    offer,
+                    paymentMethod,
+                    manualSkip
+                      ? 'connect skipped'
+                      : reason ?? 'connect not completed',
+                  );
                   hasInitializedRef.current = true;
                   navigation.goBack();
                   logger.debug(
@@ -2830,9 +2882,19 @@ const BuyAndSellRoot = ({
           );
         }
         // If still checking / unavailable / failed → fall through to standard MoonPay flow
+        const fallbackReason =
+          runtimeUnavailableReason &&
+          embeddedStatus === 'active' &&
+          isMoonpayEmbeddedCredentialsValid()
+            ? runtimeUnavailableReason
+            : getMoonpayEmbeddedCheckFallbackReason(
+                embeddedStatus,
+                getMoonpayEmbeddedCheckReason(),
+              );
         logger.debug(
-          `[MoonpayEmbeddedBuy] enabled but not available (status: ${embeddedStatus}). Falling back to standard Moonpay flow.`,
+          `[MoonpayEmbeddedBuy] enabled but not available (${fallbackReason}). Falling back to standard Moonpay flow.`,
         );
+        trackMoonpayEmbeddedFallback(offer, paymentMethod, fallbackReason);
       }
     }
 
@@ -2902,7 +2964,7 @@ const BuyAndSellRoot = ({
         quoteData,
       );
       data = _data?.body ?? _data;
-    } catch (err) {
+    } catch {
       setOpeningBrowser(false);
       const title = t('MoonPay Error');
       const reason = 'moonpayGetSignedPaymentUrl Error';
@@ -2943,17 +3005,6 @@ const BuyAndSellRoot = ({
 
     const destinationChain = selectedWallet.chain;
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
-
-    dispatch(
-      Analytics.track('Requested Crypto Purchase', {
-        exchange: 'moonpay',
-        fiatAmount: offer.fiatAmount,
-        fiatCurrency: offer.fiatCurrency,
-        paymentMethod: paymentMethod.method,
-        coin: selectedWallet.currencyAbbreviation.toLowerCase(),
-        chain: destinationChain?.toLowerCase(),
-      }),
-    );
 
     const moonpayFormatData = {
       currencyCodeMoonpayFormat: getMoonpayFixedCurrencyAbbreviation(
@@ -3118,7 +3169,7 @@ const BuyAndSellRoot = ({
     try {
       const _data = await selectedWallet.rampGetSignedPaymentUrl(quoteData);
       data = _data?.body ?? _data;
-    } catch (err) {
+    } catch {
       setOpeningBrowser(false);
       const title = t('Ramp Network Error');
       const reason = 'rampGetSignedPaymentUrl Error';
@@ -3421,12 +3472,13 @@ const BuyAndSellRoot = ({
     if (offer.errorMsg || offer.outOfLimitMsg) {
       return;
     }
-    continueToTransak(offer, paymentMethod);
+    continueToTransak(offer, paymentMethod, false);
   };
 
   const continueToTransak = async (
     offer: CryptoOffer,
     paymentMethod: PaymentMethod,
+    skipHeadless?: boolean,
   ) => {
     if (!selectedWallet) {
       return;
@@ -3446,11 +3498,45 @@ const BuyAndSellRoot = ({
       return;
     }
 
+    // Headless keeps the whole card, Apple Pay or Google Pay payment in the
+    // app. Whenever it cannot run (no session and the customer skips, KYC not
+    // approved, Transak errors...) the purchase continues below with the
+    // standard Transak widget.
+    if (!skipHeadless) {
+      const headlessUnavailableReason = getTransakHeadlessUnavailableReason(
+        paymentMethod?.method,
+        buyCryptoConfig,
+        locationData?.countryShortCode,
+        {
+          applePaySupported:
+            Platform.OS === 'ios' && getMoonpayEmbeddedApplePaySupported(),
+          googlePaySupported: Platform.OS === 'android',
+        },
+      );
+      if (!headlessUnavailableReason) {
+        const startedHeadless = await continueToTransakHeadless(
+          offer,
+          paymentMethod,
+          address,
+        );
+        if (startedHeadless) {
+          return;
+        }
+      } else if (getTransakHeadlessPaymentMethod(paymentMethod?.method)) {
+        trackTransakHeadlessFallback(
+          offer,
+          paymentMethod,
+          headlessUnavailableReason,
+        );
+      }
+    }
+
     const destinationChain = selectedWallet.chain;
     const transakExternalId = uuid.v4().toString();
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
     const chain = selectedWallet.chain;
 
+    // eslint-disable-next-line no-bitwise -- truncates the millisecond timestamp to whole seconds
     const nowTimestamp = (Date.now() / 1000) | 0;
     let _accessToken = accessTokenTransak?.accessToken;
     let _expiresAt = accessTokenTransak?.expiresAt;
@@ -3526,6 +3612,7 @@ const BuyAndSellRoot = ({
         paymentMethod: paymentMethod.method,
         coin: selectedWallet.currencyAbbreviation.toLowerCase(),
         chain: destinationChain?.toLowerCase(),
+        isEmbedded: false,
       }),
     );
 
@@ -3601,6 +3688,281 @@ const BuyAndSellRoot = ({
     await sleep(500);
     setOpeningBrowser(false);
     navigation.goBack();
+  };
+
+  // Returns whether the headless flow took over the purchase: either its
+  // onboarding or its checkout is on screen. If not, the caller goes on with
+  // the Transak widget.
+  const continueToTransakHeadless = async (
+    offer: CryptoOffer,
+    paymentMethod: PaymentMethod,
+    address: string,
+  ): Promise<boolean> => {
+    const headlessPaymentMethod = getTransakHeadlessPaymentMethod(
+      paymentMethod?.method,
+    );
+    if (!selectedWallet || !headlessPaymentMethod) {
+      return false;
+    }
+    const wallet = selectedWallet;
+    const transakExternalId = uuid.v4().toString();
+    const quoteRequestData: TransakHeadlessGetQuoteRequestData = {
+      env: transakEnv,
+      fiatCurrency: offer.fiatCurrency.toUpperCase(),
+      cryptoCurrency: getTransakCoinFormat(
+        wallet.currencyAbbreviation.toLowerCase(),
+      ),
+      network: getTransakChainFormat(wallet.chain) ?? 'mainnet',
+      paymentMethod: headlessPaymentMethod,
+      fiatAmount: offer.fiatAmount,
+      partnerCustomerId: wallet.id,
+      partnerOrderId: transakExternalId,
+    };
+
+    // Replaces the onboarding or KYC screen (if any) so going back from the
+    // next one returns to the offers.
+    const showHeadlessScreen = (
+      screen:
+        | {
+            name: ExternalServicesScreens.TRANSAK_BUY_HEADLESS_KYC;
+            params: ExternalServicesGroupParamList[ExternalServicesScreens.TRANSAK_BUY_HEADLESS_KYC];
+          }
+        | {
+            name: ExternalServicesScreens.TRANSAK_BUY_HEADLESS_CHECKOUT;
+            params: ExternalServicesGroupParamList[ExternalServicesScreens.TRANSAK_BUY_HEADLESS_CHECKOUT];
+          },
+    ) => {
+      navigation.dispatch(state => {
+        const routes = state.routes.filter(
+          r =>
+            r.name !==
+              ExternalServicesScreens.TRANSAK_BUY_HEADLESS_ONBOARDING &&
+            r.name !== ExternalServicesScreens.TRANSAK_BUY_HEADLESS_KYC,
+        );
+        if (routes.length === state.routes.length) {
+          return CommonActions.navigate(screen);
+        }
+        const newRoutes = [...routes, screen];
+        return CommonActions.reset({
+          ...state,
+          routes: newRoutes,
+          index: newRoutes.length - 1,
+        });
+      });
+    };
+
+    // After the KYC screen the customer is not sent to it again: a KYC still
+    // not approved goes to the widget.
+    const startCheckout = async (
+      userAuth: TransakHeadlessUserAuthData,
+      allowKyc: boolean,
+    ): Promise<
+      | {status: 'started'}
+      | {status: 'unauthorized' | 'unavailable'; reason: string}
+    > => {
+      const ownHeadlessOrders = Object.values(transakPaymentRequests).filter(
+        pr => pr.is_headless && pr.order_id,
+      );
+      const preparation = await prepareTransakHeadlessCheckout(
+        wallet,
+        quoteRequestData,
+        userAuth.accessToken,
+        {
+          ownOrderIds: ownHeadlessOrders.map(pr => pr.order_id as string),
+          onOwnOrderCancelled: (orderId: string, status: TransakStatusKey) => {
+            const cancelledOrder = ownHeadlessOrders.find(
+              pr => pr.order_id === orderId,
+            );
+            if (cancelledOrder) {
+              dispatch(
+                BuyCryptoActions.updatePaymentRequestTransak({
+                  transakIncomingData: {
+                    transakExternalId: cancelledOrder.external_id,
+                    status,
+                    order_id: orderId,
+                  },
+                }),
+              );
+            }
+          },
+          ...(allowKyc &&
+            isTransakHeadlessKycEnabled(buyCryptoConfig) && {
+              kycSession: {colorMode: theme.dark ? 'DARK' : 'LIGHT'},
+            }),
+        },
+      );
+      if (preparation.status === 'kyc') {
+        showHeadlessScreen({
+          name: ExternalServicesScreens.TRANSAK_BUY_HEADLESS_KYC,
+          params: {
+            wallet,
+            userAuth,
+            quoteRequestData,
+            sessionId: preparation.sessionId,
+            onApproved: async () => {
+              const start = await startCheckout(userAuth, false);
+              if (start.status !== 'started') {
+                fallbackToTransakWidget(offer, paymentMethod, start.reason);
+              }
+            },
+            onFallback: (reason: string) => {
+              logger.debug(
+                `[TransakHeadlessBuy] KYC fallback (${reason}), continuing with the Transak widget.`,
+              );
+              fallbackToTransakWidget(offer, paymentMethod, reason);
+            },
+          },
+        });
+        setOpeningBrowser(false);
+        return {status: 'started'};
+      }
+      if (preparation.status !== 'ready') {
+        logger.debug(
+          `[TransakHeadlessBuy] cannot run headless: ${
+            preparation.status === 'unavailable'
+              ? preparation.reason
+              : 'session rejected'
+          }`,
+        );
+        if (preparation.status === 'unauthorized') {
+          dispatch(
+            BuyCryptoActions.updateHeadlessUserAuthTransak({
+              env: transakEnv,
+              userAuth: undefined,
+            }),
+          );
+        }
+        return preparation.status === 'unavailable'
+          ? {status: 'unavailable', reason: preparation.reason}
+          : {status: 'unauthorized', reason: 'session rejected'};
+      }
+
+      dispatch(
+        Analytics.track('Requested Crypto Purchase', {
+          exchange: 'transak',
+          fiatAmount: offer.fiatAmount,
+          fiatCurrency: offer.fiatCurrency,
+          paymentMethod: paymentMethod.method,
+          coin: wallet.currencyAbbreviation.toLowerCase(),
+          chain: wallet.chain?.toLowerCase(),
+          isEmbedded: true,
+        }),
+      );
+
+      showHeadlessScreen({
+        name: ExternalServicesScreens.TRANSAK_BUY_HEADLESS_CHECKOUT,
+        params: {
+          wallet,
+          toAddress: address,
+          offer,
+          paymentMethod,
+          userAuth,
+          transakExternalId,
+          quoteRequestData,
+          preparation,
+          onFallback: (reason: string) => {
+            logger.debug(
+              `[TransakHeadlessBuy] checkout fallback (${reason}), continuing with the Transak widget.`,
+            );
+            fallbackToTransakWidget(offer, paymentMethod, reason);
+          },
+        },
+      });
+      setOpeningBrowser(false);
+      return {status: 'started'};
+    };
+
+    if (isTransakHeadlessUserAuthValid(transakHeadlessUserAuth)) {
+      const start = await startCheckout(transakHeadlessUserAuth, true);
+      if (start.status === 'started') {
+        return true;
+      }
+      if (start.status === 'unavailable') {
+        trackTransakHeadlessFallback(offer, paymentMethod, start.reason);
+        return false;
+      }
+      // The stored session is no longer accepted: sign in again below.
+    }
+
+    navigation.navigate(
+      ExternalServicesScreens.TRANSAK_BUY_HEADLESS_ONBOARDING,
+      {
+        wallet,
+        country: locationData?.countryShortCode,
+        paymentMethod: headlessPaymentMethod,
+        initialEmail: user?.email,
+        onConnect: async (userAuth: TransakHeadlessUserAuthData) => {
+          dispatch(
+            BuyCryptoActions.updateHeadlessUserAuthTransak({
+              env: transakEnv,
+              userAuth,
+            }),
+          );
+          const start = await startCheckout(userAuth, true);
+          if (start.status !== 'started') {
+            fallbackToTransakWidget(offer, paymentMethod, start.reason);
+          }
+        },
+        onSkip: (manualSkip: boolean) => {
+          logger.debug(
+            `[TransakHeadlessBuy] ${
+              manualSkip ? 'User skipped' : 'Skipped'
+            } the Transak sign in, continuing with the Transak widget.`,
+          );
+          fallbackToTransakWidget(
+            offer,
+            paymentMethod,
+            manualSkip ? 'sign-in skipped' : 'sign-in unavailable',
+          );
+        },
+      },
+    );
+    setOpeningBrowser(false);
+    return true;
+  };
+
+  const trackTransakHeadlessFallback = (
+    offer: CryptoOffer,
+    paymentMethod: PaymentMethod,
+    reason: string,
+  ) => {
+    dispatch(
+      Analytics.track('Transak Headless: fallback to widget', {
+        reason: getTransakHeadlessFallbackReason(reason),
+        paymentMethod: paymentMethod?.method || '',
+        amount: Number(offer.fiatAmount) || '',
+        coin: selectedWallet?.currencyAbbreviation?.toLowerCase() || '',
+        chain: selectedWallet?.chain?.toLowerCase() || '',
+        fiatCurrency: offer.fiatCurrency || '',
+      }),
+    );
+  };
+
+  // Leaves the headless screen on top and continues with the Transak widget.
+  const fallbackToTransakWidget = async (
+    offer: CryptoOffer,
+    paymentMethod: PaymentMethod,
+    reason: string,
+  ) => {
+    trackTransakHeadlessFallback(offer, paymentMethod, reason);
+    hasInitializedRef.current = true;
+    navigation.goBack();
+    // Wait for the back-transition: the transitionEnd listener resets
+    // buttonState and openingBrowser on every transition. Race against a
+    // timeout in case transitionEnd never fires.
+    await Promise.race([
+      new Promise<void>(resolve => {
+        const unsubscribe = navigation.addListener('transitionEnd', () => {
+          unsubscribe();
+          resolve();
+        });
+      }),
+      new Promise<void>(resolve => setTimeout(resolve, 2500)),
+    ]);
+    setButtonState('loading');
+    setOpeningBrowser(true);
+    await sleep(1000);
+    continueToTransak(offer, paymentMethod, true);
   };
 
   const goToSellCheckout = (
@@ -3776,7 +4138,7 @@ const BuyAndSellRoot = ({
 
   const continueToRampSell = async (
     offer: SellCryptoOffer,
-    paymentMethod: WithdrawalMethod,
+    _paymentMethod: WithdrawalMethod,
   ) => {
     if (!selectedWallet) {
       return;
@@ -3895,6 +4257,13 @@ const BuyAndSellRoot = ({
     }
     if (!offer) {
       logger.error('handleRampCheckoutMessage: offer is undefined');
+      return;
+    }
+    // Only act on messages sent by a Ramp frame
+    if (!getRampCheckoutHost(event?.nativeEvent?.url)) {
+      logger.warn(
+        'handleRampCheckoutMessage: ignored message from non-Ramp frame',
+      );
       return;
     }
     if (event?.nativeEvent?.data) {
@@ -4336,7 +4705,7 @@ const BuyAndSellRoot = ({
               <SpinnerContainer
                 isSmallScreen={_isSmallScreen}
                 addMarginBottom={!!(context === 'sellCrypto' && fromWallet)}>
-                <ActivityIndicator color={SlateDark} />
+                <ActivityIndicator color={theme.colors.description} />
               </SpinnerContainer>
             ) : (
               <>

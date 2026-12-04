@@ -5,7 +5,8 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {SafeAreaView, StyleSheet, TextInput, View} from 'react-native';
+import {StyleSheet, TextInput, View} from 'react-native';
+import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import {FlashList, ListRenderItemInfo} from '@shopify/flash-list';
 import {useTheme} from '../../../../contexts';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -201,6 +202,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
   }, [legacyAssetRowsEnabled, visibleWallets]);
   const legacyAssetBaselineTimestampMs = useMemo(
     () => getLastDayTimestampStartOfHourMs(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- quoteCurrency is an intentional trigger to recompute the baseline timestamp when the quote currency changes
     [quoteCurrency],
   );
   const {cache: legacyAssetFiatRateSeriesCache} = useRuntimeFiatRateSeriesCache(

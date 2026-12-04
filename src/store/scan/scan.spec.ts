@@ -1,8 +1,10 @@
 import * as appActions from '../app/app.actions';
+import {Analytics} from '../analytics/analytics.effects';
+import {BuyCryptoActions} from '../buy-crypto';
 import {logManager} from '../../managers/LogManager';
 import * as Root from '../../Root';
 import * as PayPro from '../wallet/effects/paypro/paypro';
-import {incomingData, setBuyerProvidedEmail, goToAmount} from './scan.effects';
+import {incomingData, setBuyerProvidedEmail} from './scan.effects';
 import configureTestStore from '@test/store';
 import axios from 'axios';
 import {BwcProvider} from '@/lib/bwc';
@@ -14,7 +16,6 @@ import {
   BitpaySupportedEvmCoins,
   BitpaySupportedSvmCoins,
 } from '@/constants/currencies';
-import {startCreateKey} from '../wallet/effects';
 import {waitFor} from '@testing-library/react-native';
 import BitPayIdApi from '../../api/bitpay';
 import {Network} from '../../constants';
@@ -60,12 +61,10 @@ describe('incomingData', () => {
   it('Should handle Join Wallet with one created key', async () => {
     const data =
       '9QRqDLbtasN5Wd37tRag7TKxMJVnCc2979pgs5CEBmGRmYU7kNrVynHdNtuBYxgfNgdj3EEJkHLbtc';
-    const store = configureTestStore({});
-    const key = await store.dispatch(
-      startCreateKey([
-        {chain: 'btc', currencyAbbreviation: 'btc', isToken: false},
-      ]),
-    );
+    const key = {id: 'key-1', wallets: []};
+    const store = configureTestStore({
+      WALLET: {keys: {[key.id]: key}},
+    });
     const loggerSpy = jest.spyOn(logManager, 'info');
     const navigationSpy = jest.spyOn(Root.navigationRef, 'navigate');
     const promiseResult = await store.dispatch(incomingData(data));
@@ -82,17 +81,14 @@ describe('incomingData', () => {
   it('Should handle Join Wallet with more than one created key', async () => {
     const data =
       '9QRqDLbtasN5Wd37tRag7TKxMJVnCc2979pgs5CEBmGRmYU7kNrVynHdNtuBYxgfNgdj3EEJkHLbtc';
-    const store = configureTestStore({});
-    await store.dispatch(
-      startCreateKey([
-        {chain: 'btc', currencyAbbreviation: 'btc', isToken: false},
-      ]),
-    );
-    await store.dispatch(
-      startCreateKey([
-        {chain: 'btc', currencyAbbreviation: 'btc', isToken: false},
-      ]),
-    );
+    const store = configureTestStore({
+      WALLET: {
+        keys: {
+          'key-1': {id: 'key-1', wallets: []},
+          'key-2': {id: 'key-2', wallets: []},
+        },
+      },
+    });
     const loggerSpy = jest.spyOn(logManager, 'info');
     const navigationSpy = jest.spyOn(Root.navigationRef, 'navigate');
     const promiseResult = await store.dispatch(incomingData(data));
@@ -1356,7 +1352,7 @@ describe('incomingData', () => {
   it('Should handle any type of address/coin using BitPay URI', async () => {
     const extractAddress = (data: string) => {
       const address = data.replace(/^[a-z]+:/i, '').replace(/\?.*/, '');
-      const params = /([\?\&]+[a-z]+=(\d+([\,\.]\d+)?))+/i;
+      const params = /([?&]+[a-z]+=(\d+([,.]\d+)?))+/i;
       return address.replace(params, '');
     };
 
@@ -1462,15 +1458,9 @@ describe('incomingData', () => {
     ];
     const store = configureTestStore({});
     const promises: any[] = [];
-    const keys = await store.dispatch(
-      startCreateKey([
-        {chain: 'btc', currencyAbbreviation: 'btc', isToken: false},
-      ]),
-    );
+    const wallet = {id: 'wallet-1', chain: 'btc'} as Wallet;
     data.forEach(element =>
-      promises.push(
-        store.dispatch(incomingData(element, {wallet: keys.wallets[0]})),
-      ),
+      promises.push(store.dispatch(incomingData(element, {wallet}))),
     );
     const promisesResult = await Promise.all(promises);
     expect(promisesResult).toStrictEqual([false, false, false, false, false]);
@@ -1869,6 +1859,47 @@ describe('incomingData', () => {
     expect(navigationResetSpy).toHaveBeenCalled();
   });
 
+  it.each([
+    ['embedded', true, true],
+    ['widget', false, false],
+  ])(
+    'Should track a MoonPay %s purchase with isEmbedded from the stored order',
+    async (_flow, isEmbeddedOrder, isEmbedded) => {
+      const store = configureTestStore({});
+      store.dispatch(
+        BuyCryptoActions.successPaymentRequestMoonpay({
+          moonpayPaymentData: {
+            address: 'address1',
+            chain: 'eth',
+            created_on: 1,
+            crypto_amount: 0.01,
+            coin: 'ETH',
+            env: 'dev',
+            fiat_base_amount: 95,
+            fiat_total_amount: 100,
+            fiat_total_amount_currency: 'USD',
+            payment_method: 'creditCard',
+            external_id: 'ext123',
+            status: 'paymentRequestSent',
+            user_id: 'wallet1',
+            is_embedded: isEmbeddedOrder,
+          },
+        }),
+      );
+      const trackSpy = jest.spyOn(Analytics, 'track');
+      await store.dispatch(
+        incomingData(
+          'bitpay://moonpay?externalId=ext123&transactionId=tx456&transactionStatus=completed',
+        ),
+      );
+      expect(trackSpy).toHaveBeenCalledWith(
+        'Purchased Buy Crypto',
+        expect.objectContaining({exchange: 'moonpay', isEmbedded}),
+      );
+      trackSpy.mockRestore();
+    },
+  );
+
   it('Should handle ramp URI with no rampExternalId — logs warn and returns early', async () => {
     const data = 'bitpay://ramp?someOtherParam=123';
     const store = configureTestStore({});
@@ -1962,6 +1993,47 @@ describe('incomingData', () => {
     );
     expect(navigationResetSpy).toHaveBeenCalled();
   });
+
+  it.each([
+    ['headless', true, true],
+    ['widget', undefined, false],
+  ])(
+    'Should track a Transak %s purchase with isEmbedded from the stored order',
+    async (_flow, isHeadless, isEmbedded) => {
+      const store = configureTestStore({});
+      store.dispatch(
+        BuyCryptoActions.successPaymentRequestTransak({
+          transakPaymentData: {
+            address: 'address1',
+            chain: 'eth',
+            created_on: 1,
+            crypto_amount: 0.01,
+            coin: 'ETH',
+            env: 'dev',
+            fiat_base_amount: 95,
+            fiat_total_amount: 100,
+            fiat_total_amount_currency: 'USD',
+            external_id: 'ord123',
+            status: 'paymentRequestSent',
+            user_id: 'wallet1',
+            payment_method: 'creditCard',
+            is_headless: isHeadless,
+          },
+        }),
+      );
+      const trackSpy = jest.spyOn(Analytics, 'track');
+      await store.dispatch(
+        incomingData(
+          'bitpay://transak?partnerOrderId=ord123&orderId=t456&status=COMPLETED',
+        ),
+      );
+      expect(trackSpy).toHaveBeenCalledWith(
+        'Purchased Buy Crypto',
+        expect.objectContaining({exchange: 'transak', isEmbedded}),
+      );
+      trackSpy.mockRestore();
+    },
+  );
 
   it('Should handle AddKey path URI and reset navigation', async () => {
     const data = 'bitpay://addKey';

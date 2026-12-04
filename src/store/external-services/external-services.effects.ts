@@ -117,7 +117,7 @@ export const prefetchExternalServicesData =
         try {
           const config = await dispatch(getExternalServicesConfig());
           swapCryptoConfig = config?.swapCrypto;
-        } catch (err) {
+        } catch {
           logManager.debug(
             '[prefetchExternalServices] Config fetch failed, continuing with currencies only',
           );
@@ -204,8 +204,7 @@ export const prefetchExternalServicesData =
   };
 
 export const getSpenderApprovalWhitelist =
-  (): Effect<Promise<any>> =>
-  async (dispatch): Promise<any> => {
+  (): Effect<Promise<any>> => async (): Promise<any> => {
     try {
       const config = {
         headers: {

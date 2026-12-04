@@ -18,12 +18,21 @@ const mockPopulateWallets = jest.fn();
 const mockCancel = jest.fn();
 const mockGetPortfolioPopulateDecisionsForWallets = jest.fn();
 const mockWaitForStartupWalletStoreInitForPortfolio = jest.fn();
+const mockAddMemoryBreadcrumb = jest.fn();
 
 jest.mock('../../portfolio/service', () => ({
   PortfolioPopulateService: jest.fn(() => ({
     cancel: mockCancel,
     populateWallets: mockPopulateWallets,
   })),
+  stampMismatchVerifiedAfterPopulate: jest.fn(
+    (mismatch: any, index: any, at: number) => ({
+      ...mismatch,
+      verifiedAfterPopulateAt: at,
+      verifiedCheckpointNextSkip: index?.checkpoint?.nextSkip ?? null,
+      verifiedDeltaAtomic: mismatch.deltaAtomic,
+    }),
+  ),
   buildPortfolioExcessiveBalanceMismatchMarker: jest.fn(
     ({mismatch, detectedAt, lastAttemptedAt, previousMarker}: any) => {
       const computedAtomic = BigInt(mismatch.computedAtomic);
@@ -112,6 +121,10 @@ jest.mock('../wallet/utils/currency', () => ({
 jest.mock('../wallet/effects/init/init', () => ({
   waitForStartupWalletStoreInitForPortfolio: (...args: any[]) =>
     mockWaitForStartupWalletStoreInitForPortfolio(...args),
+}));
+
+jest.mock('../../utils/memoryBreadcrumbs', () => ({
+  addMemoryBreadcrumb: (...args: any[]) => mockAddMemoryBreadcrumb(...args),
 }));
 
 jest.mock('../../managers/LogManager', () => ({
@@ -865,6 +878,19 @@ describe('portfolio runtime effects lock deferral', () => {
     expectFinishedFullPopulate();
   });
 
+  it('marks the runtime populate stages with memory breadcrumbs', async () => {
+    const state = makeState();
+    const {dispatch} = makeStore(state);
+
+    await dispatch(populatePortfolioWithRuntime({quoteCurrency: 'USD'}));
+
+    expect(mockAddMemoryBreadcrumb.mock.calls).toEqual([
+      ['portfolio populate start'],
+      ['portfolio history job end'],
+      ['portfolio populate end'],
+    ]);
+  });
+
   it('updates the completed full-populate timestamp on later full populates', async () => {
     const state = makeState({
       PORTFOLIO: {lastFullPopulateCompletedAt: 1000},
@@ -972,6 +998,12 @@ describe('portfolio runtime effects lock deferral', () => {
       {quoteCurrency: 'USD'},
       {quoteCurrency: 'GBP'},
     ]);
+    expect(mockAddMemoryBreadcrumb.mock.calls).toEqual([
+      ['portfolio populate start'],
+      ['portfolio populate start'],
+      ['portfolio history job end'],
+      ['portfolio populate end'],
+    ]);
   });
 
   it('refreshes done-wallet mismatch state after populate instead of blindly clearing it', async () => {
@@ -998,8 +1030,17 @@ describe('portfolio runtime effects lock deferral', () => {
 
     await dispatch(populatePortfolioWithRuntime({quoteCurrency: 'USD'}));
 
+    // Stamped: this mismatch survived the populate that just completed.
     expect(dispatched).toContainEqual({
-      payload: {'wallet-1': refreshedMismatch},
+      payload: {
+        'wallet-1': {
+          ...refreshedMismatch,
+          verifiedAfterPopulateAt: expect.any(Number),
+          verifiedCheckpointNextSkip: null,
+          // The anchor later drift checks compare against.
+          verifiedDeltaAtomic: refreshedMismatch.deltaAtomic,
+        },
+      },
       type: 'SET_MISMATCHES',
     });
     const dispatchedTypes = dispatched.map(action => action.type);

@@ -1,7 +1,8 @@
 import React, {useLayoutEffect} from 'react';
 import {HeaderTitle} from '../../../components/styled/Text';
 import {useNavigation} from '@react-navigation/native';
-import {SafeAreaView, ScrollView, StyleSheet, View} from 'react-native';
+import {ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {WalletGroupParamList} from '../WalletGroup';
 import BoxInput from '../../../components/form/BoxInput';
@@ -91,8 +92,8 @@ const UpdateKeyOrWalletName: React.FC<UpdateKeyOrWalletNameScreenProps> = ({
     formState: {errors},
   } = useForm<{name: string}>({resolver: yupResolver(schema)});
 
-  const setPlaceholderName = (context: string) => {
-    switch (context) {
+  const setPlaceholderName = (nameContext: string) => {
+    switch (nameContext) {
       case 'key':
         return key.keyName;
       case 'wallet':
