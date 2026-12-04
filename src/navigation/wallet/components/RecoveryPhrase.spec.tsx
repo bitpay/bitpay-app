@@ -499,6 +499,22 @@ describe('RecoveryPhrase', () => {
       platform.default.OS = 'android';
     });
 
+    it('opts out of Password AutoFill for the import inputs', () => {
+      const {getByTestId} = render(<RecoveryPhrase />);
+      const wordInput = getByTestId('phrase-word-input').props;
+
+      enableTextMode(getByTestId);
+
+      const textInput = getByTestId('import-text-input').props;
+      const passphraseInput = getByTestId('password-input-box').props;
+
+      for (const input of [wordInput, textInput, passphraseInput]) {
+        expect(input.autoComplete).toBe('off');
+        expect(input.textContentType).toBeUndefined();
+      }
+      expect(passphraseInput.secureTextEntry).toBe(true);
+    });
+
     it('renders matching keyboard suggestions outside the editor scroll and commits a selection', () => {
       const {getByTestId, getByText, UNSAFE_getAllByType} = render(
         <RecoveryPhrase />,
