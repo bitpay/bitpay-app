@@ -10,7 +10,7 @@ import {
 } from '../../wallet.models';
 import {logManager} from '../../../../managers/LogManager';
 import {BASE_BWS_URL} from '../../../../constants/config';
-import {IsUtxoChain} from '../../utils/currency';
+import {IsNonceChain, IsUtxoChain} from '../../utils/currency';
 import {
   checkEncryptedKeysForEddsaMigration,
   sleep,
@@ -22,7 +22,7 @@ import {
 } from '../../../../store/app/app.actions';
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
-import {getErrorName} from '../../../../constants/BWCError';
+import {BWCErrorName, getErrorName} from '../../../../constants/BWCError';
 import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
@@ -588,6 +588,21 @@ export const startTSSSigning =
         const network = wallet.credentials.network;
         const isUtxo = IsUtxoChain(chain);
 
+        if (IsNonceChain(chain) && txp.nonce != null) {
+          const pendingTxps: TransactionProposal[] =
+            await wallet.getTxProposals({doNotVerify: true});
+          const hasLowerNonceTxp = pendingTxps.some(
+            pendingTxp =>
+              pendingTxp.id !== txp.id &&
+              pendingTxp.nonce != null &&
+              pendingTxp.nonce <= txp.nonce! &&
+              pendingTxp.status !== 'rejected',
+          );
+          if (hasLowerNonceTxp) {
+            throw new Error(BWCErrorName.TX_NONCE_CONFLICT);
+          }
+        }
+
         const tx = utils.buildTx(txp);
         const txHex = tx.uncheckedSerialize();
         const rawTxs: string[] = Array.isArray(txHex) ? txHex : [txHex];
@@ -725,6 +740,7 @@ export const startTSSSigning =
 export const pollTxpUntilBroadcast = async (
   wallet: Wallet,
   txpId: string,
+  broadcastError?: unknown,
 ): Promise<TransactionProposal> => {
   const delays = [0, 1000, 2000, 3000, 5000, 5000, 5000];
   for (const delay of delays) {
@@ -735,6 +751,9 @@ export const pollTxpUntilBroadcast = async (
         return updatedTxp;
       }
     } catch {}
+  }
+  if (broadcastError) {
+    throw broadcastError;
   }
   throw new Error(
     'It seems there was a problem broadcasting the transaction. Please try creating a new one.',
@@ -797,11 +816,13 @@ export const joinTSSSigningSession =
     }
     // Both creator and joiner use startTSSSigning.
     try {
+      // BWS opens a sign session for any id; a removed txp would wait forever.
+      const currentTxp = await getTx(wallet, txp.id);
       const signedTx = await dispatch(
         startTSSSigning({
           key,
           wallet,
-          txp,
+          txp: currentTxp,
           callbacks,
           password,
         }),
@@ -811,12 +832,16 @@ export const joinTSSSigningSession =
         logManager.debug('[TSS Join] Broadcast complete');
         await callbacks.onStatusChange('complete');
         return broadcastedTx as TransactionProposal;
-      } catch {
+      } catch (broadcastError) {
         // Another participant may have broadcasted already — poll for it.
         logManager.debug(
           '[TSS Join] Broadcast failed, polling for broadcasted status',
         );
-        const broadcastedTxp = await pollTxpUntilBroadcast(wallet, txp.id);
+        const broadcastedTxp = await pollTxpUntilBroadcast(
+          wallet,
+          txp.id,
+          broadcastError,
+        );
         await callbacks.onStatusChange('complete');
         return broadcastedTxp;
       }

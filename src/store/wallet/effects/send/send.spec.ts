@@ -35,6 +35,7 @@ import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
   buildTransactionProposal,
   createTxProposal,
+  handleSendError,
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
   publishAndSign,
   sendCrypto,
@@ -511,5 +512,17 @@ describe('verifyIdentity', () => {
     await expect(store.dispatch(verifyIdentity())).rejects.toThrow();
 
     expect(store.getState().APP.pinModalConfig).toBe(pinModalConfig);
+  });
+});
+
+describe('handleSendError', () => {
+  it('shows the translated message for a known error code', () => {
+    const store = configureTestStore({});
+
+    store.dispatch(handleSendError({error: new Error('TX_NONCE_CONFLICT')}));
+
+    expect(store.getState().APP.bottomNotificationModalConfig?.message).toBe(
+      'Unsigned TX proposal(s) with lower or conflicting nonces exist. Please sign or reject them first.',
+    );
   });
 });
