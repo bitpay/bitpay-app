@@ -442,6 +442,7 @@ const WalletGroup = ({Wallet, theme}: WalletProps) => {
         }}
         name={WalletScreens.PAY_PRO_CONFIRM}
         component={PayProConfirm}
+        getId={({params}) => params.payProOptions.paymentId}
       />
       <Wallet.Screen
         options={{
