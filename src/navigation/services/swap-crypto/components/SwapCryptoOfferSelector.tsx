@@ -413,10 +413,12 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
             !swapCryptoConfig?.[exchange]?.removed);
       }
       if (exchange === 'moonpay' && isUnsupportedMoonpayMultisig) {
+        // eslint-disable-next-line react-hooks/immutability -- offersDefault is module scope and is recomputed here each render, like the other partners
         offersDefault.moonpay.showOffer = false;
       }
     }
     if (exchange === 'thorswap') {
+      // eslint-disable-next-line react-hooks/immutability -- offersDefault is module scope and is recomputed here each render, like the other partners
       offersDefault.thorswap.showApprove = IsERCToken(
         selectedWalletFrom.currencyAbbreviation,
         selectedWalletFrom.chain,
@@ -873,8 +875,8 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   };
 
   const getMoonpayQuote = async (
-    selectedWalletFrom: Wallet,
-    selectedWalletTo: Wallet,
+    quoteWalletFrom: Wallet,
+    quoteWalletTo: Wallet,
   ): Promise<void> => {
     logger.debug('Moonpay Swap getting quote');
 
@@ -897,6 +899,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       const {min, max} = offers.moonpay.amountLimits;
       const coin = coinFrom.toUpperCase();
       // Deposit routes can have only one of the two limits
+      // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the Changelly and Thorswap quote paths do
       offers.moonpay.outOfLimitMsg =
         min && max
           ? t(
@@ -917,13 +920,13 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       return;
     }
 
-    const srcChainId = getMoonpaySwapChainId(selectedWalletFrom.chain);
-    const dstChainId = getMoonpaySwapChainId(selectedWalletTo.chain);
+    const srcChainId = getMoonpaySwapChainId(quoteWalletFrom.chain);
+    const dstChainId = getMoonpaySwapChainId(quoteWalletTo.chain);
     const precisionFrom = dispatch(
       GetPrecision(
-        selectedWalletFrom.currencyAbbreviation,
-        selectedWalletFrom.chain,
-        selectedWalletFrom.tokenAddress,
+        quoteWalletFrom.currencyAbbreviation,
+        quoteWalletFrom.chain,
+        quoteWalletFrom.tokenAddress,
       ),
     );
     if (!srcChainId || !dstChainId || !precisionFrom) {
@@ -936,25 +939,23 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       // getAction always sends refundTo, and swaps.xyz picks a route with a
       // different minimum when it is set, so quote with it too
       const refundTo = (await dispatch<any>(
-        createWalletAddress({wallet: selectedWalletFrom, newAddress: false}),
+        createWalletAddress({wallet: quoteWalletFrom, newAddress: false}),
       )) as string;
 
       const requestData: MoonpaySwapQuoteRequestData = {
         env: moonpaySwapEnv,
         refundTo,
         srcChainId,
-        srcToken: getMoonpaySwapTokenAddress(selectedWalletFrom.tokenAddress),
+        srcToken: getMoonpaySwapTokenAddress(quoteWalletFrom.tokenAddress),
         dstChainId,
-        dstToken: getMoonpaySwapTokenAddress(selectedWalletTo.tokenAddress),
+        dstToken: getMoonpaySwapTokenAddress(quoteWalletTo.tokenAddress),
         amount: ToBaseUnits(amountFrom, precisionFrom.unitDecimals),
         swapDirection: 'exact-amount-in',
         slippage:
           (offers.moonpay.slippage ?? MOONPAY_SWAP_DEFAULT_SLIPPAGE) * 100, // bps
-        returnDepositAddress: isMoonpaySwapDepositFlow(
-          selectedWalletFrom.chain,
-        ),
+        returnDepositAddress: isMoonpaySwapDepositFlow(quoteWalletFrom.chain),
       };
-      return selectedWalletFrom.moonpaySwapGetQuote(requestData);
+      return quoteWalletFrom.moonpaySwapGetQuote(requestData);
     };
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -1000,7 +1001,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       offers.moonpay.rate = newRate.toFixed(6).replace(/\.?0+$/, '');
 
       const precisionTo = dispatch(
-        GetPrecision(coinTo, chainTo, selectedWalletTo.tokenAddress),
+        GetPrecision(coinTo, chainTo, quoteWalletTo.tokenAddress),
       );
       if (precisionTo) {
         offers.moonpay.rateFiat = formatFiatAmount(
@@ -1008,10 +1009,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
             toFiat(
               newRate * precisionTo.unitToSatoshi,
               defaultAltCurrency.isoCode,
-              selectedWalletTo.currencyAbbreviation,
-              selectedWalletTo.chain,
+              quoteWalletTo.currencyAbbreviation,
+              quoteWalletTo.chain,
               rates,
-              selectedWalletTo.tokenAddress,
+              quoteWalletTo.tokenAddress,
             ),
           ),
           defaultAltCurrency.isoCode,
@@ -1026,10 +1027,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
             toFiat(
               amountReceiving * precisionTo.unitToSatoshi,
               defaultAltCurrency.isoCode,
-              selectedWalletTo.currencyAbbreviation,
-              selectedWalletTo.chain,
+              quoteWalletTo.currencyAbbreviation,
+              quoteWalletTo.chain,
               rates,
-              selectedWalletTo.tokenAddress,
+              quoteWalletTo.tokenAddress,
             ),
           ),
           defaultAltCurrency.isoCode,
@@ -1068,6 +1069,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
 
   // A rejected amount must not leave the previous quote behind to be picked
   const clearMoonpayQuote = () => {
+    // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the Changelly and Thorswap quote paths do
     offers.moonpay.amountReceiving = undefined;
     offers.moonpay.amountReceivingFiat = undefined;
     offers.moonpay.quoteData = undefined;
@@ -1104,6 +1106,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       }),
     );
 
+    // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the Changelly and Thorswap error paths do
     offers.moonpay.errorMsg = msg;
     offers.moonpay.amountReceiving = undefined;
     offers.moonpay.expanded = false;
@@ -1148,6 +1151,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       // Reset finished states before starting new quotes
       if (offers.changelly.showOffer) {
         setFinishedChangelly(false);
+        // eslint-disable-next-line react-hooks/immutability -- offers is updated in place before each partner is re-quoted
         offers.changelly.swapClicked = false;
         getChangellyQuote(initWalletFrom, initWalletTo);
       } else {
@@ -1172,8 +1176,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // eslint-disable-next-line react-hooks/immutability -- re-quote effect; offers is updated in place by the quote functions it calls
   useEffect(() => {
     if (!amountFrom || amountFrom === 0 || isNaN(amountFrom)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the offers synchronously when the amount is emptied
       setOfferWarnMsg(undefined);
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
@@ -1351,6 +1357,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   ]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mirrors the getWarnMsg prop into state when it changes
     setOfferWarnMsg(getWarnMsg);
   }, [getWarnMsg]);
 
