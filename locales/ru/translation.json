@@ -513,6 +513,7 @@
   "Copy {{label}}: {{address}}": "Копировать {{label}}: {{address}}",
   "Could not broadcast payment": "Не удалось передать платеж в сеть",
   "Could not build transaction": "Не удалось создать транзакцию",
+  "Could not calculate the maximum amount. Please enter an amount.": "Не удалось рассчитать максимальную сумму. Введите сумму.",
   "Could not check this account for pending transactions. Check your connection and try again.": "Не удалось проверить этот аккаунт на наличие ожидающих транзакций. Проверьте подключение и повторите попытку.",
   "Could not connect bills": "Не удалось подключить счета",
   "Could not create a passkey, please try again later.": "Не удалось создать ключ доступа. Повторите попытку позже.",

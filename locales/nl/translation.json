@@ -510,6 +510,7 @@
   "Copy {{label}}: {{address}}": "{{label}} kopiëren: {{address}}",
   "Could not broadcast payment": "Kon de betaling niet uitzenden",
   "Could not build transaction": "Kon geen transactie tot stand brengen",
+  "Could not calculate the maximum amount. Please enter an amount.": "Kan het maximale bedrag niet berekenen. Voer een bedrag in.",
   "Could not check this account for pending transactions. Check your connection and try again.": "Kan dit account niet controleren op openstaande transacties. Controleer uw verbinding en probeer het opnieuw.",
   "Could not connect bills": "Kon de rekeningen niet koppelen",
   "Could not create a passkey, please try again later.": "Kan geen passkey aanmaken. Probeer het later opnieuw.",
