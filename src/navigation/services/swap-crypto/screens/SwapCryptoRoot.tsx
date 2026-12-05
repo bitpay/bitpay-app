@@ -534,7 +534,9 @@ const SwapCryptoRoot: React.FC = () => {
   const [resetSwipeButton, setResetSwipeButton] = useState(false);
   // const [amountExpectedFrom, setAmountExpectedFrom] =
   //     useState<number>(amountFrom);
-  const [ataOwnerAddress, setAtaOwnerAddress] = useState<string>();
+  // The Solana token-account owner each built proposal needs, keyed by
+  // proposal id, so a payment never uses the owner of another checkout
+  const ataOwnerByTxpIdRef = useRef<Record<string, string>>({});
   const [ctxp, setCtxp] = useState<Partial<TransactionProposal>>();
   const [txData, setTxData] = useState<any>();
   const {showPaymentSent, hidePaymentSent} = usePaymentSent();
@@ -2632,6 +2634,7 @@ const SwapCryptoRoot: React.FC = () => {
         'createTx: fromWalletSelected or toWalletSelected is undefined',
       );
     }
+    let ataOwnerAddress: string | undefined;
     try {
       const message =
         fromWalletSelected.currencyAbbreviation.toUpperCase() +
@@ -2727,7 +2730,7 @@ const SwapCryptoRoot: React.FC = () => {
                   mint: txp.tokenAddress,
                   feePayer: txPayinAddress,
                 });
-                setAtaOwnerAddress(txPayinAddress);
+                ataOwnerAddress = txPayinAddress;
                 logger.debug(
                   `Using ATA PayinAddress from getOrCreateAssociatedTokenAddress: ${ataPayinAddress}`,
                 );
@@ -2757,6 +2760,9 @@ const SwapCryptoRoot: React.FC = () => {
       }
 
       const createdTxp = await dispatch(createTxProposal(wallet, txp));
+      if (ataOwnerAddress && createdTxp?.id) {
+        ataOwnerByTxpIdRef.current[createdTxp.id] = ataOwnerAddress;
+      }
       return Promise.resolve(createdTxp);
     } catch (err: any) {
       const errStr =
@@ -3832,7 +3838,9 @@ const SwapCryptoRoot: React.FC = () => {
           txp: ctxp! as TransactionProposal,
           key,
           wallet: fromWalletSelected,
-          ataOwnerAddress,
+          ataOwnerAddress: ctxp.id
+            ? ataOwnerByTxpIdRef.current[ctxp.id]
+            : undefined,
           ...(isTSSWallet(fromWalletSelected) && {tssCallbacks}),
           ...(isTSSWallet(fromWalletSelected) && {setShowTSSProgressModal}),
         }),
