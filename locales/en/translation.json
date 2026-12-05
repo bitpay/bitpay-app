@@ -520,6 +520,7 @@
   "Could not disable two-factor authentication": "Could not disable two-factor authentication",
   "Could not enable two-factor authentication": "Could not enable two-factor authentication",
   "Could not encrypt/decrypt group wallets: ": "Could not encrypt/decrypt group wallets: ",
+  "Could not estimate the network fee for this swap. Please try again.": "Could not estimate the network fee for this swap. Please try again.",
   "Could not fetch Transak access token": "Could not fetch Transak access token",
   "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.",
   "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.",

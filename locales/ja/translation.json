@@ -514,6 +514,7 @@
   "Could not disable two-factor authentication": "2要素認証を無効にできませんでした",
   "Could not enable two-factor authentication": "2要素認証を有効にできませんでした",
   "Could not encrypt/decrypt group wallets: ": "グループウォレットを暗号化/復号化できませんでした： ",
+  "Could not estimate the network fee for this swap. Please try again.": "このスワップのネットワーク手数料を見積もれませんでした。もう一度お試しください。",
   "Could not fetch Transak access token": "Transak のアクセストークンを取得できませんでした",
   "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "提供されたアドレスに添付されたERC20コントラクトが見つかりませんでした。コントラクトアドレスと、関連づけられたウォレットのネットワークを再確認してください。",
   "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "指定されたアドレスに紐づく SPL コントラクトが見つかりませんでした。コントラクトアドレスと、関連するウォレットのネットワークをもう一度ご確認ください。",

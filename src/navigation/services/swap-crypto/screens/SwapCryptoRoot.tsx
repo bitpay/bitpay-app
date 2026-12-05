@@ -3093,6 +3093,45 @@ const SwapCryptoRoot: React.FC = () => {
         'createMoonpayEvmTx: toWalletSelected is undefined',
       );
     }
+    // swaps.xyz does not include gas. Estimate it and add 25%, like the THORSwap checkout did.
+    // Stop if the estimate fails: BWS would fall back to a fixed 60,000, which is too
+    // low for a contract call (an ERC-20 transfer to a deposit address needs ~63,000),
+    // and the proposal then reverts in BWS's pre-broadcast check
+    let gasLimit: number;
+    try {
+      const estimatedGas = await getEstimateGas({
+        wallet,
+        network: wallet.network,
+        // Keep wei as a string: Number() loses precision on large values
+        value: tx.value,
+        from,
+        to: tx.to,
+        data: tx.data,
+        chain: wallet.chain,
+      });
+      gasLimit = Math.ceil(Number(estimatedGas) * 1.25);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.error('Moonpay Swap gas estimation failed: ' + errMsg);
+      return Promise.reject(
+        new Error(
+          t(
+            'Could not estimate the network fee for this swap. Please try again.',
+          ),
+        ),
+      );
+    }
+    if (!Number.isFinite(gasLimit) || gasLimit <= 0) {
+      logger.error(`Moonpay Swap gas estimation returned ${gasLimit}`);
+      return Promise.reject(
+        new Error(
+          t(
+            'Could not estimate the network fee for this swap. Please try again.',
+          ),
+        ),
+      );
+    }
+
     try {
       const message =
         wallet.currencyAbbreviation.toUpperCase() +
@@ -3101,35 +3140,13 @@ const SwapCryptoRoot: React.FC = () => {
         ' ' +
         toWalletSelected.currencyAbbreviation.toUpperCase();
 
-      // swaps.xyz does not include gas. Estimate it and add 25%, like the THORSwap checkout did
-      let gasLimit: number | undefined;
-      try {
-        const estimatedGas = await getEstimateGas({
-          wallet,
-          network: wallet.network,
-          // Keep wei as a string: Number() loses precision on large values
-          value: tx.value,
-          from,
-          to: tx.to,
-          data: tx.data,
-          chain: wallet.chain,
-        });
-        gasLimit = Math.ceil(Number(estimatedGas) * 1.25);
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
-        logger.warn(
-          'Moonpay Swap gas estimation failed. Letting BWS estimate it: ' +
-            errMsg,
-        );
-      }
-
       const outputs = [
         {
           toAddress: tx.to,
           amount: tx.value,
           message: message,
           data: tx.data,
-          ...(gasLimit && {gasLimit}),
+          gasLimit,
         },
       ];
 

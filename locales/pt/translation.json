@@ -523,6 +523,7 @@
   "Could not disable two-factor authentication": "Não foi possível desativar a autenticação de dois fatores",
   "Could not enable two-factor authentication": "Não foi possível ativar a autenticação de dois fatores",
   "Could not encrypt/decrypt group wallets: ": "Não foi possível criptografar/descriptografar carteiras de grupo: ",
+  "Could not estimate the network fee for this swap. Please try again.": "Não foi possível estimar a taxa de rede para esta troca. Tente novamente.",
   "Could not fetch Transak access token": "Não foi possível obter o token de acesso da Transak",
   "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Não foi encontrado um contrato ERC20 anexado ao endereço fornecido. Verifique novamente o endereço do contrato e a rede da carteira associada.",
   "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Não foi possível encontrar um contrato SPL vinculado ao endereço informado. Verifique novamente o endereço do contrato e a rede da carteira associada.",

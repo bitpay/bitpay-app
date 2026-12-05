@@ -514,6 +514,7 @@
   "Could not disable two-factor authentication": "无法停用双重身份验证",
   "Could not enable two-factor authentication": "无法启用双重身份验证",
   "Could not encrypt/decrypt group wallets: ": "无法加密/解密群组钱包：",
+  "Could not estimate the network fee for this swap. Please try again.": "无法估算此兑换的网络费用。请重试。",
   "Could not fetch Transak access token": "无法获取 Transak 访问令牌",
   "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "找不到任何附加到所提供地址的 ERC20 合约。请重新检查关联钱包的合约地址和网络。",
   "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "未找到与所提供地址关联的 SPL 合约。请重新检查合约地址以及关联钱包所在的网络。",
