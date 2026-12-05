@@ -488,9 +488,15 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
 
   // Get Swap Quotes
 
+  // Each re-quote starts a new round; a reply from an earlier round (old
+  // amount or pair) must not overwrite the offers of the current one
+  const quoteRoundRef = useRef(0);
+  const isStaleQuoteRound = (round: number) => round !== quoteRoundRef.current;
+
   const getChangellyQuote = async (
     quoteWalletFrom: Wallet,
     quoteWalletTo: Wallet,
+    round: number,
   ): Promise<void> => {
     logger.debug('Changelly getting quote');
 
@@ -535,6 +541,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     try {
       const changellyQuoteData: ChangellyGetRateData =
         await changellyGetFixRateForAmount(quoteWalletFrom, reqData);
+      if (isStaleQuoteRound(round)) {
+        return;
+      }
 
       if (changellyQuoteData.error) {
         const msg =
@@ -608,6 +617,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       logger.debug('Changelly getting quote: SUCCESS');
       setFinishedChangelly(true);
     } catch (err) {
+      if (isStaleQuoteRound(round)) {
+        return;
+      }
       logger.error(
         'Changelly getFixRateForAmount Error: ' + JSON.stringify(err),
       );
@@ -646,6 +658,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   const getThorswapQuote = async (
     quoteWalletFrom: Wallet,
     quoteWalletTo: Wallet,
+    round: number,
   ): Promise<void> => {
     logger.debug('Thorswap getting quote');
 
@@ -716,6 +729,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       );
       const requestPromise = quoteWalletFrom.thorswapGetSwapQuote(requestData);
       const _data = await Promise.race([requestPromise, timeoutPromise]);
+      if (isStaleQuoteRound(round)) {
+        return;
+      }
       const thorswapQuoteData: ThorswapGetSwapQuoteData =
         (_data as any)?.body ?? _data;
 
@@ -863,6 +879,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         showThorswapError(err, reason);
       }
     } catch (err) {
+      if (isStaleQuoteRound(round)) {
+        return;
+      }
       const reason = 'thorswapGetQuote Error';
       showThorswapError(err, reason);
     }
@@ -908,6 +927,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   const getMoonpayQuote = async (
     quoteWalletFrom: Wallet,
     quoteWalletTo: Wallet,
+    round: number,
   ): Promise<void> => {
     logger.debug('Moonpay Swap getting quote');
 
@@ -1001,6 +1021,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         );
       });
       const _data = await Promise.race([getQuote(), timeoutPromise]);
+      if (isStaleQuoteRound(round)) {
+        return;
+      }
       const moonpayQuoteData: MoonpaySwapQuoteData =
         (_data as any)?.body ?? _data;
 
@@ -1075,6 +1098,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       logger.debug('Moonpay Swap getting quote: SUCCESS');
       setFinishedMoonpay(true);
     } catch (err) {
+      if (isStaleQuoteRound(round)) {
+        return;
+      }
       // A swap that can't be quoted (amount limits, no route) is a rejection too
       const moonpayError = getMoonpaySwapError(err);
       if (moonpayError) {
@@ -1166,7 +1192,11 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     );
   };
 
-  const init = (initWalletFrom: Wallet, initWalletTo: Wallet) => {
+  const init = (
+    initWalletFrom: Wallet,
+    initWalletTo: Wallet,
+    round: number,
+  ) => {
     const showedOffersCount = Object.values(cloneDeep(offers)).filter(
       offer => offer.showOffer,
     ).length;
@@ -1184,21 +1214,21 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         setFinishedChangelly(false);
         // eslint-disable-next-line react-hooks/immutability -- offers is updated in place before each partner is re-quoted
         offers.changelly.swapClicked = false;
-        getChangellyQuote(initWalletFrom, initWalletTo);
+        getChangellyQuote(initWalletFrom, initWalletTo, round);
       } else {
         setFinishedChangelly(null); // Not participating
       }
       if (offers.thorswap.showOffer) {
         setFinishedThorswap(false);
         offers.thorswap.swapClicked = false;
-        getThorswapQuote(initWalletFrom, initWalletTo);
+        getThorswapQuote(initWalletFrom, initWalletTo, round);
       } else {
         setFinishedThorswap(null); // Not participating
       }
       if (offers.moonpay.showOffer) {
         setFinishedMoonpay(false);
         offers.moonpay.swapClicked = false;
-        getMoonpayQuote(selectedWalletFrom, selectedWalletTo);
+        getMoonpayQuote(selectedWalletFrom, selectedWalletTo, round);
       } else {
         setFinishedMoonpay(null); // Not participating
       }
@@ -1209,6 +1239,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
 
   // eslint-disable-next-line react-hooks/immutability -- re-quote effect; offers is updated in place by the quote functions it calls
   useEffect(() => {
+    const round = ++quoteRoundRef.current;
     if (!amountFrom || amountFrom === 0 || isNaN(amountFrom)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the offers synchronously when the amount is emptied
       setOfferWarnMsg(undefined);
@@ -1281,7 +1312,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     }
 
     timeoutRef.current = setTimeout(() => {
-      init(cloneDeep(selectedWalletFrom), cloneDeep(selectedWalletTo));
+      init(cloneDeep(selectedWalletFrom), cloneDeep(selectedWalletTo), round);
     }, 100);
 
     // Clean up the timeout on unmount
