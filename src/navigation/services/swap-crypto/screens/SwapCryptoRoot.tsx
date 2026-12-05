@@ -418,6 +418,16 @@ const SwapCryptoRoot: React.FC = () => {
   const _isSmallScreen = HEIGHT < 700;
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
+
+  // The status reducer stores a copy of the wallet, so a wallet object held
+  // from before a forced refresh keeps the old balance. Read it back from the
+  // store once the refresh is done
+  const getStoreWallet = (wallet: Wallet): Wallet =>
+    dispatch<Wallet | undefined>((_dispatch, getState) =>
+      getState().WALLET.keys[wallet.keyId]?.wallets.find(
+        w => w.id === wallet.id,
+      ),
+    ) ?? wallet;
   const logger = useLogger();
   const BWC = BwcProvider.getInstance();
   const scrollViewRef = useRef<ScrollView>(null);
@@ -845,6 +855,7 @@ const SwapCryptoRoot: React.FC = () => {
         const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
         logger.warn('Failed to update balances from Swap Crypto: ' + errMsg);
       }
+      selectedWallet = getStoreWallet(selectedWallet);
       if (selectedWallet.balance?.satSpendable > 0) {
         setFromWallet(selectedWallet, true);
       } else if (selectedWallet.balance?.satSpendable === 0) {
@@ -912,9 +923,10 @@ const SwapCryptoRoot: React.FC = () => {
   };
 
   const setFromWallet = async (
-    fromWallet: Wallet,
+    selectedFromWallet: Wallet,
     skipStatusUpdate?: boolean,
   ) => {
+    let fromWallet = selectedFromWallet;
     if (!swapCryptoSupportedCoinsFrom) {
       return;
     }
@@ -933,6 +945,7 @@ const SwapCryptoRoot: React.FC = () => {
       } catch {
         logger.warn('Failed to update balances from Swap Crypto');
       }
+      fromWallet = getStoreWallet(fromWallet);
     }
 
     setAmountFrom(0);
