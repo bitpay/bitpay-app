@@ -1283,9 +1283,9 @@ export const getWalletLiveAtomicBalance = (args: {
       satConfirmedLocked >= 0 &&
       Math.trunc(satConfirmedLocked) === satConfirmedLocked;
     try {
-      const satAtomicBase = BigInt(sat.toString());
+      const satAtomicBase = BigInt(sat);
       const satAtomic = includeConfirmedLocked
-        ? satAtomicBase + BigInt(satConfirmedLocked.toString())
+        ? satAtomicBase + BigInt(satConfirmedLocked)
         : satAtomicBase;
       const shouldTreatPendingAsAvailable =
         !!BitpaySupportedUtxoCoins[chain] &&
@@ -1297,10 +1297,10 @@ export const getWalletLiveAtomicBalance = (args: {
         Number.isFinite(satConfirmed) &&
         satConfirmed >= 0 &&
         Math.trunc(satConfirmed) === satConfirmed &&
-        satAtomicBase === BigInt(satConfirmed.toString());
+        satAtomicBase === BigInt(satConfirmed);
 
       const satWithPendingAtomic = shouldTreatPendingAsAvailable
-        ? satAtomic + BigInt(satPending.toString())
+        ? satAtomic + BigInt(satPending)
         : satAtomic;
 
       if (satWithPendingAtomic > 0n) {
