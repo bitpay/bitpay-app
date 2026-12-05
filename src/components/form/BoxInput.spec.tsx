@@ -1,7 +1,7 @@
 import React from 'react';
 import {AppState, AppStateStatus} from 'react-native';
 import {act, fireEvent, render} from '@test/render';
-import BoxInput from './BoxInput';
+import BoxInput, {IconContainer} from './BoxInput';
 
 describe('BoxInput', () => {
   let onAppStateChange: (status: AppStateStatus) => void = () => {};
@@ -105,5 +105,36 @@ describe('BoxInput', () => {
     act(() => onAppStateChange('background'));
 
     expect(onChangeText).not.toHaveBeenCalled();
+  });
+
+  it('turns off autocorrect and spell check on a password input, hidden or revealed', () => {
+    const {getByTestId, UNSAFE_getByType} = render(
+      <BoxInput
+        type="password"
+        testID="password-input"
+        autoCorrect
+        spellCheck
+      />,
+    );
+
+    expect(getByTestId('password-input').props).toMatchObject({
+      secureTextEntry: true,
+      autoCorrect: false,
+      spellCheck: false,
+    });
+
+    fireEvent.press(UNSAFE_getByType(IconContainer));
+
+    expect(getByTestId('password-input').props).toMatchObject({
+      secureTextEntry: false,
+      autoCorrect: false,
+      spellCheck: false,
+    });
+  });
+
+  it('keeps autocorrect on a regular input', () => {
+    const {getByTestId} = render(<BoxInput testID="input" autoCorrect />);
+
+    expect(getByTestId('input').props.autoCorrect).toBe(true);
   });
 });
