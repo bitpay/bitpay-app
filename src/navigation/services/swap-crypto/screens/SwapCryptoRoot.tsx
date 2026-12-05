@@ -197,6 +197,8 @@ import {
   MOONPAY_SWAP_DEFAULT_SLIPPAGE,
   moonpaySwapEnv,
   moonpaySwapToUnitAmount,
+  moonpayAllowanceCovers,
+  parseMoonpayAllowance,
 } from '../utils/moonpay-swap-utils';
 import {
   MoonpaySwapActionData,
@@ -449,6 +451,8 @@ const SwapCryptoRoot: React.FC = () => {
   const [amountFrom, setAmountFrom] = useState<number>(0);
   const [displayAmount, setDisplayAmount] = useState<string>();
   const [confirmedAmountFrom, setConfirmedAmountFrom] = useState<number>();
+  // Bumped on every confirmed amount, so re-entering the same amount still re-quotes
+  const [quoteRequestId, setQuoteRequestId] = useState(0);
   const [amountTo, setAmountTo] = useState<number>();
   const [formatedAmountFrom, setFormatedAmountFrom] = useState<string>('');
   const [swapCryptoSupportedCoinsFrom, setSwapCryptoSupportedCoinsFrom] =
@@ -691,6 +695,7 @@ const SwapCryptoRoot: React.FC = () => {
         setSelectedPillValue(undefined);
       } else {
         setConfirmedAmountFrom(amountToCheck);
+        setQuoteRequestId(id => id + 1);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showError is recreated every render; it is read when checkAmount runs
@@ -2852,6 +2857,103 @@ const SwapCryptoRoot: React.FC = () => {
       return;
     }
 
+    // Native MAX on EVM: the send-max amount only leaves gas for a plain transfer
+    // (21,000). The swap is a contract call (54k on Base→BTC, ~575k EVM→EVM), so
+    // BWS rejected the proposal with "Not enough gas". Quote again on what is left
+    // after the swap's own gas
+    if (
+      useSendMax &&
+      !fromWalletSelected.tokenAddress &&
+      isMoonpaySwapEvmTx(actionData.tx)
+    ) {
+      let maxAmount: string | undefined;
+      try {
+        maxAmount = await getMoonpayNativeMaxAmount(
+          fromWalletSelected,
+          actionData.tx,
+          moonpayAddressFrom,
+        );
+      } catch (err) {
+        if (isStale()) {
+          return;
+        }
+        const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+        logger.error('Moonpay Swap native max: ' + errMsg);
+        showError({
+          msg:
+            err instanceof Error && err.message
+              ? err.message
+              : t('Could not get crypto offer. Please try again later.'),
+          reason: 'moonpaySwap native max gas reserve Error',
+          errorMsgLog: errMsg,
+          goBack: true,
+          fireAnalytics: true,
+        });
+        return;
+      }
+      if (isStale()) {
+        return;
+      }
+      if (maxAmount) {
+        logger.debug(
+          `Moonpay Swap native max: re-quoting ${requestData.amount} -> ${maxAmount} to leave room for gas`,
+        );
+        const maxRequestData = {...requestData, amount: maxAmount};
+        try {
+          const _data = await fromWalletSelected.moonpaySwapGetAction(
+            maxRequestData,
+          );
+          actionData = (_data as any)?.body ?? _data;
+        } catch (err) {
+          if (isStale()) {
+            return;
+          }
+          const errMsg =
+            err instanceof Error ? err.message : JSON.stringify(err);
+          const moonpayError = getMoonpaySwapError(err);
+          logger.error('Moonpay Swap getAction (native max) Error: ' + errMsg);
+          showError({
+            msg: moonpayError
+              ? getMoonpaySwapErrorMessage(
+                  moonpayError,
+                  fromWalletSelected.currencyAbbreviation,
+                )
+              : t('Could not get crypto offer. Please try again later.'),
+            reason: moonpayError
+              ? 'moonpaySwapGetAction Error. ' + moonpayError.code
+              : 'moonpaySwapGetAction Catch Error',
+            errorMsgLog: errMsg,
+            goBack: true,
+            fireAnalytics: true,
+          });
+          return;
+        }
+        if (isStale()) {
+          return;
+        }
+        const maxMismatch =
+          !actionData?.tx || !actionData?.txId
+            ? 'tx'
+            : getMoonpaySwapActionMismatch(maxRequestData, actionData, {
+                chain: fromWalletSelected.chain,
+                isNative: true,
+                decimals: precisionFrom.unitDecimals,
+              });
+        if (maxMismatch) {
+          logger.error(
+            `Moonpay Swap getAction (native max) ${maxMismatch} does not match request`,
+          );
+          showError({
+            msg: t('Could not get crypto offer. Please try again later.'),
+            reason: 'moonpaySwapGetAction Error. Mismatched ' + maxMismatch,
+            goBack: true,
+            fireAnalytics: true,
+          });
+          return;
+        }
+      }
+    }
+
     // ERC20 swaps pull the funds through the router, which needs an allowance first
     if (
       isMoonpaySwapEvmTx(actionData.tx) &&
@@ -2865,7 +2967,12 @@ const SwapCryptoRoot: React.FC = () => {
       if (isStale()) {
         return;
       }
-      if (allowance < BigInt(actionData.amountInMax.amount)) {
+      if (
+        !moonpayAllowanceCovers(
+          allowance,
+          BigInt(actionData.amountInMax.amount),
+        )
+      ) {
         logger.debug(
           `Moonpay Swap: allowance (${allowance}) is lower than the swap amount (${actionData.amountInMax.amount}). Asking for approval`,
         );
@@ -3081,6 +3188,61 @@ const SwapCryptoRoot: React.FC = () => {
     }
   };
 
+  // For a native MAX swap: the amount (base units) that leaves room for the swap's
+  // gas, or undefined when tx.value already fits. Mirrors createMoonpayEvmTx: same
+  // gas estimate + 25% and the fee level BWS will use, then 20% more for gas price
+  // movement before the proposal is made. BWS's EVM fee is gasPrice (feePerKb) * gasLimit
+  const getMoonpayNativeMaxAmount = async (
+    wallet: Wallet,
+    tx: MoonpaySwapEvmTransaction,
+    from: string,
+  ): Promise<string | undefined> => {
+    const feeError = new Error(
+      t('Could not estimate the network fee for this swap. Please try again.'),
+    );
+    let gasLimit: bigint;
+    let gasPrice: bigint;
+    try {
+      const estimatedGas = await getEstimateGas({
+        wallet,
+        network: wallet.network,
+        value: tx.value,
+        from,
+        to: tx.to,
+        data: tx.data,
+        chain: wallet.chain,
+      });
+      gasLimit = BigInt(Math.ceil(Number(estimatedGas) * 1.25));
+      const feePerKb = await getFeeRatePerKb({
+        wallet,
+        feeLevel: ['eth', 'matic'].includes(wallet.chain)
+          ? 'priority'
+          : 'normal',
+      });
+      gasPrice = BigInt(Math.ceil(Number(feePerKb)));
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.error('Moonpay Swap native max: gas estimate failed: ' + errMsg);
+      throw feeError;
+    }
+    if (gasLimit <= BigInt(0) || gasPrice <= BigInt(0)) {
+      throw feeError;
+    }
+    const gasReserve = (gasLimit * gasPrice * BigInt(12)) / BigInt(10);
+    const spendable = BigInt(
+      Math.floor(Number(wallet.balance?.satSpendable ?? 0)),
+    );
+    const value = BigInt(tx.value);
+    if (value + gasReserve <= spendable) {
+      return undefined;
+    }
+    const maxAmount = spendable - gasReserve;
+    if (maxAmount <= BigInt(0)) {
+      throw new Error(t('Insufficient funds for fee.'));
+    }
+    return maxAmount.toString();
+  };
+
   const createMoonpayEvmTx = async (
     wallet: Wallet,
     tx: MoonpaySwapEvmTransaction,
@@ -3192,6 +3354,34 @@ const SwapCryptoRoot: React.FC = () => {
     if (!fromWalletSelected?.tokenAddress) {
       return BigInt(0);
     }
+
+    // Read the live on-chain allowance from BWS first. Moralis is an indexer that
+    // can lag behind or still report an approval the router has already spent,
+    // which would skip the approve step and make the swap revert
+    try {
+      const allowance = await fromWalletSelected.getTokenAllowance({
+        chain: fromWalletSelected.chain,
+        network: fromWalletSelected.network,
+        tokenAddress: fromWalletSelected.tokenAddress,
+        ownerAddress,
+        spenderAddress,
+      });
+      const parsed = parseMoonpayAllowance(allowance);
+      if (parsed !== undefined) {
+        return parsed;
+      }
+      logger.debug(
+        'Moonpay Swap: unexpected BWS allowance response: ' +
+          JSON.stringify(allowance),
+      );
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.debug(
+        'Moonpay Swap BWS getTokenAllowance Error, falling back to Moralis: ' +
+          errMsg,
+      );
+    }
+
     const reqData: {
       chain: string;
       ownerAddress: string;
@@ -3241,7 +3431,7 @@ const SwapCryptoRoot: React.FC = () => {
         ownerAddress,
         spenderAddress,
       );
-      if (allowance >= amountRequired) {
+      if (moonpayAllowanceCovers(allowance, amountRequired)) {
         return true;
       }
       logger.debug(
@@ -4360,6 +4550,7 @@ const SwapCryptoRoot: React.FC = () => {
               <OfferSelectorContainer isSmallScreen={_isSmallScreen}>
                 <SwapCryptoOfferSelector
                   amountFrom={confirmedAmountFrom}
+                  quoteRequestId={quoteRequestId}
                   coinFrom={fromWalletSelected.currencyAbbreviation}
                   chainFrom={fromWalletSelected.chain}
                   coinTo={toWalletSelected.currencyAbbreviation}
@@ -4671,7 +4862,26 @@ const SwapCryptoRoot: React.FC = () => {
                 );
               } else {
                 setUseSendMax(true);
-                const data = await getSendMaxData();
+                let data: SendMaxInfo | undefined;
+                try {
+                  data = await getSendMaxData();
+                } catch (err) {
+                  // Unhandled, this left the pill selected and the amount empty
+                  logger.error(
+                    `Swap MAX: getSendMaxData failed: ${
+                      err instanceof Error ? err.message : JSON.stringify(err)
+                    }`,
+                  );
+                  setUseSendMax(false);
+                  setSelectedPillValue(undefined);
+                  hideModal('amount');
+                  showError({
+                    msg: t(
+                      'Could not calculate the maximum amount. Please enter an amount.',
+                    ),
+                  });
+                  return;
+                }
                 setSendMaxInfo(data);
                 if (data?.amount) {
                   newAmount = dispatch(

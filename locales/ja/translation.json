@@ -504,6 +504,7 @@
   "Copy {{label}}: {{address}}": "{{label}}をコピー：{{address}}",
   "Could not broadcast payment": "支払いをブロードキャストできませんでした",
   "Could not build transaction": "取引を構築できませんでした",
+  "Could not calculate the maximum amount. Please enter an amount.": "最大金額を計算できませんでした。金額を入力してください。",
   "Could not check this account for pending transactions. Check your connection and try again.": "このアカウントの保留中の取引を確認できませんでした。接続を確認して、もう一度お試しください。",
   "Could not connect bills": "請求書を連携できませんでした",
   "Could not create a passkey, please try again later.": "パスキーを作成できませんでした。後でもう一度お試しください。",

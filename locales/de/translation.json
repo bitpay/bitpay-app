@@ -510,6 +510,7 @@
   "Copy {{label}}: {{address}}": "{{label}} kopieren: {{address}}",
   "Could not broadcast payment": "Zahlung konnte nicht gesendet werden",
   "Could not build transaction": "Transaktion konnte nicht erstellt werden",
+  "Could not calculate the maximum amount. Please enter an amount.": "Der Höchstbetrag konnte nicht berechnet werden. Bitte gib einen Betrag ein.",
   "Could not check this account for pending transactions. Check your connection and try again.": "Dieses Konto konnte nicht auf ausstehende Transaktionen geprüft werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "Could not connect bills": "Rechnungen konnten nicht verbunden werden",
   "Could not create a passkey, please try again later.": "Der Passkey konnte nicht erstellt werden. Bitte versuchen Sie es später noch einmal.",

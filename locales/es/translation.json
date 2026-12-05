@@ -513,6 +513,7 @@
   "Copy {{label}}: {{address}}": "Copiar {{label}}: {{address}}",
   "Could not broadcast payment": "No se pudo difundir el pago",
   "Could not build transaction": "No se pudo crear la transacción",
+  "Could not calculate the maximum amount. Please enter an amount.": "No se pudo calcular el importe máximo. Introduce un importe.",
   "Could not check this account for pending transactions. Check your connection and try again.": "No se pudo comprobar si esta cuenta tiene transacciones pendientes. Revise su conexión e inténtelo de nuevo.",
   "Could not connect bills": "No se pudieron conectar las facturas",
   "Could not create a passkey, please try again later.": "No se pudo crear la clave de acceso. Inténtelo de nuevo más tarde.",

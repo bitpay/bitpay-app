@@ -510,6 +510,7 @@
   "Copy {{label}}: {{address}}": "Copy {{label}}: {{address}}",
   "Could not broadcast payment": "Could not broadcast payment",
   "Could not build transaction": "Could not build transaction",
+  "Could not calculate the maximum amount. Please enter an amount.": "Could not calculate the maximum amount. Please enter an amount.",
   "Could not check this account for pending transactions. Check your connection and try again.": "Could not check this account for pending transactions. Check your connection and try again.",
   "Could not connect bills": "Could not connect bills",
   "Could not create a passkey, please try again later.": "Could not create a passkey, please try again later.",

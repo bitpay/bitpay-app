@@ -215,6 +215,34 @@ export const moonpaySwapToUnitAmount = (
   payment: Pick<MoonpaySwapPaymentData, 'amount' | 'decimals'>,
 ): number => Number(payment.amount) / 10 ** payment.decimals;
 
+// BWS returns the ERC-20 allowance as a JSON number, so anything above 2^53 has
+// already been rounded to the nearest double. Keep that double's exact integer
+export const parseMoonpayAllowance = (value: unknown): bigint | undefined => {
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    return BigInt(value.trim());
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return undefined;
+  }
+  return BigInt(Math.floor(value));
+};
+
+// A rounded allowance cannot be compared to the exact amount wei for wei: an
+// exact approval of 5000000000000000123 comes back as 5000000000000000000.
+// Compare in the domain the allowance was rounded in, so an exact approval
+// always covers its own amount. Above 2^53 the only misread left is a shortfall
+// smaller than one double step (~1e-16 of the amount)
+export const moonpayAllowanceCovers = (
+  allowance: bigint,
+  required: bigint,
+): boolean => {
+  const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+  if (allowance <= maxSafe && required <= maxSafe) {
+    return allowance >= required;
+  }
+  return Number(allowance) >= Number(required);
+};
+
 export const MOONPAY_SWAP_ERROR = 'MOONPAY_SWAP_ERROR';
 
 // BWS rejects every failed swaps.xyz request. The errors about the swap itself

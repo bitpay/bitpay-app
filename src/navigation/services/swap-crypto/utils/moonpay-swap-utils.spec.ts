@@ -16,6 +16,8 @@ import {
   moonpaySwapGetStatusColor,
   moonpaySwapGetStatusDetails,
   moonpaySwapToUnitAmount,
+  moonpayAllowanceCovers,
+  parseMoonpayAllowance,
 } from './moonpay-swap-utils';
 import {MoonpaySwapStatus} from '../../../../store/swap-crypto/models/moonpay-swap.models';
 
@@ -481,6 +483,61 @@ describe('moonpay-swap-utils', () => {
     expect(moonpaySwapGetStatusColor(MoonpaySwapStatus.failed)).toBe('#df5264');
     expect(moonpaySwapGetStatusColor(MoonpaySwapStatus.pending)).toBe(
       '#666677',
+    );
+  });
+});
+
+describe('parseMoonpayAllowance', () => {
+  it('reads integers and digit strings', () => {
+    expect(parseMoonpayAllowance(0)).toBe(BigInt(0));
+    expect(parseMoonpayAllowance(1922082704)).toBe(BigInt(1922082704));
+    expect(parseMoonpayAllowance('5000000000000000123')).toBe(
+      BigInt('5000000000000000123'),
+    );
+    expect(
+      parseMoonpayAllowance(1.157920892373162e77)! > BigInt(10) ** BigInt(76),
+    ).toBe(true);
+  });
+
+  it('rejects anything that is not an allowance', () => {
+    expect(parseMoonpayAllowance(undefined)).toBeUndefined();
+    expect(parseMoonpayAllowance(null)).toBeUndefined();
+    expect(parseMoonpayAllowance({})).toBeUndefined();
+    expect(parseMoonpayAllowance(-1)).toBeUndefined();
+    expect(parseMoonpayAllowance(NaN)).toBeUndefined();
+    expect(parseMoonpayAllowance('0x10')).toBeUndefined();
+  });
+});
+
+describe('moonpayAllowanceCovers', () => {
+  it('compares small amounts exactly', () => {
+    expect(moonpayAllowanceCovers(BigInt(5000000), BigInt(5000000))).toBe(true);
+    expect(moonpayAllowanceCovers(BigInt(4999999), BigInt(5000000))).toBe(
+      false,
+    );
+    expect(moonpayAllowanceCovers(BigInt(0), BigInt(1))).toBe(false);
+  });
+
+  it('treats an exact approval that BWS rounded as covering its own amount', () => {
+    const required = BigInt('5000000000000000123');
+    const fromBws = parseMoonpayAllowance(Number(required))!;
+    expect(fromBws).not.toBe(required);
+    expect(moonpayAllowanceCovers(fromBws, required)).toBe(true);
+  });
+
+  it('still catches a real shortfall on 18-decimal amounts', () => {
+    const required = BigInt('5000000000000000000');
+    const fromBws = parseMoonpayAllowance(
+      Number(BigInt('4990000000000000000')),
+    )!;
+    expect(moonpayAllowanceCovers(fromBws, required)).toBe(false);
+    expect(moonpayAllowanceCovers(BigInt(0), required)).toBe(false);
+  });
+
+  it('treats an unlimited approval as covering', () => {
+    const fromBws = parseMoonpayAllowance(1.157920892373162e77)!;
+    expect(moonpayAllowanceCovers(fromBws, BigInt('5000000000000000000'))).toBe(
+      true,
     );
   });
 });

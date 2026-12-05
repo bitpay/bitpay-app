@@ -504,6 +504,7 @@
   "Copy {{label}}: {{address}}": "复制{{label}}：{{address}}",
   "Could not broadcast payment": "无法广播付款",
   "Could not build transaction": "无法建立交易",
+  "Could not calculate the maximum amount. Please enter an amount.": "无法计算最大金额。请输入金额。",
   "Could not check this account for pending transactions. Check your connection and try again.": "无法检查此账户是否有待处理交易。请检查您的网络连接，然后重试。",
   "Could not connect bills": "无法连接账单",
   "Could not create a passkey, please try again later.": "无法创建通行密钥，请稍后重试。",
