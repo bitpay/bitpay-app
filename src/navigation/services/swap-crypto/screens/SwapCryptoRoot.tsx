@@ -561,6 +561,9 @@ const SwapCryptoRoot: React.FC = () => {
   // pair, amount or offer changed while it waited on the network
   const moonpayCheckoutGenRef = useRef(0);
   const moonpayCheckoutKeyRef = useRef('');
+  // A Changelly checkout drops its results once the offer changes, so a late
+  // reply cannot overwrite the proposal of the offer now on screen
+  const changellyCheckoutGenRef = useRef(0);
   // Stops the approval poll, and what follows it, once the screen is gone
   const isMountedRef = useRef(true);
   useEffect(() => {
@@ -800,9 +803,16 @@ const SwapCryptoRoot: React.FC = () => {
       !offersLoading &&
       !!selectedOffer &&
       (selectedOffer.key !== 'changelly' ||
-        (!!exchangeTxId && !!termsAccepted)) &&
+        (!!exchangeTxId &&
+          !!termsAccepted &&
+          !!ctxp &&
+          !loadingCreateTx &&
+          ctxp.customData?.service !== 'moonpaySwap')) &&
       (selectedOffer.key !== 'moonpay' ||
-        (!!moonpayActionData && !!ctxp && !loadingCreateTx))
+        (!!moonpayActionData &&
+          !!ctxp &&
+          !loadingCreateTx &&
+          ctxp.customData?.service !== 'changelly'))
     );
   }, [
     toWalletSelected,
@@ -2191,7 +2201,10 @@ const SwapCryptoRoot: React.FC = () => {
     setRemainingTimeStr(('0' + m).slice(-2) + ':' + ('0' + s).slice(-2));
   };
 
-  const createChangellyTransaction = async () => {
+  const isChangellyStale = (gen: number) =>
+    !isMountedRef.current || gen !== changellyCheckoutGenRef.current;
+
+  const createChangellyTransaction = async (gen: number) => {
     if (
       !fromWalletSelected ||
       !toWalletSelected ||
@@ -2214,8 +2227,11 @@ const SwapCryptoRoot: React.FC = () => {
     );
 
     try {
-      await createFixTransaction(1);
+      await createFixTransaction(1, gen);
     } catch (err) {
+      if (isChangellyStale(gen)) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error('Create Changelly Transaction Error: ' + errMsg);
       const msg = t(
@@ -2225,7 +2241,11 @@ const SwapCryptoRoot: React.FC = () => {
     }
   };
 
-  const createFixTransaction = async (tries: number, fixedRateId?: string) => {
+  const createFixTransaction = async (
+    tries: number,
+    gen: number,
+    fixedRateId?: string,
+  ) => {
     if (
       !fromWalletSelected ||
       !toWalletSelected ||
@@ -2246,10 +2266,16 @@ const SwapCryptoRoot: React.FC = () => {
         createWalletAddress({wallet: toWalletSelected, newAddress: false}),
       )) as string;
     } catch (err) {
+      if (isChangellyStale(gen)) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error('createFixTransaction: ' + errMsg);
       hideOngoingProcess();
       await sleep(400);
+      return;
+    }
+    if (isChangellyStale(gen)) {
       return;
     }
 
@@ -2287,6 +2313,9 @@ const SwapCryptoRoot: React.FC = () => {
         fromWalletSelected,
         createFixTxData,
       );
+      if (isChangellyStale(gen)) {
+        return;
+      }
       if (data.error) {
         logger.error(
           'Changelly createFixTransaction Error: ' + data.error.message,
@@ -2310,7 +2339,7 @@ const SwapCryptoRoot: React.FC = () => {
             'Changelly rateId was expired or already used. Generating a new one',
           );
           if (tries < 2) {
-            changellyUpdateReceivingAmount(tries);
+            changellyUpdateReceivingAmount(tries, gen);
           } else {
             const msg = t(
               'Failed to create transaction for Changelly, please try again later.',
@@ -2358,6 +2387,9 @@ const SwapCryptoRoot: React.FC = () => {
           logger.warn(
             `Error getting transactionData with id: ${data.result.id}`,
           );
+        }
+        if (isChangellyStale(gen)) {
+          return;
         }
       }
 
@@ -2473,6 +2505,9 @@ const SwapCryptoRoot: React.FC = () => {
           depositSat,
           payinExtraId,
         );
+        if (isChangellyStale(gen)) {
+          return;
+        }
         setCtxp(newCtxp);
         const minerFee = newCtxp.fee;
         let minerFeeFiat: string | undefined;
@@ -2531,6 +2566,9 @@ const SwapCryptoRoot: React.FC = () => {
         }
         return;
       } catch (err: any) {
+        if (isChangellyStale(gen)) {
+          return;
+        }
         const reason = 'createTx Error';
         if (err.code) {
           showError({
@@ -2566,6 +2604,9 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
     } catch (err) {
+      if (isChangellyStale(gen)) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       const reason = 'createFixTransaction Catch Error';
       logger.error('Changelly createFixTransaction Error: ' + errMsg);
@@ -3683,7 +3724,7 @@ const SwapCryptoRoot: React.FC = () => {
     );
   };
 
-  const changellyUpdateReceivingAmount = async (tries: number) => {
+  const changellyUpdateReceivingAmount = async (tries: number, gen: number) => {
     logger.debug(`changellyUpdateReceivingAmount. tries: ${tries}`);
     if (
       !fromWalletSelected ||
@@ -3710,6 +3751,9 @@ const SwapCryptoRoot: React.FC = () => {
         fromWalletSelected,
         fixRateForAmountData,
       );
+      if (isChangellyStale(gen)) {
+        return;
+      }
       if (data.error) {
         const msg =
           t('Changelly getFixRateForAmount Error: ') + data.error.message;
@@ -3750,8 +3794,11 @@ const SwapCryptoRoot: React.FC = () => {
         );
       }
 
-      await createFixTransaction(++tries, fixedRateId);
+      await createFixTransaction(++tries, gen, fixedRateId);
     } catch (err) {
+      if (isChangellyStale(gen)) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       const reason = 'getFixRateForAmount Error';
       logger.error(reason + ': ' + errMsg);
@@ -3765,6 +3812,14 @@ const SwapCryptoRoot: React.FC = () => {
   const makePayment = async () => {
     if (!fromWalletSelected || !ctxp) {
       throw new Error(`No necessary data to make the payment`);
+    }
+    const expectedService =
+      selectedOffer?.key === 'moonpay' ? 'moonpaySwap' : 'changelly';
+    if (
+      ctxp.customData?.service &&
+      ctxp.customData.service !== expectedService
+    ) {
+      throw new Error('Swap proposal does not match the selected partner');
     }
 
     const key = keys[fromWalletSelected.keyId];
@@ -4002,21 +4057,27 @@ const SwapCryptoRoot: React.FC = () => {
 
   // eslint-disable-next-line react-hooks/immutability -- resets the countdown ref and pending proposal whenever a new offer is selected
   useEffect(() => {
+    // Any offer change, including to none, makes a running Changelly checkout stale
+    const changellyGen = ++changellyCheckoutGenRef.current;
+    // A Changelly expiry must not hide the slide for the next offer
+    if (countDownRef.current) {
+      clearInterval(countDownRef.current);
+      countDownRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the previous offer's expiry state whenever the offer changes
+    setPaymentExpired(false);
+    setRemainingTimeStr('');
     if (selectedOffer) {
-      if (countDownRef.current) {
-        clearInterval(countDownRef.current);
-        countDownRef.current = null;
-      }
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the loader and clears the previous proposal as soon as a new offer is selected
       setLoadingCreateTx(true);
       // Never keep the previous partner's proposal around for the new offer
       setCtxp(undefined);
       setTxData(undefined);
       setMoonpayActionData(undefined);
+      setExchangeTxId(undefined);
       logger.debug(`${selectedOffer.key} offer selected. Creating Tx...`);
       switch (selectedOffer.key) {
         case 'changelly':
-          createChangellyTransaction();
+          createChangellyTransaction(changellyGen);
           return;
 
         case 'thorswap':
