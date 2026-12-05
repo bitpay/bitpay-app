@@ -523,6 +523,7 @@
   "Could not disable two-factor authentication": "Не удалось отключить двухфакторную аутентификацию",
   "Could not enable two-factor authentication": "Не удалось включить двухфакторную аутентификацию",
   "Could not encrypt/decrypt group wallets: ": "Не удалось зашифровать/расшифровать групповые кошельки: ",
+  "Could not estimate the network fee for this swap. Please try again.": "Не удалось оценить сетевую комиссию для этого обмена. Повторите попытку.",
   "Could not fetch Transak access token": "Не удалось получить токен доступа Transak",
   "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Не удалось найти ни одного контракта ERC20, привязанного к указанному адресу. Проверьте адрес контракта и сеть связанного кошелька.",
   "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Не удалось найти контракт SPL по указанному адресу. Проверьте адрес контракта и сеть связанного кошелька.",

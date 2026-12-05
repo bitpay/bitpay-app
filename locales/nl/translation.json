@@ -520,6 +520,7 @@
   "Could not disable two-factor authentication": "Kan tweefactorauthenticatie niet uitschakelen",
   "Could not enable two-factor authentication": "Kan tweefactorauthenticatie niet inschakelen",
   "Could not encrypt/decrypt group wallets: ": "Kon groep wallets niet versleutelen/ontsleutelen: ",
+  "Could not estimate the network fee for this swap. Please try again.": "Kan de netwerkkosten voor deze swap niet schatten. Probeer het opnieuw.",
   "Could not fetch Transak access token": "Het Transak-toegangstoken kon niet worden opgehaald",
   "Could not find any ERC20 contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Kon geen ERC20-contract vinden dat bij het opgegeven adres hoort. Controleer het contractadres en het netwerk van de gekoppelde wallet opnieuw.",
   "Could not find any SPL contract attached to the provided address. Recheck the contract address and network of the associated wallet.": "Er is geen SPL-contract gevonden dat aan het opgegeven adres is gekoppeld. Controleer het contractadres en het netwerk van de bijbehorende wallet opnieuw.",
