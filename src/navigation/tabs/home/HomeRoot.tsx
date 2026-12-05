@@ -536,13 +536,8 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
           )}`,
         );
       }
-      const failed = results.find(
-        (result): result is PromiseRejectedResult =>
-          result.status === 'rejected',
-      );
-      if (failed) {
-        throw failed.reason;
-      }
+      // Kick the chart populate before reporting a failure, so one key that
+      // keeps failing doesn't stop the chart from ever filling in.
       Promise.resolve()
         .then(() =>
           dispatch(
@@ -559,6 +554,13 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
             )}`,
           );
         });
+      const failed = results.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === 'rejected',
+      );
+      if (failed) {
+        throw failed.reason;
+      }
     } catch {
       dispatch(showBottomNotificationModal(BalanceUpdateError()));
     } finally {
