@@ -1766,6 +1766,7 @@ const RecoveryPhrase = () => {
                       placeholder={'strongPassword123'}
                       type={'password'}
                       autoComplete="off"
+                      textContentType="oneTimeCode"
                       onChangeText={(text: string) =>
                         setAdvancedOptions({
                           ...advancedOptions,
