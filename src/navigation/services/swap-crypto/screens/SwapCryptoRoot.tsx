@@ -451,8 +451,13 @@ const SwapCryptoRoot: React.FC = () => {
   const [amountFrom, setAmountFrom] = useState<number>(0);
   const [displayAmount, setDisplayAmount] = useState<string>();
   const [confirmedAmountFrom, setConfirmedAmountFrom] = useState<number>();
-  // Bumped on every confirmed amount, so re-entering the same amount still re-quotes
+  // Bumped when an edited amount is confirmed, so re-entering the same amount
+  // still re-quotes
   const [quoteRequestId, setQuoteRequestId] = useState(0);
+  // Set by every edit in the amount sheet (keys and pills). Closing the sheet
+  // (or backgrounding the app with it open) without an edit must not re-quote:
+  // that would drop the chosen offer and create a new checkout.
+  const amountDirtyRef = useRef(false);
   const [amountTo, setAmountTo] = useState<number>();
   const [formatedAmountFrom, setFormatedAmountFrom] = useState<string>('');
   const [swapCryptoSupportedCoinsFrom, setSwapCryptoSupportedCoinsFrom] =
@@ -546,6 +551,14 @@ const SwapCryptoRoot: React.FC = () => {
   // pair, amount or offer changed while it waited on the network
   const moonpayCheckoutGenRef = useRef(0);
   const moonpayCheckoutKeyRef = useRef('');
+  // Stops the approval poll, and what follows it, once the screen is gone
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Threshold Signature Scheme (TSS)
   const [showTSSProgressModal, setShowTSSProgressModal] = useState(false);
@@ -613,6 +626,8 @@ const SwapCryptoRoot: React.FC = () => {
 
   const checkAmount = useCallback(
     (amountToCheck: number) => {
+      const amountEdited = amountDirtyRef.current;
+      amountDirtyRef.current = false;
       if (!fromWalletSelected || !amountToCheck) {
         setLoading(false);
         return;
@@ -695,7 +710,9 @@ const SwapCryptoRoot: React.FC = () => {
         setSelectedPillValue(undefined);
       } else {
         setConfirmedAmountFrom(amountToCheck);
-        setQuoteRequestId(id => id + 1);
+        if (amountEdited) {
+          setQuoteRequestId(id => id + 1);
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showError is recreated every render; it is read when checkAmount runs
@@ -710,6 +727,7 @@ const SwapCryptoRoot: React.FC = () => {
       fromPill?: boolean,
       _isValid?: boolean,
     ) => {
+      amountDirtyRef.current = true;
       setAmountFrom(newAmount);
       setDisplayAmount(newDisplayAmount);
 
@@ -3203,22 +3221,25 @@ const SwapCryptoRoot: React.FC = () => {
     let gasLimit: bigint;
     let gasPrice: bigint;
     try {
-      const estimatedGas = await getEstimateGas({
-        wallet,
-        network: wallet.network,
-        value: tx.value,
-        from,
-        to: tx.to,
-        data: tx.data,
-        chain: wallet.chain,
-      });
+      // Independent BWS calls: run them together, not one after the other.
+      const [estimatedGas, feePerKb] = await Promise.all([
+        getEstimateGas({
+          wallet,
+          network: wallet.network,
+          value: tx.value,
+          from,
+          to: tx.to,
+          data: tx.data,
+          chain: wallet.chain,
+        }),
+        getFeeRatePerKb({
+          wallet,
+          feeLevel: ['eth', 'matic'].includes(wallet.chain)
+            ? 'priority'
+            : 'normal',
+        }),
+      ]);
       gasLimit = BigInt(Math.ceil(Number(estimatedGas) * 1.25));
-      const feePerKb = await getFeeRatePerKb({
-        wallet,
-        feeLevel: ['eth', 'matic'].includes(wallet.chain)
-          ? 'priority'
-          : 'normal',
-      });
       gasPrice = BigInt(Math.ceil(Number(feePerKb)));
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
@@ -3358,14 +3379,25 @@ const SwapCryptoRoot: React.FC = () => {
     // Read the live on-chain allowance from BWS first. Moralis is an indexer that
     // can lag behind or still report an approval the router has already spent,
     // which would skip the approve step and make the swap revert
+    // bwc requests have no client-side deadline, so a hung BWS call would stall
+    // the approval poll indefinitely. Give up on it and fall back to Moralis.
+    let bwsTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const allowance = await fromWalletSelected.getTokenAllowance({
-        chain: fromWalletSelected.chain,
-        network: fromWalletSelected.network,
-        tokenAddress: fromWalletSelected.tokenAddress,
-        ownerAddress,
-        spenderAddress,
-      });
+      const allowance = await Promise.race([
+        fromWalletSelected.getTokenAllowance({
+          chain: fromWalletSelected.chain,
+          network: fromWalletSelected.network,
+          tokenAddress: fromWalletSelected.tokenAddress,
+          ownerAddress,
+          spenderAddress,
+        }),
+        new Promise<never>((_, reject) => {
+          bwsTimer = setTimeout(
+            () => reject(new Error('BWS allowance request timed out')),
+            8000,
+          );
+        }),
+      ]);
       const parsed = parseMoonpayAllowance(allowance);
       if (parsed !== undefined) {
         return parsed;
@@ -3380,6 +3412,10 @@ const SwapCryptoRoot: React.FC = () => {
         'Moonpay Swap BWS getTokenAllowance Error, falling back to Moralis: ' +
           errMsg,
       );
+    } finally {
+      if (bwsTimer) {
+        clearTimeout(bwsTimer);
+      }
     }
 
     const reqData: {
@@ -3424,13 +3460,20 @@ const SwapCryptoRoot: React.FC = () => {
     ownerAddress: string,
     spenderAddress: string,
     amountRequired: bigint,
+    isStale: () => boolean,
   ): Promise<boolean> => {
     const MAX_TRIES = 36; // ~3 minutes
     for (let i = 0; i < MAX_TRIES; i++) {
+      if (isStale()) {
+        return false;
+      }
       const allowance = await getMoonpayTokenAllowance(
         ownerAddress,
         spenderAddress,
       );
+      if (isStale()) {
+        return false;
+      }
       if (moonpayAllowanceCovers(allowance, amountRequired)) {
         return true;
       }
@@ -3494,13 +3537,18 @@ const SwapCryptoRoot: React.FC = () => {
                     return;
                   }
                   setLoadingCreateTx(true);
+                  const isStale = () =>
+                    !isMountedRef.current ||
+                    moonpayCheckoutKey !== moonpayCheckoutKeyRef.current;
                   const approved = await waitForMoonpayApproval(
                     ownerAddress,
                     spenderAddress,
                     BigInt(actionData.amountInMax.amount),
+                    isStale,
                   );
-                  if (moonpayCheckoutKey !== moonpayCheckoutKeyRef.current) {
-                    // The swap changed while the approval confirmed. Its own checkout takes over
+                  if (isStale()) {
+                    // The screen closed, or the swap changed while the approval
+                    // confirmed. In the latter case its own checkout takes over
                     return;
                   }
                   if (!approved) {
