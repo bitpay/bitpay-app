@@ -131,6 +131,7 @@ import {
   GetExcludedUtxosMessage,
   parseAmountToStringIfBN,
   SatToUnit,
+  SatToUnitString,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
 import {maxBy, minBy, orderBy, uniqBy} from '../../../../utils/array';
@@ -3700,7 +3701,9 @@ const SwapCryptoRoot: React.FC = () => {
     const warningMsg = dispatch(
       GetExcludedUtxosMessage(coin, chain, tokenAddress, sendMaxInfo),
     );
-    const fee = dispatch(SatToUnit(sendMaxInfo.fee, coin, chain, tokenAddress));
+    const fee = dispatch(
+      SatToUnitString(sendMaxInfo.fee, coin, chain, tokenAddress),
+    );
 
     const msg =
       t(

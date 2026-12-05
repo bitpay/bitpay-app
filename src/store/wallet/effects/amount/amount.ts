@@ -236,6 +236,39 @@ export const SatToUnit =
     return spendableAmount;
   };
 
+// For text the user reads: a plain decimal, never scientific notation.
+// A Number such as 2.6180343e-8 prints with an exponent; toFixed does not
+// below 1e21, so pad to the coin's decimals and drop the trailing zeros.
+export const formatUnitAmount = (
+  amount: number | undefined,
+  unitDecimals: number | undefined,
+): string => {
+  if (amount === undefined || !Number.isFinite(amount)) {
+    return '';
+  }
+  if (!isValidUnitDecimals(unitDecimals) || unitDecimals > 100) {
+    return String(amount);
+  }
+  const fixed = amount.toFixed(unitDecimals);
+  return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
+};
+
+export const SatToUnitString =
+  (
+    amount: number,
+    currencyAbbreviation: string,
+    chain: string,
+    tokenAddress: string | undefined,
+  ): Effect<string> =>
+  dispatch => {
+    const {unitDecimals} =
+      dispatch(GetPrecision(currencyAbbreviation, chain, tokenAddress)) || {};
+    return formatUnitAmount(
+      dispatch(SatToUnit(amount, currencyAbbreviation, chain, tokenAddress)),
+      unitDecimals,
+    );
+  };
+
 export const GetExcludedUtxosMessage =
   (
     coin: string,

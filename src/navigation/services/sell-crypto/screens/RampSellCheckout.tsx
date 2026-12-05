@@ -46,6 +46,7 @@ import {
   GetExcludedUtxosMessage,
   parseAmountToStringIfBN,
   SatToUnit,
+  SatToUnitString,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
 import {
@@ -657,7 +658,7 @@ const RampSellCheckout: React.FC = () => {
       GetExcludedUtxosMessage(coin, chain, tokenAddress, sendMaxInfo),
     );
     const sendMaxFee = dispatch(
-      SatToUnit(sendMaxInfo.fee, coin, chain, tokenAddress),
+      SatToUnitString(sendMaxInfo.fee, coin, chain, tokenAddress),
     );
 
     const realMaxAmount = dispatch(
