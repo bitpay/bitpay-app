@@ -508,10 +508,13 @@ describe('RecoveryPhrase', () => {
       const textInput = getByTestId('import-text-input').props;
       const passphraseInput = getByTestId('password-input-box').props;
 
-      for (const input of [wordInput, textInput, passphraseInput]) {
+      for (const input of [wordInput, textInput]) {
         expect(input.autoComplete).toBe('off');
         expect(input.textContentType).toBeUndefined();
       }
+      // A secure field gets AutoFill unless its content type opts out.
+      expect(passphraseInput.autoComplete).toBe('off');
+      expect(passphraseInput.textContentType).toBe('oneTimeCode');
       expect(passphraseInput.secureTextEntry).toBe(true);
     });
 
