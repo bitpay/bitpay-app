@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {ethers} from 'ethers';
 import {
   useAppDispatch,
@@ -29,7 +29,12 @@ import {
 import {useTheme} from '../../../../contexts';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {TextAlign, SubText, BaseText} from '../../../../components/styled/Text';
-import {RouteProp, useNavigation, useRoute} from '@react-navigation/native';
+import {
+  CommonActions,
+  RouteProp,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import {showBottomNotificationModal} from '../../../../store/app/app.actions';
 import {useTranslation} from 'react-i18next';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
@@ -159,6 +164,11 @@ export interface SwapCryptoApproveErc20Params {
     broadcastedTx?: Partial<TransactionProposal>,
     err?: string,
   ) => void;
+  // Called when the user commits the approve swipe, before anything is signed
+  onSignStart?: () => void;
+  // Called only when that sign was rejected before signing (wrong or cancelled
+  // password, failed biometrics): nothing can have been broadcast
+  onSignStopped?: () => void;
   context?: string;
   wallet: Wallet;
   spenderData: {
@@ -171,10 +181,17 @@ export interface SwapCryptoApproveErc20Params {
 }
 
 const SwapCryptoApproveErc20: React.FC = () => {
+  const route = useRoute<RouteProp<{params: SwapCryptoApproveErc20Params}>>();
   const {
-    params: {onDismiss, context, wallet, spenderData},
-  }: {params: SwapCryptoApproveErc20Params} =
-    useRoute<RouteProp<{params: SwapCryptoApproveErc20Params}>>();
+    params: {
+      onDismiss,
+      onSignStart,
+      onSignStopped,
+      context,
+      wallet,
+      spenderData,
+    },
+  }: {params: SwapCryptoApproveErc20Params} = route;
   const {t} = useTranslation();
   const {hideOngoingProcess} = useOngoingProcess();
   const navigation = useNavigation();
@@ -192,6 +209,12 @@ const SwapCryptoApproveErc20: React.FC = () => {
   const [copiedEncodedData, setCopiedEncodedData] = useState(false);
   const [ctxp, setCtxp] = useState<Partial<TransactionProposal>>();
   const [resetSwipeButton, setResetSwipeButton] = useState(false);
+  // Set from the swipe until the sign is known to have stopped before signing.
+  // The slide resets itself after a swipe, so without this a second swipe
+  // during a slow sign or broadcast would sign the same approve again
+  const signInFlightRef = useRef(false);
+  const [signing, setSigning] = useState(false);
+  const finishingRef = useRef(false);
   const key = useAppSelector(
     ({WALLET}: RootState) => WALLET.keys[wallet.keyId],
   );
@@ -206,7 +229,17 @@ const SwapCryptoApproveErc20: React.FC = () => {
     err?: string,
   ) => {
     hideOngoingProcess();
-    navigation.goBack();
+    finishingRef.current = true;
+    // Pop this screen only. If something else is on top, or the screen is
+    // already gone, a plain goBack would pop the wrong route
+    const state = navigation.getState();
+    if (state?.routes?.some(r => r.key === route.key)) {
+      navigation.dispatch({
+        ...CommonActions.goBack(),
+        source: route.key,
+        target: state.key,
+      });
+    }
     await sleep(1000);
     onDismiss(broadcastedTx, err);
   };
@@ -371,6 +404,12 @@ const SwapCryptoApproveErc20: React.FC = () => {
   };
 
   const makePayment = async () => {
+    if (signInFlightRef.current) {
+      return;
+    }
+    signInFlightRef.current = true;
+    setSigning(true);
+    onSignStart?.();
     try {
       const broadcastedTx = (await dispatch(
         publishAndSign({
@@ -385,13 +424,19 @@ const SwapCryptoApproveErc20: React.FC = () => {
       await sleep(200);
       switch (err) {
         case 'invalid password':
-          dispatch(showBottomNotificationModal(WrongPasswordError()));
-          break;
         case 'password canceled':
-          break;
         case 'biometric check failed':
+          // Rejected before signing: nothing was broadcast, so the user may
+          // swipe again
+          signInFlightRef.current = false;
+          setSigning(false);
+          onSignStopped?.();
+          if (err === 'invalid password') {
+            dispatch(showBottomNotificationModal(WrongPasswordError()));
+          }
           break;
         default:
+          // The approve may have been signed or sent: stay locked
           const errStr =
             err instanceof Error ? err.message : JSON.stringify(err);
           const log = `Error making payment in publishAndSign: ${errStr}`;
@@ -411,6 +456,23 @@ const SwapCryptoApproveErc20: React.FC = () => {
     getSpenderData();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, []);
+
+  // While a sign is under way, keep the user here: leaving would hide the
+  // outcome, and the parent is told when the sign finishes
+  useEffect(() => {
+    navigation.setOptions({gestureEnabled: !signing});
+    return navigation.addListener('beforeRemove', event => {
+      const {type} = event.data.action;
+      if (
+        !signInFlightRef.current ||
+        finishingRef.current ||
+        (type !== 'GO_BACK' && type !== 'POP')
+      ) {
+        return;
+      }
+      event.preventDefault();
+    });
+  }, [navigation, signing]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -602,11 +664,13 @@ const SwapCryptoApproveErc20: React.FC = () => {
       {ctxp ? (
         <SwipeButton
           title={t('Slide to approve')}
+          disabled={signing}
           onSwipeComplete={() => {
-            try {
-              logger.debug('Swipe completed. Making payment...');
-              makePayment();
-            } catch {}
+            if (signInFlightRef.current) {
+              return;
+            }
+            logger.debug('Swipe completed. Making payment...');
+            makePayment();
           }}
           forceReset={resetSwipeButton}
         />
