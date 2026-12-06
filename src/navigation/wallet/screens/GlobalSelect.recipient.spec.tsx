@@ -328,6 +328,142 @@ describe('GlobalSelect recipient flow', () => {
     expect(queryByText('Buy Crypto')).toBeNull();
   });
 
+  describe('a scanned URI amount with no wallet chosen', () => {
+    const btcWallet = {...mockWallet};
+    afterEach(() => {
+      Object.assign(mockWallet, btcWallet, {tokenAddress: undefined});
+    });
+
+    const pickWalletForUri = async (
+      wallet: Partial<typeof mockWallet> & {tokenAddress?: string},
+      recipient: object,
+      amount: string,
+    ) => {
+      Object.assign(mockWallet, wallet);
+      const {getByTestId} = render(
+        <GlobalSelect
+          navigation={navigation}
+          route={{params: {context: 'scanner', recipient, amount}} as any}
+        />,
+      );
+      await act(async () => {
+        fireEvent.press(getByTestId('account-account-1'));
+      });
+    };
+
+    const ethUri = {
+      address: '0xrecipient',
+      currency: 'eth',
+      chain: 'eth',
+      network: 'livenet',
+      type: 'address',
+      opts: {showEVMWalletsAndTokens: true},
+    };
+
+    it('asks for the amount when the chosen wallet holds another asset', async () => {
+      await pickWalletForUri(
+        {currencyAbbreviation: 'usdc', chain: 'matic', tokenAddress: '0xUSDC'},
+        ethUri,
+        '2.014',
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'WalletAmountScreen',
+        expect.objectContaining({
+          cryptoCurrencyAbbreviation: 'USDC',
+          chain: 'matic',
+          sendTo: expect.objectContaining({address: '0xrecipient'}),
+        }),
+      );
+      expect(mockCreateProposalAndBuildTxDetails).not.toHaveBeenCalled();
+    });
+
+    it('keeps the amount when the chosen wallet holds the requested asset', async () => {
+      await pickWalletForUri(
+        {currencyAbbreviation: 'eth', chain: 'eth'},
+        ethUri,
+        '2.014',
+      );
+
+      expect(mockCreateProposalAndBuildTxDetails).toHaveBeenCalledWith(
+        expect.objectContaining({amount: '2.014'}),
+      );
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        'WalletAmountScreen',
+        expect.anything(),
+      );
+    });
+
+    it('asks for the amount when a Solana Pay token request is paid from SOL', async () => {
+      await pickWalletForUri(
+        {currencyAbbreviation: 'sol', chain: 'sol'},
+        {
+          address: 'SoLrecipient',
+          currency: 'usdc',
+          chain: 'sol',
+          tokenAddress: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+          network: 'livenet',
+          type: 'address',
+          opts: {showSVMWalletsAndTokens: true},
+        },
+        '5',
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'WalletAmountScreen',
+        expect.objectContaining({chain: 'sol'}),
+      );
+      expect(mockCreateProposalAndBuildTxDetails).not.toHaveBeenCalled();
+    });
+
+    it('keeps the amount of a bitpay: token request with no token address', async () => {
+      // bitpay:0x..?coin=usdc&chain=eth&amount=10 sets no tokenAddress
+      await pickWalletForUri(
+        {currencyAbbreviation: 'usdc', chain: 'eth', tokenAddress: '0xUSDC'},
+        {
+          address: '0xrecipient',
+          currency: 'usdc',
+          chain: 'eth',
+          type: 'address',
+          opts: {},
+        },
+        '10',
+      );
+
+      expect(mockCreateProposalAndBuildTxDetails).toHaveBeenCalledWith(
+        expect.objectContaining({amount: '10'}),
+      );
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        'WalletAmountScreen',
+        expect.anything(),
+      );
+    });
+
+    it('keeps the amount when a Solana Pay token request is paid from that token', async () => {
+      await pickWalletForUri(
+        {
+          currencyAbbreviation: 'usdc',
+          chain: 'sol',
+          tokenAddress: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        },
+        {
+          address: 'SoLrecipient',
+          currency: 'USDC',
+          chain: 'sol',
+          tokenAddress: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+          network: 'livenet',
+          type: 'address',
+          opts: {showSVMWalletsAndTokens: true},
+        },
+        '5',
+      );
+
+      expect(mockCreateProposalAndBuildTxDetails).toHaveBeenCalledWith(
+        expect.objectContaining({amount: '5'}),
+      );
+    });
+  });
+
   const renderEmailRecipient = () =>
     render(
       <GlobalSelect
