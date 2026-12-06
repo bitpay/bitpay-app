@@ -531,6 +531,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
               showMinPill={true}
               showMaxPill={true}
               maxPillDisabled={!limitsOpts?.maxWalletAmount && !limits?.max}
+              maxPillLoading={pillsOpts.maxPillLoading}
               hideFiatPills={false}
               onPillPress={(pillValue: string | undefined) => {
                 try {

@@ -1,5 +1,5 @@
 import React, {memo} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {useTheme} from '../../../../contexts';
 import {
   Action,
@@ -148,6 +148,8 @@ export interface BottomAmountPillsProps {
   showMaxPill?: boolean;
   hideFiatPills?: boolean;
   maxPillDisabled?: boolean;
+  // MAX is waiting on the wallet's balance: show a spinner and ignore presses
+  maxPillLoading?: boolean;
 }
 
 const BottomAmountPills: React.FC<BottomAmountPillsProps> = ({
@@ -158,6 +160,7 @@ const BottomAmountPills: React.FC<BottomAmountPillsProps> = ({
   showMaxPill,
   hideFiatPills,
   maxPillDisabled,
+  maxPillLoading,
 }) => {
   const {t} = useTranslation();
 
@@ -204,18 +207,30 @@ const BottomAmountPills: React.FC<BottomAmountPillsProps> = ({
       {showMaxPill ? (
         <AmountPill
           disabled={maxPillDisabled}
-          onPress={() => onPillPress?.('max')}
+          onPress={() => {
+            if (!maxPillLoading) {
+              onPillPress?.('max');
+            }
+          }}
           key={'max'}
           isSmallScreen={_isSmallScreen}
           isSelected={selectedValue === 'max'}
           showMaxPill={showMaxPill}
           hideFiatPills={hideFiatPills}>
-          <AmountPillText
-            disabled={maxPillDisabled}
-            isSelected={selectedValue === 'max'}
-            isSmallScreen={_isSmallScreen}>
-            {t('MAX')}
-          </AmountPillText>
+          {maxPillLoading ? (
+            <ActivityIndicator
+              testID="swap-crypto-max-pill-loading"
+              size="small"
+              color={selectedValue === 'max' ? White : Action}
+            />
+          ) : (
+            <AmountPillText
+              disabled={maxPillDisabled}
+              isSelected={selectedValue === 'max'}
+              isSmallScreen={_isSmallScreen}>
+              {t('MAX')}
+            </AmountPillText>
+          )}
         </AmountPill>
       ) : null}
     </AmountPillsContainer>

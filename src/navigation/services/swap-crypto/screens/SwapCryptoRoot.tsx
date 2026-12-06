@@ -202,6 +202,11 @@ import {
   parseMoonpayAllowance,
 } from '../utils/moonpay-swap-utils';
 import {
+  getLatestWallet,
+  getPreselectedWalletSide,
+  shouldMovePreselectedWalletToTo,
+} from '../utils/swap-from-balance';
+import {
   MoonpaySwapActionData,
   MoonpaySwapActionRequestData,
   MoonpaySwapEvmTransaction,
@@ -422,13 +427,11 @@ const SwapCryptoRoot: React.FC = () => {
 
   // The status reducer stores a copy of the wallet, so a wallet object held
   // from before a forced refresh keeps the old balance. Read it back from the
-  // store once the refresh is done
+  // store when the balance matters
   const getStoreWallet = (wallet: Wallet): Wallet =>
-    dispatch<Wallet | undefined>((_dispatch, getState) =>
-      getState().WALLET.keys[wallet.keyId]?.wallets.find(
-        w => w.id === wallet.id,
-      ),
-    ) ?? wallet;
+    dispatch<Wallet>((_dispatch, getState) =>
+      getLatestWallet(getState().WALLET.keys, wallet),
+    );
   const logger = useLogger();
   const BWC = BwcProvider.getInstance();
   const scrollViewRef = useRef<ScrollView>(null);
@@ -585,6 +588,82 @@ const SwapCryptoRoot: React.FC = () => {
     };
   }, []);
 
+  // From-wallet balance. Picking a From wallet forces a status refresh, since
+  // the stored balance can be minutes old, but the screen no longer waits for
+  // it: it shows the stored balance and the refresh lands in the store.
+  // Balance reads go through the store wallet (getStoreWallet, or
+  // fromWalletBalance in render), never fromWalletSelected.balance, and the
+  // amount check and MAX wait for a refresh that is still running.
+  // fromWalletSelected itself is never replaced by the refreshed copy: a new
+  // object re-fetches limits and re-quotes, which drops the chosen offer and
+  // creates a new Changelly order.
+  const fromBalanceRefreshRef = useRef<{
+    walletId: string;
+    promise: Promise<void>;
+    done: boolean;
+  }>(undefined);
+  // The latest From refresh. A new object on every change, so effects that
+  // wait for a refresh to finish run even if start and end render together
+  const [fromBalanceRefreshState, setFromBalanceRefreshState] = useState<{
+    walletId: string;
+    done: boolean;
+  }>();
+  // An amount check is waiting for that refresh
+  const [awaitingFromBalance, setAwaitingFromBalance] = useState(false);
+  // MAX is waiting for that refresh
+  const [maxPillLoading, setMaxPillLoading] = useState(false);
+  // A pre-selected wallet put on From from its stored balance: checked again
+  // when its refresh is done
+  const preselectRecheckWalletIdRef = useRef<string>(undefined);
+  const checkAmountRunRef = useRef(0);
+  const fromWalletIdRef = useRef<string>(undefined);
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: async balance waits compare against the From wallet of the current render
+  fromWalletIdRef.current = fromWalletSelected?.id;
+  const fromWalletBalance = fromWalletSelected
+    ? getLatestWallet(keys, fromWalletSelected).balance
+    : undefined;
+
+  const refreshFromWalletBalance = (wallet: Wallet): Promise<void> => {
+    const key = keys[wallet.keyId];
+    const refresh = {
+      walletId: wallet.id,
+      done: false,
+      promise: Promise.resolve(),
+    };
+    refresh.promise = (async () => {
+      try {
+        await dispatch(startUpdateWalletStatus({key, wallet, force: true}));
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+        logger.warn('Failed to update balances from Swap Crypto: ' + errMsg);
+      }
+      refresh.done = true;
+      // A later pick started its own refresh, so this result is for a wallet
+      // that is no longer selected. Its balance is in the store; nothing else
+      // here depends on it
+      if (isMountedRef.current && fromBalanceRefreshRef.current === refresh) {
+        setFromBalanceRefreshState({walletId: wallet.id, done: true});
+      }
+    })();
+    fromBalanceRefreshRef.current = refresh;
+    setFromBalanceRefreshState({walletId: wallet.id, done: false});
+    return refresh.promise;
+  };
+
+  const isFromBalanceRefreshPending = (wallet: Wallet): boolean => {
+    const refresh = fromBalanceRefreshRef.current;
+    return refresh?.walletId === wallet.id && !refresh.done;
+  };
+
+  // The store wallet once its refresh, if still running, is done
+  const getFreshFromWallet = async (wallet: Wallet): Promise<Wallet> => {
+    const refresh = fromBalanceRefreshRef.current;
+    if (refresh?.walletId === wallet.id && !refresh.done) {
+      await refresh.promise;
+    }
+    return getStoreWallet(wallet);
+  };
+
   // Threshold Signature Scheme (TSS)
   const [showTSSProgressModal, setShowTSSProgressModal] = useState(false);
   const [tssStatus, setTssStatus] = useState<TSSSigningStatus>('initializing');
@@ -649,8 +728,40 @@ const SwapCryptoRoot: React.FC = () => {
     livenetOnly: true,
   });
 
+  // The latest checkAmount, for a check deferred until the balance refresh
+  const checkAmountRef =
+    useRef<(amountToCheck: number, balanceRefreshed?: boolean) => void>(
+      undefined,
+    );
   const checkAmount = useCallback(
-    (amountToCheck: number) => {
+    (amountToCheck: number, balanceRefreshed?: boolean) => {
+      const run = ++checkAmountRunRef.current;
+      if (
+        !balanceRefreshed &&
+        fromWalletSelected &&
+        amountToCheck &&
+        isFromBalanceRefreshPending(fromWalletSelected)
+      ) {
+        // The refresh started when the wallet was picked is still running:
+        // check against its balance, not the stored one
+        const wallet = fromWalletSelected;
+        setAwaitingFromBalance(true);
+        getFreshFromWallet(wallet).then(() => {
+          if (!isMountedRef.current) {
+            return;
+          }
+          setAwaitingFromBalance(false);
+          // A later check or wallet pick replaces this one
+          if (
+            run !== checkAmountRunRef.current ||
+            fromWalletIdRef.current !== wallet.id
+          ) {
+            return;
+          }
+          checkAmountRef.current?.(amountToCheck, true);
+        });
+        return;
+      }
       const amountEdited = amountDirtyRef.current;
       amountDirtyRef.current = false;
       if (!fromWalletSelected || !amountToCheck) {
@@ -661,11 +772,12 @@ const SwapCryptoRoot: React.FC = () => {
       let msg: string | undefined;
       let amountFromIsInvalid = false;
       let spendableAmount: number | undefined;
+      const fromBalance = getStoreWallet(fromWalletSelected).balance;
 
-      if (fromWalletSelected.balance?.satSpendable) {
+      if (fromBalance?.satSpendable) {
         spendableAmount = dispatch(
           SatToUnit(
-            fromWalletSelected.balance.satSpendable,
+            fromBalance.satSpendable,
             fromWalletSelected.currencyAbbreviation,
             fromWalletSelected.chain,
             fromWalletSelected.tokenAddress,
@@ -740,9 +852,12 @@ const SwapCryptoRoot: React.FC = () => {
         }
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- showError is recreated every render; it is read when checkAmount runs
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showError and the balance helpers are recreated every render; they are read when checkAmount runs
     [fromWalletSelected, swapLimits, dispatch, t, logger],
   );
+  useEffect(() => {
+    checkAmountRef.current = checkAmount;
+  }, [checkAmount]);
 
   // Handle real-time amount changes from AmountModal
   const handleAmountChange = useCallback(
@@ -856,8 +971,6 @@ const SwapCryptoRoot: React.FC = () => {
 
   const setSelectedWallet = async (supportedCoins: SwapCryptoCoin[]) => {
     if (selectedWallet) {
-      const key = keys[selectedWallet.keyId];
-
       if (
         !supportedCoins.find(
           coin =>
@@ -883,23 +996,32 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
 
-      try {
-        await dispatch(
-          startUpdateWalletStatus({key, wallet: selectedWallet, force: true}),
-        );
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
-        logger.warn('Failed to update balances from Swap Crypto: ' + errMsg);
-      }
       selectedWallet = getStoreWallet(selectedWallet);
-      if (selectedWallet.balance?.satSpendable > 0) {
-        setFromWallet(selectedWallet, true);
-      } else if (selectedWallet.balance?.satSpendable === 0) {
-        setToWallet(selectedWallet);
-        setUseDefaultToWallet(true);
-        setLoadingWalletFromStatus(false);
+      if (
+        getPreselectedWalletSide(selectedWallet.balance?.satSpendable) ===
+        'from'
+      ) {
+        // Funded in the store: show it now and refresh in the background. If
+        // the refresh finds it empty, it moves to To (see the effect below)
+        preselectRecheckWalletIdRef.current = selectedWallet.id;
+        setFromWallet(selectedWallet);
       } else {
-        logger.warn('It was not possible to set the selected wallet');
+        // A stored zero can be stale (funds received since the last refresh),
+        // and a funded wallet must not land on To: wait for the refresh here
+        await refreshFromWalletBalance(selectedWallet);
+        selectedWallet = getStoreWallet(selectedWallet);
+        const side = getPreselectedWalletSide(
+          selectedWallet.balance?.satSpendable,
+        );
+        if (side === 'from') {
+          setFromWallet(selectedWallet, true);
+        } else if (side === 'to') {
+          setToWallet(selectedWallet);
+          setUseDefaultToWallet(true);
+          setLoadingWalletFromStatus(false);
+        } else {
+          logger.warn('It was not possible to set the selected wallet');
+        }
       }
     } else {
       // No pre-selected wallet: pick the wallet with the highest fiat balance
@@ -960,30 +1082,22 @@ const SwapCryptoRoot: React.FC = () => {
     hideOngoingProcess();
   };
 
-  const setFromWallet = async (
+  const setFromWallet = (
     selectedFromWallet: Wallet,
     skipStatusUpdate?: boolean,
   ) => {
-    let fromWallet = selectedFromWallet;
     if (!swapCryptoSupportedCoinsFrom) {
       return;
     }
+    const fromWallet = getStoreWallet(selectedFromWallet);
     if (!useDefaultToWallet) {
       setToWalletSelected(undefined);
     }
 
+    // Not awaited: the screen shows the stored balance meanwhile, and the
+    // amount check and MAX wait for this refresh if it is still running
     if (!skipStatusUpdate) {
-      setLoadingWalletFromStatus(true);
-
-      const key = keys[fromWallet.keyId];
-      try {
-        await dispatch(
-          startUpdateWalletStatus({key, wallet: fromWallet, force: true}),
-        );
-      } catch {
-        logger.warn('Failed to update balances from Swap Crypto');
-      }
-      fromWallet = getStoreWallet(fromWallet);
+      refreshFromWalletBalance(fromWallet);
     }
 
     setAmountFrom(0);
@@ -1817,7 +1931,7 @@ const SwapCryptoRoot: React.FC = () => {
       return;
     }
     const formattedWallet = buildUIFormattedWallet(
-      fromWalletSelected,
+      getStoreWallet(fromWalletSelected),
       defaultAltCurrency.isoCode,
       rates,
       dispatch,
@@ -3329,8 +3443,9 @@ const SwapCryptoRoot: React.FC = () => {
       throw feeError;
     }
     const gasReserve = (gasLimit * gasPrice * BigInt(12)) / BigInt(10);
+    const freshBalance = (await getFreshFromWallet(wallet)).balance;
     const spendable = BigInt(
-      Math.floor(Number(wallet.balance?.satSpendable ?? 0)),
+      Math.floor(Number(freshBalance?.satSpendable ?? 0)),
     );
     const value = BigInt(tx.value);
     if (value + gasReserve <= spendable) {
@@ -4100,6 +4215,45 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fetches limits only when the selected wallets change
   }, [fromWalletSelected, toWalletSelected]);
 
+  // A pre-selected wallet went to From on its stored balance. Once its refresh
+  // is done, put it on To if it turned out empty, as the old blocking refresh
+  // would have, unless the user has already moved on
+  useEffect(() => {
+    const walletId = preselectRecheckWalletIdRef.current;
+    if (
+      !walletId ||
+      (fromBalanceRefreshState?.walletId === walletId &&
+        !fromBalanceRefreshState.done)
+    ) {
+      return;
+    }
+    preselectRecheckWalletIdRef.current = undefined;
+    if (
+      !fromWalletSelected ||
+      !shouldMovePreselectedWalletToTo({
+        freshSatSpendable: fromWalletBalance?.satSpendable,
+        isStillFromWallet: fromWalletSelected.id === walletId,
+        hasToWallet: !!toWalletSelected,
+        hasAmount: amountFrom > 0,
+        isSelectorOpen:
+          fromWalletSelectorModalVisible ||
+          toWalletSelectorModalVisible ||
+          amountModalVisible,
+      })
+    ) {
+      return;
+    }
+    logger.debug(
+      'Pre-selected wallet has no spendable balance after refresh: moving it to To',
+    );
+    const emptyWallet = getStoreWallet(fromWalletSelected);
+    setFromWalletSelected(undefined);
+    setSwapCryptoSupportedCoinsTo([]);
+    setToWallet(emptyWallet);
+    setUseDefaultToWallet(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the From refresh finishes; the other values are read at that time
+  }, [fromBalanceRefreshState]);
+
   // eslint-disable-next-line react-hooks/immutability -- resets the countdown ref and pending proposal whenever a new offer is selected
   useEffect(() => {
     // Any offer change, including to none, makes a running Changelly checkout stale
@@ -4273,7 +4427,7 @@ const SwapCryptoRoot: React.FC = () => {
               </WalletSelector>
               {fromWalletSelected ? (
                 <>
-                  {loadingEnterAmountBtn ? (
+                  {loadingEnterAmountBtn || awaitingFromBalance ? (
                     <SpinnerContainer style={{height: 40}}>
                       <ActivityIndicator color={ProgressBlue} />
                     </SpinnerContainer>
@@ -4352,7 +4506,7 @@ const SwapCryptoRoot: React.FC = () => {
               <SwapCardBottomRowContainer>
                 <>
                   <SelectedOptionCol justifyContent="left">
-                    {fromWalletSelected?.balance?.cryptoSpendable ? (
+                    {fromWalletBalance?.cryptoSpendable ? (
                       !loadingWalletFromStatus ? (
                         <>
                           <WalletBalanceContainer>
@@ -4361,11 +4515,11 @@ const SwapCryptoRoot: React.FC = () => {
                           <BalanceContainer>
                             <BottomDataText>
                               {/* TODO: cut the cryptoSpendable to limit the decimals that are displayed */}
-                              {fromWalletSelected.balance.cryptoSpendable}{' '}
+                              {fromWalletBalance.cryptoSpendable}{' '}
                               {fromWalletSelected.currencyAbbreviation.toUpperCase()}{' '}
                             </BottomDataText>
-                            {fromWalletSelected.balance.cryptoSpendable !==
-                            fromWalletSelected.balance.crypto ? (
+                            {fromWalletBalance.cryptoSpendable !==
+                            fromWalletBalance.crypto ? (
                               <TouchableOpacity
                                 testID="swap-crypto-balance-info-button"
                                 accessibilityLabel={t('Wallet balance info')}
@@ -4535,7 +4689,8 @@ const SwapCryptoRoot: React.FC = () => {
                 <WalletSelectorRight>
                   {loadingWalletFromStatus ||
                   (selectedWallet &&
-                    !selectedWallet?.balance?.satSpendable) ? null : (
+                    !getLatestWallet(keys, selectedWallet).balance
+                      ?.satSpendable) ? null : (
                     <ArrowContainer style={{marginRight: 5, marginLeft: 5}}>
                       <SelectorArrowRight
                         {...{
@@ -4724,6 +4879,7 @@ const SwapCryptoRoot: React.FC = () => {
                   coinTo={toWalletSelected.currencyAbbreviation}
                   chainTo={toWalletSelected.chain}
                   selectedWalletFrom={fromWalletSelected}
+                  selectedWalletFromBalance={fromWalletBalance}
                   selectedWalletTo={toWalletSelected}
                   swapCryptoConfig={swapCryptoConfig}
                   // country={country ?? 'US'}
@@ -4982,7 +5138,7 @@ const SwapCryptoRoot: React.FC = () => {
         limitsOpts={{
           maxWalletAmount:
             // @ts-ignore
-            fromWalletSelected?.balance?.cryptoSpendable?.replaceAll(',', ''),
+            fromWalletBalance?.cryptoSpendable?.replaceAll(',', ''),
           limits: swapLimits,
         }}
         cryptoCurrencyAbbreviation={fromWalletSelected?.currencyAbbreviation.toUpperCase()}
@@ -4993,6 +5149,7 @@ const SwapCryptoRoot: React.FC = () => {
         onBackdropPress={handleOnBackdropPress}
         pillsOpts={{
           selectedValue: selectedPillValue,
+          maxPillLoading,
           onPillPress: async pillValue => {
             // Clean previous state related to amount when a pill is pressed
             setUseSendMax(false);
@@ -5014,6 +5171,25 @@ const SwapCryptoRoot: React.FC = () => {
 
               let newAmount: number | undefined;
 
+              // MAX is the fresh balance: wait for a refresh still running
+              // rather than take the stored one
+              const maxWalletId = fromWalletSelected.id;
+              let maxWallet: Wallet;
+              setMaxPillLoading(true);
+              try {
+                maxWallet = await getFreshFromWallet(fromWalletSelected);
+              } finally {
+                if (isMountedRef.current) {
+                  setMaxPillLoading(false);
+                }
+              }
+              if (
+                !isMountedRef.current ||
+                fromWalletIdRef.current !== maxWalletId
+              ) {
+                return;
+              }
+
               if (
                 IsERCToken(
                   fromWalletSelected.currencyAbbreviation,
@@ -5024,10 +5200,7 @@ const SwapCryptoRoot: React.FC = () => {
                 setSendMaxInfo(undefined);
                 newAmount = Number(
                   // @ts-ignore
-                  fromWalletSelected.balance.cryptoSpendable.replaceAll(
-                    ',',
-                    '',
-                  ),
+                  maxWallet.balance.cryptoSpendable.replaceAll(',', ''),
                 );
               } else {
                 setUseSendMax(true);

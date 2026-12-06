@@ -17,7 +17,11 @@ import {
   GetPrecision,
   IsERCToken,
 } from '../../../../store/wallet/utils/currency';
-import {SendMaxInfo, Wallet} from '../../../../store/wallet/wallet.models';
+import {
+  SendMaxInfo,
+  Wallet,
+  WalletBalance,
+} from '../../../../store/wallet/wallet.models';
 import {
   SatToUnit,
   ToBaseUnits,
@@ -330,6 +334,10 @@ interface SwapCryptoOfferSelectorProps {
   coinTo: string;
   chainTo: string;
   selectedWalletFrom: Wallet;
+  // The From wallet's latest balance from the store. selectedWalletFrom keeps
+  // the balance it had when picked: it is not swapped for the refreshed copy,
+  // as a new object here would re-quote
+  selectedWalletFromBalance?: WalletBalance;
   selectedWalletTo: Wallet;
   swapCryptoConfig: SwapCryptoConfig | undefined;
   country?: string | undefined;
@@ -352,6 +360,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   coinTo,
   chainTo,
   selectedWalletFrom,
+  selectedWalletFromBalance,
   selectedWalletTo,
   swapCryptoConfig,
   country,
@@ -460,8 +469,8 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     if (!selectedWalletFrom) {
       return undefined;
     }
-    const {balance, currencyAbbreviation, chain, tokenAddress} =
-      selectedWalletFrom;
+    const {currencyAbbreviation, chain, tokenAddress} = selectedWalletFrom;
+    const balance = selectedWalletFromBalance ?? selectedWalletFrom.balance;
     if (balance?.satSpendable) {
       return dispatch(
         SatToUnit(
@@ -477,7 +486,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       balance?.cryptoSpendable?.replaceAll(',', ''),
     );
     return spendable || undefined;
-  }, [selectedWalletFrom, dispatch]);
+  }, [selectedWalletFrom, selectedWalletFromBalance, dispatch]);
   const [selectedOffer, setSelectedOffer] = useState<
     SwapCryptoOffer | undefined
   >();
