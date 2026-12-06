@@ -1275,7 +1275,9 @@ export const getWalletLiveAtomicBalance = (args: {
     sat >= 0 &&
     Math.trunc(sat) === sat
   ) {
-    // Use canonical JS numeric string form (round-trippable), not locale formatting.
+    // BigInt(n) is exact for the integer-valued numbers checked here. Going
+    // through toString() would throw at >= 1e21, where it switches to
+    // exponent notation.
     const includeConfirmedLocked =
       (chain === 'xrp' || chain === 'sol') &&
       typeof satConfirmedLocked === 'number' &&

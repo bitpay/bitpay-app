@@ -835,6 +835,18 @@ describe('getWalletLiveAtomicBalance', () => {
     expect(result).toBe(150_000_000n);
   });
 
+  it('keeps sat balances at or above 1e21, where toString uses exponent notation', () => {
+    // 2000 units of an 18-decimal token. The display string is unusable, so a
+    // fallback to it would read the balance as 0.
+    const wallet = {
+      chain: 'eth',
+      balance: {sat: 2e21, crypto: 'NaN'},
+    } as any;
+    expect(getWalletLiveAtomicBalance({wallet, unitDecimals: 18})).toBe(
+      2_000_000_000_000_000_000_000n,
+    );
+  });
+
   it('includes satConfirmedLocked for XRP wallets', () => {
     const wallet = {
       chain: 'xrp',
