@@ -20,6 +20,7 @@ import {useLogger} from '../../../../utils/hooks/useLogger';
 import KeyEvent from 'react-native-keyevent';
 import {AltCurrenciesRowProps} from '../../../../components/list/AltCurrenciesRow';
 import BottomAmountPills, {BottomAmountPillsProps} from './BottomAmountPills';
+import {formatSwapLimit, getSwapAmountError} from '../utils/swap-limits';
 
 const styles = StyleSheet.create({
   // The keypad sits in a sheet sized to its content, so these containers
@@ -69,6 +70,15 @@ const styles = StyleSheet.create({
   virtualKeyboardContainer: {
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  limitsHint: {
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingHorizontal: parseInt(ScreenGutter, 10),
+  },
+  limitsHintText: {
+    fontSize: 12,
+    textAlign: 'center',
   },
   warnMsgText: {
     marginTop: 10,
@@ -211,9 +221,11 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
   onSendMaxPressed,
   onAmountChange,
   onSubmit,
+  initialAmount,
 }) => {
   const dispatch = useAppDispatch();
-  useTranslation();
+  const {t} = useTranslation();
+  const theme = useTheme();
   const logger = useLogger();
   const defaultAltCurrency: AltCurrenciesRowProps = useAppSelector(
     ({APP}) => APP.defaultAltCurrency,
@@ -244,11 +256,15 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       : '0',
   );
   const [amount, setAmount] = useState('0');
+  // The crypto amount last shown, read synchronously by the prefill below
+  const amountRef = useRef('0');
+  // The rate the shown amount was converted with: a From change brings a new
+  // rate, and a fiat amount shown with the old one no longer matches it
+  const shownRateRef = useRef(0);
   const [, setUseSendMax] = useState(false);
-  const [limits, setLimits] = useState<Limits>({
-    min: undefined,
-    max: undefined,
-  });
+  // Read live: the limits for the pair can arrive while the keypad is open
+  const minLimit = limitsOpts?.limits?.minAmount;
+  const maxLimit = limitsOpts?.limits?.maxAmount;
   const [, setIsAmountValid] = useState(false);
 
   const updateAmount = (
@@ -257,10 +273,12 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     skipOnAmountChange?: boolean,
   ) => {
     const val = Number(_val);
+    shownRateRef.current = rate;
 
     if (isNaN(val) || !cryptoCurrencyAbbreviation || !chain) {
       setDisplayAmount(_val);
       setAmount(_val);
+      amountRef.current = _val;
       return;
     }
 
@@ -285,6 +303,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     setDisplayAmount(_val);
     setDisplayEquivalentAmount(primaryIsFiat ? cryptoAmount : fiatAmount);
     setAmount(cryptoAmount);
+    amountRef.current = cryptoAmount;
 
     // Notify parent of amount change in real-time (for swapCrypto context)
     if (context === 'swapCrypto' && onAmountChange && !skipOnAmountChange) {
@@ -304,10 +323,6 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       if (!cryptoAmount || cryptoAmount <= 0) {
         return false;
       }
-      // Use limitsOpts directly for initial validation (limits state may not be set yet)
-      const minLimit = limits.min ?? limitsOpts?.limits?.minAmount;
-      const maxLimit = limits.max ?? limitsOpts?.limits?.maxAmount;
-
       if (minLimit && cryptoAmount < minLimit) {
         return false;
       }
@@ -322,13 +337,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       }
       return true;
     },
-    [
-      limits.min,
-      limits.max,
-      limitsOpts?.limits?.minAmount,
-      limitsOpts?.limits?.maxAmount,
-      limitsOpts?.maxWalletAmount,
-    ],
+    [minLimit, maxLimit, limitsOpts?.maxWalletAmount],
   );
 
   const onCellPress = useCallback((val: string) => {
@@ -407,7 +416,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
   };
 
   useEffect(() => {
-    if (limits.min && +amount > 0 && +amount < limits.min) {
+    if (minLimit && +amount > 0 && +amount < minLimit) {
       setContinueEnabled(false);
     } else if (
       limitsOpts?.maxWalletAmount &&
@@ -415,24 +424,18 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       +amount > Number(limitsOpts.maxWalletAmount)
     ) {
       setContinueEnabled(false);
-    } else if (limits.max && +amount > 0 && +amount > limits.max) {
+    } else if (maxLimit && +amount > 0 && +amount > maxLimit) {
       setContinueEnabled(false);
     } else if (!+amount && buttonState !== 'loading') {
       setContinueEnabled(false); // Default case
     } else {
       setContinueEnabled(true);
     }
-  }, [
-    amount,
-    limits.max,
-    limits.min,
-    buttonState,
-    limitsOpts?.maxWalletAmount,
-  ]);
+  }, [amount, maxLimit, minLimit, buttonState, limitsOpts?.maxWalletAmount]);
 
-  const init = () => {
-    updateAmount('0', false, true);
-
+  // The fiat rate of the coin being swapped. The sheet stays mounted, so it
+  // is read again when the From coin changes
+  const updateRate = () => {
     if (
       (!primaryIsFiat || context === 'swapCrypto') &&
       cryptoCurrencyAbbreviation &&
@@ -463,19 +466,21 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
 
       const fiatRate = fiatRateData.rate;
       setRate(fiatRate);
+    } else {
+      // No rate for this coin: don't convert it with the previous coin's
+      setRate(0);
     }
+  };
+  const updateRateRef = useRef(updateRate);
+  // eslint-disable-next-line react-hooks/refs -- latest-callback ref, as updateAmountRef and initRef: the effect below reads the current coin through it
+  updateRateRef.current = updateRate;
+
+  const init = () => {
+    updateAmount('0', false, true);
+    updateRate();
   };
   const initRef = useRef(init);
   initRef.current = init;
-
-  const initLimits = (): void => {
-    if (limitsOpts?.limits) {
-      setLimits({
-        min: limitsOpts.limits.minAmount,
-        max: limitsOpts.limits.maxAmount,
-      });
-    }
-  };
 
   useEffect(() => {
     try {
@@ -484,9 +489,63 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       const errStr = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error(`[Amount] could not initialize view: ${errStr}`);
     }
-    initLimits();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, [logger]);
+
+  const rateKeyRef = useRef(
+    `${cryptoCurrencyAbbreviation}|${chain}|${tokenAddress}`,
+  );
+  useEffect(() => {
+    const key = `${cryptoCurrencyAbbreviation}|${chain}|${tokenAddress}`;
+    if (key === rateKeyRef.current) {
+      return; // init has read it
+    }
+    rateKeyRef.current = key;
+    try {
+      updateRateRef.current();
+    } catch (err: any) {
+      const errStr = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.error(`[Amount] could not update the rate: ${errStr}`);
+    }
+  }, [cryptoCurrencyAbbreviation, chain, tokenAddress, logger]);
+
+  // The sheet stays mounted, so init runs once: show the amount the swap
+  // screen holds (one kept across a From change, or set by the max pill)
+  // instead of the last thing typed, and 0 once the screen resets it
+  useEffect(() => {
+    if (context !== 'swapCrypto' || initialAmount === undefined) {
+      return;
+    }
+    const target = initialAmount > 0 ? initialAmount : 0;
+    if (
+      target === Number(amountRef.current) &&
+      (!primaryIsFiat || shownRateRef.current === rate)
+    ) {
+      return;
+    }
+    if (target === 0) {
+      curValRef.current = '';
+      updateAmountRef.current('0', false, true);
+      return;
+    }
+    if (primaryIsFiat && !rate) {
+      // Shown in fiat: wait for the rate init sets
+      return;
+    }
+    const cryptoStr = /e/i.test(String(target))
+      ? target.toFixed(18).replace(/\.?0+$/, '')
+      : String(target);
+    const displayStr = primaryIsFiat ? (target * rate).toFixed(2) : cryptoStr;
+    curValRef.current = displayStr;
+    updateAmountRef.current(displayStr, false, true);
+    if (primaryIsFiat) {
+      // The fiat shown is rounded to cents: converted back it can sit just
+      // over the balance or a bound. The hint and the Continue check judge
+      // the exact amount the swap screen holds
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- replaces, in the same pass, the amount updateAmount derived from the rounded fiat
+      setAmount(cryptoStr);
+      amountRef.current = cryptoStr;
+    }
+  }, [context, initialAmount, primaryIsFiat, rate]);
 
   useEffect(() => {
     KeyEvent.onKeyUpListener((keyEvent: any) => {
@@ -508,6 +567,57 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-subscribes only when continueEnabled changes; onCellPress is memoised once and onSubmit is read at subscription time
   }, [continueEnabled]);
 
+  // Shown while typing: the range for this pair, or what is wrong with the
+  // amount. Nothing is wiped; the amount stays as typed
+  const getLimitsHint = (): {text: string; isError: boolean} | undefined => {
+    if (context !== 'swapCrypto') {
+      return undefined;
+    }
+    const coin = cryptoCurrencyAbbreviation?.toUpperCase() ?? '';
+    const min = formatSwapLimit(minLimit, 'min');
+    const max = formatSwapLimit(maxLimit, 'max');
+    switch (
+      getSwapAmountError({
+        amount: Number(amount),
+        spendable: limitsOpts?.maxWalletAmount
+          ? Number(limitsOpts.maxWalletAmount)
+          : undefined,
+        limits: limitsOpts?.limits,
+      })
+    ) {
+      case 'insufficient':
+        return {text: t('Insufficient funds'), isError: true};
+      case 'belowMin':
+        if (min) {
+          return {
+            text: t('The minimum amount for this swap is {{min}} {{coin}}.', {
+              min,
+              coin,
+            }),
+            isError: true,
+          };
+        }
+        break;
+      case 'aboveMax':
+        if (max) {
+          return {
+            text: t('The maximum amount for this swap is {{max}} {{coin}}.', {
+              max,
+              coin,
+            }),
+            isError: true,
+          };
+        }
+        break;
+    }
+    const parts = [
+      min ? t('MinAmountWarnMsg', {min, currency: coin}) : undefined,
+      max ? t('MaxAmountWarnMsg', {max, currency: coin}) : undefined,
+    ].filter(Boolean);
+    return parts.length ? {text: parts.join(' · '), isError: false} : undefined;
+  };
+  const limitsHint = getLimitsHint();
+
   return (
     <AmountContainer>
       <ViewContainer
@@ -521,7 +631,6 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
           <TestText>{`amount: ${amount}`}</TestText>
           <TestText>{`displayAmount: ${displayAmount}`}</TestText>
           <TestText>{`displayEquivalentAmount: ${displayEquivalentAmount}`}</TestText>
-          <TestText>{`limits: ${JSON.stringify(limits)}`}</TestText>
           <TestText>{`limitsOpts: ${JSON.stringify(limitsOpts)}`}</TestText>
         </TestContainer> */}
         <CtaContainer isSmallScreen={_isSmallScreen}>
@@ -530,7 +639,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
               selectedValue={pillsOpts.selectedValue}
               showMinPill={true}
               showMaxPill={true}
-              maxPillDisabled={!limitsOpts?.maxWalletAmount && !limits?.max}
+              maxPillDisabled={!limitsOpts?.maxWalletAmount && !maxLimit}
               hideFiatPills={false}
               onPillPress={(pillValue: string | undefined) => {
                 try {
@@ -560,13 +669,16 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                       case '50':
                       case '75':
                         const decimalValue = pillValueStr === '50' ? 0.5 : 0.75;
+                        // A share of what can be swapped: the balance, capped
+                        // by the range's max when there is one
+                        const walletAmount = limitsOpts?.maxWalletAmount
+                          ? Number(limitsOpts.maxWalletAmount)
+                          : undefined;
+                        const rangeMax = limitsOpts?.limits?.maxAmount;
                         const _maxAmountToUse =
-                          limitsOpts?.maxWalletAmount &&
-                          limitsOpts?.limits?.maxAmount &&
-                          Number(limitsOpts.maxWalletAmount) <=
-                            Number(limitsOpts.limits.maxAmount)
-                            ? Number(limitsOpts.maxWalletAmount)
-                            : limitsOpts?.limits?.maxAmount ?? 0;
+                          walletAmount !== undefined && rangeMax !== undefined
+                            ? Math.min(walletAmount, rangeMax)
+                            : walletAmount ?? rangeMax ?? 0;
                         const maxAmountToUse = (
                           _maxAmountToUse * decimalValue
                         ).toFixed(8);
@@ -600,6 +712,24 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
             />
           ) : null}
         </CtaContainer>
+
+        {limitsHint ? (
+          <View style={styles.limitsHint}>
+            {limitsHint.isError ? (
+              <WarnMsgText style={{marginTop: 0, paddingVertical: 0}}>
+                {limitsHint.text}
+              </WarnMsgText>
+            ) : (
+              <BaseText
+                style={[
+                  styles.limitsHintText,
+                  {color: theme.dark ? White : '#000000'},
+                ]}>
+                {limitsHint.text}
+              </BaseText>
+            )}
+          </View>
+        ) : null}
 
         <ActionContainer>
           <VirtualKeyboardContainer>

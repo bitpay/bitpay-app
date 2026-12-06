@@ -136,7 +136,7 @@ import {
   SatToUnitString,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
-import {maxBy, minBy, uniqBy} from '../../../../utils/array';
+import {uniqBy} from '../../../../utils/array';
 import {
   addWallet,
   AddWalletData,
@@ -181,15 +181,28 @@ import {
   ThorswapGetCurrenciesRequestData,
 } from '../../../../store/swap-crypto/models/thorswap.models';
 import {
-  isPairSupported,
+  isSwapPartnerEligibleForWallets,
+  isUnsupportedSwapMultisig,
   SwapCryptoExchangeKey,
   SwapCryptoSupportedExchanges,
 } from '../utils/swap-crypto-utils';
 import {
   formatSwapCryptoAmount,
-  formatSwapCryptoLimit,
   sortSwapCoinsBySupportedOrder,
 } from '../utils/swap-crypto-format-utils';
+import {
+  canKeepSwapAmount,
+  CombinedSwapLimits,
+  combineSwapLimits,
+  createSwapLimitsLoader,
+  getSwapAmountError,
+  getSwapLimitsCacheKey,
+  getSwapSendMaxCap,
+  isQuotedSwapAmount,
+  isSameWalletPick,
+  isSwapAssetListed,
+  isSwapToStillSupported,
+} from '../utils/swap-limits';
 import {moonpaySwapGetTokenList} from '../../../../store/swap-crypto/effects/moonpay-swap/moonpay-swap';
 import {
   getChainFromMoonpaySwapChainId,
@@ -557,7 +570,35 @@ const SwapCryptoRoot: React.FC = () => {
     minAmount: undefined,
     maxAmount: undefined,
   });
+  // false while the limits for the current pair are on their way: quoting
+  // then would use the previous pair's limits
+  const [swapLimitsReady, setSwapLimitsReady] = useState(false);
+  // Limits per pair and partner set for the life of the screen
+  const [swapLimitsLoader] = useState(() =>
+    createSwapLimitsLoader<SwapCryptoExchangeKey>(),
+  );
   const [selectedPillValue, setSelectedPillValue] = useState<number | string>();
+  // Counts From picks: a pick whose balance refresh finishes after a newer
+  // pick started must not commit
+  const fromPickRef = useRef(0);
+  // What is selected now, for code that runs after an await
+  const latestSelectionRef = useRef({
+    fromWalletSelected,
+    toWalletSelected,
+    useDefaultToWallet,
+    confirmedAmountFrom,
+    useSendMax,
+    selectedOffer,
+  });
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: setFromWallet reads the selection as it is after its balance refresh, not as it was when the pick started
+  latestSelectionRef.current = {
+    fromWalletSelected,
+    toWalletSelected,
+    useDefaultToWallet,
+    confirmedAmountFrom,
+    useSendMax,
+    selectedOffer,
+  };
 
   // Refs to capture raw API responses during conventional fetch (for cache write-back)
   const changellyRawRef = useRef<ChangellyCurrency[] | undefined>(undefined);
@@ -605,11 +646,19 @@ const SwapCryptoRoot: React.FC = () => {
   );
   const [resetSwipeButton, setResetSwipeButton] = useState(false);
   // The offer selector's way to change the offer. Ignored while a sign may be
-  // under way, so the checkout being signed is never swapped for another
+  // under way, so the checkout being signed is never swapped for another.
+  // A Changelly checkout moves amountFrom to the amount it expects to
+  // receive. Another offer was quoted for the amount the user entered, so it
+  // starts from that again. Re-picking the offer on screen keeps its checkout
   const onSelectOffer = useCallback(
     (offer: SwapCryptoOffer | undefined) => {
       if (checkoutLock.isLocked()) {
         return;
+      }
+      const {selectedOffer: current, confirmedAmountFrom: entered} =
+        latestSelectionRef.current;
+      if (offer && offer !== current && entered) {
+        setAmountFrom(entered);
       }
       setSelectedOffer(offer);
     },
@@ -666,8 +715,11 @@ const SwapCryptoRoot: React.FC = () => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      // A limits reply still on its way would write the partners' limits,
+      // which are module state, for the next swap screen
+      swapLimitsLoader.cancel();
     };
-  }, []);
+  }, [swapLimitsLoader]);
 
   // Threshold Signature Scheme (TSS)
   const [showTSSProgressModal, setShowTSSProgressModal] = useState(false);
@@ -800,6 +852,22 @@ const SwapCryptoRoot: React.FC = () => {
     livenetOnly: true,
   });
 
+  // undefined only when the balance is unknown: 0 is an empty wallet
+  const getSpendableUnits = useCallback(
+    (wallet: Wallet): number | undefined =>
+      wallet.balance?.satSpendable != null
+        ? dispatch(
+            SatToUnit(
+              wallet.balance.satSpendable,
+              wallet.currencyAbbreviation,
+              wallet.chain,
+              wallet.tokenAddress,
+            ),
+          )
+        : undefined,
+    [dispatch],
+  );
+
   const checkAmount = useCallback(
     (amountToCheck: number) => {
       const amountEdited = amountDirtyRef.current;
@@ -809,90 +877,33 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
 
-      let msg: string | undefined;
-      let amountFromIsInvalid = false;
-      let spendableAmount: number | undefined;
+      const spendableAmount = getSpendableUnits(fromWalletSelected);
 
-      if (fromWalletSelected.balance?.satSpendable) {
-        spendableAmount = dispatch(
-          SatToUnit(
-            fromWalletSelected.balance.satSpendable,
-            fromWalletSelected.currencyAbbreviation,
-            fromWalletSelected.chain,
-            fromWalletSelected.tokenAddress,
-          ),
-        );
-      }
-
+      const amountError = getSwapAmountError({
+        amount: amountToCheck,
+        spendable: spendableAmount,
+        limits: swapLimits,
+      });
       logger.debug(
         `Checking amountFrom ${amountToCheck} against spendableAmount ${spendableAmount} and swap limits ${JSON.stringify(
           swapLimits,
-        )}`,
+        )}: ${amountError ?? 'valid'}`,
       );
 
-      if (spendableAmount && spendableAmount < amountToCheck) {
-        msg = t(
-          'You are trying to send more funds than you have available (spendableAmount coin). Make sure you do not have funds locked by pending transaction proposals or enter a valid amount. Entered amount: amountFrom coin',
-          {
-            spendableAmount: formatSwapCryptoLimit(spendableAmount, 'max'),
-            amountFrom: formatSwapCryptoAmount(amountToCheck),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else if (
-        swapLimits?.minAmount &&
-        amountToCheck < swapLimits.minAmount
-      ) {
-        msg = t(
-          'You are trying to send less than the minimum amount (minAmount coin) for this exchange. Entered amount: amountFrom coin',
-          {
-            minAmount: formatSwapCryptoLimit(swapLimits.minAmount, 'min'),
-            amountFrom: formatSwapCryptoAmount(amountToCheck),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else if (
-        swapLimits?.maxAmount &&
-        amountToCheck > swapLimits.maxAmount
-      ) {
-        msg = t(
-          'You are trying to send more than the maximum amount (maxAmount coin) for this exchange. Entered amount: amountFrom coin',
-          {
-            maxAmount: formatSwapCryptoLimit(swapLimits.maxAmount, 'max'),
-            amountFrom: formatSwapCryptoAmount(amountToCheck),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else {
-        msg = undefined;
-        amountFromIsInvalid = false;
-      }
-
-      if (amountFromIsInvalid) {
-        showError({msg: msg});
+      // Keep an out-of-range amount as typed instead of wiping it: the offer
+      // row says what is wrong, and checks again once this pair's limits load
+      if (amountError) {
         setLoading(false);
-        setAmountFrom(0);
-        setConfirmedAmountFrom(undefined);
-        setDisplayAmount(undefined);
         setSelectedOffer(undefined);
         setCtxp(undefined);
         setTxData(undefined);
-        setFormatedAmountFrom('');
-        setUseSendMax(false);
-        setSendMaxInfo(undefined);
-        setSelectedPillValue(undefined);
-      } else {
-        setConfirmedAmountFrom(amountToCheck);
-        if (amountEdited) {
-          setQuoteRequestId(id => id + 1);
-        }
+      }
+      setConfirmedAmountFrom(amountToCheck);
+      if (amountEdited) {
+        setQuoteRequestId(id => id + 1);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- showError is recreated every render; it is read when checkAmount runs
-    [fromWalletSelected, swapLimits, dispatch, t, logger],
+    [fromWalletSelected, swapLimits, getSpendableUnits, logger],
   );
 
   // Handle real-time amount changes from AmountModal
@@ -1115,12 +1126,22 @@ const SwapCryptoRoot: React.FC = () => {
     selectedFromWallet: Wallet,
     skipStatusUpdate?: boolean,
   ) => {
+    const pick = ++fromPickRef.current;
     let fromWallet = selectedFromWallet;
     if (!swapCryptoSupportedCoinsFrom) {
       return;
     }
-    if (!useDefaultToWallet) {
-      setToWalletSelected(undefined);
+
+    // Re-picking the wallet in use changes nothing: keep its quote, its
+    // checkout and the wallet object the selector is quoting with
+    if (
+      isSameWalletPick(
+        selectedFromWallet,
+        latestSelectionRef.current.fromWalletSelected,
+      )
+    ) {
+      setLoadingWalletFromStatus(false);
+      return;
     }
 
     if (!skipStatusUpdate) {
@@ -1134,22 +1155,22 @@ const SwapCryptoRoot: React.FC = () => {
       } catch {
         logger.warn('Failed to update balances from Swap Crypto');
       }
+      if (pick !== fromPickRef.current) {
+        // A newer pick owns the selection (and the loading state) now
+        logger.debug('Dropping a From pick superseded during its refresh');
+        return;
+      }
       fromWallet = getStoreWallet(fromWallet);
     }
 
-    setAmountFrom(0);
-    setConfirmedAmountFrom(undefined);
-    setDisplayAmount(undefined);
-    setSelectedOffer(undefined);
-    setCtxp(undefined);
-    setTxData(undefined);
-    setSwapLimits({minAmount: undefined, maxAmount: undefined});
-    setFormatedAmountFrom('');
-    setUseSendMax(false);
-    setSendMaxInfo(undefined);
-    setSelectedPillValue(undefined);
-    setLoading(false);
-    setLoadingEnterAmountBtn(false);
+    // As selected now, not when this pick started: the refresh above awaits
+    const {
+      fromWalletSelected: previousFrom,
+      toWalletSelected: currentTo,
+      useDefaultToWallet: currentUseDefaultTo,
+      confirmedAmountFrom: currentAmount,
+      useSendMax: currentUseSendMax,
+    } = latestSelectionRef.current;
 
     let possibleCoinsTo: SwapCryptoCoin[] = [];
 
@@ -1157,21 +1178,20 @@ const SwapCryptoRoot: React.FC = () => {
     // Do not show exchange offer if coinFrom is not supported.
     Object.values(swapCryptoExchangesDefault).forEach(exchange => {
       if (exchange.supportedCoins && exchange.supportedCoins.length > 0) {
-        const isCoinPresentedInExchange = exchange.supportedCoins.find(
-          coin =>
-            coin.symbol ===
-            getExternalServiceSymbol(
-              fromWallet.currencyAbbreviation,
-              fromWallet.chain,
-            ),
+        // The symbol alone can name another token: match the contract too
+        const isCoinPresentedInExchange = isSwapAssetListed(
+          getExternalServiceSymbol(
+            fromWallet.currencyAbbreviation,
+            fromWallet.chain,
+          ),
+          fromWallet.tokenAddress,
+          exchange.supportedCoins,
         );
 
-        // A MoonPay deposit has to be broadcast and registered right away, so
-        // it can't wait on multisig co-signers. TSS wallets sign immediately
-        const isUnsupportedMultisig =
-          exchange.key === 'moonpay' &&
-          fromWallet.credentials?.n > 1 &&
-          !isTSSWallet(fromWallet);
+        const isUnsupportedMultisig = isUnsupportedSwapMultisig(
+          exchange.key,
+          fromWallet,
+        );
 
         // Start from the BWS config on every pick: showOffer is overwritten
         // here, so reading it back would keep an exchange hidden for good
@@ -1217,24 +1237,138 @@ const SwapCryptoRoot: React.FC = () => {
       getSupportedCurrencyOrder(),
     );
 
+    // Changing From keeps the To pick (the default To too) only if a partner
+    // that the limits request would ask can quote the new pair, and the
+    // amount if it is the same asset and the new wallet covers it. The amount
+    // is the one the user entered (and the selector quotes), not the one a
+    // Changelly checkout moved amountFrom to
+    const keepToWallet =
+      !!currentTo &&
+      isSwapToStillSupported(
+        getExternalServiceSymbol(
+          currentTo.currencyAbbreviation,
+          currentTo.chain,
+        ),
+        getExternalServiceSymbol(
+          fromWallet.currencyAbbreviation,
+          fromWallet.chain,
+        ),
+        coinsToOrdered.map(coin => coin.symbol),
+      ) &&
+      getEligibleSwapExchanges(fromWallet, currentTo).length > 0;
+    const keepAmount =
+      keepToWallet &&
+      canKeepSwapAmount({
+        previousFrom,
+        nextFrom: fromWallet,
+        amount: currentAmount ?? 0,
+        spendable: getSpendableUnits(fromWallet),
+        useSendMax: currentUseSendMax,
+      });
+
+    if (!keepToWallet) {
+      setToWalletSelected(undefined);
+      if (currentUseDefaultTo && currentTo) {
+        // No partner swaps the new From into it: let the user pick a To
+        logger.debug(
+          'Releasing the default To wallet: no partner for the pair',
+        );
+        setUseDefaultToWallet(false);
+      }
+    }
+    if (keepAmount && currentAmount) {
+      // The next checkout sends amountFrom with a rate quoted for the entered
+      // amount: they must be the same number
+      setAmountFrom(currentAmount);
+    } else {
+      setAmountFrom(0);
+      setConfirmedAmountFrom(undefined);
+      setDisplayAmount(undefined);
+      setFormatedAmountFrom('');
+    }
+    setSelectedOffer(undefined);
+    setCtxp(undefined);
+    setTxData(undefined);
+    // The From wallet always changes here (re-picking it returned early), so
+    // the limits effect runs again: hold quoting until it has this pair's
+    setSwapLimits({minAmount: undefined, maxAmount: undefined});
+    setSwapLimitsReady(false);
+    setUseSendMax(false);
+    setSendMaxInfo(undefined);
+    setSelectedPillValue(undefined);
+    setLoading(false);
+    setLoadingEnterAmountBtn(false);
+
     setSwapCryptoSupportedCoinsTo(coinsToOrdered);
     setFromWalletSelected(fromWallet);
     setLoadingWalletFromStatus(false);
   };
 
   const setToWallet = (toWallet: Wallet) => {
+    // Re-picking the wallet in use changes nothing: nothing would re-quote,
+    // so clearing the offer would leave no way to continue
+    if (
+      isSameWalletPick(toWallet, latestSelectionRef.current.toWalletSelected)
+    ) {
+      return;
+    }
     setSelectedOffer(undefined);
     setCtxp(undefined);
     setTxData(undefined);
     setSwapLimits({minAmount: undefined, maxAmount: undefined});
+    setSwapLimitsReady(false);
     setToWalletSelected(toWallet);
   };
 
+  const applySwapLimits = (
+    combined: CombinedSwapLimits<SwapCryptoExchangeKey>,
+  ) => {
+    // Every partner's own range: a partner left out of this pair or whose
+    // call failed must not keep the range of the previous pair
+    SwapCryptoSupportedExchanges.forEach(exchange => {
+      swapCryptoExchangesDefault[exchange].limits =
+        combined.byExchange[exchange];
+    });
+    const {minAmount, maxAmount} = combined.limits;
+    setSwapLimits(prev =>
+      prev.minAmount === minAmount && prev.maxAmount === maxAmount
+        ? prev
+        : {minAmount, maxAmount},
+    );
+    setSwapLimitsReady(true);
+    setLoadingEnterAmountBtn(false);
+  };
+
+  // The partners that can quote this pair now: the offer selector quotes by
+  // the same rule. The limits request and the keep-To check on a From change
+  // share it, so a kept To always has one. A partner disabled by config shows
+  // its message in the selector but is never asked for limits
+  const getEligibleSwapExchanges = (
+    from: Wallet,
+    to: Wallet,
+  ): SwapCryptoExchangeKey[] =>
+    Object.values(swapCryptoExchangesDefault)
+      .filter(
+        exchange =>
+          !exchange.disabled &&
+          isSwapPartnerEligibleForWallets({
+            exchange: exchange.key,
+            fromWallet: from,
+            toWallet: to,
+            supportedCoins: exchange.supportedCoins,
+            preSetPartner,
+            removed: !!swapCryptoConfig?.[exchange.key]?.removed,
+          }),
+      )
+      .map(exchange => exchange.key);
+
   const swapGetLimits = async () => {
+    // Any reply still on its way is for a pair the user has left
+    const requestId = swapLimitsLoader.start();
     if (!fromWalletSelected || !toWalletSelected) {
+      setLoadingEnterAmountBtn(false);
       return;
     }
-    setLoadingEnterAmountBtn(true);
 
     const pair =
       getExternalServiceSymbol(
@@ -1246,26 +1380,34 @@ const SwapCryptoRoot: React.FC = () => {
         toWalletSelected.currencyAbbreviation,
         toWalletSelected.chain,
       );
-    logger.debug('Updating max and min with pair: ' + pair);
 
-    const enabledExchanges = Object.values(swapCryptoExchangesDefault)
-      .filter(
-        exchange =>
-          (!preSetPartner || exchange.key === preSetPartner) &&
-          exchange.showOffer &&
-          !exchange.disabled &&
-          exchange.supportedCoins &&
-          exchange.supportedCoins.length > 0 &&
-          isPairSupported(
-            exchange.key,
-            fromWalletSelected.currencyAbbreviation,
-            fromWalletSelected.chain,
-            toWalletSelected.currencyAbbreviation,
-            toWalletSelected.chain,
-            exchange.supportedCoins,
-          ),
-      )
-      .map(exchange => exchange.key);
+    const enabledExchanges = getEligibleSwapExchanges(
+      fromWalletSelected,
+      toWalletSelected,
+    );
+    if (!enabledExchanges.length) {
+      // No range to load, and nothing worth caching: the selector reports
+      // that no partner has an offer
+      logger.warn('No partner can quote the pair: ' + pair);
+      applySwapLimits(combineSwapLimits<SwapCryptoExchangeKey>([]));
+      return;
+    }
+
+    const cacheKey = getSwapLimitsCacheKey(
+      fromWalletSelected,
+      toWalletSelected,
+      enabledExchanges,
+    );
+    const cached = swapLimitsLoader.getCached(cacheKey);
+    if (cached) {
+      logger.debug('Using cached max and min for pair: ' + pair);
+      applySwapLimits(cached);
+      return;
+    }
+
+    logger.debug('Updating max and min with pair: ' + pair);
+    setSwapLimitsReady(false);
+    setLoadingEnterAmountBtn(true);
 
     const getLimitsPromiseByExchange = (exchange: SwapCryptoExchangeKey) => {
       switch (exchange) {
@@ -1280,95 +1422,39 @@ const SwapCryptoRoot: React.FC = () => {
       }
     };
 
-    const getLimitsPromises = enabledExchanges.map(exchange =>
-      getLimitsPromiseByExchange(exchange),
-    );
-
     try {
-      const responseByExchange = await Promise.allSettled([
-        ...getLimitsPromises,
-        sleep(400),
-      ]);
-      const responseByExchangeKey = responseByExchange.map((res, index) => {
-        const exchangeKey: SwapCryptoExchangeKey | undefined =
-          enabledExchanges[index] ?? undefined;
-        return {exchangeKey, promiseRes: res};
-      });
-
-      let allLimits: SwapLimits[] = [];
-
-      if (responseByExchangeKey instanceof Array) {
-        responseByExchangeKey.forEach(e => {
-          if (e.promiseRes.status === 'rejected') {
+      // A partner without limits (Thorswap) or whose call failed or timed out
+      // leaves the range open: each partner's quote then reports its own min
+      // and max. Only a complete reply is cached
+      const combined = await swapLimitsLoader.load(
+        requestId,
+        cacheKey,
+        enabledExchanges,
+        exchange =>
+          getLimitsPromiseByExchange(exchange).catch(err => {
             logger.debug(
-              `Swap crypto getLimits[${
-                e.exchangeKey
-              }] Rejected: + ${JSON.stringify(e.promiseRes.reason)}`,
+              `Swap crypto getLimits[${exchange}] Rejected: + ${JSON.stringify(
+                err instanceof Error ? err.message : err,
+              )}`,
             );
-          } else if (e.promiseRes.status === 'fulfilled') {
-            switch (e.exchangeKey) {
-              case 'changelly':
-                swapCryptoExchangesDefault.changelly.limits = {
-                  min: e.promiseRes.value?.minAmount
-                    ? Number(e.promiseRes.value.minAmount)
-                    : undefined,
-                  max: e.promiseRes.value?.maxAmount
-                    ? Number(e.promiseRes.value.maxAmount)
-                    : undefined,
-                };
-                allLimits.push(e.promiseRes.value as SwapLimits);
-                break;
-              case 'thorswap':
-                swapCryptoExchangesDefault.thorswap.limits = {
-                  min: e.promiseRes.value?.minAmount
-                    ? Number(e.promiseRes.value.minAmount)
-                    : undefined,
-                  max: e.promiseRes.value?.maxAmount
-                    ? Number(e.promiseRes.value.maxAmount)
-                    : undefined,
-                };
-                allLimits.push(e.promiseRes.value as SwapLimits);
-                break;
-              case 'moonpay':
-                swapCryptoExchangesDefault.moonpay.limits = {
-                  min: e.promiseRes.value?.minAmount
-                    ? Number(e.promiseRes.value.minAmount)
-                    : undefined,
-                  max: e.promiseRes.value?.maxAmount
-                    ? Number(e.promiseRes.value.maxAmount)
-                    : undefined,
-                };
-                allLimits.push(e.promiseRes.value as SwapLimits);
-                break;
-            }
-          }
-        });
-
-        if (allLimits.length > 0) {
-          // If at least one enabled exchange does not have limits, then I set the limits to undefined,
-          // this way the user can put any value in Amount modal
-          const minMinAmount = allLimits.find(
-            limit => limit.minAmount === undefined,
-          )
-            ? undefined
-            : minBy(allLimits, 'minAmount')?.minAmount;
-          const maxMaxAmount = allLimits.find(
-            limit => limit.maxAmount === undefined,
-          )
-            ? undefined
-            : maxBy(allLimits, 'maxAmount')?.maxAmount;
-
-          setSwapLimits({
-            minAmount: minMinAmount,
-            maxAmount: maxMaxAmount,
-          });
-        }
+            throw err;
+          }),
+        {minWaitMs: 400},
+      );
+      if (!combined) {
+        logger.debug('Dropping stale max and min for pair: ' + pair);
+        return;
       }
-      setLoadingEnterAmountBtn(false);
+      applySwapLimits(combined);
     } catch (err) {
+      if (!swapLimitsLoader.isCurrent(requestId)) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error('Swap crypto getLimits Error: ' + errMsg);
-      setLoadingEnterAmountBtn(false);
+      // No range then: let each partner's own quote gate the amount instead
+      // of leaving the selector waiting on limits that won't come
+      applySwapLimits(combineSwapLimits<SwapCryptoExchangeKey>([]));
       const msg = t(
         'Swap Crypto feature is not available at this moment. Please try again later.',
       );
@@ -1474,12 +1560,12 @@ const SwapCryptoRoot: React.FC = () => {
     }
 
     // Swaps between named VMs (EVM, Solana) take any amount, so swaps.xyz only
-    // returns limits for deposit routes. Use the smallest unit as the minimum
-    // so the amount screen keeps working when MoonPay is the only partner
+    // returns limits for deposit routes. No minimum then: the amount screen
+    // and the selector both treat a missing bound as open
     const moonpaySwapLimits: SwapLimits = {
       minAmount: pathsData.srcToken?.minAmount
         ? Number(pathsData.srcToken.minAmount)
-        : 1 / precisionFrom.unitToSatoshi,
+        : undefined,
       maxAmount: pathsData.srcToken?.maxAmount
         ? Number(pathsData.srcToken.maxAmount)
         : undefined,
@@ -2496,8 +2582,23 @@ const SwapCryptoRoot: React.FC = () => {
       return;
     }
 
-    const _fixedRateId =
-      fixedRateId ?? (selectedOffer.quoteData as ChangellyRateResult)?.id;
+    const quoteData = selectedOffer.quoteData as
+      | ChangellyRateResult
+      | undefined;
+    // The offer's rate id is only good for the amount it was quoted for:
+    // quote the amount about to be sent instead of sending a mismatch
+    if (
+      !fixedRateId &&
+      !isQuotedSwapAmount(quoteData?.amountFrom, amountFrom)
+    ) {
+      logger.debug(
+        `Changelly rate was quoted for ${quoteData?.amountFrom}, not ${amountFrom}. Getting a new one`,
+      );
+      await changellyUpdateReceivingAmount(tries, gen);
+      return;
+    }
+    // quoteData is untyped (it holds any partner's quote), as before
+    const _fixedRateId = fixedRateId ?? selectedOffer.quoteData?.id;
 
     try {
       addressFrom = (await dispatch<any>(
@@ -4488,6 +4589,25 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fetches limits only when the selected wallets change
   }, [fromWalletSelected, toWalletSelected]);
 
+  // MAX pressed before this pair's limits arrived used the whole balance:
+  // once they are here, cap it the way MAX does with the limits in hand
+  useEffect(() => {
+    if (!useSendMax || !swapLimitsReady || !confirmedAmountFrom) {
+      return;
+    }
+    const cap = getSwapSendMaxCap(confirmedAmountFrom, swapLimits.maxAmount);
+    if (cap === undefined) {
+      return;
+    }
+    logger.debug(`Capping the MAX amount to the pair's maximum: ${cap}`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the limits arrive after MAX was pressed: the amount is corrected once they do
+    setUseSendMax(false);
+    setSendMaxInfo(undefined);
+    handleAmountChange(cap);
+    checkAmount(cap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the limits or the send-max amount change; the handlers are read at that time
+  }, [useSendMax, swapLimitsReady, swapLimits.maxAmount, confirmedAmountFrom]);
+
   // eslint-disable-next-line react-hooks/immutability -- resets the countdown and pending proposal whenever a new offer is selected
   useEffect(() => {
     if (checkoutLock.isLocked()) {
@@ -5138,6 +5258,7 @@ const SwapCryptoRoot: React.FC = () => {
                   setOffersLoading={setOffersLoading}
                   // getWarnMsg={getWarnMsg}
                   swapLimits={swapLimits}
+                  swapLimitsReady={swapLimitsReady}
                 />
                 {fromWalletSelected && toWalletSelected ? (
                   <>
@@ -5413,7 +5534,18 @@ const SwapCryptoRoot: React.FC = () => {
         modalTitle={t('Swap Amount')}
         context={'swapCrypto'}
         limitsOpts={{
+          // Exact units from the satoshi balance: the display string is
+          // rounded, which would turn away the last digits of a full balance
           maxWalletAmount:
+            (fromWalletSelected?.balance?.satSpendable != null &&
+              dispatch(
+                SatToUnitString(
+                  fromWalletSelected.balance.satSpendable,
+                  fromWalletSelected.currencyAbbreviation,
+                  fromWalletSelected.chain,
+                  fromWalletSelected.tokenAddress,
+                ),
+              )) ||
             // @ts-ignore
             fromWalletSelected?.balance?.cryptoSpendable?.replaceAll(',', ''),
           limits: swapLimits,
@@ -5427,7 +5559,8 @@ const SwapCryptoRoot: React.FC = () => {
         pillsOpts={{
           selectedValue: selectedPillValue,
           onPillPress: async pillValue => {
-            // Clean previous state related to amount when a pill is pressed
+            // A pill sets a new amount: drop what was confirmed or built for
+            // the previous one (the keypad itself shows the new amount)
             setUseSendMax(false);
             setSendMaxInfo(undefined);
             setConfirmedAmountFrom(undefined);
@@ -5497,6 +5630,16 @@ const SwapCryptoRoot: React.FC = () => {
                 }
               }
 
+              // More than the pair's maximum is no longer the whole balance:
+              // swap the maximum instead, as an amount the user entered
+              const cap = newAmount
+                ? getSwapSendMaxCap(newAmount, swapLimits.maxAmount)
+                : undefined;
+              if (cap !== undefined) {
+                setUseSendMax(false);
+                setSendMaxInfo(undefined);
+                newAmount = cap;
+              }
               if (newAmount) {
                 handleAmountChange(newAmount, undefined, true);
               }
