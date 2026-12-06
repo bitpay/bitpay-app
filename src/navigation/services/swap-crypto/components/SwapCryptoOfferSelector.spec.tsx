@@ -451,6 +451,46 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     expect(setOffersLoading).toHaveBeenLastCalledWith(false);
   });
 
+  it('follows the From wallet when only the wallet changes on the same chain', async () => {
+    const singleSig = makeWallet('eth', 'eth', ethToBtcQuote);
+    const multisig = makeWallet('eth', 'eth', ethToBtcQuote);
+    multisig.id = 'eth-multisig-wallet';
+    multisig.credentials = {m: 2, n: 3};
+    const otherSingleSig = makeWallet('eth', 'eth', ethToBtcQuote);
+    otherSingleSig.id = 'eth-other-wallet';
+    const walletTo = makeWallet('btc', 'btc', undefined);
+    const onSelectOffer = jest.fn();
+
+    const {rerender} = render(
+      selector(singleSig, walletTo, 0.05, onSelectOffer),
+    );
+    await flushQuotes();
+    await waitFor(() =>
+      expect(onSelectOffer).toHaveBeenLastCalledWith(
+        expect.objectContaining({key: 'moonpay'}),
+      ),
+    );
+
+    // The selector stays mounted: same pair, same amount, another wallet
+    onSelectOffer.mockClear();
+    rerender(selector(multisig, walletTo, 0.05, onSelectOffer));
+    await flushQuotes();
+    expect(multisig.moonpaySwapGetQuote).not.toHaveBeenCalled();
+    expect(onSelectOffer).not.toHaveBeenCalledWith(
+      expect.objectContaining({key: 'moonpay'}),
+    );
+
+    // And back: a single-sig wallet gets its MoonPay offer again
+    rerender(selector(otherSingleSig, walletTo, 0.05, onSelectOffer));
+    await flushQuotes();
+    await waitFor(() =>
+      expect(onSelectOffer).toHaveBeenLastCalledWith(
+        expect.objectContaining({key: 'moonpay'}),
+      ),
+    );
+    expect(otherSingleSig.moonpaySwapGetQuote).toHaveBeenCalledTimes(1);
+  });
+
   it('does not quote or select an offer when the spendable balance is zero', async () => {
     const walletFrom = makeWallet('eth', 'eth', ethToBtcQuote);
     // A refresh to an empty balance: 0 is known, not missing

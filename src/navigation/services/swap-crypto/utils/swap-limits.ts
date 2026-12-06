@@ -276,6 +276,14 @@ export const formatSwapLimit = (
 export const isSameSwapAsset = (a: SwapLimitsAsset, b: SwapLimitsAsset) =>
   assetKey(a) === assetKey(b);
 
+// Picking the wallet already selected (as the same object or a refreshed copy
+// of it) changes nothing. Nothing would re-quote, so clearing the offer and the
+// checkout would leave no way to continue
+export const isSameWalletPick = (
+  picked: {id?: string} | undefined,
+  current: {id?: string} | undefined,
+): boolean => !!picked?.id && picked.id === current?.id;
+
 // When the From wallet changes, the To pick survives if the new From can
 // still swap into it
 export const isSwapToStillSupported = (

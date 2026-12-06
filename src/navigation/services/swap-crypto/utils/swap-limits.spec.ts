@@ -7,6 +7,7 @@ import {
   getSwapLimitsCacheKey,
   getSwapSendMaxCap,
   isQuotedSwapAmount,
+  isSameWalletPick,
   isSwapAssetListed,
   isSwapPartnerEligible,
   isSwapToStillSupported,
@@ -381,6 +382,27 @@ describe('swap-limits', () => {
     it('hides a limit too small to show', () => {
       expect(formatSwapLimit(1e-18, 'min')).toBeUndefined();
       expect(formatSwapLimit(undefined, 'min')).toBeUndefined();
+    });
+  });
+
+  describe('isSameWalletPick', () => {
+    const selected = {id: 'eth-wallet', balance: {satSpendable: 1}};
+
+    it('treats the selected wallet, or a refreshed copy of it, as no change', () => {
+      // A no-op keeps the quote and the checkout (slide button) in place
+      expect(isSameWalletPick(selected, selected)).toBe(true);
+      expect(
+        isSameWalletPick(
+          {id: 'eth-wallet', balance: {satSpendable: 2}} as any,
+          selected,
+        ),
+      ).toBe(true);
+    });
+
+    it('treats another wallet, or a first pick, as a change', () => {
+      expect(isSameWalletPick({id: 'btc-wallet'}, selected)).toBe(false);
+      expect(isSameWalletPick(selected, undefined)).toBe(false);
+      expect(isSameWalletPick({}, {})).toBe(false);
     });
   });
 

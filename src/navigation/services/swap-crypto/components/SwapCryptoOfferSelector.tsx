@@ -1194,9 +1194,14 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   ) => {
     // The limits for this pair have loaded since the offers were built: a
     // partner must not judge the amount by the previous pair's range
+    // Who may quote follows the From wallet too: the selector stays mounted
+    // when only the wallet changes (single-sig to multisig on one chain), so
+    // the offers of the previous wallet must not decide it
     SwapCryptoSupportedExchanges.forEach(exchange => {
       if (offers[exchange]) {
         offers[exchange].amountLimits = preLoadPartnersData?.[exchange]?.limits;
+        offers[exchange].showOffer = initialOffers[exchange].showOffer;
+        offers[exchange].showApprove = initialOffers[exchange].showApprove;
       }
     });
     const showedOffersCount = Object.values(cloneDeep(offers)).filter(

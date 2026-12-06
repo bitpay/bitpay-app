@@ -192,6 +192,8 @@ import {
   getSwapAmountError,
   getSwapLimitsCacheKey,
   getSwapSendMaxCap,
+  isQuotedSwapAmount,
+  isSameWalletPick,
   isSwapAssetListed,
   isSwapToStillSupported,
 } from '../utils/swap-limits';
@@ -540,6 +542,27 @@ const SwapCryptoRoot: React.FC = () => {
     createSwapLimitsLoader<SwapCryptoExchangeKey>(),
   );
   const [selectedPillValue, setSelectedPillValue] = useState<number | string>();
+  // Counts From picks: a pick whose balance refresh finishes after a newer
+  // pick started must not commit
+  const fromPickRef = useRef(0);
+  // What is selected now, for code that runs after an await
+  const latestSelectionRef = useRef({
+    fromWalletSelected,
+    toWalletSelected,
+    useDefaultToWallet,
+    confirmedAmountFrom,
+    useSendMax,
+    selectedOffer,
+  });
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: setFromWallet reads the selection as it is after its balance refresh, not as it was when the pick started
+  latestSelectionRef.current = {
+    fromWalletSelected,
+    toWalletSelected,
+    useDefaultToWallet,
+    confirmedAmountFrom,
+    useSendMax,
+    selectedOffer,
+  };
 
   // Refs to capture raw API responses during conventional fetch (for cache write-back)
   const changellyRawRef = useRef<ChangellyCurrency[] | undefined>(undefined);
@@ -945,12 +968,22 @@ const SwapCryptoRoot: React.FC = () => {
     selectedFromWallet: Wallet,
     skipStatusUpdate?: boolean,
   ) => {
+    const pick = ++fromPickRef.current;
     let fromWallet = selectedFromWallet;
     if (!swapCryptoSupportedCoinsFrom) {
       return;
     }
-    if (!useDefaultToWallet) {
-      setToWalletSelected(undefined);
+
+    // Re-picking the wallet in use changes nothing: keep its quote, its
+    // checkout and the wallet object the selector is quoting with
+    if (
+      isSameWalletPick(
+        selectedFromWallet,
+        latestSelectionRef.current.fromWalletSelected,
+      )
+    ) {
+      setLoadingWalletFromStatus(false);
+      return;
     }
 
     if (!skipStatusUpdate) {
@@ -964,22 +997,22 @@ const SwapCryptoRoot: React.FC = () => {
       } catch {
         logger.warn('Failed to update balances from Swap Crypto');
       }
+      if (pick !== fromPickRef.current) {
+        // A newer pick owns the selection (and the loading state) now
+        logger.debug('Dropping a From pick superseded during its refresh');
+        return;
+      }
       fromWallet = getStoreWallet(fromWallet);
     }
 
-    setAmountFrom(0);
-    setConfirmedAmountFrom(undefined);
-    setDisplayAmount(undefined);
-    setSelectedOffer(undefined);
-    setCtxp(undefined);
-    setTxData(undefined);
-    setSwapLimits({minAmount: undefined, maxAmount: undefined});
-    setFormatedAmountFrom('');
-    setUseSendMax(false);
-    setSendMaxInfo(undefined);
-    setSelectedPillValue(undefined);
-    setLoading(false);
-    setLoadingEnterAmountBtn(false);
+    // As selected now, not when this pick started: the refresh above awaits
+    const {
+      fromWalletSelected: previousFrom,
+      toWalletSelected: currentTo,
+      useDefaultToWallet: currentUseDefaultTo,
+      confirmedAmountFrom: currentAmount,
+      useSendMax: currentUseSendMax,
+    } = latestSelectionRef.current;
 
     let possibleCoinsTo: SwapCryptoCoin[] = [];
 
@@ -1059,20 +1092,86 @@ const SwapCryptoRoot: React.FC = () => {
       ['asc', 'asc'],
     );
 
+    // Changing From keeps the To pick (the default To too) only if a partner
+    // that the limits request would ask can quote the new pair, and the
+    // amount if it is the same asset and the new wallet covers it. The amount
+    // is the one the user entered (and the selector quotes), not the one a
+    // Changelly checkout moved amountFrom to
+    const keepToWallet =
+      !!currentTo &&
+      isSwapToStillSupported(
+        getExternalServiceSymbol(
+          currentTo.currencyAbbreviation,
+          currentTo.chain,
+        ),
+        getExternalServiceSymbol(
+          fromWallet.currencyAbbreviation,
+          fromWallet.chain,
+        ),
+        coinsToOrdered.map(coin => coin.symbol),
+      ) &&
+      getEligibleSwapExchanges(fromWallet, currentTo).length > 0;
+    const keepAmount =
+      keepToWallet &&
+      canKeepSwapAmount({
+        previousFrom,
+        nextFrom: fromWallet,
+        amount: currentAmount ?? 0,
+        spendable: getSpendableUnits(fromWallet),
+        useSendMax: currentUseSendMax,
+      });
+
+    if (!keepToWallet) {
+      setToWalletSelected(undefined);
+      if (currentUseDefaultTo && currentTo) {
+        // No partner swaps the new From into it: let the user pick a To
+        logger.debug(
+          'Releasing the default To wallet: no partner for the pair',
+        );
+        setUseDefaultToWallet(false);
+      }
+    }
+    if (keepAmount && currentAmount) {
+      // The next checkout sends amountFrom with a rate quoted for the entered
+      // amount: they must be the same number
+      setAmountFrom(currentAmount);
+    } else {
+      setAmountFrom(0);
+      setConfirmedAmountFrom(undefined);
+      setDisplayAmount(undefined);
+      setFormatedAmountFrom('');
+    }
+    setSelectedOffer(undefined);
+    setCtxp(undefined);
+    setTxData(undefined);
+    // The From wallet always changes here (re-picking it returned early), so
+    // the limits effect runs again: hold quoting until it has this pair's
+    setSwapLimits({minAmount: undefined, maxAmount: undefined});
+    setSwapLimitsReady(false);
+    setUseSendMax(false);
+    setSendMaxInfo(undefined);
+    setSelectedPillValue(undefined);
+    setLoading(false);
+    setLoadingEnterAmountBtn(false);
+
     setSwapCryptoSupportedCoinsTo(coinsToOrdered);
     setFromWalletSelected(fromWallet);
     setLoadingWalletFromStatus(false);
   };
 
   const setToWallet = (toWallet: Wallet) => {
+    // Re-picking the wallet in use changes nothing: nothing would re-quote,
+    // so clearing the offer would leave no way to continue
+    if (
+      isSameWalletPick(toWallet, latestSelectionRef.current.toWalletSelected)
+    ) {
+      return;
+    }
     setSelectedOffer(undefined);
     setCtxp(undefined);
     setTxData(undefined);
-    // The same wallet doesn't re-run the limits effect, so keep its limits
-    if (toWallet !== toWalletSelected) {
-      setSwapLimits({minAmount: undefined, maxAmount: undefined});
-      setSwapLimitsReady(false);
-    }
+    setSwapLimits({minAmount: undefined, maxAmount: undefined});
+    setSwapLimitsReady(false);
     setToWalletSelected(toWallet);
   };
 
@@ -2263,8 +2362,23 @@ const SwapCryptoRoot: React.FC = () => {
       return;
     }
 
-    const _fixedRateId =
-      fixedRateId ?? (selectedOffer.quoteData as ChangellyRateResult)?.id;
+    const quoteData = selectedOffer.quoteData as
+      | ChangellyRateResult
+      | undefined;
+    // The offer's rate id is only good for the amount it was quoted for:
+    // quote the amount about to be sent instead of sending a mismatch
+    if (
+      !fixedRateId &&
+      !isQuotedSwapAmount(quoteData?.amountFrom, amountFrom)
+    ) {
+      logger.debug(
+        `Changelly rate was quoted for ${quoteData?.amountFrom}, not ${amountFrom}. Getting a new one`,
+      );
+      await changellyUpdateReceivingAmount(tries, gen);
+      return;
+    }
+    // quoteData is untyped (it holds any partner's quote), as before
+    const _fixedRateId = fixedRateId ?? selectedOffer.quoteData?.id;
 
     try {
       addressFrom = (await dispatch<any>(
@@ -4099,6 +4213,18 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the limits or the send-max amount change; the handlers are read at that time
   }, [useSendMax, swapLimitsReady, swapLimits.maxAmount, confirmedAmountFrom]);
 
+  // A Changelly checkout moves amountFrom to the amount it expects to
+  // receive. Another offer was quoted for the amount the user entered, so it
+  // starts from that again. Re-picking the offer on screen keeps its checkout
+  const selectOffer = useCallback((offer: SwapCryptoOffer | undefined) => {
+    const {selectedOffer: current, confirmedAmountFrom: entered} =
+      latestSelectionRef.current;
+    if (offer && offer !== current && entered) {
+      setAmountFrom(entered);
+    }
+    setSelectedOffer(offer);
+  }, []);
+
   // eslint-disable-next-line react-hooks/immutability -- resets the countdown ref and pending proposal whenever a new offer is selected
   useEffect(() => {
     // Any offer change, including to none, makes a running Changelly checkout stale
@@ -4730,7 +4856,7 @@ const SwapCryptoRoot: React.FC = () => {
                   preLoadPartnersData={swapCryptoExchangesDefault}
                   useSendMax={useSendMax}
                   sendMaxInfo={sendMaxInfo}
-                  onSelectOffer={setSelectedOffer}
+                  onSelectOffer={selectOffer}
                   setOffersLoading={setOffersLoading}
                   // getWarnMsg={getWarnMsg}
                   swapLimits={swapLimits}
