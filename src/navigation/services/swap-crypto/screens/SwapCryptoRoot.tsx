@@ -202,10 +202,26 @@ import {
   parseMoonpayAllowance,
 } from '../utils/moonpay-swap-utils';
 import {
+  AmountActionStamp,
+  capMaxAmountToSwapLimit,
+  FromBalanceRefresh,
   getLatestWallet,
   getPreselectedWalletSide,
+  getPercentPillAmount,
+  getRefreshedPreselectedWalletSide,
+  getSheetWalletLimit,
+  getSpendableForFundsCheck,
+  isAmountActionCurrent,
+  isAmountOverSpendable,
+  isFromBalanceConfirmed,
+  isKnownAmount,
+  nextPreselectRecheck,
   shouldMovePreselectedWalletToTo,
 } from '../utils/swap-from-balance';
+import {
+  createPaymentGate,
+  shouldClearCreateTxAfterStaleApproval,
+} from '../utils/payment-gate';
 import {
   MoonpaySwapActionData,
   MoonpaySwapActionRequestData,
@@ -576,6 +592,7 @@ const SwapCryptoRoot: React.FC = () => {
   // pair, amount or offer changed while it waited on the network
   const moonpayCheckoutGenRef = useRef(0);
   const moonpayCheckoutKeyRef = useRef('');
+  const selectedOfferRef = useRef<typeof selectedOffer>(undefined);
   // A Changelly checkout drops its results once the offer changes, so a late
   // reply cannot overwrite the proposal of the offer now on screen
   const changellyCheckoutGenRef = useRef(0);
@@ -597,56 +614,94 @@ const SwapCryptoRoot: React.FC = () => {
   // fromWalletSelected itself is never replaced by the refreshed copy: a new
   // object re-fetches limits and re-quotes, which drops the chosen offer and
   // creates a new Changelly order.
-  const fromBalanceRefreshRef = useRef<{
-    walletId: string;
-    promise: Promise<void>;
-    done: boolean;
-  }>(undefined);
+  // fromServer: getStatus answered, so a 0 balance is real (see
+  // getSpendableForFundsCheck)
+  const fromBalanceRefreshRef = useRef<
+    FromBalanceRefresh & {promise: Promise<boolean>}
+  >(undefined);
   // The latest From refresh. A new object on every change, so effects that
   // wait for a refresh to finish run even if start and end render together
-  const [fromBalanceRefreshState, setFromBalanceRefreshState] = useState<{
-    walletId: string;
-    done: boolean;
-  }>();
-  // An amount check is waiting for that refresh
+  const [fromBalanceRefreshState, setFromBalanceRefreshState] =
+    useState<FromBalanceRefresh>();
+  // An amount check is waiting for that refresh. Owned by the latest check of
+  // the current From pick
   const [awaitingFromBalance, setAwaitingFromBalance] = useState(false);
-  // MAX is waiting for that refresh
-  const [maxPillLoading, setMaxPillLoading] = useState(false);
+  // The pill waiting for that refresh (MAX, or 50%/75%) or for its send-max
+  // figure (MAX). Owned by the latest amount action of the current From pick
+  const [loadingPill, setLoadingPill] = useState<string>();
+  // On from the swipe (straight to signing, or to the MoonPay approval
+  // first) until the swap is sent or the swipe is abandoned
+  const [paymentInProgress, setPaymentInProgress] = useState(false);
+  const [paymentGate] = useState(() => createPaymentGate(setPaymentInProgress));
   // A pre-selected wallet put on From from its stored balance: checked again
-  // when its refresh is done
+  // when its refresh is done. Any wallet the user picks disarms it
   const preselectRecheckWalletIdRef = useRef<string>(undefined);
   const checkAmountRunRef = useRef(0);
-  const fromWalletIdRef = useRef<string>(undefined);
-  // eslint-disable-next-line react-hooks/refs -- latest-value ref: async balance waits compare against the From wallet of the current render
-  fromWalletIdRef.current = fromWalletSelected?.id;
+  // Counts From picks, so an async wait can tell its pick was replaced. A
+  // wallet id can't: picking A, then B, then A again gives the same id
+  const fromPickRef = useRef(0);
+  // Counts the user's amount actions (pills, keypad, closing the sheet), so a
+  // MAX still waiting can tell the user has moved on
+  const amountActionRef = useRef(0);
+  // Counts To picks, so a pre-selected wallet's late refresh can tell the
+  // user has chosen a destination meanwhile
+  const toPickRef = useRef(0);
+  // A To pick is being applied after its sheet closed (password, addWallet)
+  const applyingToWalletSelectionRef = useRef(false);
+  const getAmountActionStamp = (): AmountActionStamp => ({
+    action: amountActionRef.current,
+    pick: fromPickRef.current,
+  });
   const fromWalletBalance = fromWalletSelected
     ? getLatestWallet(keys, fromWalletSelected).balance
     : undefined;
+  // The From refresh is still running: the stored balance may be stale
+  const fromBalancePending =
+    !!fromWalletSelected &&
+    fromBalanceRefreshState?.walletId === fromWalletSelected.id &&
+    !fromBalanceRefreshState.done;
 
-  const refreshFromWalletBalance = (wallet: Wallet): Promise<void> => {
+  // Resolves fromServer: true when getStatus answered
+  const refreshFromWalletBalance = (wallet: Wallet): Promise<boolean> => {
     const key = keys[wallet.keyId];
     const refresh = {
       walletId: wallet.id,
       done: false,
-      promise: Promise.resolve(),
+      fromServer: false,
+      promise: Promise.resolve(false),
     };
     refresh.promise = (async () => {
+      let fromServer = false;
       try {
-        await dispatch(startUpdateWalletStatus({key, wallet, force: true}));
+        // false when getStatus failed and the stored status was kept
+        fromServer =
+          (await dispatch(
+            startUpdateWalletStatus({key, wallet, force: true}),
+          )) === true;
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
         logger.warn('Failed to update balances from Swap Crypto: ' + errMsg);
       }
+      refresh.fromServer = fromServer;
       refresh.done = true;
       // A later pick started its own refresh, so this result is for a wallet
       // that is no longer selected. Its balance is in the store; nothing else
       // here depends on it
       if (isMountedRef.current && fromBalanceRefreshRef.current === refresh) {
-        setFromBalanceRefreshState({walletId: wallet.id, done: true});
+        setFromBalanceRefreshState({
+          walletId: wallet.id,
+          done: true,
+          fromServer,
+        });
       }
+      return fromServer;
     })();
     fromBalanceRefreshRef.current = refresh;
-    setFromBalanceRefreshState({walletId: wallet.id, done: false});
+    setFromBalanceRefreshState({
+      walletId: wallet.id,
+      done: false,
+      fromServer: false,
+    });
     return refresh.promise;
   };
 
@@ -744,17 +799,15 @@ const SwapCryptoRoot: React.FC = () => {
       ) {
         // The refresh started when the wallet was picked is still running:
         // check against its balance, not the stored one
-        const wallet = fromWalletSelected;
+        const pick = fromPickRef.current;
         setAwaitingFromBalance(true);
-        getFreshFromWallet(wallet).then(() => {
-          if (!isMountedRef.current) {
-            return;
-          }
-          setAwaitingFromBalance(false);
-          // A later check or wallet pick replaces this one
+        getFreshFromWallet(fromWalletSelected).then(() => {
+          // A later check or From pick replaces this one and owns the
+          // spinner: a new pick clears it, a later check sets or clears it
           if (
+            !isMountedRef.current ||
             run !== checkAmountRunRef.current ||
-            fromWalletIdRef.current !== wallet.id
+            pick !== fromPickRef.current
           ) {
             return;
           }
@@ -762,6 +815,8 @@ const SwapCryptoRoot: React.FC = () => {
         });
         return;
       }
+      // This is the latest check: nothing is waiting any more
+      setAwaitingFromBalance(false);
       const amountEdited = amountDirtyRef.current;
       amountDirtyRef.current = false;
       if (!fromWalletSelected || !amountToCheck) {
@@ -772,15 +827,25 @@ const SwapCryptoRoot: React.FC = () => {
       let msg: string | undefined;
       let amountFromIsInvalid = false;
       let spendableAmount: number | undefined;
-      const fromBalance = getStoreWallet(fromWalletSelected).balance;
+      const satSpendable =
+        getStoreWallet(fromWalletSelected).balance?.satSpendable;
 
-      if (fromBalance?.satSpendable) {
-        spendableAmount = dispatch(
-          SatToUnit(
-            fromBalance.satSpendable,
-            fromWalletSelected.currencyAbbreviation,
-            fromWalletSelected.chain,
-            fromWalletSelected.tokenAddress,
+      // A 0 counts only once this screen's refresh got it from the server:
+      // the default balance is 0 and a failed refresh keeps the stored one.
+      // Reads the ref: a check run right after the refresh is ahead of render
+      if (isKnownAmount(satSpendable)) {
+        spendableAmount = getSpendableForFundsCheck(
+          dispatch(
+            SatToUnit(
+              satSpendable,
+              fromWalletSelected.currencyAbbreviation,
+              fromWalletSelected.chain,
+              fromWalletSelected.tokenAddress,
+            ),
+          ),
+          isFromBalanceConfirmed(
+            fromBalanceRefreshRef.current,
+            fromWalletSelected.id,
           ),
         );
       }
@@ -791,7 +856,7 @@ const SwapCryptoRoot: React.FC = () => {
         )}`,
       );
 
-      if (spendableAmount && spendableAmount < amountToCheck) {
+      if (isAmountOverSpendable(amountToCheck, spendableAmount)) {
         msg = t(
           'You are trying to send more funds than you have available (spendableAmount coin). Make sure you do not have funds locked by pending transaction proposals or enter a valid amount. Entered amount: amountFrom coin',
           {
@@ -916,6 +981,11 @@ const SwapCryptoRoot: React.FC = () => {
   );
 
   const handleOnBackdropPress = useCallback(() => {
+    // Closing the sheet settles the amount: a pill still waiting must not
+    // replace it. Waiting pills change nothing before their amount is known,
+    // so the amount, offer and pill from before stay
+    amountActionRef.current++;
+    setLoadingPill(undefined);
     hideModal('amount');
     checkAmount(amountFrom);
   }, [amountFrom, checkAmount]);
@@ -930,6 +1000,8 @@ const SwapCryptoRoot: React.FC = () => {
   ].join('|');
   // eslint-disable-next-line react-hooks/refs -- latest-value ref: async MoonPay callbacks compare against the checkout key of the current render
   moonpayCheckoutKeyRef.current = moonpayCheckoutKey;
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: a late approval callback checks whether an offer is selected now
+  selectedOfferRef.current = selectedOffer;
 
   const canContinue = useMemo(() => {
     return (
@@ -1003,17 +1075,36 @@ const SwapCryptoRoot: React.FC = () => {
       ) {
         // Funded in the store: show it now and refresh in the background. If
         // the refresh finds it empty, it moves to To (see the effect below)
-        preselectRecheckWalletIdRef.current = selectedWallet.id;
+        preselectRecheckWalletIdRef.current = nextPreselectRecheck({
+          type: 'preselectedOnStoredBalance',
+          walletId: selectedWallet.id,
+        });
         setFromWallet(selectedWallet);
       } else {
         // A stored zero can be stale (funds received since the last refresh),
         // and a funded wallet must not land on To: wait for the refresh here
-        await refreshFromWalletBalance(selectedWallet);
+        const fromPick = fromPickRef.current;
+        const toPick = toPickRef.current;
+        const fromServer = await refreshFromWalletBalance(selectedWallet);
         selectedWallet = getStoreWallet(selectedWallet);
-        const side = getPreselectedWalletSide(
+        // Only a balance the server confirmed moves the wallet to To. After a
+        // failed refresh it stays on From with the stored balance
+        const side = getRefreshedPreselectedWalletSide(
           selectedWallet.balance?.satSpendable,
+          fromServer,
         );
-        if (side === 'from') {
+        if (
+          !isMountedRef.current ||
+          fromPick !== fromPickRef.current ||
+          toPick !== toPickRef.current
+        ) {
+          // The user picked a wallet while this one refreshed: keep theirs.
+          // A To pick alone leaves the From skeleton on, so stop it here
+          logger.debug('Pre-selected wallet refreshed after a user pick');
+          if (isMountedRef.current) {
+            setLoadingWalletFromStatus(false);
+          }
+        } else if (side === 'from') {
           setFromWallet(selectedWallet, true);
         } else if (side === 'to') {
           setToWallet(selectedWallet);
@@ -1021,6 +1112,7 @@ const SwapCryptoRoot: React.FC = () => {
           setLoadingWalletFromStatus(false);
         } else {
           logger.warn('It was not possible to set the selected wallet');
+          setLoadingWalletFromStatus(false);
         }
       }
     } else {
@@ -1093,6 +1185,12 @@ const SwapCryptoRoot: React.FC = () => {
     if (!useDefaultToWallet) {
       setToWalletSelected(undefined);
     }
+
+    // A new pick: waits for the previous From wallet are stale, and their
+    // spinners go with them
+    fromPickRef.current++;
+    setAwaitingFromBalance(false);
+    setLoadingPill(undefined);
 
     // Not awaited: the screen shows the stored balance meanwhile, and the
     // amount check and MAX wait for this refresh if it is still running
@@ -2278,6 +2376,14 @@ const SwapCryptoRoot: React.FC = () => {
       toWallet || createToWalletData
         ? {toWallet, createToWalletData}
         : undefined;
+    if (pendingToWalletSelectionRef.current) {
+      // The user chose a destination: a pre-selected wallet's late refresh
+      // must not move it or take its place
+      toPickRef.current++;
+      preselectRecheckWalletIdRef.current = nextPreselectRecheck({
+        type: 'userPickedTo',
+      });
+    }
     hideModal('toWalletSelector');
   };
 
@@ -2286,10 +2392,13 @@ const SwapCryptoRoot: React.FC = () => {
     pendingToWalletSelectionRef.current = undefined;
 
     if (pendingSelection) {
+      applyingToWalletSelectionRef.current = true;
       applyToWalletSelection(
         pendingSelection.toWallet,
         pendingSelection.createToWalletData,
-      );
+      ).finally(() => {
+        applyingToWalletSelectionRef.current = false;
+      });
     }
   };
 
@@ -3686,8 +3795,10 @@ const SwapCryptoRoot: React.FC = () => {
     ownerAddress: string,
     actionData: MoonpaySwapActionData,
     walletDecimals: number,
+    paymentHolder: number,
   ) => {
     if (!fromWalletSelected) {
+      paymentGate.release(paymentHolder);
       return;
     }
     hideOngoingProcess();
@@ -3716,6 +3827,7 @@ const SwapCryptoRoot: React.FC = () => {
                 context: 'swapCrypto',
                 onDismiss: async (approveTxSent, err) => {
                   if (err) {
+                    paymentGate.release(paymentHolder);
                     await sleep(1000);
                     showError({
                       title: t('Approve method Error'),
@@ -3729,6 +3841,7 @@ const SwapCryptoRoot: React.FC = () => {
                   if (!approveTxSent?.txid) {
                     // The approve screen already closed itself. Stay on the
                     // swap so the user can slide again or pick another offer
+                    paymentGate.release(paymentHolder);
                     return;
                   }
                   setLoadingCreateTx(true);
@@ -3741,9 +3854,19 @@ const SwapCryptoRoot: React.FC = () => {
                     BigInt(actionData.amountInMax.amount),
                     isStale,
                   );
+                  paymentGate.release(paymentHolder);
                   if (isStale()) {
                     // The screen closed, or the swap changed while the approval
-                    // confirmed. In the latter case its own checkout takes over
+                    // confirmed. A newer offer's checkout owns the spinner;
+                    // with no offer selected nothing else clears it
+                    if (
+                      shouldClearCreateTxAfterStaleApproval({
+                        isMounted: isMountedRef.current,
+                        hasSelectedOffer: !!selectedOfferRef.current,
+                      })
+                    ) {
+                      setLoadingCreateTx(false);
+                    }
                     return;
                   }
                   if (!approved) {
@@ -3762,7 +3885,10 @@ const SwapCryptoRoot: React.FC = () => {
                   setMoonpayPendingApproval(undefined);
                   createMoonpayTransaction();
                 },
-                wallet: fromWalletSelected,
+                // The store copy, as makePayment uses: the held object keeps
+                // the balance from when it was picked, and publishAndSign's
+                // post-broadcast balance wait counts from this one
+                wallet: getStoreWallet(fromWalletSelected),
                 spenderData: {
                   offerKey: 'moonpay',
                   offerName: 'MoonPay',
@@ -3778,9 +3904,11 @@ const SwapCryptoRoot: React.FC = () => {
             text: t('Cancel'),
             action: () => {
               dispatch(dismissBottomNotificationModal());
+              paymentGate.release(paymentHolder);
             },
           },
         ],
+        onBackdropDismiss: () => paymentGate.release(paymentHolder),
       }),
     );
   };
@@ -3968,12 +4096,18 @@ const SwapCryptoRoot: React.FC = () => {
 
     const key = keys[fromWalletSelected.keyId];
 
+    // From here the offer must stay as it is: the balance check in the offer
+    // selector no longer drops it. Released only if signing stops before
+    // anything is broadcast
+    const paymentHolder = paymentGate.hold();
     try {
       const broadcastedTx = await dispatch(
         publishAndSign({
           txp: ctxp! as TransactionProposal,
           key,
-          wallet: fromWalletSelected,
+          // The store copy: the held object keeps the balance from when it
+          // was picked, and the post-send balance wait counts from this one
+          wallet: getStoreWallet(fromWalletSelected),
           ataOwnerAddress: ctxp.id
             ? ataOwnerByTxpIdRef.current[ctxp.id]
             : undefined,
@@ -4024,13 +4158,13 @@ const SwapCryptoRoot: React.FC = () => {
       setResetSwipeButton(true);
       switch (err) {
         case 'invalid password':
+          paymentGate.release(paymentHolder);
           dispatch(showBottomNotificationModal(WrongPasswordError()));
           break;
         case 'password canceled':
-          break;
         case 'biometric check failed':
-          break;
         case 'user denied transaction':
+          paymentGate.release(paymentHolder);
           break;
         default:
           const errMsg =
@@ -4068,11 +4202,14 @@ const SwapCryptoRoot: React.FC = () => {
       moonpayPendingApproval.checkoutKey === moonpayCheckoutKeyRef.current
     ) {
       setResetSwipeButton(true);
+      // The approval is part of the payment: keep the offer through it.
+      // Released when the approval is dismissed, fails, or confirms
       askMoonpayApproval(
         moonpayPendingApproval.spenderAddress,
         moonpayPendingApproval.ownerAddress,
         moonpayPendingApproval.actionData,
         moonpayPendingApproval.walletDecimals,
+        paymentGate.hold(),
       );
       return;
     }
@@ -4231,9 +4368,17 @@ const SwapCryptoRoot: React.FC = () => {
     if (
       !fromWalletSelected ||
       !shouldMovePreselectedWalletToTo({
+        armedWalletId: walletId,
+        fromWalletId: fromWalletSelected.id,
         freshSatSpendable: fromWalletBalance?.satSpendable,
-        isStillFromWallet: fromWalletSelected.id === walletId,
+        freshBalanceConfirmed: isFromBalanceConfirmed(
+          fromBalanceRefreshState,
+          walletId,
+        ),
         hasToWallet: !!toWalletSelected,
+        isToSelectionPending:
+          !!pendingToWalletSelectionRef.current ||
+          applyingToWalletSelectionRef.current,
         hasAmount: amountFrom > 0,
         isSelectorOpen:
           fromWalletSelectorModalVisible ||
@@ -4247,6 +4392,10 @@ const SwapCryptoRoot: React.FC = () => {
       'Pre-selected wallet has no spendable balance after refresh: moving it to To',
     );
     const emptyWallet = getStoreWallet(fromWalletSelected);
+    // No From wallet now: anything still waiting on it is stale
+    fromPickRef.current++;
+    setAwaitingFromBalance(false);
+    setLoadingPill(undefined);
     setFromWalletSelected(undefined);
     setSwapCryptoSupportedCoinsTo([]);
     setToWallet(emptyWallet);
@@ -4887,6 +5036,11 @@ const SwapCryptoRoot: React.FC = () => {
                   preLoadPartnersData={swapCryptoExchangesDefault}
                   useSendMax={useSendMax}
                   sendMaxInfo={sendMaxInfo}
+                  selectedWalletFromBalanceConfirmed={isFromBalanceConfirmed(
+                    fromBalanceRefreshState,
+                    fromWalletSelected.id,
+                  )}
+                  paymentInProgress={paymentInProgress}
                   onSelectOffer={setSelectedOffer}
                   setOffersLoading={setOffersLoading}
                   // getWarnMsg={getWarnMsg}
@@ -5102,6 +5256,11 @@ const SwapCryptoRoot: React.FC = () => {
         onDismiss={(fromWallet: Wallet) => {
           hideModal('fromWalletSelector');
           if (fromWallet?.currencyAbbreviation) {
+            // The user's own pick, even of the pre-selected wallet, is not
+            // moved to To by that wallet's refresh
+            preselectRecheckWalletIdRef.current = nextPreselectRecheck({
+              type: 'userPickedFrom',
+            });
             setFromWallet(fromWallet);
           }
         }}
@@ -5139,6 +5298,11 @@ const SwapCryptoRoot: React.FC = () => {
           maxWalletAmount:
             // @ts-ignore
             fromWalletBalance?.cryptoSpendable?.replaceAll(',', ''),
+          maxWalletAmountPending: fromBalancePending,
+          maxWalletAmountConfirmed: isFromBalanceConfirmed(
+            fromBalanceRefreshState,
+            fromWalletSelected?.id,
+          ),
           limits: swapLimits,
         }}
         cryptoCurrencyAbbreviation={fromWalletSelected?.currencyAbbreviation.toUpperCase()}
@@ -5149,96 +5313,163 @@ const SwapCryptoRoot: React.FC = () => {
         onBackdropPress={handleOnBackdropPress}
         pillsOpts={{
           selectedValue: selectedPillValue,
-          maxPillLoading,
+          loadingPillValue: loadingPill,
           onPillPress: async pillValue => {
-            // Clean previous state related to amount when a pill is pressed
-            setUseSendMax(false);
-            setSendMaxInfo(undefined);
-            setConfirmedAmountFrom(undefined);
-            setSelectedOffer(undefined);
-            setCtxp(undefined);
-            setTxData(undefined);
+            // Every pill and every keypad press (BottomAmount reports keys as
+            // a pill of undefined) is a new amount action: a pill still
+            // waiting must not replace it, and its spinner stops here
+            amountActionRef.current++;
+            setLoadingPill(undefined);
 
-            setSelectedPillValue(pillValue);
-            if (pillValue === 'max') {
+            // MAX, and 50%/75% while the From refresh runs (the sheet then
+            // leaves them to this handler), wait for the refreshed balance.
+            // They change nothing until their amount is known: closing the
+            // sheet meanwhile keeps the amount, offer and pill from before
+            const percentPill = pillValue === '50' || pillValue === '75';
+            if (percentPill && fromBalancePending) {
               if (!fromWalletSelected) {
                 return;
               }
-
-              setCtxp(undefined);
-              setTxData(undefined);
-              setSelectedOffer(undefined);
-
-              let newAmount: number | undefined;
-
-              // MAX is the fresh balance: wait for a refresh still running
-              // rather than take the stored one
-              const maxWalletId = fromWalletSelected.id;
-              let maxWallet: Wallet;
-              setMaxPillLoading(true);
+              const started = getAmountActionStamp();
+              const isStillCurrent = () =>
+                isMountedRef.current &&
+                isAmountActionCurrent(started, getAmountActionStamp());
+              setLoadingPill(pillValue);
+              let freshWallet: Wallet;
               try {
-                maxWallet = await getFreshFromWallet(fromWalletSelected);
+                freshWallet = await getFreshFromWallet(fromWalletSelected);
               } finally {
-                if (isMountedRef.current) {
-                  setMaxPillLoading(false);
+                if (isStillCurrent()) {
+                  setLoadingPill(undefined);
                 }
               }
-              if (
-                !isMountedRef.current ||
-                fromWalletIdRef.current !== maxWalletId
-              ) {
+              if (!isStillCurrent()) {
                 return;
               }
+              const refresh = fromBalanceRefreshRef.current;
+              const amount = getPercentPillAmount(
+                getSheetWalletLimit({
+                  maxWalletAmount: freshWallet.balance?.cryptoSpendable,
+                  pending: false,
+                  confirmed:
+                    refresh?.walletId === freshWallet.id &&
+                    refresh.done &&
+                    refresh.fromServer,
+                }),
+                swapLimits?.maxAmount,
+                pillValue === '50' ? 0.5 : 0.75,
+              );
+              setUseSendMax(false);
+              setSendMaxInfo(undefined);
+              setSelectedPillValue(pillValue);
+              handleAmountChange(Number(amount), undefined, true);
+              return;
+            }
 
-              if (
-                IsERCToken(
-                  fromWalletSelected.currencyAbbreviation,
-                  fromWalletSelected.chain,
-                )
-              ) {
-                setUseSendMax(true);
-                setSendMaxInfo(undefined);
-                newAmount = Number(
-                  // @ts-ignore
-                  maxWallet.balance.cryptoSpendable.replaceAll(',', ''),
-                );
-              } else {
-                setUseSendMax(true);
-                let data: SendMaxInfo | undefined;
-                try {
-                  data = await getSendMaxData();
-                } catch (err) {
-                  // Unhandled, this left the pill selected and the amount empty
-                  logger.error(
-                    `Swap MAX: getSendMaxData failed: ${
-                      err instanceof Error ? err.message : JSON.stringify(err)
-                    }`,
-                  );
-                  setUseSendMax(false);
-                  setSelectedPillValue(undefined);
-                  hideModal('amount');
-                  showError({
-                    msg: t(
-                      'Could not calculate the maximum amount. Please enter an amount.',
-                    ),
-                  });
+            if (pillValue !== 'max') {
+              // Clean previous state related to amount when a pill is pressed
+              setUseSendMax(false);
+              setSendMaxInfo(undefined);
+              setConfirmedAmountFrom(undefined);
+              setSelectedOffer(undefined);
+              setCtxp(undefined);
+              setTxData(undefined);
+              setSelectedPillValue(pillValue);
+              return;
+            }
+
+            if (fromWalletSelected) {
+              let newAmount: number | undefined;
+              let maxSendInfo: SendMaxInfo | undefined;
+
+              // MAX is the fresh balance: wait for a refresh still running
+              // rather than take the stored one. The spinner stays on until
+              // the amount is known, so a second press can't start a second
+              // calculation. After each wait, give up if the user has since
+              // pressed a pill or key, closed the sheet, picked another From
+              // wallet or left the screen
+              const started = getAmountActionStamp();
+              const isStillCurrent = () =>
+                isMountedRef.current &&
+                isAmountActionCurrent(started, getAmountActionStamp());
+              setLoadingPill('max');
+              try {
+                const maxWallet = await getFreshFromWallet(fromWalletSelected);
+                if (!isStillCurrent()) {
                   return;
                 }
-                setSendMaxInfo(data);
-                if (data?.amount) {
-                  newAmount = dispatch(
-                    SatToUnit(
-                      data.amount,
-                      fromWalletSelected.currencyAbbreviation,
-                      fromWalletSelected.chain,
-                      fromWalletSelected.tokenAddress,
-                    ),
+
+                if (
+                  IsERCToken(
+                    fromWalletSelected.currencyAbbreviation,
+                    fromWalletSelected.chain,
+                  )
+                ) {
+                  newAmount = Number(
+                    // @ts-ignore
+                    maxWallet.balance.cryptoSpendable.replaceAll(',', ''),
                   );
+                } else {
+                  let data: SendMaxInfo | undefined;
+                  try {
+                    data = await getSendMaxData();
+                  } catch (err) {
+                    if (!isStillCurrent()) {
+                      return;
+                    }
+                    // Unhandled, this left the pill selected and the amount empty
+                    logger.error(
+                      `Swap MAX: getSendMaxData failed: ${
+                        err instanceof Error ? err.message : JSON.stringify(err)
+                      }`,
+                    );
+                    // Nothing was changed: the amount from before stays
+                    hideModal('amount');
+                    showError({
+                      msg: t(
+                        'Could not calculate the maximum amount. Please enter an amount.',
+                      ),
+                    });
+                    return;
+                  }
+                  if (!isStillCurrent()) {
+                    return;
+                  }
+                  maxSendInfo = data;
+                  if (data?.amount) {
+                    newAmount = dispatch(
+                      SatToUnit(
+                        data.amount,
+                        fromWalletSelected.currencyAbbreviation,
+                        fromWalletSelected.chain,
+                        fromWalletSelected.tokenAddress,
+                      ),
+                    );
+                  }
+                }
+              } finally {
+                // A newer action or pick has already stopped it, and may own
+                // a spinner of its own
+                if (isStillCurrent()) {
+                  setLoadingPill(undefined);
                 }
               }
 
               if (newAmount) {
-                handleAmountChange(newAmount, undefined, true);
+                // Above the swap maximum, MAX is that maximum, as the amount
+                // sheet already shows: the wallet's figure would be rejected
+                // by the amount check and the amount cleared. Not a send-max
+                // then: no fee taken from it and no send-max warning
+                const max = capMaxAmountToSwapLimit(
+                  newAmount,
+                  swapLimits?.maxAmount,
+                );
+                // Set only now: set before the wait, the send-max flag outlived
+                // a newer amount and would have sent the whole balance
+                setUseSendMax(!max.capped);
+                setSendMaxInfo(max.capped ? undefined : maxSendInfo);
+                setSelectedPillValue('max');
+                handleAmountChange(max.amount, undefined, true);
               }
             }
           },

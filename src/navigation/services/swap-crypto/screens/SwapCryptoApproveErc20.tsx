@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {ethers} from 'ethers';
 import {
   useAppDispatch,
@@ -192,6 +192,11 @@ const SwapCryptoApproveErc20: React.FC = () => {
   const [copiedEncodedData, setCopiedEncodedData] = useState(false);
   const [ctxp, setCtxp] = useState<Partial<TransactionProposal>>();
   const [resetSwipeButton, setResetSwipeButton] = useState(false);
+  // Set from the swipe until the sign is known to have stopped before signing.
+  // The slide resets itself after a swipe, so without this a second swipe
+  // during a slow sign or broadcast would sign the same approve again
+  const signInFlightRef = useRef(false);
+  const [signing, setSigning] = useState(false);
   const key = useAppSelector(
     ({WALLET}: RootState) => WALLET.keys[wallet.keyId],
   );
@@ -201,10 +206,19 @@ const SwapCryptoApproveErc20: React.FC = () => {
     Clipboard.setString(text);
   };
 
+  // Set once the caller has been answered, by finish or by the removal below,
+  // so the screen answers once and finish never pops a screen it is not on
+  const finishedRef = useRef(false);
+
   const finish = async (
     broadcastedTx?: Partial<TransactionProposal>,
     err?: string,
   ) => {
+    if (finishedRef.current) {
+      // Already removed and answered: a goBack now would pop the swap screen
+      return;
+    }
+    finishedRef.current = true;
     hideOngoingProcess();
     navigation.goBack();
     await sleep(1000);
@@ -371,6 +385,11 @@ const SwapCryptoApproveErc20: React.FC = () => {
   };
 
   const makePayment = async () => {
+    if (signInFlightRef.current) {
+      return;
+    }
+    signInFlightRef.current = true;
+    setSigning(true);
     try {
       const broadcastedTx = (await dispatch(
         publishAndSign({
@@ -385,13 +404,19 @@ const SwapCryptoApproveErc20: React.FC = () => {
       await sleep(200);
       switch (err) {
         case 'invalid password':
-          dispatch(showBottomNotificationModal(WrongPasswordError()));
-          break;
         case 'password canceled':
-          break;
         case 'biometric check failed':
+          // Rejected before signing: nothing was broadcast, so the user may
+          // swipe again
+          signInFlightRef.current = false;
+          setSigning(false);
+          if (err === 'invalid password') {
+            dispatch(showBottomNotificationModal(WrongPasswordError()));
+          }
           break;
         default:
+          // The approve may have been signed or sent: stay locked while
+          // finish takes the screen down
           const errStr =
             err instanceof Error ? err.message : JSON.stringify(err);
           const log = `Error making payment in publishAndSign: ${errStr}`;
@@ -411,6 +436,26 @@ const SwapCryptoApproveErc20: React.FC = () => {
     getSpenderData();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, []);
+
+  // While a sign is under way, keep the user here: leaving would hide the
+  // outcome, and the caller is answered when the sign finishes. Leaving
+  // without approving still answers the caller, so the swap screen can
+  // release what it holds for the approval
+  useEffect(() => {
+    navigation.setOptions({gestureEnabled: !signing});
+    return navigation.addListener('beforeRemove', event => {
+      if (finishedRef.current) {
+        return;
+      }
+      const {type} = event.data.action;
+      if (signInFlightRef.current && (type === 'GO_BACK' || type === 'POP')) {
+        event.preventDefault();
+        return;
+      }
+      finishedRef.current = true;
+      onDismiss(undefined);
+    });
+  }, [navigation, onDismiss, signing]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -602,7 +647,11 @@ const SwapCryptoApproveErc20: React.FC = () => {
       {ctxp ? (
         <SwipeButton
           title={t('Slide to approve')}
+          disabled={signing}
           onSwipeComplete={() => {
+            if (signInFlightRef.current) {
+              return;
+            }
             try {
               logger.debug('Swipe completed. Making payment...');
               makePayment();

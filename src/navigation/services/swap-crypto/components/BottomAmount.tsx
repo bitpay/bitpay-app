@@ -20,6 +20,10 @@ import {useLogger} from '../../../../utils/hooks/useLogger';
 import KeyEvent from 'react-native-keyevent';
 import {AltCurrenciesRowProps} from '../../../../components/list/AltCurrenciesRow';
 import BottomAmountPills, {BottomAmountPillsProps} from './BottomAmountPills';
+import {
+  getPercentPillAmount,
+  getSheetWalletLimit,
+} from '../utils/swap-from-balance';
 
 const styles = StyleSheet.create({
   // The keypad sits in a sheet sized to its content, so these containers
@@ -163,6 +167,13 @@ export interface Limits {
 
 export interface LimitsOpts {
   maxWalletAmount?: string;
+  // The wallet's balance refresh is still running, so maxWalletAmount is the
+  // stored figure. It is not a limit then, and in swap context the 50%/75%
+  // pills, like MAX, are worked out by the parent from the refreshed balance
+  maxWalletAmountPending?: boolean;
+  // The server confirmed maxWalletAmount. A 0 it never confirmed is not a
+  // limit (see getSpendableForFundsCheck). Treated as confirmed if left out
+  maxWalletAmountConfirmed?: boolean;
   limits: {
     minAmount?: number;
     maxAmount?: number;
@@ -231,6 +242,16 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
   }, [defaultAltCurrency.isoCode, fiatCurrencyAbbreviation]);
 
   const [continueEnabled, setContinueEnabled] = useState(false);
+  // In swap context the parent works out MAX, and 50%/75% while the balance
+  // refresh runs, from the refreshed balance: the sheet writes nothing for them
+  const parentComputesPills = context === 'swapCrypto';
+  const maxWalletAmountPending = !!limitsOpts?.maxWalletAmountPending;
+  // Undefined while the wallet's amount is unknown: no limit then
+  const walletLimit = getSheetWalletLimit({
+    maxWalletAmount: limitsOpts?.maxWalletAmount,
+    pending: maxWalletAmountPending,
+    confirmed: limitsOpts?.maxWalletAmountConfirmed ?? true,
+  });
 
   // flag for primary selector type
   const [rate, setRate] = useState(0);
@@ -311,10 +332,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       if (minLimit && cryptoAmount < minLimit) {
         return false;
       }
-      if (
-        limitsOpts?.maxWalletAmount &&
-        cryptoAmount > Number(limitsOpts.maxWalletAmount)
-      ) {
+      if (walletLimit !== undefined && cryptoAmount > walletLimit) {
         return false;
       }
       if (maxLimit && cryptoAmount > maxLimit) {
@@ -327,7 +345,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       limits.max,
       limitsOpts?.limits?.minAmount,
       limitsOpts?.limits?.maxAmount,
-      limitsOpts?.maxWalletAmount,
+      walletLimit,
     ],
   );
 
@@ -410,9 +428,9 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     if (limits.min && +amount > 0 && +amount < limits.min) {
       setContinueEnabled(false);
     } else if (
-      limitsOpts?.maxWalletAmount &&
+      walletLimit !== undefined &&
       +amount > 0 &&
-      +amount > Number(limitsOpts.maxWalletAmount)
+      +amount > walletLimit
     ) {
       setContinueEnabled(false);
     } else if (limits.max && +amount > 0 && +amount > limits.max) {
@@ -422,13 +440,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     } else {
       setContinueEnabled(true);
     }
-  }, [
-    amount,
-    limits.max,
-    limits.min,
-    buttonState,
-    limitsOpts?.maxWalletAmount,
-  ]);
+  }, [amount, limits.max, limits.min, buttonState, walletLimit]);
 
   const init = () => {
     updateAmount('0', false, true);
@@ -531,7 +543,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
               showMinPill={true}
               showMaxPill={true}
               maxPillDisabled={!limitsOpts?.maxWalletAmount && !limits?.max}
-              maxPillLoading={pillsOpts.maxPillLoading}
+              loadingPillValue={pillsOpts.loadingPillValue}
               hideFiatPills={false}
               onPillPress={(pillValue: string | undefined) => {
                 try {
@@ -560,17 +572,15 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                         return;
                       case '50':
                       case '75':
+                        if (parentComputesPills && maxWalletAmountPending) {
+                          return;
+                        }
                         const decimalValue = pillValueStr === '50' ? 0.5 : 0.75;
-                        const _maxAmountToUse =
-                          limitsOpts?.maxWalletAmount &&
-                          limitsOpts?.limits?.maxAmount &&
-                          Number(limitsOpts.maxWalletAmount) <=
-                            Number(limitsOpts.limits.maxAmount)
-                            ? Number(limitsOpts.maxWalletAmount)
-                            : limitsOpts?.limits?.maxAmount ?? 0;
-                        const maxAmountToUse = (
-                          _maxAmountToUse * decimalValue
-                        ).toFixed(8);
+                        const maxAmountToUse = getPercentPillAmount(
+                          walletLimit,
+                          limitsOpts?.limits?.maxAmount,
+                          decimalValue,
+                        );
                         if (primaryIsFiat && rate) {
                           const maxAmountFiat = (
                             Number(maxAmountToUse) * rate
@@ -583,7 +593,12 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                         }
                         return;
                       case 'max':
-                        swapCryptoSendMax();
+                        // Writing the stored figure here settled on the
+                        // wrong amount if the sheet was closed before the
+                        // refreshed one arrived
+                        if (!parentComputesPills) {
+                          swapCryptoSendMax();
+                        }
                         onSendMaxPressed?.();
                         return;
                       default:

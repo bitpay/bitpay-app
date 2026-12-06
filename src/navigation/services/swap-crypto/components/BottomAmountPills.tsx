@@ -148,8 +148,9 @@ export interface BottomAmountPillsProps {
   showMaxPill?: boolean;
   hideFiatPills?: boolean;
   maxPillDisabled?: boolean;
-  // MAX is waiting on the wallet's balance: show a spinner and ignore presses
-  maxPillLoading?: boolean;
+  // The pill ('max', '50' or '75') waiting on the wallet's balance: it shows
+  // a spinner and ignores presses
+  loadingPillValue?: string;
 }
 
 const BottomAmountPills: React.FC<BottomAmountPillsProps> = ({
@@ -160,8 +161,9 @@ const BottomAmountPills: React.FC<BottomAmountPillsProps> = ({
   showMaxPill,
   hideFiatPills,
   maxPillDisabled,
-  maxPillLoading,
+  loadingPillValue,
 }) => {
+  const maxPillLoading = loadingPillValue === 'max';
   const {t} = useTranslation();
 
   const _isSmallScreen = HEIGHT < 700;
@@ -187,19 +189,32 @@ const BottomAmountPills: React.FC<BottomAmountPillsProps> = ({
       {!hideFiatPills
         ? defaultPills.map(pill => {
             const isSelected = selectedValue === pill.valueStr;
+            const isLoading = loadingPillValue === pill.valueStr;
             return (
               <AmountPill
-                onPress={() => onPillPress?.(pill.valueStr)}
+                onPress={() => {
+                  if (!isLoading) {
+                    onPillPress?.(pill.valueStr);
+                  }
+                }}
                 key={pill.valueStr}
                 isSmallScreen={_isSmallScreen}
                 isSelected={isSelected}
                 showMaxPill={showMaxPill}
                 hideFiatPills={hideFiatPills}>
-                <AmountPillText
-                  isSelected={isSelected}
-                  isSmallScreen={_isSmallScreen}>
-                  {pill.label}
-                </AmountPillText>
+                {isLoading ? (
+                  <ActivityIndicator
+                    testID={`swap-crypto-${pill.valueStr}-pill-loading`}
+                    size="small"
+                    color={isSelected ? White : Action}
+                  />
+                ) : (
+                  <AmountPillText
+                    isSelected={isSelected}
+                    isSmallScreen={_isSmallScreen}>
+                    {pill.label}
+                  </AmountPillText>
+                )}
               </AmountPill>
             );
           })
