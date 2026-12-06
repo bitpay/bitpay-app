@@ -670,6 +670,40 @@ describe('RecoveryPhrase', () => {
     });
   });
 
+  // BIP39 zero-entropy vectors: valid checksums, all English words.
+  it.each([
+    ['15', [...Array(14).fill('abandon'), 'address'].join(' ')],
+    ['18', [...Array(17).fill('abandon'), 'agent'].join(' ')],
+    ['21', [...Array(20).fill('abandon'), 'admit'].join(' ')],
+  ])('imports a valid %s-word phrase from the chips', async (n, phrase) => {
+    const {getByTestId} = render(<RecoveryPhrase />);
+
+    fireEvent.changeText(getByTestId('phrase-word-input'), phrase);
+    expect(getByTestId('phrase-word-counter').props.children).toBe(`${n} / 24`);
+    expect(
+      getByTestId('import-wallet-button').props.accessibilityState?.disabled,
+    ).toBe(false);
+    await pressImport(getByTestId);
+
+    await waitFor(() => {
+      expect(mockStartImportMnemonic).toHaveBeenCalledWith(
+        {words: phrase},
+        expect.any(Object),
+      );
+    });
+  });
+
+  it('keeps import disabled on the way to 24 words', () => {
+    const {getByTestId} = render(<RecoveryPhrase />);
+
+    typeWords(getByTestId, valid24Phrase.split(' ').slice(0, 18));
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('18 / 24');
+    expect(
+      getByTestId('import-wallet-button').props.accessibilityState?.disabled,
+    ).toBe(true);
+  });
+
   it('flags a word outside the list and replaces it with a suggestion', async () => {
     const words = validPhrase.split(' ');
     const {getByTestId, getByText, queryByTestId} = render(<RecoveryPhrase />);
