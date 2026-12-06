@@ -4,11 +4,7 @@ import {Caution, Slate, SlateDark, White} from '../../../../styles/colors';
 import {useTranslation} from 'react-i18next';
 import {StyleSheet, Text, View, ViewProps} from 'react-native';
 import SelectorArrowRight from '../../../../../assets/img/selector-arrow-right.svg';
-import {
-  useNavigation,
-  StackActions,
-  useIsFocused,
-} from '@react-navigation/native';
+import {useIsFocused} from '@react-navigation/native';
 import {cloneDeep} from '../../../../utils/object';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {BaseText} from '../../../../components/styled/Text';
@@ -68,6 +64,10 @@ import {
   thorswapEnv,
 } from '../utils/thorswap-utils';
 import {createWalletAddress} from '../../../../store/wallet/effects/address/address';
+import {
+  getSwapErrorText,
+  getSwapErrorUserMessage,
+} from '../utils/swap-error-recovery';
 import {isTSSWallet} from '../../../../store/wallet/effects/tss-send/tss-send';
 import MoonpayLogo from '../../../../components/icons/external-services/moonpay/moonpay-logo';
 import {
@@ -343,6 +343,9 @@ interface SwapCryptoOfferSelectorProps {
   swapLimits?: SwapLimits;
   // Changes each time the amount is confirmed, even to the same value
   quoteRequestId?: number;
+  // A swap tx is being signed (or was) for the selected offer: no re-quote and
+  // no other offer may replace it
+  locked?: boolean;
 }
 
 const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
@@ -362,10 +365,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   getWarnMsg,
   swapLimits,
   quoteRequestId,
+  locked,
 }) => {
   const {t} = useTranslation();
   const logger = useLogger();
-  const navigation = useNavigation();
   useIsFocused();
   const dispatch = useAppDispatch();
   const rates = useAppSelector(({RATE}) => RATE.rates);
@@ -546,10 +549,16 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       }
 
       if (changellyQuoteData.error) {
-        const msg =
-          t('Changelly getFixRateForAmount Error: ') +
-          changellyQuoteData.error.message;
-        showChangellyError(msg);
+        // The partner's own wording goes to the logs, a short message to the user
+        logger.error(
+          'Changelly getFixRateForAmount Error: ' +
+            getSwapErrorText(changellyQuoteData.error),
+        );
+        const msg = getSwapErrorUserMessage(
+          changellyQuoteData.error,
+          t('Could not get crypto offer. Please try again later.'),
+        );
+        showChangellyError(msg, 'changellyGetFixRateForAmount Error');
         return;
       }
 
@@ -873,7 +882,8 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
           thorswapQuoteData.type &&
           thorswapQuoteData.message
         ) {
-          err = thorswapQuoteData.message;
+          // Already logged above. Show a short message instead
+          err = getSwapErrorUserMessage(thorswapQuoteData.message, err);
         }
         const reason = 'thorswapGetQuote Error. Necessary data not included.';
         showThorswapError(err, reason);
@@ -883,7 +893,14 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         return;
       }
       const reason = 'thorswapGetQuote Error';
-      showThorswapError(err, reason);
+      logger.error(reason + ': ' + getSwapErrorText(err));
+      showThorswapError(
+        getSwapErrorUserMessage(
+          err,
+          t('Could not get crypto offer. Please try again later.'),
+        ),
+        reason,
+      );
     }
   };
 
@@ -1118,7 +1135,14 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         return;
       }
       const reason = 'moonpaySwapGetQuote Error';
-      showMoonpayError(err, reason);
+      logger.error(reason + ': ' + getSwapErrorText(err));
+      showMoonpayError(
+        getSwapErrorUserMessage(
+          err,
+          t('Could not get crypto offer. Please try again later.'),
+        ),
+        reason,
+      );
     } finally {
       clearTimeout(timeoutId);
     }
@@ -1170,7 +1194,12 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     setFinishedMoonpay(true);
   };
 
+  // No partner can quote this pair or amount. Keep the user on the swap screen
+  // with From/To and the amount intact, so they can change them and quote again
   const showError = (title: string, msg: string) => {
+    setOfferWarnMsg(msg);
+    setSelectedOfferLoading(false);
+    setOffersLoading?.(false);
     dispatch(
       AppActions.showBottomNotificationModal({
         title: title ?? t('Error'),
@@ -1179,15 +1208,11 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         actions: [
           {
             text: t('OK'),
-            action: () => {
-              navigation.dispatch(StackActions.popToTop());
-            },
+            action: () => {},
+            primary: true,
           },
         ],
         enableBackdropDismiss: true,
-        onBackdropDismiss: () => {
-          navigation.dispatch(StackActions.popToTop());
-        },
       }),
     );
   };
@@ -1239,6 +1264,11 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
 
   // eslint-disable-next-line react-hooks/immutability -- re-quote effect; offers is updated in place by the quote functions it calls
   useEffect(() => {
+    if (locked) {
+      // Not a dependency: unlocking (a canceled password prompt) keeps the
+      // offer and checkout the user was about to sign
+      return;
+    }
     const round = ++quoteRoundRef.current;
     if (!amountFrom || amountFrom === 0 || isNaN(amountFrom)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the offers synchronously when the amount is emptied
@@ -1446,6 +1476,15 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     };
   }, [logger]);
 
+  useEffect(() => {
+    return () => {
+      // Makes every quote still in flight stale, so none of them reports an
+      // error or fires analytics after the selector is gone
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the round counter, not a DOM ref: bumping it on unmount is the point
+      quoteRoundRef.current++;
+    };
+  }, []);
+
   const onBackdropPress = () => {
     setOfferSelectorModalVisible(false);
   };
@@ -1457,8 +1496,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
           <WarnMsgText>{offerWarnMsg}</WarnMsgText>
         ) : (
           <OfferSelectorClickableRow
+            disabled={locked}
             onPress={() => {
               if (
+                locked ||
                 amountFrom === 0 ||
                 !amountFrom ||
                 isNaN(amountFrom) ||
