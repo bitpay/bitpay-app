@@ -438,7 +438,7 @@ const FileOrText = () => {
   const rejectPassword = () =>
     setPasswordError(t('Incorrect password, try again'));
 
-  const onSubmit = handleSubmit(async formData => {
+  const submit = async (formData: FileOrTextFieldValues) => {
     if (locked) {
       return;
     }
@@ -486,7 +486,9 @@ const FileOrText = () => {
     } catch {}
 
     importWallet(decryptBackupText, opts);
-  });
+  };
+
+  const onSubmit = () => handleSubmit(submit)();
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {

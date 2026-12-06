@@ -95,9 +95,7 @@ const buildRootState = (routes: Array<{name: string; params?: object}>) => {
 
 const deleteThroughUi = async () => {
   const screen = render(
-    <ContactsDetails
-      {...({route: {params: {contact: mockContact}}} as any)}
-    />,
+    <ContactsDetails {...({route: {params: {contact: mockContact}}} as any)} />,
   );
   expect(mockHeaderRight).toBeDefined();
   // The header's "More" button opens the options sheet.
