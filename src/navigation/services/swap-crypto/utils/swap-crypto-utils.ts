@@ -1,5 +1,9 @@
 import {getCurrencyAbbreviation} from '../../../../utils/helper-methods';
+import {Wallet} from '../../../../store/wallet/wallet.models';
+import {isTSSWallet} from '../../../../store/wallet/effects/tss-send/tss-send';
+import {getExternalServiceSymbol} from '../../utils/external-services-utils';
 import {SwapCryptoCoin} from '../screens/SwapCryptoRoot';
+import {isSwapPartnerEligible} from './swap-limits';
 import {isCoinSupportedByChangelly} from './changelly-utils';
 import {isCoinSupportedByThorswap} from './thorswap-utils';
 import {isCoinSupportedByMoonpaySwap} from './moonpay-swap-utils';
@@ -82,6 +86,55 @@ export const isPairSupported = (
     return false;
   }
 };
+
+// isSwapPartnerEligible for the wallets picked: the symbols partners list
+// them under, and MoonPay's multisig rule (its deposit has to be broadcast
+// and registered right away, so it can't wait on co-signers; TSS wallets
+// sign immediately)
+export const isSwapPartnerEligibleForWallets = ({
+  exchange,
+  fromWallet,
+  toWallet,
+  supportedCoins,
+  preSetPartner,
+  removed,
+}: {
+  exchange: SwapCryptoExchangeKey;
+  fromWallet: Wallet;
+  toWallet: Wallet;
+  supportedCoins: SwapCryptoCoin[] | undefined;
+  preSetPartner?: SwapCryptoExchangeKey;
+  removed?: boolean;
+}): boolean =>
+  isSwapPartnerEligible({
+    exchange,
+    from: {
+      symbol: getExternalServiceSymbol(
+        fromWallet.currencyAbbreviation,
+        fromWallet.chain,
+      ),
+      tokenAddress: fromWallet.tokenAddress,
+    },
+    to: {
+      symbol: getExternalServiceSymbol(
+        toWallet.currencyAbbreviation,
+        toWallet.chain,
+      ),
+      tokenAddress: toWallet.tokenAddress,
+    },
+    supportedCoins,
+    preSetPartner,
+    removed,
+    unsupportedMultisig: isUnsupportedSwapMultisig(exchange, fromWallet),
+  });
+
+export const isUnsupportedSwapMultisig = (
+  exchange: SwapCryptoExchangeKey,
+  fromWallet: Wallet,
+): boolean =>
+  exchange === 'moonpay' &&
+  fromWallet.credentials?.n > 1 &&
+  !isTSSWallet(fromWallet);
 
 export const calculateSlippageMinAmount = (
   originalAmount: string | number,
