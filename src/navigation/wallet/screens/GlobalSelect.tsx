@@ -7,9 +7,8 @@ import React, {
   useLayoutEffect,
 } from 'react';
 import {useTheme} from '../../../contexts';
-import {useBottomSheetScrollableCreator} from '@gorhom/bottom-sheet';
 import {NavigationProp, RouteProp} from '@react-navigation/native';
-import {FlashList, type FlashListProps} from '@shopify/flash-list';
+import {FlashList} from '@shopify/flash-list';
 import {useAppDispatch, useAppSelector, useLogger} from '../../../utils/hooks';
 import {
   BitpaySupportedCoins,
@@ -26,13 +25,8 @@ import {
   getCurrencyAbbreviation,
   sleep,
 } from '../../../utils/helper-methods';
-import {
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import {Platform, ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import GlobalSelectRow from '../../../components/list/GlobalSelectRow';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
@@ -473,6 +467,7 @@ export type GlobalSelectParamList = {
     address?: string;
     currency?: string;
     chain?: string;
+    tokenAddress?: string;
     email?: string;
     name?: string;
     type?: string;
@@ -952,28 +947,6 @@ export const preloadCustomGlobalSelectList = ({
     previous,
   });
 };
-
-type FlashListComponentProps<T> = FlashListProps<T> & {
-  inModal?: boolean;
-};
-
-const BottomSheetIntegratedFlashList = <T,>(
-  props: FlashListComponentProps<T>,
-) => {
-  const BottomSheetScrollable = useBottomSheetScrollableCreator();
-
-  return <FlashList {...props} renderScrollComponent={BottomSheetScrollable} />;
-};
-
-export const FlashListComponent = <T,>({
-  inModal,
-  ...props
-}: FlashListComponentProps<T>) =>
-  inModal ? (
-    <BottomSheetIntegratedFlashList {...props} />
-  ) : (
-    <FlashList {...props} />
-  );
 
 const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   useAsModal,
@@ -1499,10 +1472,12 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   const openCryptoSelectorRef = useRef<
     (selectObj: GlobalSelectObj) => Promise<void>
   >(async () => undefined);
-  const openCryptoSelector = useCallback(
-    (selectObj: GlobalSelectObj) => openCryptoSelectorRef.current(selectObj),
-    [],
-  );
+  const openCryptoSelector = useCallback(async (selectObj: GlobalSelectObj) => {
+    if (pendingCryptoSelectorDismissActionRef.current) {
+      return;
+    }
+    await openCryptoSelectorRef.current(selectObj);
+  }, []);
 
   useEffect(() => {
     if (autoAdvanceReceiveRef.current) {
@@ -1656,7 +1631,23 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
             email,
           };
 
-          if (!Number(amount)) {
+          // A scanned ethereum:/solana: URI with no wallet chosen lists every
+          // EVM/SVM wallet and token. Its amount is in the requested asset's
+          // units, so it only carries over to a wallet holding that asset;
+          // any other wallet goes through Amount instead. A token address
+          // (Solana Pay SPL) identifies the asset; otherwise currency + chain
+          // does (bitpay:?coin=usdc&chain=eth carries no token address).
+          const isRequestedAsset =
+            !recipient!.currency ||
+            !recipient!.chain ||
+            (wallet.chain.toLowerCase() === recipient!.chain.toLowerCase() &&
+              (recipient!.tokenAddress
+                ? wallet.tokenAddress?.toLowerCase() ===
+                  recipient!.tokenAddress.toLowerCase()
+                : wallet.currencyAbbreviation.toLowerCase() ===
+                  recipient!.currency.toLowerCase()));
+
+          if (!Number(amount) || !isRequestedAsset) {
             navigation.navigate(WalletScreens.AMOUNT, {
               wallet,
               sendTo,
@@ -2401,6 +2392,9 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
           <View style={styles.closeModalButtonContainer}>
             <CloseModalButton
               onPress={() => {
+                if (pendingCryptoSelectorDismissActionRef.current) {
+                  return;
+                }
                 if (globalSelectOnDismiss) {
                   globalSelectOnDismiss(undefined);
                 }
@@ -2449,8 +2443,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
           customCurrenciesSupportedList.length > 0) &&
           selectedAssetsFromAccount.length === 0 && (
             <FlashListCointainer>
-              <FlashListComponent
-                inModal={useAsModal}
+              <FlashList
                 contentContainerStyle={{paddingBottom: 150}}
                 data={flatListData}
                 extraData={hideAllBalances}
@@ -2487,8 +2480,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
                 ) : null}
               </TitleNameContainer>
               <FlashListCointainer style={{height: HEIGHT - 235}}>
-                <FlashListComponent
-                  inModal={useAsModal}
+                <FlashList
                   contentContainerStyle={{paddingBottom: 300}}
                   data={
                     !searchVal && !selectedChainFilterOption

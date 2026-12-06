@@ -1,6 +1,7 @@
 import React from 'react';
 import {AppState, InputAccessoryView, View} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import RecoveryPhrase from './RecoveryPhrase';
 import {logReactProfiler} from '../../../utils/reactPerformanceProfiler';
 import {backupRedirect} from '../screens/Backup';
@@ -498,6 +499,25 @@ describe('RecoveryPhrase', () => {
       platform.default.OS = 'android';
     });
 
+    it('opts out of Password AutoFill for the import inputs', () => {
+      const {getByTestId} = render(<RecoveryPhrase />);
+      const wordInput = getByTestId('phrase-word-input').props;
+
+      enableTextMode(getByTestId);
+
+      const textInput = getByTestId('import-text-input').props;
+      const passphraseInput = getByTestId('password-input-box').props;
+
+      for (const input of [wordInput, textInput]) {
+        expect(input.autoComplete).toBe('off');
+        expect(input.textContentType).toBeUndefined();
+      }
+      // A secure field gets AutoFill unless its content type opts out.
+      expect(passphraseInput.autoComplete).toBe('off');
+      expect(passphraseInput.textContentType).toBe('oneTimeCode');
+      expect(passphraseInput.secureTextEntry).toBe(true);
+    });
+
     it('renders matching keyboard suggestions outside the editor scroll and commits a selection', () => {
       const {getByTestId, getByText, UNSAFE_getAllByType} = render(
         <RecoveryPhrase />,
@@ -648,6 +668,40 @@ describe('RecoveryPhrase', () => {
         expect.any(Object),
       );
     });
+  });
+
+  // BIP39 zero-entropy vectors: valid checksums, all English words.
+  it.each([
+    ['15', [...Array(14).fill('abandon'), 'address'].join(' ')],
+    ['18', [...Array(17).fill('abandon'), 'agent'].join(' ')],
+    ['21', [...Array(20).fill('abandon'), 'admit'].join(' ')],
+  ])('imports a valid %s-word phrase from the chips', async (n, phrase) => {
+    const {getByTestId} = render(<RecoveryPhrase />);
+
+    fireEvent.changeText(getByTestId('phrase-word-input'), phrase);
+    expect(getByTestId('phrase-word-counter').props.children).toBe(`${n} / 24`);
+    expect(
+      getByTestId('import-wallet-button').props.accessibilityState?.disabled,
+    ).toBe(false);
+    await pressImport(getByTestId);
+
+    await waitFor(() => {
+      expect(mockStartImportMnemonic).toHaveBeenCalledWith(
+        {words: phrase},
+        expect.any(Object),
+      );
+    });
+  });
+
+  it('keeps import disabled on the way to 24 words', () => {
+    const {getByTestId} = render(<RecoveryPhrase />);
+
+    typeWords(getByTestId, valid24Phrase.split(' ').slice(0, 18));
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('18 / 24');
+    expect(
+      getByTestId('import-wallet-button').props.accessibilityState?.disabled,
+    ).toBe(true);
   });
 
   it('flags a word outside the list and replaces it with a suggestion', async () => {
@@ -943,5 +997,42 @@ describe('RecoveryPhrase', () => {
     expect(queryByText('about')).toBeNull();
     expect(getByTestId('phrase-word-counter').props.children).toBe('0 / 12');
     expect(mockClearSensitive).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a pasted phrase through the paste alert and clears it on the next inactive', async () => {
+    (Clipboard.getString as jest.Mock).mockResolvedValueOnce(validPhrase);
+    const {getByTestId, getByLabelText} = render(<RecoveryPhrase />);
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Paste recovery phrase'));
+    });
+    act(() => {
+      mockAppStateHandlers.forEach(handler => handler('inactive'));
+    });
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('12 / 12');
+
+    act(() => {
+      mockAppStateHandlers.forEach(handler => handler('active'));
+      mockAppStateHandlers.forEach(handler => handler('inactive'));
+    });
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('0 / 12');
+  });
+
+  it('clears a pasted phrase on an inactive a second after the paste', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(0);
+    (Clipboard.getString as jest.Mock).mockResolvedValueOnce(validPhrase);
+    const {getByTestId, getByLabelText} = render(<RecoveryPhrase />);
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Paste recovery phrase'));
+    });
+    now.mockReturnValue(1000);
+    act(() => {
+      mockAppStateHandlers.forEach(handler => handler('inactive'));
+    });
+
+    expect(getByTestId('phrase-word-counter').props.children).toBe('0 / 12');
   });
 });

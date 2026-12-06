@@ -1,5 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, SafeAreaView, StyleSheet, ViewProps} from 'react-native';
+import {ScrollView, StyleSheet, ViewProps} from 'react-native';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {
   useTheme,
@@ -43,6 +47,7 @@ import {
   GetExcludedUtxosMessage,
   parseAmountToStringIfBN,
   SatToUnit,
+  SatToUnitString,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
 import {
@@ -122,7 +127,13 @@ const styles = StyleSheet.create({
 export const SellCheckoutContainer: React.FC<ViewProps> = ({
   style,
   ...rest
-}) => <SafeAreaView style={[styles.sellCheckoutContainer, style]} {...rest} />;
+}) => (
+  <SafeAreaView
+    style={[styles.sellCheckoutContainer, style]}
+    edges={ALL_EDGES}
+    {...rest}
+  />
+);
 
 export interface MoonpaySellCheckoutProps {
   sellCryptoExternalId: string;
@@ -726,7 +737,7 @@ const MoonpaySellCheckout: React.FC = () => {
       GetExcludedUtxosMessage(coin, chain, tokenAddress, sendMaxInfo),
     );
     const sendMaxFee = dispatch(
-      SatToUnit(sendMaxInfo.fee, coin, chain, tokenAddress),
+      SatToUnitString(sendMaxInfo.fee, coin, chain, tokenAddress),
     );
 
     const realMaxAmount = dispatch(

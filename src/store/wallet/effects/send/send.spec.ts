@@ -19,6 +19,10 @@ jest.mock('../../../../managers/TokenManager', () => ({
   tokenManager: {getTokenOptions: () => ({tokenOptionsByAddress: {}})},
 }));
 
+jest.mock('../../../moralis/moralis.effects', () => ({
+  getERC20TokenPrice: () => async () => ({usdPrice: 1}),
+}));
+
 const mockStartTSSSigning = jest.fn();
 jest.mock('../tss-send/tss-send', () => ({
   ...jest.requireActual('../tss-send/tss-send'),
@@ -35,15 +39,19 @@ import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
   buildTransactionProposal,
   createTxProposal,
+  handleSendError,
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
   publishAndSign,
   sendCrypto,
+  signTx,
   startSendPayment,
   verifyIdentity,
 } from './send';
 import * as Root from '../../../../Root';
+import * as PayPro from '../paypro/paypro';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
+import {InvoiceAbi} from '../../../../navigation/wallet-connect/constants/abis/abi-invoice';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
@@ -194,6 +202,43 @@ describe('a transaction requested over walletConnect', () => {
       ]);
     },
   );
+
+  it('sends the dapp value, not the token amount, for an invoice pay() in a token', async () => {
+    const dai = '0x6b175474e89094c44da98b954eedeac495271d0f';
+    const hundredDai = ethers.utils.parseUnits('100', 18).toString();
+    const data = new ethers.utils.Interface(
+      InvoiceAbi as any,
+    ).encodeFunctionData('pay', [
+      hundredDai,
+      1,
+      1900000000,
+      '0x' + '00'.repeat(32),
+      '0x' + '11'.repeat(32),
+      27,
+      '0x' + '22'.repeat(32),
+      '0x' + '33'.repeat(32),
+      dai,
+    ]);
+    const event = {...buildRequest(), id: 1, topic: 'topic-1'};
+    event.params.request.params[0].data = data;
+    event.params.request.params[0].value = '0x0';
+
+    const summary = await walletDispatch(processSwapRequest(event));
+    const txp: any = await dispatch(
+      buildTransactionProposal({
+        chain: 'eth',
+        context: 'walletConnect',
+        currency: 'eth',
+        request: {...event, ...summary},
+        toAddress: ACCOUNT_B,
+      } as any),
+    );
+
+    expect(summary.transactionDataName).toBe('PAY');
+    expect(summary.swapAmount).toBe(hundredDai);
+    expect(txp.amount).toBe(0);
+    expect(txp.outputs[0].amount).toBe(0);
+  });
 });
 
 describe('buildTransactionProposal for walletConnect', () => {
@@ -205,7 +250,17 @@ describe('buildTransactionProposal for walletConnect', () => {
   });
 
   it('builds a zero amount proposal when the request carries none', async () => {
-    const txp: any = await buildProposal(undefined);
+    const request = buildRequest(undefined);
+    delete request.params.request.params[0].value;
+    const txp: any = await dispatch(
+      buildTransactionProposal({
+        chain: 'eth',
+        context: 'walletConnect',
+        currency: 'eth',
+        request,
+        toAddress: ACCOUNT_B,
+      } as any),
+    );
 
     expect(txp.amount).toBe(0);
     expect(txp.outputs[0].amount).toBe(0);
@@ -366,6 +421,62 @@ describe('buildTransactionProposal for a native SOL send', () => {
   });
 });
 
+describe('signTx', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('pushes the signatures through the PayPro fallback', async () => {
+    const pushWithFallback = jest
+      .spyOn(PayPro, 'pushSignaturesWithPayProFallback')
+      .mockResolvedValue({id: 'signed'} as any);
+    const wallet: any = {getRootPath: () => "m/44'/60'/0'"};
+    const key: any = {methods: {sign: jest.fn().mockResolvedValue(['sig'])}};
+    const txp = {id: 'txp-1', payProUrl: 'https://bitpay.com/i/abc'};
+
+    await expect(signTx(wallet, key, txp)).resolves.toEqual({id: 'signed'});
+    expect(pushWithFallback).toHaveBeenCalledWith(wallet, txp, ['sig']);
+  });
+
+  it('rejects with the error the push returns', async () => {
+    const pushError = new Error('Server response could not be verified.');
+    jest
+      .spyOn(PayPro, 'pushSignaturesWithPayProFallback')
+      .mockRejectedValue(pushError);
+    const wallet: any = {getRootPath: () => "m/44'/60'/0'"};
+    const key: any = {methods: {sign: jest.fn().mockResolvedValue(['sig'])}};
+
+    await expect(signTx(wallet, key, {id: 'txp-1'})).rejects.toBe(pushError);
+  });
+});
+
+const buildPayProProposal = (chain: string, currency: string) =>
+  dispatch(
+    buildTransactionProposal({
+      chain,
+      currency,
+      context: 'paypro',
+      payProUrl: 'https://bitpay.com/i/invoice-1',
+      payProDetails: {
+        instructions: [{toAddress: ACCOUNT_B, amount: 0, data: '0x'}],
+      },
+    } as any),
+  );
+
+describe('buildTransactionProposal for a PayPro payment', () => {
+  it('adds a gas limit buffer on an EVM chain', async () => {
+    const txp: any = await buildPayProProposal('eth', 'usdt');
+
+    expect(txp.gasLimitBuffer).toBe(10);
+  });
+
+  it('adds no gas limit buffer on a UTXO chain', async () => {
+    const txp: any = await buildPayProProposal('btc', 'btc');
+
+    expect(txp.gasLimitBuffer).toBeUndefined();
+  });
+});
+
 describe('sendCrypto', () => {
   const getState = () =>
     ({
@@ -453,5 +564,17 @@ describe('verifyIdentity', () => {
     await expect(store.dispatch(verifyIdentity())).rejects.toThrow();
 
     expect(store.getState().APP.pinModalConfig).toBe(pinModalConfig);
+  });
+});
+
+describe('handleSendError', () => {
+  it('shows the translated message for a known error code', () => {
+    const store = configureTestStore({});
+
+    store.dispatch(handleSendError({error: new Error('TX_NONCE_CONFLICT')}));
+
+    expect(store.getState().APP.bottomNotificationModalConfig?.message).toBe(
+      'Unsigned TX proposal(s) with lower or conflicting nonces exist. Please sign or reject them first.',
+    );
   });
 });

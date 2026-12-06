@@ -17,12 +17,15 @@ import {
 import {
   Image,
   ScrollView,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
   ViewProps,
 } from 'react-native';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../../components/safe-area/SafeAreaView';
 import {useTheme} from '../../../../contexts';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {TextAlign, SubText, BaseText} from '../../../../components/styled/Text';
@@ -95,7 +98,9 @@ const styles = StyleSheet.create({
 const SwapCryptoApproveErc20Container: React.FC<ViewProps> = ({
   style,
   ...rest
-}) => <SafeAreaView style={[styles.container, style]} {...rest} />;
+}) => (
+  <SafeAreaView style={[styles.container, style]} edges={ALL_EDGES} {...rest} />
+);
 
 const ViewContainer: React.FC<ViewProps> = ({style, ...rest}) => (
   <View style={[styles.viewContainer, style]} {...rest} />
@@ -127,6 +132,28 @@ interface SpenderDataWhitelist {
   url: string;
 }
 
+// Temporary: the swaps.xyz routers that MoonPay swaps approve tokens to. BWS
+// lists them once bitcore 65eec980e (fix/moonpay-swap-router-whitelist) is in
+// production; until then the Approve screen would call them unverified.
+// Remove this list when getSpenderApprovalWhitelist returns them.
+// Source: https://docs.swaps.xyz/resources/contract-addresses
+const MOONPAY_ROUTERS_PENDING_BWS: SpenderDataWhitelist[] = [
+  ['0x1b6257CAE4192e62B629eFCa21771be3D759183D', 'Ethereum'],
+  ['0xa6f6e791C0152fb983162A216BFa9229e30896C6', 'Ethereum'],
+  ['0x38630c8ec92494CF96ded12060d8136B75e7a8b5', 'Polygon'],
+  ['0x186693930246ADe77266BA9192Ff91f3E7eD86a7', 'Polygon'],
+  ['0x5813877Cdda5F0f56EeaB9326A42804A09e2CD8c', 'Arbitrum'],
+  ['0x8Caab918EF27Ee30dC8f37cC0fc62cd8c5B07977', 'Arbitrum'],
+  ['0x0929222bC7Cc533aecC1ccFe9d9Bd6ecbB0CBF43', 'Base'],
+  ['0x6A75890a41CEb02CDB99942E6a555Eb81eA961Aa', 'Base'],
+  ['0xA9A62213787F6e609065f20c369dBFDFD6e32bE0', 'Optimism'],
+].map(([address, network]) => ({
+  address,
+  contractName: `swaps.xyz Router (${network})`,
+  name: 'MoonPay',
+  url: 'https://www.moonpay.com',
+}));
+
 export interface SwapCryptoApproveErc20Params {
   onDismiss: (
     broadcastedTx?: Partial<TransactionProposal>,
@@ -137,7 +164,7 @@ export interface SwapCryptoApproveErc20Params {
   spenderData: {
     offerKey: string;
     offerName: string;
-    spenderKey: ThorswapProvider;
+    spenderKey: ThorswapProvider | string;
     address: string;
     amount: string;
   };
@@ -186,9 +213,18 @@ const SwapCryptoApproveErc20: React.FC = () => {
 
   const getSpenderData = async () => {
     try {
-      const spenderDataWhitelist: SpenderDataWhitelist[] = await dispatch(
-        getSpenderApprovalWhitelist(),
-      );
+      let bwsWhitelist: SpenderDataWhitelist[] = [];
+      try {
+        const data = await dispatch(getSpenderApprovalWhitelist());
+        bwsWhitelist = Array.isArray(data) ? data : [];
+      } catch (err) {
+        const errStr = err instanceof Error ? err.message : JSON.stringify(err);
+        logger.debug(`Spender approval whitelist unavailable: ${errStr}`);
+      }
+      const spenderDataWhitelist: SpenderDataWhitelist[] = [
+        ...bwsWhitelist,
+        ...MOONPAY_ROUTERS_PENDING_BWS,
+      ];
       const knownContract = spenderDataWhitelist.find(contract => {
         return (
           contract?.address?.toLowerCase() === spenderData.address.toLowerCase()
@@ -395,8 +431,9 @@ const SwapCryptoApproveErc20: React.FC = () => {
   }, [resetSwipeButton]);
 
   const exchangeName =
-    spenderData.spenderKey && ThorswapProviderNames[spenderData.spenderKey]
-      ? ThorswapProviderNames[spenderData.spenderKey]
+    spenderData.spenderKey &&
+    ThorswapProviderNames[spenderData.spenderKey as ThorswapProvider]
+      ? ThorswapProviderNames[spenderData.spenderKey as ThorswapProvider]
       : spenderData.spenderKey;
   const coinName = wallet.currencyAbbreviation.toUpperCase();
 

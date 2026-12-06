@@ -1159,7 +1159,7 @@ export const FormatKeyBalances = (): Effect => async (dispatch, getState) => {
       } = getState();
 
       await Promise.all(
-        (Object.values(keys) as Key[]).map(key => {
+        (Object.values(keys) as Key[]).map(key =>
           dispatch(
             startFormatBalanceAllWalletsForKey({
               key,
@@ -1167,8 +1167,8 @@ export const FormatKeyBalances = (): Effect => async (dispatch, getState) => {
               rates,
               lastDayRates,
             }),
-          );
-        }),
+          ),
+        ),
       );
 
       resolve();

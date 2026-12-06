@@ -431,9 +431,6 @@ const VerifyPhrase: React.FC<VerifyPhraseScreenProps> = ({route}) => {
                         autoCorrect={false}
                         spellCheck={false}
                         autoComplete="off"
-                        textContentType={
-                          Platform.OS === 'ios' ? 'password' : undefined
-                        }
                         keyboardType={
                           Platform.OS === 'android'
                             ? 'visible-password'

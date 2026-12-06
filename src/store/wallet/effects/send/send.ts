@@ -42,6 +42,7 @@ import {
   getOrCreateAssociatedTokenAddress,
   getRateByCurrencyName,
   getSolanaATAs,
+  getTransactionValue,
   sleep,
   SolanaTokenData,
   toggleTSSModal,
@@ -63,7 +64,12 @@ import {
   getErrorName,
 } from '../../../../constants/BWCError';
 import {Invoice} from '../../../shop/shop.models';
-import {GetPayProDetails, HandlePayPro, PayProOptions} from '../paypro/paypro';
+import {
+  GetPayProDetails,
+  HandlePayPro,
+  PayProOptions,
+  pushSignaturesWithPayProFallback,
+} from '../paypro/paypro';
 import {
   checkingBiometricForSending,
   dismissBottomNotificationModal,
@@ -122,6 +128,7 @@ import {
 import {isHiddenByTestnetMode} from '../../utils/testnet';
 
 const HAS_CONFIRMING_TXS_MAX_AGE_MS = 10 * 1000;
+const PAYPRO_GAS_LIMIT_BUFFER_PERCENT = 10;
 
 export const createProposalAndBuildTxDetails =
   (
@@ -473,7 +480,7 @@ export const getNonce = (
 export const getEstimateGas = (params: {
   wallet: Wallet;
   network: string;
-  value: number;
+  value: number | string;
   from: string;
   data: string;
   to: string;
@@ -509,6 +516,20 @@ export const getInvoiceEffectiveRate =
 /*
  * UI formatted details for confirm view
  * */
+// The native value a WalletConnect EVM request sends is the dapp's own
+// params[0].value. swapAmount is what the request is about, which for an
+// invoice pay() in a token is the token amount, not ETH.
+const getWalletConnectNativeAmount = (
+  chain: string | undefined,
+  swapAmount: string | undefined,
+  params: any[] | undefined,
+): number => {
+  if (chain && IsSVMChain(chain)) {
+    return Number(swapAmount) || 0;
+  }
+  return Number(getTransactionValue(params?.[0]?.value)) || 0;
+};
+
 export const buildTxDetails =
   ({
     proposal,
@@ -562,7 +583,11 @@ export const buildTxDetails =
         data = params[0]?.data;
         chain = swapFromChain;
         coin = swapFromCurrencyAbbreviation;
-        amount = Number(swapAmount) || 0;
+        amount = getWalletConnectNativeAmount(
+          swapFromChain,
+          swapAmount,
+          params,
+        );
         if (!IsSVMChain(swapFromChain!)) {
           gasLimit =
             (params[0]?.gasLimit && parseInt(params[0]?.gasLimit, 16)) ||
@@ -1039,6 +1064,9 @@ export const buildTransactionProposal =
             break;
           case 'paypro':
             txp.payProUrl = payProUrl;
+            if (IsEVMChain(chain)) {
+              txp.gasLimitBuffer = PAYPRO_GAS_LIMIT_BUFFER_PERCENT;
+            }
             const {instructions} = tx.payProDetails;
             for (const instruction of instructions) {
               txp.outputs.push({
@@ -1142,7 +1170,11 @@ export const buildTransactionProposal =
               txp.nonce = params[0]?.nonce && parseInt(params[0]?.nonce, 16);
               txp.chain = swapFromChain;
               txp.coin = swapFromCurrencyAbbreviation;
-              txp.amount = Number(swapAmount) || 0;
+              txp.amount = getWalletConnectNativeAmount(
+                swapFromChain,
+                swapAmount,
+                params,
+              );
               let gasLimit;
               if (!IsSVMChain(swapFromChain!)) {
                 gasLimit =
@@ -1179,7 +1211,7 @@ export const buildTransactionProposal =
               txp.feeLevel = undefined;
               txp.outputs.push({
                 toAddress: tx.toAddress,
-                amount: Number(swapAmount) || 0,
+                amount: txp.amount,
                 message: tx.description,
                 data: params[0]?.data,
                 gasLimit,
@@ -1546,9 +1578,13 @@ export const publishAndSign =
             tssCallbacks?.onStatusChange('broadcasting');
             try {
               broadcastedTx = await broadcastTx(wallet, signedTx);
-            } catch {
+            } catch (broadcastError) {
               // Another copayer may have already broadcasted — poll for confirmed state.
-              broadcastedTx = await pollTxpUntilBroadcast(wallet, signedTx.id);
+              broadcastedTx = await pollTxpUntilBroadcast(
+                wallet,
+                signedTx.id,
+                broadcastError,
+              );
             }
             tssCallbacks?.onStatusChange('complete');
           } else {
@@ -1851,17 +1887,7 @@ export const signTx = (
       const rootPath = wallet.getRootPath();
       const signatures = await key.methods?.sign(rootPath, txp, password);
 
-      wallet.pushSignatures(
-        txp,
-        signatures,
-        (err: Error, signedTxp: any) => {
-          if (err) {
-            reject(err);
-          }
-          resolve(signedTxp);
-        },
-        null,
-      );
+      resolve(await pushSignaturesWithPayProFallback(wallet, txp, signatures));
     } catch (err) {
       reject(err);
     }
@@ -2733,7 +2759,7 @@ export const handleSendError =
       case 'user denied transaction':
         return true;
       default:
-        const errorMessage = error?.message || error;
+        const errorMessage = error?.message ? BWCErrorMessage(error) : error;
         dispatch(
           AppActions.showBottomNotificationModal(
             CustomErrorMessage({

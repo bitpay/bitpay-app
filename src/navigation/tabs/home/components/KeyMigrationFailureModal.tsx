@@ -110,12 +110,18 @@ const KeyMigrationFailureModal: React.FC = () => {
         </TextAlign>
         <CtaContainer>
           <ActionContainer style={{marginTop: 10, marginBottom: 15}}>
-            <Button buttonStyle={'primary'} onPress={getHelp}>
+            <Button
+              buttonStyle={'primary'}
+              onPress={getHelp}
+              touchableLibrary={'react-native'}>
               {t('Get Help')}
             </Button>
           </ActionContainer>
           <ActionContainer>
-            <Button buttonStyle={'secondary'} onPress={gotoImport}>
+            <Button
+              buttonStyle={'secondary'}
+              onPress={gotoImport}
+              touchableLibrary={'react-native'}>
               {t('Import Recovery Phrase')}
             </Button>
           </ActionContainer>

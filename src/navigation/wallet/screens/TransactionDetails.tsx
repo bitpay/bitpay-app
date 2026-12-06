@@ -10,13 +10,13 @@ import {
 import React, {useEffect, useLayoutEffect, useState} from 'react';
 import {
   DeviceEventEmitter,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextProps,
   View,
   ViewProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../WalletGroup';
@@ -653,7 +653,9 @@ const TransactionDetailsContent = ({
 
           {currencyAbbreviation === 'btc' &&
           (!txs.customData?.service ||
-            !['changelly', 'thorswap'].includes(txs.customData.service)) && // It is not advisable to accelerate transactions that involve Swap operations.
+            !['changelly', 'thorswap', 'moonpaySwap'].includes(
+              txs.customData.service,
+            )) && // It is not advisable to accelerate transactions that involve Swap operations.
           (IsSent(txs.action) || IsMoved(txs.action)) &&
           (!txs.confirmations || txs.confirmations === 0) ? (
             <Banner

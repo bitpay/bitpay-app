@@ -38,7 +38,6 @@ import {
 import {
   DeviceEventEmitter,
   RefreshControl,
-  SafeAreaView,
   SectionList,
   StyleProp,
   StyleSheet,
@@ -46,6 +45,7 @@ import {
   ViewStyle,
   useWindowDimensions,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {
   TouchableOpacity,
   TouchableOpacityProps,
@@ -344,6 +344,7 @@ const styles = StyleSheet.create({
   assetsDataContainer: {
     display: 'flex',
     flexDirection: 'row',
+    flexWrap: 'wrap-reverse',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -1298,7 +1299,7 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
         accessibilityLabel={t('Add Custom Token')}
         onPress={() => {
           haptic('soft');
-          if (memorizedAssetsByChainList?.[0].chains?.[0]) {
+          if (memorizedAssetsByChainList?.[0]?.chains?.[0]) {
             navigation.navigate('AddCustomToken', {
               key,
               selectedAccountAddress: accountItem?.receiveAddress,
@@ -2196,7 +2197,12 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
             </WalletListHeader>
           </HeaderListContainer>
           {isSvmAccount || (isSmallScreen && showPortfolioValue) ? null : (
-            <View style={{flexDirection: 'row', justifyContent: 'flex-end'}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'flex-end',
+                marginLeft: 'auto',
+              }}>
               {isAllocationTab ? (
                 <SearchComponent<Partial<AssetsByChainListProps>>
                   searchVal={searchVal}

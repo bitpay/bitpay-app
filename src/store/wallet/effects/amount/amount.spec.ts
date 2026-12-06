@@ -4,6 +4,7 @@ import {
   FromBaseUnits,
   ParseAmount,
   ToBaseUnits,
+  formatUnitAmount,
   parseAmountToStringIfBN,
 } from './amount';
 
@@ -336,5 +337,22 @@ describe('FormatAmount', () => {
     expect(store.dispatch(FormatAmount('btc', 'btc', undefined, -10))).toBe(
       '0.00',
     );
+  });
+});
+
+describe('formatUnitAmount', () => {
+  it('prints a tiny fee as a plain decimal', () => {
+    expect(formatUnitAmount(2.6180343e-8, 18)).toBe('0.000000026180343');
+    expect(formatUnitAmount(1e-7, 8)).toBe('0.0000001');
+  });
+  it('drops trailing zeros and keeps whole numbers', () => {
+    expect(formatUnitAmount(0.00012, 8)).toBe('0.00012');
+    expect(formatUnitAmount(5, 8)).toBe('5');
+    expect(formatUnitAmount(0, 18)).toBe('0');
+    expect(formatUnitAmount(1500, 0)).toBe('1500');
+  });
+  it('handles missing values', () => {
+    expect(formatUnitAmount(undefined, 18)).toBe('');
+    expect(formatUnitAmount(0.5, undefined)).toBe('0.5');
   });
 });
