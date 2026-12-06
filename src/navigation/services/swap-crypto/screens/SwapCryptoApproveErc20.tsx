@@ -214,7 +214,6 @@ const SwapCryptoApproveErc20: React.FC = () => {
   // during a slow sign or broadcast would sign the same approve again
   const signInFlightRef = useRef(false);
   const [signing, setSigning] = useState(false);
-  const finishingRef = useRef(false);
   const key = useAppSelector(
     ({WALLET}: RootState) => WALLET.keys[wallet.keyId],
   );
@@ -224,12 +223,20 @@ const SwapCryptoApproveErc20: React.FC = () => {
     Clipboard.setString(text);
   };
 
+  // Set once the caller has been answered, by finish or by the removal below,
+  // so the screen answers once and finish never pops a screen it is not on
+  const finishedRef = useRef(false);
+
   const finish = async (
     broadcastedTx?: Partial<TransactionProposal>,
     err?: string,
   ) => {
+    if (finishedRef.current) {
+      // Already removed and answered: a goBack now would pop the swap screen
+      return;
+    }
+    finishedRef.current = true;
     hideOngoingProcess();
-    finishingRef.current = true;
     // Pop this screen only. If something else is on top, or the screen is
     // already gone, a plain goBack would pop the wrong route
     const state = navigation.getState();
@@ -436,7 +443,8 @@ const SwapCryptoApproveErc20: React.FC = () => {
           }
           break;
         default:
-          // The approve may have been signed or sent: stay locked
+          // The approve may have been signed or sent: stay locked while
+          // finish takes the screen down
           const errStr =
             err instanceof Error ? err.message : JSON.stringify(err);
           const log = `Error making payment in publishAndSign: ${errStr}`;
@@ -458,21 +466,24 @@ const SwapCryptoApproveErc20: React.FC = () => {
   }, []);
 
   // While a sign is under way, keep the user here: leaving would hide the
-  // outcome, and the parent is told when the sign finishes
+  // outcome, and the caller is answered when the sign finishes. Leaving
+  // without approving still answers the caller, so the swap screen can
+  // release what it holds for the approval
   useEffect(() => {
     navigation.setOptions({gestureEnabled: !signing});
     return navigation.addListener('beforeRemove', event => {
-      const {type} = event.data.action;
-      if (
-        !signInFlightRef.current ||
-        finishingRef.current ||
-        (type !== 'GO_BACK' && type !== 'POP')
-      ) {
+      if (finishedRef.current) {
         return;
       }
-      event.preventDefault();
+      const {type} = event.data.action;
+      if (signInFlightRef.current && (type === 'GO_BACK' || type === 'POP')) {
+        event.preventDefault();
+        return;
+      }
+      finishedRef.current = true;
+      onDismiss(undefined);
     });
-  }, [navigation, signing]);
+  }, [navigation, onDismiss, signing]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

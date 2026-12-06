@@ -12,7 +12,11 @@ import {
   GetPrecision,
   IsERCToken,
 } from '../../../../store/wallet/utils/currency';
-import {SendMaxInfo, Wallet} from '../../../../store/wallet/wallet.models';
+import {
+  SendMaxInfo,
+  Wallet,
+  WalletBalance,
+} from '../../../../store/wallet/wallet.models';
 import {
   SatToUnit,
   ToBaseUnits,
@@ -55,6 +59,12 @@ import {
   getChangellyFixedCurrencyAbbreviation,
 } from '../utils/changelly-utils';
 import {formatFiatAmount} from '../../../../utils/helper-methods';
+import {
+  getSpendableForFundsCheck,
+  isAmountOverSpendable,
+  isKnownAmount,
+  parseCryptoSpendable,
+} from '../utils/swap-from-balance';
 import {toFiat} from '../../../../store/wallet/utils/wallet';
 import {
   getEstimatedTimeStrFromRoute,
@@ -329,6 +339,15 @@ interface SwapCryptoOfferSelectorProps {
   coinTo: string;
   chainTo: string;
   selectedWalletFrom: Wallet;
+  // The From wallet's latest balance from the store. selectedWalletFrom keeps
+  // the balance it had when picked: it is not swapped for the refreshed copy,
+  // as a new object here would re-quote
+  selectedWalletFromBalance?: WalletBalance;
+  // The swap screen's refresh got that balance from the server. Until then a
+  // 0 may be stale or the unloaded default, and is not checked
+  selectedWalletFromBalanceConfirmed?: boolean;
+  // Signing and broadcasting of the swap has started: the offer is kept
+  paymentInProgress?: boolean;
   selectedWalletTo: Wallet;
   swapCryptoConfig: SwapCryptoConfig | undefined;
   country?: string | undefined;
@@ -358,6 +377,9 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   coinTo,
   chainTo,
   selectedWalletFrom,
+  selectedWalletFromBalance,
+  selectedWalletFromBalanceConfirmed,
+  paymentInProgress,
   selectedWalletTo,
   swapCryptoConfig,
   country,
@@ -457,25 +479,26 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     if (!selectedWalletFrom) {
       return undefined;
     }
-    const {balance, currencyAbbreviation, chain, tokenAddress} =
-      selectedWalletFrom;
-    // 0 is a known empty balance, not a missing one
-    if (balance?.satSpendable != null) {
-      return dispatch(
-        SatToUnit(
-          balance.satSpendable,
-          currencyAbbreviation,
-          chain,
-          tokenAddress,
-        ),
-      );
-    }
-    const spendable = Number(
-      // @ts-ignore
-      balance?.cryptoSpendable?.replaceAll(',', ''),
+    const {currencyAbbreviation, chain, tokenAddress} = selectedWalletFrom;
+    const balance = selectedWalletFromBalance ?? selectedWalletFrom.balance;
+    const satSpendable = balance?.satSpendable;
+    const spendable = isKnownAmount(satSpendable)
+      ? dispatch(
+          SatToUnit(satSpendable, currencyAbbreviation, chain, tokenAddress),
+        )
+      : parseCryptoSpendable(balance?.cryptoSpendable);
+    // The same rule as the swap screen's amount check: a 0 counts only once
+    // the server confirmed it
+    return getSpendableForFundsCheck(
+      spendable,
+      !!selectedWalletFromBalanceConfirmed,
     );
-    return Number.isFinite(spendable) ? spendable : undefined;
-  }, [selectedWalletFrom, dispatch]);
+  }, [
+    selectedWalletFrom,
+    selectedWalletFromBalance,
+    selectedWalletFromBalanceConfirmed,
+    dispatch,
+  ]);
   const [selectedOffer, setSelectedOffer] = useState<
     SwapCryptoOffer | undefined
   >();
@@ -1298,6 +1321,11 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   };
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // The spendable balance the last quote (or balance recheck) was checked
+  // against, so the recheck below only acts on a balance that changed alone
+  const checkedBalanceRef = useRef<number | undefined>(undefined);
+  // Bumped to re-quote once a balance that was too low now covers the amount
+  const [balanceRequoteId, setBalanceRequoteId] = useState(0);
 
   // eslint-disable-next-line react-hooks/immutability -- re-quote effect; offers is updated in place by the quote functions it calls
   useEffect(() => {
@@ -1307,6 +1335,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       return;
     }
     const round = ++quoteRoundRef.current;
+    checkedBalanceRef.current = maxWalletAmount;
     if (!amountFrom || amountFrom === 0 || isNaN(amountFrom)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the offers synchronously when the amount is emptied
       setOfferWarnMsg(undefined);
@@ -1336,20 +1365,19 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     if (swapLimits) {
       const coin = coinFrom.toUpperCase();
       // Say why there is no offer: a blank row reads as a quote still loading
-      const outOfRangeMsg =
-        maxWalletAmount != null && amountFrom > maxWalletAmount
-          ? t('Insufficient funds')
-          : swapLimits.minAmount && amountFrom < swapLimits.minAmount
-          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
-              min: formatSwapCryptoLimit(swapLimits.minAmount, 'min'),
-              coin,
-            })
-          : swapLimits.maxAmount && amountFrom > swapLimits.maxAmount
-          ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
-              max: formatSwapCryptoLimit(swapLimits.maxAmount, 'max'),
-              coin,
-            })
-          : undefined;
+      const outOfRangeMsg = isAmountOverSpendable(amountFrom, maxWalletAmount)
+        ? t('Insufficient funds')
+        : swapLimits.minAmount && amountFrom < swapLimits.minAmount
+        ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+            min: formatSwapCryptoLimit(swapLimits.minAmount, 'min'),
+            coin,
+          })
+        : swapLimits.maxAmount && amountFrom > swapLimits.maxAmount
+        ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
+            max: formatSwapCryptoLimit(swapLimits.maxAmount, 'max'),
+            coin,
+          })
+        : undefined;
       if (outOfRangeMsg) {
         setOfferWarnMsg(outOfRangeMsg);
         setSelectedOffer(undefined);
@@ -1401,7 +1429,63 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     swapLimits,
     swapLimitsReady,
     quoteRequestId,
+    balanceRequoteId,
   ]);
+
+  // The balance refreshes in the background, so it can land after the quote
+  // effect ran. Recheck funds then without re-quoting while the offer stands:
+  // a re-quote would open a new Changelly order for an amount the user
+  // already has an offer for.
+  useEffect(() => {
+    if (checkedBalanceRef.current === maxWalletAmount) {
+      // The quote effect already checked this balance in this commit
+      return;
+    }
+    if (paymentInProgress || locked) {
+      // The swap is being signed or sent, or a tx was already signed for this
+      // offer: dropping its offer now would leave the screen showing no offer
+      // for a payment under way. Checked once signing stops before anything
+      // is sent
+      return;
+    }
+    checkedBalanceRef.current = maxWalletAmount;
+    if (
+      !amountFrom ||
+      isNaN(amountFrom) ||
+      !selectedWalletFrom ||
+      !selectedWalletTo ||
+      !(swapLimits?.minAmount || swapLimits?.maxAmount)
+    ) {
+      return;
+    }
+    const insufficientFundsMsg = t('Insufficient funds');
+    if (isAmountOverSpendable(amountFrom, maxWalletAmount)) {
+      if (offerWarnMsg === insufficientFundsMsg) {
+        return;
+      }
+      // Drop any quote still in flight and the offer already shown
+      quoteRoundRef.current++;
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reacts to a balance that arrived after the quote started
+      setOfferWarnMsg(insufficientFundsMsg);
+      setSelectedOffer(undefined);
+      onSelectOffer?.(undefined);
+      setSelectedOfferLoading(false);
+      setOffersLoading?.(false);
+      setOffers(cloneDeep(initialOffers));
+      setFinishedChangelly(null);
+      setFinishedThorswap(null);
+      setFinishedMoonpay(null);
+    } else if (offerWarnMsg === insufficientFundsMsg) {
+      // The balance now covers the amount: quote again. If an offer was shown
+      // before the balance dipped, this opens a new Changelly order
+      setBalanceRequoteId(id => id + 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the balance changes or a payment or lock stops; the amount, wallets and warning are read at that time
+  }, [maxWalletAmount, paymentInProgress, locked]);
 
   useEffect(() => {
     setOffers(offers);
@@ -1417,8 +1501,12 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     if (
       (swapLimits?.minAmount && amountFrom < swapLimits.minAmount) ||
       (swapLimits?.maxAmount && amountFrom > swapLimits.maxAmount) ||
-      (maxWalletAmount != null && amountFrom > maxWalletAmount)
+      isAmountOverSpendable(amountFrom, maxWalletAmount)
     ) {
+      // The balance can drop below the amount while a quote is in flight;
+      // don't leave the offer row spinning
+      setSelectedOfferLoading(false);
+      setOffersLoading?.(false);
       return;
     }
 
@@ -1555,7 +1643,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
                 swapLimits &&
                 ((swapLimits.minAmount && amountFrom < swapLimits.minAmount) ||
                   (swapLimits.maxAmount && amountFrom > swapLimits.maxAmount) ||
-                  (maxWalletAmount != null && amountFrom > maxWalletAmount))
+                  isAmountOverSpendable(amountFrom, maxWalletAmount))
               ) {
                 return;
               }

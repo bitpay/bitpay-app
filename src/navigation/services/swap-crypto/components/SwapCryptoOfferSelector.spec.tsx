@@ -134,6 +134,8 @@ interface SelectorLimits {
   // null quotes every partner that supports the pair
   preSetPartner?: 'moonpay' | 'changelly' | null;
   setOffersLoading?: (loading: boolean) => void;
+  // The From balance was refreshed: a 0 then counts as known, not as missing
+  balanceConfirmed?: boolean;
 }
 
 const selector = (
@@ -149,6 +151,7 @@ const selector = (
     changellyLimits,
     preSetPartner = 'moonpay',
     setOffersLoading = jest.fn(),
+    balanceConfirmed,
   }: SelectorLimits = {},
 ) => (
   <SwapCryptoOfferSelector
@@ -187,6 +190,7 @@ const selector = (
     setOffersLoading={setOffersLoading}
     swapLimits={swapLimits}
     swapLimitsReady={swapLimitsReady}
+    selectedWalletFromBalanceConfirmed={balanceConfirmed}
   />
 );
 
@@ -498,11 +502,10 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     const walletTo = makeWallet('btc', 'btc', undefined);
     const onSelectOffer = jest.fn();
 
-    const {findByText} = renderSelector(
-      walletFrom,
-      walletTo,
-      0.05,
-      onSelectOffer,
+    const {findByText} = render(
+      selector(walletFrom, walletTo, 0.05, onSelectOffer, {
+        balanceConfirmed: true,
+      }),
     );
     await flushQuotes();
 
