@@ -31,7 +31,7 @@ export const startCloudBackup =
     password: string;
     revokeOlder?: boolean;
     onConfirmingUpload?: () => void;
-  }): Effect<Promise<void>> =>
+  }): Effect<Promise<{removeOlder?: () => Promise<void>}>> =>
   async dispatch => {
     await connectToCloud();
     const createdAt = Date.now();
@@ -51,8 +51,19 @@ export const startCloudBackup =
     );
     await saveCloudBackupFile(name, contents, onConfirmingUpload);
     dispatch(setCloudBackupComplete({keyId: key.id, timestamp: createdAt}));
-    if (revokeOlder) {
+    if (!revokeOlder) {
+      return {};
+    }
+    // The new backup is saved, so a failed delete must not fail the backup.
+    // Hand the delete back so the screen can warn and retry it.
+    const removeOlder = async () => {
       await deleteCloudBackupFiles(keyRef, name);
+    };
+    try {
+      await removeOlder();
+      return {};
+    } catch {
+      return {removeOlder};
     }
   };
 
