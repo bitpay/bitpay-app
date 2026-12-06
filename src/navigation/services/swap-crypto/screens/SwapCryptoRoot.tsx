@@ -560,6 +560,15 @@ const SwapCryptoRoot: React.FC = () => {
   // MoonPay
   const [moonpayActionData, setMoonpayActionData] =
     useState<MoonpaySwapActionData>();
+  // An ERC-20 quote whose router still needs an allowance. The approval is
+  // asked for when the user slides, not as soon as the offer is picked
+  const [moonpayPendingApproval, setMoonpayPendingApproval] = useState<{
+    checkoutKey: string;
+    spenderAddress: string;
+    ownerAddress: string;
+    actionData: MoonpaySwapActionData;
+    walletDecimals: number;
+  }>();
   // A MoonPay checkout drops its results if a newer one started, or if the
   // pair, amount or offer changed while it waited on the network
   const moonpayCheckoutGenRef = useRef(0);
@@ -796,6 +805,17 @@ const SwapCryptoRoot: React.FC = () => {
     checkAmount(amountFrom);
   }, [amountFrom, checkAmount]);
 
+  // Built from this render's values, so a callback from an older render
+  // (like the approval's onDismiss) can tell its inputs are out of date
+  const moonpayCheckoutKey = [
+    fromWalletSelected?.id,
+    toWalletSelected?.id,
+    amountFrom,
+    selectedOffer?.key,
+  ].join('|');
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: async MoonPay callbacks compare against the checkout key of the current render
+  moonpayCheckoutKeyRef.current = moonpayCheckoutKey;
+
   const canContinue = useMemo(() => {
     return (
       !!toWalletSelected &&
@@ -812,10 +832,11 @@ const SwapCryptoRoot: React.FC = () => {
           !loadingCreateTx &&
           ctxp.customData?.service !== 'moonpaySwap')) &&
       (selectedOffer.key !== 'moonpay' ||
-        (!!moonpayActionData &&
-          !!ctxp &&
-          !loadingCreateTx &&
-          ctxp.customData?.service !== 'changelly'))
+        (!loadingCreateTx &&
+          ((!!moonpayActionData &&
+            !!ctxp &&
+            ctxp.customData?.service !== 'changelly') ||
+            moonpayPendingApproval?.checkoutKey === moonpayCheckoutKey)))
     );
   }, [
     toWalletSelected,
@@ -827,6 +848,8 @@ const SwapCryptoRoot: React.FC = () => {
     termsAccepted,
     exchangeTxId,
     moonpayActionData,
+    moonpayPendingApproval,
+    moonpayCheckoutKey,
     ctxp,
     loadingCreateTx,
   ]);
@@ -2779,17 +2802,6 @@ const SwapCryptoRoot: React.FC = () => {
     }
   };
 
-  // Built from this render's values, so a callback from an older render
-  // (like the approval's onDismiss) can tell its inputs are out of date
-  const moonpayCheckoutKey = [
-    fromWalletSelected?.id,
-    toWalletSelected?.id,
-    amountFrom,
-    selectedOffer?.key,
-  ].join('|');
-  // eslint-disable-next-line react-hooks/refs -- latest-value ref: async MoonPay callbacks compare against the checkout key of the current render
-  moonpayCheckoutKeyRef.current = moonpayCheckoutKey;
-
   const createMoonpayTransaction = async () => {
     if (
       !fromWalletSelected ||
@@ -3035,38 +3047,6 @@ const SwapCryptoRoot: React.FC = () => {
       }
     }
 
-    // ERC20 swaps pull the funds through the router, which needs an allowance first
-    if (
-      isMoonpaySwapEvmTx(actionData.tx) &&
-      actionData.requiresTokenApproval &&
-      fromWalletSelected.tokenAddress
-    ) {
-      const allowance = await getMoonpayTokenAllowance(
-        moonpayAddressFrom,
-        actionData.tx.to,
-      );
-      if (isStale()) {
-        return;
-      }
-      if (
-        !moonpayAllowanceCovers(
-          allowance,
-          BigInt(actionData.amountInMax.amount),
-        )
-      ) {
-        logger.debug(
-          `Moonpay Swap: allowance (${allowance}) is lower than the swap amount (${actionData.amountInMax.amount}). Asking for approval`,
-        );
-        askMoonpayApproval(
-          actionData.tx.to,
-          moonpayAddressFrom,
-          actionData,
-          precisionFrom.unitDecimals,
-        );
-        return;
-      }
-    }
-
     const amountReceiving = moonpaySwapToUnitAmount(actionData.amountOut);
     setAmountTo(amountReceiving);
     // eslint-disable-next-line react-hooks/immutability -- same in-place offer update the Changelly and Thorswap paths use
@@ -3099,6 +3079,42 @@ const SwapCryptoRoot: React.FC = () => {
             defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
         },
       );
+    }
+
+    // ERC20 swaps pull the funds through the router, which needs an allowance
+    // first. Show the quote now and ask for the approval when the user slides
+    if (
+      isMoonpaySwapEvmTx(actionData.tx) &&
+      actionData.requiresTokenApproval &&
+      fromWalletSelected.tokenAddress
+    ) {
+      const allowance = await getMoonpayTokenAllowance(
+        moonpayAddressFrom,
+        actionData.tx.to,
+      );
+      if (isStale()) {
+        return;
+      }
+      if (
+        !moonpayAllowanceCovers(
+          allowance,
+          BigInt(actionData.amountInMax.amount),
+        )
+      ) {
+        logger.debug(
+          `Moonpay Swap: allowance (${allowance}) is lower than the swap amount (${actionData.amountInMax.amount}). Approval needed before the swap`,
+        );
+        setMoonpayPendingApproval({
+          checkoutKey,
+          spenderAddress: actionData.tx.to,
+          ownerAddress: moonpayAddressFrom,
+          actionData,
+          walletDecimals: precisionFrom.unitDecimals,
+        });
+        hideOngoingProcess();
+        setLoadingCreateTx(false);
+        return;
+      }
     }
 
     const totalExchangeFee = getMoonpaySwapSourceTokenFee(actionData);
@@ -3575,7 +3591,7 @@ const SwapCryptoRoot: React.FC = () => {
           'To complete the swap, you will need to allow the exchange ({{exchange}}) to spend your {{coin}}.',
           {exchange: 'MoonPay', coin},
         ),
-        enableBackdropDismiss: false,
+        enableBackdropDismiss: true,
         actions: [
           {
             text: t('Approve'),
@@ -3596,7 +3612,8 @@ const SwapCryptoRoot: React.FC = () => {
                     return;
                   }
                   if (!approveTxSent?.txid) {
-                    navigation.goBack();
+                    // The approve screen already closed itself. Stay on the
+                    // swap so the user can slide again or pick another offer
                     return;
                   }
                   setLoadingCreateTx(true);
@@ -3615,6 +3632,7 @@ const SwapCryptoRoot: React.FC = () => {
                     return;
                   }
                   if (!approved) {
+                    setLoadingCreateTx(false);
                     showError({
                       title: t('Approve method Error'),
                       msg: t(
@@ -3626,6 +3644,7 @@ const SwapCryptoRoot: React.FC = () => {
                     });
                     return;
                   }
+                  setMoonpayPendingApproval(undefined);
                   createMoonpayTransaction();
                 },
                 wallet: fromWalletSelected,
@@ -3644,7 +3663,6 @@ const SwapCryptoRoot: React.FC = () => {
             text: t('Cancel'),
             action: () => {
               dispatch(dismissBottomNotificationModal());
-              navigation.goBack();
             },
           },
         ],
@@ -3929,6 +3947,20 @@ const SwapCryptoRoot: React.FC = () => {
   };
 
   const onSwipeComplete = async () => {
+    if (
+      selectedOffer?.key === 'moonpay' &&
+      moonpayPendingApproval &&
+      moonpayPendingApproval.checkoutKey === moonpayCheckoutKeyRef.current
+    ) {
+      setResetSwipeButton(true);
+      askMoonpayApproval(
+        moonpayPendingApproval.spenderAddress,
+        moonpayPendingApproval.ownerAddress,
+        moonpayPendingApproval.actionData,
+        moonpayPendingApproval.walletDecimals,
+      );
+      return;
+    }
     try {
       logger.debug('Swipe completed. Making payment...');
       await makePayment();
@@ -4086,6 +4118,7 @@ const SwapCryptoRoot: React.FC = () => {
       setCtxp(undefined);
       setTxData(undefined);
       setMoonpayActionData(undefined);
+      setMoonpayPendingApproval(undefined);
       setExchangeTxId(undefined);
       logger.debug(`${selectedOffer.key} offer selected. Creating Tx...`);
       switch (selectedOffer.key) {
@@ -4867,6 +4900,7 @@ const SwapCryptoRoot: React.FC = () => {
               <SwipeButton
                 title={t('Slide to swap')}
                 disabled={false}
+                // eslint-disable-next-line react-hooks/immutability -- the slide can start a MoonPay checkout after an approval, which updates the offer in place like the offer-change path
                 onSwipeComplete={onSwipeComplete}
                 forceReset={resetSwipeButton}
               />
