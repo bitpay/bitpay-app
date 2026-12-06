@@ -191,6 +191,7 @@ import {
   createSwapLimitsLoader,
   getSwapAmountError,
   getSwapLimitsCacheKey,
+  getSwapSendMaxCap,
   isSwapAssetListed,
   isSwapToStillSupported,
 } from '../utils/swap-limits';
@@ -670,6 +671,22 @@ const SwapCryptoRoot: React.FC = () => {
     livenetOnly: true,
   });
 
+  // undefined only when the balance is unknown: 0 is an empty wallet
+  const getSpendableUnits = useCallback(
+    (wallet: Wallet): number | undefined =>
+      wallet.balance?.satSpendable != null
+        ? dispatch(
+            SatToUnit(
+              wallet.balance.satSpendable,
+              wallet.currencyAbbreviation,
+              wallet.chain,
+              wallet.tokenAddress,
+            ),
+          )
+        : undefined,
+    [dispatch],
+  );
+
   const checkAmount = useCallback(
     (amountToCheck: number) => {
       const amountEdited = amountDirtyRef.current;
@@ -679,90 +696,33 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
 
-      let msg: string | undefined;
-      let amountFromIsInvalid = false;
-      let spendableAmount: number | undefined;
+      const spendableAmount = getSpendableUnits(fromWalletSelected);
 
-      if (fromWalletSelected.balance?.satSpendable) {
-        spendableAmount = dispatch(
-          SatToUnit(
-            fromWalletSelected.balance.satSpendable,
-            fromWalletSelected.currencyAbbreviation,
-            fromWalletSelected.chain,
-            fromWalletSelected.tokenAddress,
-          ),
-        );
-      }
-
+      const amountError = getSwapAmountError({
+        amount: amountToCheck,
+        spendable: spendableAmount,
+        limits: swapLimits,
+      });
       logger.debug(
         `Checking amountFrom ${amountToCheck} against spendableAmount ${spendableAmount} and swap limits ${JSON.stringify(
           swapLimits,
-        )}`,
+        )}: ${amountError ?? 'valid'}`,
       );
 
-      if (spendableAmount && spendableAmount < amountToCheck) {
-        msg = t(
-          'You are trying to send more funds than you have available (spendableAmount coin). Make sure you do not have funds locked by pending transaction proposals or enter a valid amount. Entered amount: amountFrom coin',
-          {
-            spendableAmount: spendableAmount?.toFixed(8),
-            amountFrom: amountToCheck?.toFixed(8),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else if (
-        swapLimits?.minAmount &&
-        amountToCheck < swapLimits.minAmount
-      ) {
-        msg = t(
-          'You are trying to send less than the minimum amount (minAmount coin) for this exchange. Entered amount: amountFrom coin',
-          {
-            minAmount: swapLimits.minAmount?.toFixed(8),
-            amountFrom: amountToCheck?.toFixed(8),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else if (
-        swapLimits?.maxAmount &&
-        amountToCheck > swapLimits.maxAmount
-      ) {
-        msg = t(
-          'You are trying to send more than the maximum amount (maxAmount coin) for this exchange. Entered amount: amountFrom coin',
-          {
-            maxAmount: swapLimits.maxAmount?.toFixed(8),
-            amountFrom: amountToCheck?.toFixed(8),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else {
-        msg = undefined;
-        amountFromIsInvalid = false;
-      }
-
-      if (amountFromIsInvalid) {
-        showError({msg: msg});
+      // Keep an out-of-range amount as typed instead of wiping it: the offer
+      // row says what is wrong, and checks again once this pair's limits load
+      if (amountError) {
         setLoading(false);
-        setAmountFrom(0);
-        setConfirmedAmountFrom(undefined);
-        setDisplayAmount(undefined);
         setSelectedOffer(undefined);
         setCtxp(undefined);
         setTxData(undefined);
-        setFormatedAmountFrom('');
-        setUseSendMax(false);
-        setSendMaxInfo(undefined);
-        setSelectedPillValue(undefined);
-      } else {
-        setConfirmedAmountFrom(amountToCheck);
-        if (amountEdited) {
-          setQuoteRequestId(id => id + 1);
-        }
+      }
+      setConfirmedAmountFrom(amountToCheck);
+      if (amountEdited) {
+        setQuoteRequestId(id => id + 1);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- showError is recreated every render; it is read when checkAmount runs
-    [fromWalletSelected, swapLimits, dispatch, t, logger],
+    [fromWalletSelected, swapLimits, getSpendableUnits, logger],
   );
 
   // Handle real-time amount changes from AmountModal
@@ -4120,6 +4080,25 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fetches limits only when the selected wallets change
   }, [fromWalletSelected, toWalletSelected]);
 
+  // MAX pressed before this pair's limits arrived used the whole balance:
+  // once they are here, cap it the way MAX does with the limits in hand
+  useEffect(() => {
+    if (!useSendMax || !swapLimitsReady || !confirmedAmountFrom) {
+      return;
+    }
+    const cap = getSwapSendMaxCap(confirmedAmountFrom, swapLimits.maxAmount);
+    if (cap === undefined) {
+      return;
+    }
+    logger.debug(`Capping the MAX amount to the pair's maximum: ${cap}`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the limits arrive after MAX was pressed: the amount is corrected once they do
+    setUseSendMax(false);
+    setSendMaxInfo(undefined);
+    handleAmountChange(cap);
+    checkAmount(cap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the limits or the send-max amount change; the handlers are read at that time
+  }, [useSendMax, swapLimitsReady, swapLimits.maxAmount, confirmedAmountFrom]);
+
   // eslint-disable-next-line react-hooks/immutability -- resets the countdown ref and pending proposal whenever a new offer is selected
   useEffect(() => {
     // Any offer change, including to none, makes a running Changelly checkout stale
@@ -5001,7 +4980,18 @@ const SwapCryptoRoot: React.FC = () => {
         modalTitle={t('Swap Amount')}
         context={'swapCrypto'}
         limitsOpts={{
+          // Exact units from the satoshi balance: the display string is
+          // rounded, which would turn away the last digits of a full balance
           maxWalletAmount:
+            (fromWalletSelected?.balance?.satSpendable != null &&
+              dispatch(
+                SatToUnitString(
+                  fromWalletSelected.balance.satSpendable,
+                  fromWalletSelected.currencyAbbreviation,
+                  fromWalletSelected.chain,
+                  fromWalletSelected.tokenAddress,
+                ),
+              )) ||
             // @ts-ignore
             fromWalletSelected?.balance?.cryptoSpendable?.replaceAll(',', ''),
           limits: swapLimits,
@@ -5015,7 +5005,8 @@ const SwapCryptoRoot: React.FC = () => {
         pillsOpts={{
           selectedValue: selectedPillValue,
           onPillPress: async pillValue => {
-            // Clean previous state related to amount when a pill is pressed
+            // A pill sets a new amount: drop what was confirmed or built for
+            // the previous one (the keypad itself shows the new amount)
             setUseSendMax(false);
             setSendMaxInfo(undefined);
             setConfirmedAmountFrom(undefined);
@@ -5085,6 +5076,16 @@ const SwapCryptoRoot: React.FC = () => {
                 }
               }
 
+              // More than the pair's maximum is no longer the whole balance:
+              // swap the maximum instead, as an amount the user entered
+              const cap = newAmount
+                ? getSwapSendMaxCap(newAmount, swapLimits.maxAmount)
+                : undefined;
+              if (cap !== undefined) {
+                setUseSendMax(false);
+                setSendMaxInfo(undefined);
+                newAmount = cap;
+              }
               if (newAmount) {
                 handleAmountChange(newAmount, undefined, true);
               }
