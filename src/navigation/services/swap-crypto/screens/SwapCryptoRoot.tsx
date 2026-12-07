@@ -237,6 +237,7 @@ import {
   shouldMovePreselectedWalletToTo,
 } from '../utils/swap-from-balance';
 import {createPaymentGate} from '../utils/payment-gate';
+import {getOfferSelection} from '../utils/swap-offer-selection';
 import {
   MoonpaySwapActionData,
   MoonpaySwapActionRequestData,
@@ -531,7 +532,39 @@ const SwapCryptoRoot: React.FC = () => {
   // that would drop the chosen offer and create a new checkout.
   const amountDirtyRef = useRef(false);
   const [amountTo, setAmountTo] = useState<number>();
-  const [formatedAmountFrom, setFormatedAmountFrom] = useState<string>('');
+  // The header's fiat value. Worked out from amountFrom, so it always shows
+  // the amount the rows below it and the checkout use, whatever set it
+  const formatedAmountFrom = useMemo(() => {
+    if (!fromWalletSelected || !amountFrom) {
+      return '';
+    }
+    const {currencyAbbreviation, chain, tokenAddress} = fromWalletSelected;
+    const precision = dispatch(
+      GetPrecision(currencyAbbreviation, chain, tokenAddress),
+    );
+    if (!precision) {
+      return '';
+    }
+    return formatFiatAmount(
+      dispatch(
+        toFiat(
+          amountFrom * precision.unitToSatoshi,
+          defaultAltCurrency.isoCode,
+          currencyAbbreviation,
+          chain,
+          rates,
+          tokenAddress,
+        ),
+      ),
+      defaultAltCurrency.isoCode,
+    );
+  }, [
+    amountFrom,
+    fromWalletSelected,
+    rates,
+    defaultAltCurrency.isoCode,
+    dispatch,
+  ]);
   const [swapCryptoSupportedCoinsFrom, setSwapCryptoSupportedCoinsFrom] =
     useState<SwapCryptoCoin[]>();
   const [swapCryptoSupportedCoinsTo, setSwapCryptoSupportedCoinsTo] = useState<
@@ -657,9 +690,8 @@ const SwapCryptoRoot: React.FC = () => {
   const [resetSwipeButton, setResetSwipeButton] = useState(false);
   // The offer selector's way to change the offer. Ignored while a sign may be
   // under way, so the checkout being signed is never swapped for another.
-  // A Changelly checkout moves amountFrom to the amount it expects to
-  // receive. Another offer was quoted for the amount the user entered, so it
-  // starts from that again. Re-picking the offer on screen keeps its checkout
+  // getOfferSelection says which amount goes with the offer, and drops a
+  // quote that finishes while the amount is being edited
   const onSelectOffer = useCallback(
     (offer: SwapCryptoOffer | undefined) => {
       if (checkoutLock.isLocked()) {
@@ -667,10 +699,16 @@ const SwapCryptoRoot: React.FC = () => {
       }
       const {selectedOffer: current, confirmedAmountFrom: entered} =
         latestSelectionRef.current;
-      if (offer && offer !== current && entered) {
-        setAmountFrom(entered);
+      const selection = getOfferSelection({
+        offer,
+        current,
+        confirmedAmountFrom: entered,
+        amountDirty: amountDirtyRef.current,
+      });
+      if (selection.amountFrom !== undefined) {
+        setAmountFrom(selection.amountFrom);
       }
-      setSelectedOffer(offer);
+      setSelectedOffer(selection.offer);
     },
     [checkoutLock],
   );
@@ -1089,30 +1127,6 @@ const SwapCryptoRoot: React.FC = () => {
       setAmountFrom(newAmount);
       setDisplayAmount(newDisplayAmount);
 
-      if (fromWalletSelected) {
-        const {currencyAbbreviation, chain, tokenAddress} = fromWalletSelected;
-        const precision = dispatch(
-          GetPrecision(currencyAbbreviation, chain, tokenAddress),
-        );
-        if (precision) {
-          const totalSat = newAmount * precision.unitToSatoshi;
-          const formatedAmount = formatFiatAmount(
-            dispatch(
-              toFiat(
-                totalSat,
-                defaultAltCurrency.isoCode,
-                currencyAbbreviation,
-                chain,
-                rates,
-                tokenAddress,
-              ),
-            ),
-            defaultAltCurrency.isoCode,
-          );
-          setFormatedAmountFrom(formatedAmount);
-        }
-      }
-
       // Clear previous offer data when amount changes
       setSelectedOffer(undefined);
       setCtxp(undefined);
@@ -1124,13 +1138,7 @@ const SwapCryptoRoot: React.FC = () => {
         checkAmount(newAmount);
       }
     },
-    [
-      fromWalletSelected,
-      dispatch,
-      defaultAltCurrency.isoCode,
-      rates,
-      checkAmount,
-    ],
+    [checkAmount],
   );
 
   const handleOnBackdropPress = useCallback(() => {
@@ -1481,7 +1489,6 @@ const SwapCryptoRoot: React.FC = () => {
       setAmountFrom(0);
       setConfirmedAmountFrom(undefined);
       setDisplayAmount(undefined);
-      setFormatedAmountFrom('');
     }
     setSelectedOffer(undefined);
     setCtxp(undefined);
