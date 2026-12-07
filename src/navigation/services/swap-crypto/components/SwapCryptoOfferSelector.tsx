@@ -404,6 +404,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       // The rule SwapCryptoRoot asks for limits by: a partner quoted here
       // without them would have no min or max to gate the amount. One
       // disabled by config still shows, with the config message as its error
+      // eslint-disable-next-line react-hooks/immutability -- offersDefault is module scope and is recomputed here each render, like the thorswap approval flag below
       offersDefault[exchange].showOffer = isSwapPartnerEligibleForWallets({
         exchange,
         fromWallet: selectedWalletFrom,
@@ -521,6 +522,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       const minStr = formatSwapCryptoLimit(min, 'min');
       const maxStr = formatSwapCryptoLimit(max, 'max');
       // Only one limit may be known: don't render "between X and undefined"
+      // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the quote paths do
       offers.changelly.outOfLimitMsg =
         min && max
           ? t(
@@ -673,6 +675,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       }),
     );
 
+    // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the quote paths do
     offers.changelly.errorMsg = msg;
     offers.changelly.outOfLimitMsg = undefined;
     clearOfferQuote('changelly');
@@ -706,6 +709,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       const minStr = formatSwapCryptoLimit(min, 'min');
       const maxStr = formatSwapCryptoLimit(max, 'max');
       // Only one limit may be known: don't render "between X and undefined"
+      // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the quote paths do
       offers.thorswap.outOfLimitMsg =
         min && max
           ? t(
@@ -964,6 +968,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       }),
     );
 
+    // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the quote paths do
     offers.thorswap.errorMsg = msg;
     offers.thorswap.outOfLimitMsg = undefined;
     clearOfferQuote('thorswap');
@@ -1462,8 +1467,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   }, [maxWalletAmount, paymentInProgress, locked]);
 
   useEffect(() => {
-    setOffers(offers);
-
     if (
       !selectedWalletFrom ||
       !selectedWalletTo ||

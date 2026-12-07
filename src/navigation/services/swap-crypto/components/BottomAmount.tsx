@@ -253,7 +253,6 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     return defaultAltCurrency.isoCode;
   }, [defaultAltCurrency.isoCode, fiatCurrencyAbbreviation]);
 
-  const [continueEnabled, setContinueEnabled] = useState(false);
   // In swap context the parent works out MAX, and 50%/75% while the balance
   // refresh runs, from the refreshed balance: the sheet writes nothing for them
   const parentComputesPills = context === 'swapCrypto';
@@ -433,23 +432,13 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (minLimit && +amount > 0 && +amount < minLimit) {
-      setContinueEnabled(false);
-    } else if (
-      walletLimit !== undefined &&
-      +amount > 0 &&
-      +amount > walletLimit
-    ) {
-      setContinueEnabled(false);
-    } else if (maxLimit && +amount > 0 && +amount > maxLimit) {
-      setContinueEnabled(false);
-    } else if (!+amount && buttonState !== 'loading') {
-      setContinueEnabled(false); // Default case
-    } else {
-      setContinueEnabled(true);
-    }
-  }, [amount, maxLimit, minLimit, buttonState, walletLimit]);
+  // Derived from the amount and limits, so it is never a render behind them
+  const continueEnabled = !(
+    (minLimit && +amount > 0 && +amount < minLimit) ||
+    (walletLimit !== undefined && +amount > 0 && +amount > walletLimit) ||
+    (maxLimit && +amount > 0 && +amount > maxLimit) ||
+    (!+amount && buttonState !== 'loading')
+  );
 
   // The fiat rate of the coin being swapped. The sheet stays mounted, so it
   // is read again when the From coin changes
@@ -498,6 +487,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     updateRate();
   };
   const initRef = useRef(init);
+  // eslint-disable-next-line react-hooks/refs -- latest-callback ref, as updateRateRef: the mount effect below calls the current init
   initRef.current = init;
 
   useEffect(() => {

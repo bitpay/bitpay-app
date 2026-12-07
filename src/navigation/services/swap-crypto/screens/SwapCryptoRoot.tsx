@@ -2988,6 +2988,7 @@ const SwapCryptoRoot: React.FC = () => {
       setDisplayAmount(undefined);
       setAmountTo(Number(data.result.amountExpectedTo));
       // Raw amount: the UI formats it on render
+      // eslint-disable-next-line react-hooks/immutability -- same in-place offer update the MoonPay path uses
       selectedOffer.amountReceiving = String(data.result.amountExpectedTo);
 
       const precisionTo = dispatch(
@@ -4416,6 +4417,7 @@ const SwapCryptoRoot: React.FC = () => {
       const fixedRateId = data.result[0].id;
       setAmountTo(Number(data.result[0].amountTo));
       // Raw amount: the UI formats it on render
+      // eslint-disable-next-line react-hooks/immutability -- same in-place offer update the MoonPay path uses
       selectedOffer.amountReceiving = String(data.result[0].amountTo);
 
       const precisionTo = dispatch(
