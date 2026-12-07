@@ -1,9 +1,8 @@
 import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {useTheme} from '../../../../contexts';
-import {Caution, Slate, SlateDark, White} from '../../../../styles/colors';
+import {Caution, SlateDark, White} from '../../../../styles/colors';
 import {useTranslation} from 'react-i18next';
 import {StyleSheet, Text, View, ViewProps} from 'react-native';
-import SelectorArrowRight from '../../../../../assets/img/selector-arrow-right.svg';
 import {cloneDeep} from '../../../../utils/object';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {BaseText} from '../../../../components/styled/Text';
@@ -23,9 +22,6 @@ import {
 } from '../../../../store/wallet/effects/amount/amount';
 import {SwapCryptoConfig} from '../../../../store/external-services/external-services.types';
 import {Analytics} from '../../../../store/analytics/analytics.effects';
-import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
-import {TouchableOpacity} from '../../../../components/base/TouchableOpacity';
-import SwapCryptoOfferSelectorModal from './SwapCryptoOfferSelectorModal';
 import {getErrorMessage} from '../../utils/external-services-utils';
 import {
   calculateSlippageMinAmount,
@@ -97,7 +93,7 @@ import {
 } from '../utils/moonpay-swap-utils';
 
 const styles = StyleSheet.create({
-  offerSelectorClickableRow: {
+  offerSelectorRow: {
     display: 'flex',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -150,9 +146,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 15,
   },
-  arrowContainer: {
-    marginLeft: 10,
-  },
 });
 
 export const SwapCryptoOfferSelectorContainer: React.FC<ViewProps> = ({
@@ -160,13 +153,9 @@ export const SwapCryptoOfferSelectorContainer: React.FC<ViewProps> = ({
   ...rest
 }) => <View style={style} {...rest} />;
 
-const OfferSelectorClickableRow: React.FC<
-  React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => (
-  <TouchableOpacity
-    style={[styles.offerSelectorClickableRow, style]}
-    {...rest}
-  />
+// The partner is always the best offer. It is shown but cannot be changed.
+const OfferSelectorRow: React.FC<ViewProps> = ({style, ...rest}) => (
+  <View style={[styles.offerSelectorRow, style]} {...rest} />
 );
 
 export const OfferSelectorContainerLeft: React.FC<ViewProps> = ({
@@ -224,10 +213,6 @@ const WarnMsgText = React.forwardRef<
   <BaseText ref={ref} style={[styles.warnMsgText, style]} {...rest} />
 ));
 WarnMsgText.displayName = 'WarnMsgText';
-
-const ArrowContainer: React.FC<ViewProps> = ({style, ...rest}) => (
-  <View style={[styles.arrowContainer, style]} {...rest} />
-);
 
 export type SwapCryptoOffer = {
   key: SwapCryptoExchangeKey;
@@ -442,7 +427,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     }
   });
 
-  const theme = useTheme();
   const initialOffers = useMemo(
     () => cloneDeep(offersDefault),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- these props are a recompute key: offersDefault (module scope) is mutated above during render based on them
@@ -502,10 +486,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   const [selectedOffer, setSelectedOffer] = useState<
     SwapCryptoOffer | undefined
   >();
-  const [selectedOfferLoading, setSelectedOfferLoading] =
-    useState<boolean>(false);
-  const [offerSelectorModalVisible, setOfferSelectorModalVisible] =
-    useState(false);
 
   // Get Swap Quotes
 
@@ -1291,7 +1271,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setOfferWarnMsg(msg);
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
-      setSelectedOfferLoading(false);
       setOffersLoading?.(false);
     } else {
       // Reset finished states before starting new quotes
@@ -1341,7 +1320,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setOfferWarnMsg(undefined);
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
-      setSelectedOfferLoading(false);
       setOffersLoading?.(false);
       setOffers(cloneDeep(initialOffers));
       setFinishedChangelly(null);
@@ -1353,7 +1331,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     if (!(selectedWalletFrom || selectedWalletTo) || !swapLimitsReady) {
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
-      setSelectedOfferLoading(false);
       setOffersLoading?.(false);
       setOffers(cloneDeep(initialOffers));
       setFinishedChangelly(null);
@@ -1382,7 +1359,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         setOfferWarnMsg(outOfRangeMsg);
         setSelectedOffer(undefined);
         onSelectOffer?.(undefined);
-        setSelectedOfferLoading(false);
         setOffersLoading?.(false);
         setOffers(cloneDeep(initialOffers));
         setFinishedChangelly(null);
@@ -1395,7 +1371,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     setOfferWarnMsg(undefined);
     setSelectedOffer(undefined);
     onSelectOffer?.(undefined);
-    setSelectedOfferLoading(true);
     setOffersLoading?.(true);
     // Start the round from "not participating". A partner that turns the
     // amount down without awaiting sets false then true in one tick; if the
@@ -1473,7 +1448,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setOfferWarnMsg(insufficientFundsMsg);
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
-      setSelectedOfferLoading(false);
       setOffersLoading?.(false);
       setOffers(cloneDeep(initialOffers));
       setFinishedChangelly(null);
@@ -1505,7 +1479,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     ) {
       // The balance can drop below the amount while a quote is in flight;
       // don't leave the offer row spinning
-      setSelectedOfferLoading(false);
       setOffersLoading?.(false);
       return;
     }
@@ -1546,7 +1519,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       );
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
-      setSelectedOfferLoading(false);
       setOffersLoading?.(false);
       return;
     }
@@ -1579,7 +1551,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
     }
-    setSelectedOfferLoading(false);
     setOffersLoading?.(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- picks the best offer only when a partner finishes quoting; other values are read at that time
   }, [
@@ -1616,49 +1587,13 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     };
   }, []);
 
-  const onBackdropPress = () => {
-    setOfferSelectorModalVisible(false);
-  };
-
   return (
     <SwapCryptoOfferSelectorContainer>
       <>
         {offerWarnMsg ? (
           <WarnMsgText>{offerWarnMsg}</WarnMsgText>
         ) : (
-          <OfferSelectorClickableRow
-            disabled={locked}
-            onPress={() => {
-              if (
-                locked ||
-                amountFrom === 0 ||
-                !amountFrom ||
-                isNaN(amountFrom) ||
-                !selectedWalletFrom ||
-                !selectedWalletTo
-              ) {
-                return;
-              }
-              if (
-                swapLimits &&
-                ((swapLimits.minAmount && amountFrom < swapLimits.minAmount) ||
-                  (swapLimits.maxAmount && amountFrom > swapLimits.maxAmount) ||
-                  isAmountOverSpendable(amountFrom, maxWalletAmount))
-              ) {
-                return;
-              }
-              setOfferSelectorModalVisible(true);
-              dispatch(
-                Analytics.track('Swap Crypto Offers', {
-                  fromCoin:
-                    selectedWalletFrom.currencyAbbreviation?.toLowerCase(),
-                  fromChain: selectedWalletFrom.chain?.toLowerCase(),
-                  toCoin: selectedWalletTo.currencyAbbreviation?.toLowerCase(),
-                  toChain: selectedWalletTo.chain?.toLowerCase(),
-                  amountFrom: amountFrom,
-                }),
-              );
-            }}>
+          <OfferSelectorRow testID="swap-offer-partner-row">
             <OfferSelectorContainerLeft>
               <OfferSelectorText>{t('Partner')}</OfferSelectorText>
             </OfferSelectorContainerLeft>
@@ -1667,48 +1602,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
                 {selectedOffer?.logo ? selectedOffer.logo : null}
               </View>
               <OfferSelectedLabel>{selectedOffer?.name}</OfferSelectedLabel>
-              <ArrowContainer>
-                <SelectorArrowRight
-                  {...{
-                    width: 14,
-                    height: 14,
-                    color: selectedWalletFrom
-                      ? theme.dark
-                        ? Slate
-                        : SlateDark
-                      : White,
-                  }}
-                />
-              </ArrowContainer>
             </OfferSelectorContainerRight>
-          </OfferSelectorClickableRow>
+          </OfferSelectorRow>
         )}
       </>
-
-      <SheetModal
-        modalLibrary="bottom-sheet"
-        isVisible={offerSelectorModalVisible}
-        onBackdropPress={onBackdropPress}
-        fullscreen>
-        <SwapCryptoOfferSelectorModal
-          modalTitle={t('Partners')}
-          offers={offers}
-          selectedWalletFrom={selectedWalletFrom}
-          selectedWalletTo={selectedWalletTo}
-          amountFrom={amountFrom}
-          showOffersLoading={selectedOfferLoading}
-          selectedOffer={selectedOffer}
-          country={country}
-          preSetPartner={preSetPartner}
-          offerSelectorOnDismiss={dismissedOffer => {
-            if (dismissedOffer) {
-              setSelectedOffer(dismissedOffer);
-              onSelectOffer?.(dismissedOffer);
-            }
-            setOfferSelectorModalVisible(false);
-          }}
-        />
-      </SheetModal>
     </SwapCryptoOfferSelectorContainer>
   );
 };
