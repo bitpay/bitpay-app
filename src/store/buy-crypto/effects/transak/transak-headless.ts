@@ -318,6 +318,81 @@ export const transakHeadlessGetOrderQuote = async (
   return {quote, kyc};
 };
 
+const getTransakHeadlessKycSession = async (
+  wallet: Wallet,
+  env: TransakEnv,
+  userAccessToken: string,
+  quoteId: string,
+  kyc: TransakHeadlessKycRequirementData,
+  colorMode: 'DARK' | 'LIGHT',
+): Promise<
+  {status: 'kyc'; sessionId: string} | {status: 'unavailable'; reason: string}
+> => {
+  if (
+    !TRANSAK_HEADLESS_KYC_FORM_STATUSES.includes(
+      getTransakHeadlessKycStatus(kyc),
+    )
+  ) {
+    return {
+      status: 'unavailable',
+      reason: getTransakHeadlessKycUnavailableReason(kyc),
+    };
+  }
+  const session = await transakHeadlessCreateKycSession(wallet, {
+    env,
+    userAccessToken,
+    quoteId,
+    config: {colorMode},
+  });
+  if (!session?.sessionId) {
+    return {status: 'unavailable', reason: 'kyc session: no sessionId'};
+  }
+  return {status: 'kyc', sessionId: session.sessionId};
+};
+
+// Errors of the TransakKyc component that retrying cannot fix: the session,
+// or the quote it was created with, is no longer valid.
+export const isTransakHeadlessKycSessionExpired = ({
+  code,
+  message,
+}: {
+  code: string;
+  message?: string;
+}): boolean =>
+  code === 'CONFIG_LOAD_FAILED' ||
+  (code === 'STEP_SUBMIT_FAILED' && /quote not found/i.test(message ?? ''));
+
+export type TransakHeadlessKycSessionRenewal =
+  | {status: 'kyc'; sessionId: string}
+  | {status: 'approved'}
+  | {status: 'unavailable'; reason: string};
+
+// A KYC session is tied to the quote it was created with: once that quote
+// expires, Transak rejects the forms with "Quote not found".
+export const renewTransakHeadlessKycSession = async (
+  wallet: Wallet,
+  quoteRequestData: TransakHeadlessGetQuoteRequestData,
+  userAccessToken: string,
+  colorMode: 'DARK' | 'LIGHT',
+): Promise<TransakHeadlessKycSessionRenewal> => {
+  const {quote, kyc} = await transakHeadlessGetQuoteAndKyc(
+    wallet,
+    quoteRequestData,
+    userAccessToken,
+  );
+  if (isTransakHeadlessKycApproved(kyc)) {
+    return {status: 'approved'};
+  }
+  return getTransakHeadlessKycSession(
+    wallet,
+    quoteRequestData.env,
+    userAccessToken,
+    quote.quoteId,
+    kyc,
+    colorMode,
+  );
+};
+
 export type TransakHeadlessPreparation =
   | {
       status: 'ready';
@@ -357,27 +432,20 @@ export const prepareTransakHeadlessCheckout = async (
     const quoteFetchedAt = Date.now();
 
     if (!isTransakHeadlessKycApproved(kyc)) {
-      if (
-        !opts.kycSession ||
-        !TRANSAK_HEADLESS_KYC_FORM_STATUSES.includes(
-          getTransakHeadlessKycStatus(kyc),
-        )
-      ) {
+      if (!opts.kycSession) {
         return {
           status: 'unavailable',
           reason: getTransakHeadlessKycUnavailableReason(kyc),
         };
       }
-      const session = await transakHeadlessCreateKycSession(wallet, {
+      return await getTransakHeadlessKycSession(
+        wallet,
         env,
         userAccessToken,
-        quoteId: quote.quoteId,
-        config: {colorMode: opts.kycSession.colorMode},
-      });
-      if (!session?.sessionId) {
-        return {status: 'unavailable', reason: 'kyc session: no sessionId'};
-      }
-      return {status: 'kyc', sessionId: session.sessionId};
+        quote.quoteId,
+        kyc,
+        opts.kycSession.colorMode,
+      );
     }
 
     const kycType = getTransakHeadlessKycType(kyc);
