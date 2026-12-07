@@ -847,6 +847,18 @@ describe('getWalletLiveAtomicBalance', () => {
     );
   });
 
+  it('reads an unsafe-integer sat balance in its decimal form, as history snapshots are', () => {
+    // 109890109890109900 is stored as the IEEE-754 value 109890109890109904.
+    // BigInt(sat) would return ...904n and mismatch the snapshot's
+    // "109890109890109900", triggering a chart rebuild.
+    const sat = 109890109890109900;
+    expect(BigInt(sat)).toBe(109890109890109904n);
+    const wallet = {chain: 'eth', balance: {sat}} as any;
+    expect(getWalletLiveAtomicBalance({wallet, unitDecimals: 18})).toBe(
+      109890109890109900n,
+    );
+  });
+
   it('includes satConfirmedLocked for XRP wallets', () => {
     const wallet = {
       chain: 'xrp',

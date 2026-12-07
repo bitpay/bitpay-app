@@ -41,7 +41,10 @@ import {
   getAssetCurrentDisplayQuoteRate,
   resolveActivePortfolioDisplayQuoteCurrency,
 } from './displayCurrency';
-import {formatBigIntDecimal} from '../../portfolio/core/format';
+import {
+  formatBigIntDecimal,
+  parseAtomicToBigint,
+} from '../../portfolio/core/format';
 import type {FiatRateCacheRequest} from '../../portfolio/core/fiatRatesShared';
 import {
   getFiatRateAssetRef,
@@ -1275,9 +1278,11 @@ export const getWalletLiveAtomicBalance = (args: {
     sat >= 0 &&
     Math.trunc(sat) === sat
   ) {
-    // BigInt(n) is exact for the integer-valued numbers checked here. Going
-    // through toString() would throw at >= 1e21, where it switches to
-    // exponent notation.
+    // parseAtomicToBigint reads the number's decimal form, as the snapshot
+    // balances parsed from history strings are: BigInt(n) would give the
+    // IEEE-754 value, a few units off above MAX_SAFE_INTEGER (any EVM balance
+    // over ~0.009 ETH), and read as balance drift. Unlike BigInt(toString()),
+    // it also takes the exponent form toString() uses at >= 1e21.
     const includeConfirmedLocked =
       (chain === 'xrp' || chain === 'sol') &&
       typeof satConfirmedLocked === 'number' &&
@@ -1285,9 +1290,9 @@ export const getWalletLiveAtomicBalance = (args: {
       satConfirmedLocked >= 0 &&
       Math.trunc(satConfirmedLocked) === satConfirmedLocked;
     try {
-      const satAtomicBase = BigInt(sat);
+      const satAtomicBase = parseAtomicToBigint(sat);
       const satAtomic = includeConfirmedLocked
-        ? satAtomicBase + BigInt(satConfirmedLocked)
+        ? satAtomicBase + parseAtomicToBigint(satConfirmedLocked)
         : satAtomicBase;
       const shouldTreatPendingAsAvailable =
         !!BitpaySupportedUtxoCoins[chain] &&
@@ -1299,10 +1304,10 @@ export const getWalletLiveAtomicBalance = (args: {
         Number.isFinite(satConfirmed) &&
         satConfirmed >= 0 &&
         Math.trunc(satConfirmed) === satConfirmed &&
-        satAtomicBase === BigInt(satConfirmed);
+        satAtomicBase === parseAtomicToBigint(satConfirmed);
 
       const satWithPendingAtomic = shouldTreatPendingAsAvailable
-        ? satAtomic + BigInt(satPending)
+        ? satAtomic + parseAtomicToBigint(satPending)
         : satAtomic;
 
       if (satWithPendingAtomic > 0n) {
