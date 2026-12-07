@@ -431,8 +431,10 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     );
   };
 
-  const getFreshQuote = async (): Promise<TransakHeadlessQuoteData> => {
-    if (Date.now() - quoteFetchedAtRef.current < QUOTE_MAX_AGE_MS) {
+  const getFreshQuote = async (
+    force?: boolean,
+  ): Promise<TransakHeadlessQuoteData> => {
+    if (!force && Date.now() - quoteFetchedAtRef.current < QUOTE_MAX_AGE_MS) {
       return quote;
     }
     const {quote: newQuote} = await transakHeadlessGetOrderQuote(
@@ -447,7 +449,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     return newQuote;
   };
 
-  const createSession = async () => {
+  const createSession = async (forceNewQuote?: boolean) => {
     if (creatingSessionRef.current) {
       return;
     }
@@ -457,7 +459,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     setCardValid(false);
     setCardStateError(undefined);
     try {
-      const freshQuote = await getFreshQuote();
+      const freshQuote = await getFreshQuote(forceNewQuote);
       const session = await transakHeadlessCreateTransactionSession(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -874,13 +876,14 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
 
   const onPaymentFormError = ({code}: {code: string}) => {
     // An expired or invalid session: one new session is worth a try before
-    // giving up, since the customer has not paid anything yet.
+    // giving up, since the customer has not paid anything yet. Its quote may
+    // be what Transak rejected, so the new session gets a new quote too.
     if (code === 'CONFIG_LOAD_FAILED' && !sessionRetriedRef.current) {
       sessionRetriedRef.current = true;
       logger.warn(
         '[TransakHeadlessCheckout] payment form config failed, new session',
       );
-      createSession();
+      createSession(true);
       return;
     }
     showError({
