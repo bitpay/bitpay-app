@@ -2,8 +2,10 @@ import {Wallet} from '../../../wallet/wallet.models';
 import {TransakHeadlessGetQuoteRequestData} from '../../buy-crypto.models';
 import {
   isTransakHeadlessKycApproved,
+  isTransakHeadlessKycSessionExpired,
   isTransakHeadlessOverLimit,
   prepareTransakHeadlessCheckout,
+  renewTransakHeadlessKycSession,
   TransakHeadlessError,
   transakHeadlessGetOrderQuote,
   transakHeadlessGetQuoteAndKyc,
@@ -539,5 +541,110 @@ describe('prepareTransakHeadlessCheckout', () => {
         ownOrderIds: ['headless-order'],
       }),
     ).resolves.toMatchObject({status: 'unavailable'});
+  });
+});
+
+describe('isTransakHeadlessKycSessionExpired', () => {
+  it('is expired when the quote of the session is gone', () => {
+    expect(
+      isTransakHeadlessKycSessionExpired({
+        code: 'STEP_SUBMIT_FAILED',
+        message: 'Quote not found',
+      }),
+    ).toBe(true);
+  });
+
+  it('is expired when the session cannot be loaded', () => {
+    expect(
+      isTransakHeadlessKycSessionExpired({code: 'CONFIG_LOAD_FAILED'}),
+    ).toBe(true);
+  });
+
+  it('is not expired for a step the customer can retry', () => {
+    expect(
+      isTransakHeadlessKycSessionExpired({
+        code: 'STEP_SUBMIT_FAILED',
+        message: 'Invalid postal code',
+      }),
+    ).toBe(false);
+    expect(
+      isTransakHeadlessKycSessionExpired({code: 'STEP_SUBMIT_FAILED'}),
+    ).toBe(false);
+  });
+});
+
+describe('renewTransakHeadlessKycSession', () => {
+  it('creates a KYC session with a new quote', async () => {
+    const wallet = createWallet({
+      transakHeadlessGetKycRequirement: jest.fn(() =>
+        ok({status: 'ADDITIONAL_FORMS_REQUIRED'}),
+      ),
+    });
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'DARK',
+      ),
+    ).resolves.toEqual({status: 'kyc', sessionId: 'kyc-session-id'});
+    expect(wallet.transakHeadlessGetQuote).toHaveBeenCalledTimes(1);
+    expect(wallet.transakHeadlessCreateKycSession).toHaveBeenCalledWith({
+      env: 'sandbox',
+      userAccessToken: 'user-token',
+      quoteId: 'quote-id',
+      config: {colorMode: 'DARK'},
+    });
+  });
+
+  it('is approved without a KYC session once Transak approves the KYC', async () => {
+    const wallet = createWallet();
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'LIGHT',
+      ),
+    ).resolves.toEqual({status: 'approved'});
+    expect(wallet.transakHeadlessCreateKycSession).not.toHaveBeenCalled();
+  });
+
+  it('is unavailable when the KYC has no forms left to fill in', async () => {
+    const wallet = createWallet({
+      transakHeadlessGetKycRequirement: jest.fn(() =>
+        ok({status: 'SUBMITTED', kycType: 'STANDARD'}),
+      ),
+    });
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'LIGHT',
+      ),
+    ).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'kyc: SUBMITTED (STANDARD)',
+    });
+    expect(wallet.transakHeadlessCreateKycSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects when Transak rejects the session', async () => {
+    const wallet = createWallet({
+      transakHeadlessGetQuote: jest.fn(() =>
+        Promise.resolve({
+          body: {error: {statusCode: 401, message: 'Unauthorized'}},
+        }),
+      ),
+    });
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'LIGHT',
+      ),
+    ).rejects.toBeInstanceOf(TransakHeadlessError);
   });
 });
