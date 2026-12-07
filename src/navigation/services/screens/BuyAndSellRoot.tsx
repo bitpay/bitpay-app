@@ -138,6 +138,7 @@ import {
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {cloneDeep} from '../../../utils/object';
 import {prepareTransakHeadlessCheckout} from '../../../store/buy-crypto/effects/transak/transak-headless';
+import TransakHeadlessDisclaimers from '../components/TransakHeadlessDisclaimers';
 import {
   banxaEnv,
   getBanxaChainFormat,
@@ -189,6 +190,7 @@ import {
   getTransakCoinFormat,
   getTransakHeadlessFallbackReason,
   getTransakHeadlessPaymentMethod,
+  getTransakHeadlessQuoteScreenTermsIds,
   getTransakHeadlessUnavailableReason,
   getTransakPaymentMethodFormat,
   isTransakHeadlessKycEnabled,
@@ -4937,6 +4939,24 @@ const BuyAndSellRoot = ({
               context={'buyCrypto'}
             />
           </VirtualKeyboardContainer>
+          {context === 'buyCrypto' &&
+          selectedOffer?.key === 'transak' &&
+          (selectedOffer as CryptoOffer).isHeadless ? (
+            <ButtonContainer>
+              <TransakHeadlessDisclaimers
+                termsIds={getTransakHeadlessQuoteScreenTermsIds(
+                  (selectedOffer as CryptoOffer).termsIds,
+                )}
+                paymentMethod={
+                  getTransakHeadlessPaymentMethod(
+                    (selectedPaymentMethod as PaymentMethod | undefined)
+                      ?.method,
+                  ) ?? 'credit_debit_card'
+                }
+                placement={'aboveButton'}
+              />
+            </ButtonContainer>
+          ) : null}
           <ButtonContainer>
             <Button
               state={buttonState}

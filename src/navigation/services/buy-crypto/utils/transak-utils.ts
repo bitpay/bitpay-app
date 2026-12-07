@@ -617,6 +617,21 @@ export const TRANSAK_HEADLESS_TERMS_IDS = [
   'GB_INVESTMENT_RISK_WARNING',
 ] as const;
 
+// Disclaimers Transak requires on the quote screen as well. The US agreements
+// only belong on the order confirmation.
+const TRANSAK_HEADLESS_QUOTE_SCREEN_TERMS_IDS = [
+  'MICA_EEA_BUY',
+  'MICA_EEA_SELL',
+  'GB_INVESTMENT_RISK_WARNING',
+];
+
+export const getTransakHeadlessQuoteScreenTermsIds = (
+  termsIds: string[] | undefined,
+): string[] =>
+  (termsIds ?? []).filter(termsId =>
+    TRANSAK_HEADLESS_QUOTE_SCREEN_TERMS_IDS.includes(termsId),
+  );
+
 export const getTransakHeadlessUnsupportedTermsIds = (
   termsIds: string[] | undefined,
 ): string[] =>
