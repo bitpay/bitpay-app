@@ -4194,13 +4194,29 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fetches limits only when the selected wallets change
   }, [fromWalletSelected, toWalletSelected]);
 
+  // The From coin's decimals, for capping MAX at the pair's maximum
+  const fromUnitDecimals = (): number | undefined =>
+    fromWalletSelected
+      ? dispatch(
+          GetPrecision(
+            fromWalletSelected.currencyAbbreviation,
+            fromWalletSelected.chain,
+            fromWalletSelected.tokenAddress,
+          ),
+        )?.unitDecimals
+      : undefined;
+
   // MAX pressed before this pair's limits arrived used the whole balance:
   // once they are here, cap it the way MAX does with the limits in hand
   useEffect(() => {
     if (!useSendMax || !swapLimitsReady || !confirmedAmountFrom) {
       return;
     }
-    const cap = getSwapSendMaxCap(confirmedAmountFrom, swapLimits.maxAmount);
+    const cap = getSwapSendMaxCap(
+      confirmedAmountFrom,
+      swapLimits.maxAmount,
+      fromUnitDecimals(),
+    );
     if (cap === undefined) {
       return;
     }
@@ -5205,7 +5221,11 @@ const SwapCryptoRoot: React.FC = () => {
               // More than the pair's maximum is no longer the whole balance:
               // swap the maximum instead, as an amount the user entered
               const cap = newAmount
-                ? getSwapSendMaxCap(newAmount, swapLimits.maxAmount)
+                ? getSwapSendMaxCap(
+                    newAmount,
+                    swapLimits.maxAmount,
+                    fromUnitDecimals(),
+                  )
                 : undefined;
               if (cap !== undefined) {
                 setUseSendMax(false);

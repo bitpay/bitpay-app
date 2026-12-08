@@ -547,5 +547,29 @@ describe('swap-limits', () => {
       expect(getSwapSendMaxCap(4, 5)).toBeUndefined();
       expect(getSwapSendMaxCap(10, undefined)).toBeUndefined();
     });
+
+    it("rounds down to the coin's decimals when it has fewer than 8", () => {
+      // 6-decimal USDC: 1.2345678 would be sent as 1.234568, over the max
+      expect(getSwapSendMaxCap(10, 1.2345678, 6)).toBe(1.234567);
+      expect(getSwapSendMaxCap(10, 1.13, 2)).toBe(1.13);
+      expect(getSwapSendMaxCap(10, 7.9, 0)).toBe(7);
+      expect(getSwapSendMaxCap(10, 3.999999999, 0)).toBe(3);
+      // 8 or more decimals: the 8-decimal cap as before
+      expect(getSwapSendMaxCap(10, 1.234567899, 18)).toBe(1.23456789);
+      expect(getSwapSendMaxCap(10, 1.234567899, 8)).toBe(1.23456789);
+    });
+
+    it('keeps the 8-decimal cap when the max is under one base unit', () => {
+      expect(getSwapSendMaxCap(10, 0.0000004, 6)).toBe(0.0000004);
+    });
+
+    it('never caps above the max', () => {
+      for (const decimals of [0, 2, 6, 8, 18]) {
+        for (const max of [0.1, 1.13, 1.2345678, 3.999999999, 1234.56789]) {
+          const cap = getSwapSendMaxCap(1e9, max, decimals)!;
+          expect(cap).toBeLessThanOrEqual(max);
+        }
+      }
+    });
   });
 });
