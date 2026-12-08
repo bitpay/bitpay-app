@@ -927,6 +927,10 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         showPriceUpdated();
         return;
       }
+      // A second tap before the button showed as loading got here too.
+      if (orderRequestedRef.current) {
+        return;
+      }
       orderRequestedRef.current = true;
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
@@ -988,6 +992,9 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const onPaymentFormError = ({code}: {code: string}) => {
+    if (orderRequestedRef.current) {
+      return;
+    }
     // An expired or invalid session: one new session is worth a try before
     // giving up, since the customer has not paid anything yet. Its quote may
     // be what Transak rejected, so the new session gets a new quote too.
@@ -996,6 +1003,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       logger.warn(
         '[TransakHeadlessCheckout] payment form config failed, new session',
       );
+      setButtonState(undefined);
+      submittingCardRef.current = false;
       createSession(true);
       return;
     }
