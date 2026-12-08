@@ -235,11 +235,14 @@ const TransakBuyHeadlessKyc: React.FC = () => {
       return;
     }
     const timeout = setTimeout(() => {
+      if (renewingRef.current) {
+        return;
+      }
       showFallbackError('kyc form load timeout');
     }, KYC_FORM_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formReady, step]);
+  }, [formReady, sessionId, step]);
 
   const showCameraPermissionInfo = () => {
     dispatch(
@@ -268,19 +271,26 @@ const TransakBuyHeadlessKyc: React.FC = () => {
     );
   };
 
-  const renewKycSession = async (reason: string) => {
+  const renewKycSession = async (code: string, message?: string) => {
     if (renewingRef.current || submittedRef.current || failedRef.current) {
       return;
     }
     if (renewalsRef.current >= MAX_KYC_SESSION_RENEWALS) {
-      showFallbackError(`kyc session expired (${reason})`);
+      logger.warn(
+        `[TransakHeadlessKyc] session expired again: ${code}: ${
+          message ?? '-'
+        }`,
+      );
+      showFallbackError(`kyc session expired (${code})`);
       return;
     }
     renewingRef.current = true;
     renewalsRef.current += 1;
-    logger.warn(`[TransakHeadlessKyc] renewing the session: ${reason}`);
+    logger.warn(
+      `[TransakHeadlessKyc] renewing the session: ${code}: ${message ?? '-'}`,
+    );
     dispatch(
-      Analytics.track('Transak Headless KYC: session renewed', {reason}),
+      Analytics.track('Transak Headless KYC: session renewed', {reason: code}),
     );
     setFormReady(false);
     setFlowState(undefined);
@@ -315,7 +325,7 @@ const TransakBuyHeadlessKyc: React.FC = () => {
 
   const onKycError = ({code, message}: KycError) => {
     if (isTransakHeadlessKycSessionExpired({code, message})) {
-      renewKycSession(`${code}: ${message ?? '-'}`);
+      renewKycSession(code, message);
       return;
     }
     if (RECOVERABLE_KYC_ERRORS.includes(code)) {
