@@ -137,7 +137,10 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {cloneDeep} from '../../../utils/object';
-import {prepareTransakHeadlessCheckout} from '../../../store/buy-crypto/effects/transak/transak-headless';
+import {
+  prepareTransakHeadlessCheckout,
+  refreshTransakHeadlessUserAuthIfNeeded,
+} from '../../../store/buy-crypto/effects/transak/transak-headless';
 import TransakHeadlessDisclaimers from '../components/TransakHeadlessDisclaimers';
 import {
   banxaEnv,
@@ -3874,8 +3877,11 @@ const BuyAndSellRoot = ({
       return {status: 'started'};
     };
 
-    if (isTransakHeadlessUserAuthValid(transakHeadlessUserAuth)) {
-      const start = await startCheckout(transakHeadlessUserAuth, true);
+    const storedUserAuth = await dispatch(
+      refreshTransakHeadlessUserAuthIfNeeded(wallet, transakEnv),
+    );
+    if (isTransakHeadlessUserAuthValid(storedUserAuth)) {
+      const start = await startCheckout(storedUserAuth, true);
       if (start.status === 'started') {
         return true;
       }

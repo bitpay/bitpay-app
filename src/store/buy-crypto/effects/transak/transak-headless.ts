@@ -9,12 +9,16 @@ import {
   TransakHeadlessSavedCard,
   TransakHeadlessSendOtpData,
   TransakHeadlessTransactionSessionData,
+  TransakHeadlessUserAuthData,
   TransakHeadlessUserDetailsData,
   TransakHeadlessUserLimitsData,
   TransakHeadlessVerifyOtpData,
   TransakStatusKey,
 } from '../../buy-crypto.models';
 import {getTransakHeadlessUnsupportedTermsIds} from '../../../../navigation/services/buy-crypto/utils/transak-utils';
+import {Effect} from '../../../index';
+import {updateHeadlessUserAuthTransak} from '../../buy-crypto.actions';
+import {logManager} from '../../../../managers/LogManager';
 
 // Transak's Whitelabel API answers errors with a body instead of a failed
 // request, and BWS passes it through, so it is turned into an error here.
@@ -129,6 +133,118 @@ export const transakHeadlessVerifyOtp = async (
   },
 ): Promise<TransakHeadlessVerifyOtpData> =>
   unwrap(await wallet.transakHeadlessVerifyOtp(requestData));
+
+export const transakHeadlessRefreshToken = async (
+  wallet: Wallet,
+  requestData: {env: TransakEnv; userAccessToken: string},
+): Promise<{accessToken: string}> =>
+  unwrap(await wallet.transakHeadlessRefreshToken(requestData));
+
+// User tokens last 30 days and only a token that has not expired yet can be
+// refreshed, so the session is renewed during its last week of use.
+export const TRANSAK_HEADLESS_REFRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const shouldRefreshTransakHeadlessUserAuth = (
+  userAuth: TransakHeadlessUserAuthData | undefined,
+  now: number = Date.now(),
+): userAuth is TransakHeadlessUserAuthData =>
+  !!userAuth?.accessToken &&
+  userAuth.expiresAt > now &&
+  userAuth.expiresAt - now < TRANSAK_HEADLESS_REFRESH_WINDOW_MS;
+
+// The refresh response has no ttl, unlike Verify User OTP: the expiry is read
+// from the token's own exp claim (seconds).
+export const getTransakHeadlessTokenExpiresAt = (
+  accessToken: string,
+): number | undefined => {
+  try {
+    const payload = accessToken.split('.')[1];
+    if (!payload) {
+      return undefined;
+    }
+    const json = Buffer.from(
+      payload.replace(/-/g, '+').replace(/_/g, '/'),
+      'base64',
+    ).toString('utf8');
+    const exp = JSON.parse(json)?.exp;
+    return typeof exp === 'number' && exp > 0 ? exp * 1000 : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const refreshTransakHeadlessUserAuth = async (
+  wallet: Wallet,
+  env: TransakEnv,
+  userAuth: TransakHeadlessUserAuthData,
+  save: (userAuth: TransakHeadlessUserAuthData) => void,
+): Promise<TransakHeadlessUserAuthData> => {
+  try {
+    const {accessToken} = await transakHeadlessRefreshToken(wallet, {
+      env,
+      userAccessToken: userAuth.accessToken,
+    });
+    const expiresAt = accessToken
+      ? getTransakHeadlessTokenExpiresAt(accessToken)
+      : undefined;
+    if (!accessToken || !expiresAt || expiresAt <= userAuth.expiresAt) {
+      logManager.warn(
+        '[TransakHeadless] token refresh returned no longer-lived token',
+      );
+      return userAuth;
+    }
+    const renewed: TransakHeadlessUserAuthData = {
+      ...userAuth,
+      accessToken,
+      expiresAt,
+    };
+    save(renewed);
+    logManager.debug('[TransakHeadless] user token refreshed');
+    return renewed;
+  } catch (err) {
+    logManager.warn(
+      `[TransakHeadless] token refresh failed: ${
+        err instanceof Error ? err.message : JSON.stringify(err)
+      }`,
+    );
+    return userAuth;
+  }
+};
+
+// Order history refreshes several orders at once: they share one refresh.
+const refreshesInFlight: {
+  [env in TransakEnv]?: Promise<TransakHeadlessUserAuthData | undefined>;
+} = {};
+
+// Renews the stored session when it is about to expire and returns the one to
+// use. A failed refresh keeps the current session: it is still valid.
+export const refreshTransakHeadlessUserAuthIfNeeded =
+  (
+    wallet: Wallet,
+    env: TransakEnv,
+  ): Effect<Promise<TransakHeadlessUserAuthData | undefined>> =>
+  async (dispatch, getState) => {
+    const userAuth = getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[env];
+    if (!shouldRefreshTransakHeadlessUserAuth(userAuth)) {
+      return userAuth;
+    }
+    const inFlight = refreshesInFlight[env];
+    if (inFlight) {
+      return inFlight;
+    }
+    const refresh = refreshTransakHeadlessUserAuth(
+      wallet,
+      env,
+      userAuth,
+      auth => dispatch(updateHeadlessUserAuthTransak({env, userAuth: auth})),
+    );
+    refreshesInFlight[env] = refresh;
+    try {
+      return await refresh;
+    } finally {
+      delete refreshesInFlight[env];
+    }
+  };
 
 export const transakHeadlessLogout = async (
   wallet: Wallet,

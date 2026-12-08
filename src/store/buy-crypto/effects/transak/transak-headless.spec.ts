@@ -2,11 +2,14 @@ import {Wallet} from '../../../wallet/wallet.models';
 import {TransakHeadlessGetQuoteRequestData} from '../../buy-crypto.models';
 import {
   getTransakHeadlessCustomerMessage,
+  getTransakHeadlessTokenExpiresAt,
   isTransakHeadlessKycApproved,
   isTransakHeadlessKycSessionExpired,
   isTransakHeadlessOverLimit,
   prepareTransakHeadlessCheckout,
+  refreshTransakHeadlessUserAuthIfNeeded,
   renewTransakHeadlessKycSession,
+  shouldRefreshTransakHeadlessUserAuth,
   TransakHeadlessError,
   transakHeadlessGetOrderQuote,
   transakHeadlessGetQuoteAndKyc,
@@ -690,5 +693,135 @@ describe('getTransakHeadlessCustomerMessage', () => {
     expect(
       getTransakHeadlessCustomerMessage(new Error('network')),
     ).toBeUndefined();
+  });
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const tokenWithExp = (expSeconds: number): string =>
+  [
+    'header',
+    Buffer.from(JSON.stringify({exp: expSeconds}))
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/[=]+$/, ''),
+    'signature',
+  ].join('.');
+
+describe('shouldRefreshTransakHeadlessUserAuth', () => {
+  const now = 1_800_000_000_000;
+  const userAuth = (expiresAt: number) => ({
+    accessToken: 'token',
+    expiresAt,
+    email: 'user@example.com',
+  });
+
+  it('refreshes during the last week of the session', () => {
+    expect(
+      shouldRefreshTransakHeadlessUserAuth(userAuth(now + 3 * DAY_MS), now),
+    ).toBe(true);
+  });
+
+  it('does not refresh a recent or an expired session', () => {
+    expect(
+      shouldRefreshTransakHeadlessUserAuth(userAuth(now + 20 * DAY_MS), now),
+    ).toBe(false);
+    expect(
+      shouldRefreshTransakHeadlessUserAuth(userAuth(now - DAY_MS), now),
+    ).toBe(false);
+    expect(shouldRefreshTransakHeadlessUserAuth(undefined, now)).toBe(false);
+  });
+});
+
+describe('getTransakHeadlessTokenExpiresAt', () => {
+  it("reads the token's exp claim", () => {
+    expect(getTransakHeadlessTokenExpiresAt(tokenWithExp(1_900_000_000))).toBe(
+      1_900_000_000_000,
+    );
+  });
+
+  it('is undefined for a token it cannot read', () => {
+    expect(getTransakHeadlessTokenExpiresAt('not-a-jwt')).toBeUndefined();
+    expect(getTransakHeadlessTokenExpiresAt('a.b.c')).toBeUndefined();
+  });
+});
+
+describe('refreshTransakHeadlessUserAuthIfNeeded', () => {
+  const run = (
+    wallet: Wallet,
+    stored: {accessToken: string; expiresAt: number; email: string},
+  ) => {
+    const dispatch = jest.fn();
+    const getState = () =>
+      ({
+        BUY_CRYPTO: {tokens: {transakHeadlessUser: {sandbox: stored}}},
+      } as any);
+    return {
+      dispatch,
+      result: refreshTransakHeadlessUserAuthIfNeeded(wallet, 'sandbox')(
+        dispatch,
+        getState,
+        undefined,
+      ),
+    };
+  };
+
+  it('saves a refreshed session that lasts longer', async () => {
+    const newExp = Math.floor((Date.now() + 30 * DAY_MS) / 1000);
+    const wallet = createWallet({
+      transakHeadlessRefreshToken: jest.fn(() =>
+        ok({accessToken: tokenWithExp(newExp)}),
+      ),
+    });
+    const stored = {
+      accessToken: 'old-token',
+      expiresAt: Date.now() + 2 * DAY_MS,
+      email: 'user@example.com',
+    };
+    const {dispatch, result} = run(wallet, stored);
+
+    const renewed = await result;
+
+    expect(renewed).toEqual({
+      ...stored,
+      accessToken: tokenWithExp(newExp),
+      expiresAt: newExp * 1000,
+    });
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {env: 'sandbox', userAuth: renewed},
+      }),
+    );
+  });
+
+  it('keeps the current session when the refresh fails', async () => {
+    const wallet = createWallet({
+      transakHeadlessRefreshToken: jest.fn(() =>
+        Promise.reject(new Error('network')),
+      ),
+    });
+    const stored = {
+      accessToken: 'old-token',
+      expiresAt: Date.now() + 2 * DAY_MS,
+      email: 'user@example.com',
+    };
+    const {dispatch, result} = run(wallet, stored);
+
+    expect(await result).toBe(stored);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh a session far from expiring', async () => {
+    const refresh = jest.fn();
+    const wallet = createWallet({transakHeadlessRefreshToken: refresh});
+    const stored = {
+      accessToken: 'token',
+      expiresAt: Date.now() + 20 * DAY_MS,
+      email: 'user@example.com',
+    };
+
+    expect(await run(wallet, stored).result).toBe(stored);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

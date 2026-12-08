@@ -42,7 +42,10 @@ import {
   moonpayGetSellTransactionDetails,
   moonpayGetTransactionDetailsEmbedded,
 } from '../../../../../store/buy-crypto/effects/moonpay/moonpay';
-import {transakHeadlessGetOrderDetails} from '../../../../../store/buy-crypto/effects/transak/transak-headless';
+import {
+  refreshTransakHeadlessUserAuthIfNeeded,
+  transakHeadlessGetOrderDetails,
+} from '../../../../../store/buy-crypto/effects/transak/transak-headless';
 import {banxaEnv} from '../../../../services/buy-crypto/utils/banxa-utils';
 import {sardineEnv} from '../../../../services/buy-crypto/utils/sardine-utils';
 import {transakEnv} from '../../../../services/buy-crypto/utils/transak-utils';
@@ -694,8 +697,9 @@ export const transakRefreshOrderDetails =
     const getHeadlessOrderData = async (): Promise<
       TransakOrderStatusData | undefined
     > => {
-      const userAuth =
-        getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv];
+      const userAuth = await dispatch(
+        refreshTransakHeadlessUserAuthIfNeeded(selectedWallet, transakEnv),
+      );
       if (!userAuth?.accessToken || userAuth.expiresAt <= Date.now()) {
         logManager.warn(
           'Transak headless getOrderDetails: user disconnected or session expired',
