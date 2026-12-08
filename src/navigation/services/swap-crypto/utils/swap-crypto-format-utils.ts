@@ -61,20 +61,39 @@ export const formatSwapCryptoLimit = (
   if (!Number.isFinite(n)) {
     return '';
   }
-  const factor = 10 ** maxDecimals;
+  const rounded = roundSwapLimit(n, bound, maxDecimals);
+  if (rounded !== 0 || n === 0) {
+    return formatSwapCryptoAmount(rounded, maxDecimals);
+  }
+  // Smaller than the last shown decimal: widen the decimals to keep its
+  // significant digits rather than show a misleading "0", and still round
+  // in the limit's direction (plain rounding could show a max above the
+  // real one).
+  const magnitude = Math.floor(Math.log10(Math.abs(n)));
+  const decimals = Math.min(
+    18,
+    Math.max(maxDecimals, -magnitude + TINY_AMOUNT_SIGNIFICANT_DIGITS - 1),
+  );
+  const widened = roundSwapLimit(n, bound, decimals);
+  if (widened === 0) {
+    // Below 1e-18: nothing meaningful left to show.
+    return '0';
+  }
+  return formatSwapCryptoAmount(widened, decimals);
+};
+
+const roundSwapLimit = (
+  n: number,
+  bound: 'min' | 'max',
+  decimals: number,
+): number => {
+  const factor = 10 ** decimals;
   const scaled = n * factor;
   // Snap away float noise (0.1 * 1e8 = 10000000.000000002) before rounding,
   // so an exact limit isn't pushed one unit up or down.
   const snapped =
     Math.abs(scaled - Math.round(scaled)) < 1e-6 ? Math.round(scaled) : scaled;
-  const rounded =
-    (bound === 'min' ? Math.ceil(snapped) : Math.floor(snapped)) / factor;
-  if (rounded === 0 && n !== 0) {
-    // Smaller than the last shown decimal: show its significant digits
-    // rather than a misleading "0".
-    return formatSwapCryptoAmount(n, maxDecimals);
-  }
-  return formatSwapCryptoAmount(rounded, maxDecimals);
+  return (bound === 'min' ? Math.ceil(snapped) : Math.floor(snapped)) / factor;
 };
 
 type BestOfferCandidate<K extends string> = {
