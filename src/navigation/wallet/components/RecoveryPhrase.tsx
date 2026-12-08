@@ -1250,16 +1250,10 @@ const RecoveryPhrase = () => {
   }, [clearRecoveryPhrase, navigation]);
 
   const invalidChips = chips.filter(chip => !isEnglishRecoveryWord(chip));
-  // 12 and 24 words are ready as soon as every word is valid; importChips
-  // checks the checksum. A 15, 18 or 21 word phrase (Ledger/Trezor) is ready
-  // only once its checksum holds, so a 24-word phrase being typed in doesn't
-  // light up the Import button on the way.
   const phraseReady =
+    (chips.length === 12 || chips.length === MAX_PHRASE_WORDS) &&
     !invalidChips.length &&
-    !typed &&
-    (chips.length === 12 ||
-      chips.length === MAX_PHRASE_WORDS ||
-      ([15, 18, 21].includes(chips.length) && isValidEnglishPhrase(chips)));
+    !typed;
   const phraseStatus = phraseMessage
     ? {error: true, text: phraseMessage}
     : invalidChips.length === 1
