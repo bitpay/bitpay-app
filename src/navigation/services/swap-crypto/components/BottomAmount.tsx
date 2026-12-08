@@ -76,10 +76,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingHorizontal: parseInt(ScreenGutter, 10),
   },
-  limitsHintText: {
-    fontSize: 12,
-    textAlign: 'center',
-  },
   warnMsgText: {
     marginTop: 10,
     fontSize: 12,
@@ -225,7 +221,6 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const {t} = useTranslation();
-  const theme = useTheme();
   const logger = useLogger();
   const defaultAltCurrency: AltCurrenciesRowProps = useAppSelector(
     ({APP}) => APP.defaultAltCurrency,
@@ -567,9 +562,9 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-subscribes only when continueEnabled changes; onCellPress is memoised once and onSubmit is read at subscription time
   }, [continueEnabled]);
 
-  // Shown while typing: the range for this pair, or what is wrong with the
-  // amount. Nothing is wiped; the amount stays as typed
-  const getLimitsHint = (): {text: string; isError: boolean} | undefined => {
+  // Shown while typing when the amount is out of range or over the balance.
+  // Nothing is wiped; the amount stays as typed
+  const getLimitsHint = (): string | undefined => {
     if (context !== 'swapCrypto') {
       return undefined;
     }
@@ -586,35 +581,25 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       })
     ) {
       case 'insufficient':
-        return {text: t('Insufficient funds'), isError: true};
+        return t('Insufficient funds');
       case 'belowMin':
         if (min) {
-          return {
-            text: t('The minimum amount for this swap is {{min}} {{coin}}.', {
-              min,
-              coin,
-            }),
-            isError: true,
-          };
+          return t('The minimum amount for this swap is {{min}} {{coin}}.', {
+            min,
+            coin,
+          });
         }
         break;
       case 'aboveMax':
         if (max) {
-          return {
-            text: t('The maximum amount for this swap is {{max}} {{coin}}.', {
-              max,
-              coin,
-            }),
-            isError: true,
-          };
+          return t('The maximum amount for this swap is {{max}} {{coin}}.', {
+            max,
+            coin,
+          });
         }
         break;
     }
-    const parts = [
-      min ? t('MinAmountWarnMsg', {min, currency: coin}) : undefined,
-      max ? t('MaxAmountWarnMsg', {max, currency: coin}) : undefined,
-    ].filter(Boolean);
-    return parts.length ? {text: parts.join(' · '), isError: false} : undefined;
+    return undefined;
   };
   const limitsHint = getLimitsHint();
 
@@ -715,19 +700,9 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
 
         {limitsHint ? (
           <View style={styles.limitsHint}>
-            {limitsHint.isError ? (
-              <WarnMsgText style={{marginTop: 0, paddingVertical: 0}}>
-                {limitsHint.text}
-              </WarnMsgText>
-            ) : (
-              <BaseText
-                style={[
-                  styles.limitsHintText,
-                  {color: theme.dark ? White : '#000000'},
-                ]}>
-                {limitsHint.text}
-              </BaseText>
-            )}
+            <WarnMsgText style={{marginTop: 0, paddingVertical: 0}}>
+              {limitsHint}
+            </WarnMsgText>
           </View>
         ) : null}
 
