@@ -1,4 +1,5 @@
 import React from 'react';
+import {act} from '@testing-library/react-native';
 import {render} from '@test/render';
 import BottomAmount from './BottomAmount';
 
@@ -52,9 +53,13 @@ jest.mock('react-native-keyevent', () => ({
   removeKeyUpListener: jest.fn(),
 }));
 
+let mockOnCellPress: ((value: string) => void) | undefined;
 jest.mock('../../../../components/virtual-keyboard/VirtualKeyboard', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({onCellPress}: {onCellPress: (value: string) => void}) => {
+    mockOnCellPress = onCellPress;
+    return null;
+  },
 }));
 
 jest.mock('./BottomAmountPills', () => ({
@@ -88,5 +93,27 @@ describe('BottomAmount - swap amount shown in fiat', () => {
     const {getByText} = renderAmount(0.2, '0.12345678');
 
     expect(getByText('Insufficient funds')).toBeTruthy();
+  });
+});
+
+describe('BottomAmount - typing after a pill', () => {
+  it('clears the selected pill, so MAX is turned off once the user types', () => {
+    const onPillPress = jest.fn();
+    render(
+      <BottomAmount
+        amountEnteredIsFiat={false}
+        cryptoCurrencyAbbreviation={'btc'}
+        chain={'btc'}
+        context={'swapCrypto'}
+        limitsOpts={{maxWalletAmount: '1', limits: {}}}
+        pillsOpts={{onPillPress, selectedValue: 'max', showMaxPill: true}}
+        onAmountChange={jest.fn()}
+      />,
+    );
+
+    act(() => mockOnCellPress?.('5'));
+
+    // SwapCryptoRoot's onPillPress(undefined) resets useSendMax and sendMaxInfo
+    expect(onPillPress).toHaveBeenCalledWith(undefined);
   });
 });
