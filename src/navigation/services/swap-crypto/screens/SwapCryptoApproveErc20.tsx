@@ -67,6 +67,7 @@ import {
 } from '../../../wallet/components/SendingToERC20Warning';
 import LinkIcon from '../../../../components/icons/link-icon/LinkIcon';
 import {getSpenderApprovalWhitelist} from '../../../../store/external-services/external-services.effects';
+import {isTSSWallet} from '../../../../store/wallet/effects/tss-send/tss-send';
 import CopiedSvg from '../../../../../assets/img/copied-success.svg';
 import haptic from '../../../../components/haptic-feedback/haptic';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -226,6 +227,9 @@ const SwapCryptoApproveErc20: React.FC = () => {
   // Set once the caller has been answered, by finish or by the removal below,
   // so the screen answers once and finish never pops a screen it is not on
   const finishedRef = useRef(false);
+  // Set when a TSS user goes back mid-sign: the screen is gone but the caller
+  // is answered only once the sign settles, since the approve may still go out
+  const leftWhileSigningRef = useRef(false);
 
   const finish = async (
     broadcastedTx?: Partial<TransactionProposal>,
@@ -237,17 +241,19 @@ const SwapCryptoApproveErc20: React.FC = () => {
     }
     finishedRef.current = true;
     hideOngoingProcess();
-    // Pop this screen only. If something else is on top, or the screen is
-    // already gone, a plain goBack would pop the wrong route
-    const state = navigation.getState();
-    if (state?.routes?.some(r => r.key === route.key)) {
-      navigation.dispatch({
-        ...CommonActions.goBack(),
-        source: route.key,
-        target: state.key,
-      });
+    if (!leftWhileSigningRef.current) {
+      // Pop this screen only. If something else is on top, or the screen is
+      // already gone, a plain goBack would pop the wrong route
+      const state = navigation.getState();
+      if (state?.routes?.some(r => r.key === route.key)) {
+        navigation.dispatch({
+          ...CommonActions.goBack(),
+          source: route.key,
+          target: state.key,
+        });
+      }
+      await sleep(1000);
     }
-    await sleep(1000);
     onDismiss(broadcastedTx, err);
   };
 
@@ -438,6 +444,11 @@ const SwapCryptoApproveErc20: React.FC = () => {
           signInFlightRef.current = false;
           setSigning(false);
           onSignStopped?.();
+          if (leftWhileSigningRef.current) {
+            // The user already left: answer as a back without approving
+            finish(undefined);
+            return;
+          }
           if (err === 'invalid password') {
             dispatch(showBottomNotificationModal(WrongPasswordError()));
           }
@@ -468,22 +479,30 @@ const SwapCryptoApproveErc20: React.FC = () => {
   // While a sign is under way, keep the user here: leaving would hide the
   // outcome, and the caller is answered when the sign finishes. Leaving
   // without approving still answers the caller, so the swap screen can
-  // release what it holds for the approval
+  // release what it holds for the approval. A TSS sign waits on the
+  // co-signers with no timeout, and this screen shows no TSS progress, so a
+  // TSS user can always go back: the caller is then answered when the sign
+  // settles, not on leaving
+  const tssWallet = isTSSWallet(wallet);
   useEffect(() => {
-    navigation.setOptions({gestureEnabled: !signing});
+    navigation.setOptions({gestureEnabled: !signing || tssWallet});
     return navigation.addListener('beforeRemove', event => {
-      if (finishedRef.current) {
+      if (finishedRef.current || leftWhileSigningRef.current) {
         return;
       }
       const {type} = event.data.action;
       if (signInFlightRef.current && (type === 'GO_BACK' || type === 'POP')) {
+        if (tssWallet) {
+          leftWhileSigningRef.current = true;
+          return;
+        }
         event.preventDefault();
         return;
       }
       finishedRef.current = true;
       onDismiss(undefined);
     });
-  }, [navigation, onDismiss, signing]);
+  }, [navigation, onDismiss, signing, tssWallet]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
