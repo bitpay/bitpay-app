@@ -1766,6 +1766,9 @@ const RecoveryPhrase = () => {
                       placeholder={'strongPassword123'}
                       type={'password'}
                       autoComplete="off"
+                      // iOS offers Password AutoFill on any secure field even
+                      // with autoComplete off ('none'); oneTimeCode opts out.
+                      textContentType={IS_IOS ? 'oneTimeCode' : undefined}
                       onChangeText={(text: string) =>
                         setAdvancedOptions({
                           ...advancedOptions,
