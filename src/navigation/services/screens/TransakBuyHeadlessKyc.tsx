@@ -23,13 +23,13 @@ import {
   showBottomNotificationModal,
 } from '../../../store/app/app.actions';
 import {Analytics} from '../../../store/analytics/analytics.effects';
-import {BuyCryptoActions} from '../../../store/buy-crypto';
 import {Wallet} from '../../../store/wallet/wallet.models';
 import {
   TransakHeadlessGetQuoteRequestData,
   TransakHeadlessUserAuthData,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
   getTransakHeadlessKycStatus,
   isTransakHeadlessKycApproved,
   isTransakHeadlessKycSessionExpired,
@@ -187,12 +187,7 @@ const TransakBuyHeadlessKyc: React.FC = () => {
     const errMsg = err === undefined ? '' : `: ${getErrorString(err)}`;
     logger.error(`[TransakHeadlessKyc] ${reason}${errMsg}`);
     if (isTransakHeadlessUnauthorized(err)) {
-      dispatch(
-        BuyCryptoActions.updateHeadlessUserAuthTransak({
-          env: transakEnv,
-          userAuth: undefined,
-        }),
-      );
+      dispatch(forgetTransakHeadlessUserAuth(transakEnv, userAuth.accessToken));
     }
     dispatch(Analytics.track('Transak Headless KYC: failed', {reason}));
 

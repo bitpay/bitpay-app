@@ -73,6 +73,7 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
   getTransakHeadlessCustomerMessage,
   isTransakHeadlessUnauthorized,
   TRANSAK_HEADLESS_CANCEL_REASON,
@@ -417,12 +418,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const forgetUserSession = () => {
-    dispatch(
-      BuyCryptoActions.updateHeadlessUserAuthTransak({
-        env: transakEnv,
-        userAuth: undefined,
-      }),
-    );
+    dispatch(forgetTransakHeadlessUserAuth(transakEnv, userAuth.accessToken));
   };
 
   const getAnalyticsData = () => ({
