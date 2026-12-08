@@ -452,7 +452,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (isTransakHeadlessUnauthorized(err)) {
       forgetUserSession();
     }
-    setButtonState(undefined);
+    setButtonState('loading');
     submittingCardRef.current = false;
     // The error is another modal: the card sheet cannot stay open under it.
     closeCardModals();
@@ -468,6 +468,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (!mountedRef.current) {
       return;
     }
+    setButtonState(undefined);
     const nextStep = allowFallback
       ? t(
           'We could not complete your purchase in the app. You can continue on Transak instead.',
@@ -558,6 +559,14 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         setSessionId(session.sessionId);
       }
     } catch (err) {
+      if (!isWalletPayment && !addCardOpenRef.current) {
+        logger.warn(
+          `[TransakHeadlessCheckout] createSession failed after the card form was closed: ${getErrorString(
+            err,
+          )}`,
+        );
+        return;
+      }
       showError({err, reason: 'createSession', allowFallback: true});
     } finally {
       creatingSessionRef.current = false;
@@ -901,6 +910,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         );
         return;
       }
+      orderRequestedRef.current = true;
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -993,6 +1003,9 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const onPressPay = () => {
+    if (orderRequestedRef.current) {
+      return;
+    }
     if (selectedCard) {
       payWithSavedCard(selectedCard);
       return;
@@ -1259,9 +1272,16 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         animationIn={'fadeInUp'}
         animationOut={'fadeOutDown'}
         isVisible={showAddCardModal || showSelectCardModal}
-        onBackButtonPress={() =>
-          showAddCardModal ? closeAddCard() : setShowSelectCardModal(false)
-        }
+        onBackButtonPress={() => {
+          if (buttonState) {
+            return;
+          }
+          if (showAddCardModal) {
+            closeAddCard();
+          } else {
+            setShowSelectCardModal(false);
+          }
+        }}
         onBackdropPress={() => {
           // The card form fills the screen: a stray tap must not lose it.
           if (showSelectCardModal && !showAddCardModal) {
