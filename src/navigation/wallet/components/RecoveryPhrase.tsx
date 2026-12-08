@@ -1337,7 +1337,7 @@ const RecoveryPhrase = () => {
             </Paragraph>
           ) : (
             <BaseText style={[styles.intro, {color: colors.textDescription}]}>
-              {t('Type or paste your 12 or 24 words, in order.')}
+              {t('Type or paste your recovery phrase, in order.')}
             </BaseText>
           )}
         </PerformanceProfiler>
