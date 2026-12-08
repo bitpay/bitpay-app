@@ -5,6 +5,7 @@ const NO_OP = () => null;
 
 interface AppleWalletModule {
   canAddPaymentPass: () => Promise<boolean>;
+  canMakePayments?: () => Promise<boolean>;
   startAddPaymentPass: (last4: string, cardHolderName: string) => Promise<any>;
   completeAddPaymentPass: (
     activationData: string,
@@ -23,6 +24,13 @@ const eventEmitter = new NativeEventEmitter(module);
 
 const canAddPaymentPass = (): Promise<boolean> => {
   return AppleWalletModule.canAddPaymentPass();
+};
+
+// Builds made before canMakePayments existed only have canAddPaymentPass.
+const canMakePayments = (): Promise<boolean> => {
+  return AppleWalletModule.canMakePayments
+    ? AppleWalletModule.canMakePayments()
+    : AppleWalletModule.canAddPaymentPass();
 };
 
 const startAddPaymentPass = (
@@ -50,6 +58,7 @@ const checkPairedDevicesBySuffix = (cardSuffix: string): Promise<any> => {
 
 export default {
   canAddPaymentPass,
+  canMakePayments,
   startAddPaymentPass,
   completeAddPaymentPass,
   checkPairedDevicesBySuffix,
