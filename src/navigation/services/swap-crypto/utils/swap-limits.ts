@@ -364,15 +364,37 @@ export const isQuotedSwapAmount = (
 };
 
 // A send-max amount above the swap maximum: the maximum to use instead
-// (rounded down so the partner accepts it), or undefined if it fits
+// (rounded down so the partner accepts it), or undefined if it fits. With
+// fewer than 8 decimals (6 for USDC) it is rounded down to the coin's own:
+// ToBaseUnits rounds half-up, so 1.2345678 would be sent as 1.234568, above
+// the maximum
 export const getSwapSendMaxCap = (
   amount: number,
   maxAmount: number | undefined,
+  unitDecimals?: number,
 ): number | undefined => {
   if (!maxAmount || !(amount > maxAmount)) {
     return undefined;
   }
-  return Number(formatSwapLimit(maxAmount, 'max') ?? maxAmount);
+  const shown = formatSwapLimit(maxAmount, 'max');
+  const cap = Number(shown ?? maxAmount);
+  if (
+    !shown ||
+    unitDecimals === undefined ||
+    !Number.isInteger(unitDecimals) ||
+    unitDecimals < 0 ||
+    unitDecimals >= LIMIT_DECIMALS
+  ) {
+    return cap;
+  }
+  // cut the decimal string rather than scale a float: 3.99999999 * 1 is
+  // close enough to 4 for a float tolerance to round it up, over the max
+  const [whole, fraction = ''] = shown.split('.');
+  const kept = fraction.slice(0, unitDecimals);
+  const floored = Number(kept ? `${whole}.${kept}` : whole);
+  // a maximum under one base unit allows nothing: keep the 8-decimal cap
+  // rather than cap the amount at 0
+  return floored > 0 ? floored : cap;
 };
 
 // The amount survives a From change only for the same asset (an amount in
