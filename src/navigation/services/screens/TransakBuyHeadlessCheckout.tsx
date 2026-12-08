@@ -73,6 +73,7 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
+  getTransakHeadlessCustomerMessage,
   isTransakHeadlessUnauthorized,
   TRANSAK_HEADLESS_CANCEL_REASON,
   TransakHeadlessError,
@@ -463,15 +464,17 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (!mountedRef.current) {
       return;
     }
+    const nextStep = allowFallback
+      ? t(
+          'We could not complete your purchase in the app. You can continue on Transak instead.',
+        )
+      : t('Your payment was not completed.');
+    const transakMessage = getTransakHeadlessCustomerMessage(err);
     dispatch(
       showBottomNotificationModal({
         type: 'error',
         title: title ?? t('Error'),
-        message: allowFallback
-          ? t(
-              'We could not complete your purchase in the app. You can continue on Transak instead.',
-            )
-          : t('Your payment was not completed.'),
+        message: transakMessage ? `${transakMessage}\n\n${nextStep}` : nextStep,
         enableBackdropDismiss: false,
         actions: [
           ...(allowFallback
