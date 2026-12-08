@@ -196,6 +196,7 @@ import {
   isSameWalletPick,
   isSwapAssetListed,
   isSwapToStillSupported,
+  shouldAutoOpenSwapAmount,
 } from '../utils/swap-limits';
 import {moonpaySwapGetTokenList} from '../../../../store/swap-crypto/effects/moonpay-swap/moonpay-swap';
 import {
@@ -453,6 +454,9 @@ const SwapCryptoRoot: React.FC = () => {
   );
   useAppSelector(({LOCATION}) => LOCATION.locationData);
   const network = useAppSelector(({APP}) => APP.network);
+  const bottomNotificationVisible = useAppSelector(
+    ({APP}) => APP.showBottomNotificationModal,
+  );
   useAppSelector(({BITPAY_ID}) => BITPAY_ID.user[network]);
   const {tokenOptionsByAddress, tokenDataByAddress} = useTokenContext();
   const rates = useAppSelector(({RATE}) => RATE.rates);
@@ -545,6 +549,9 @@ const SwapCryptoRoot: React.FC = () => {
   // Counts From picks: a pick whose balance refresh finishes after a newer
   // pick started must not commit
   const fromPickRef = useRef(0);
+  // Set by a From or To pick that changes the wallet: the amount sheet opens
+  // by itself once that pick leaves both wallets selected and no amount
+  const autoOpenAmountRef = useRef(false);
   // What is selected now, for code that runs after an await
   const latestSelectionRef = useRef({
     fromWalletSelected,
@@ -2174,6 +2181,11 @@ const SwapCryptoRoot: React.FC = () => {
     createToWalletData?: AddWalletData,
   ) => {
     if (toWallet?.currencyAbbreviation) {
+      if (
+        !isSameWalletPick(toWallet, latestSelectionRef.current.toWalletSelected)
+      ) {
+        autoOpenAmountRef.current = true;
+      }
       setToWallet(toWallet);
     } else if (createToWalletData && isTSSKey(createToWalletData.key)) {
       await dispatch(
@@ -2223,6 +2235,7 @@ const SwapCryptoRoot: React.FC = () => {
             context: 'swapCrypto',
           }),
         );
+        autoOpenAmountRef.current = true;
         setToWallet(createdToWallet);
         await sleep(300);
         hideOngoingProcess();
@@ -4278,6 +4291,55 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- creates the tx only when the selected offer changes; createChangellyTransaction is read at that time
   }, [selectedOffer, logger]);
 
+  // Picking the second wallet goes straight to the amount. The wait lets the
+  // selector sheet finish closing: iOS drops a sheet that opens during
+  // another's close animation
+  useEffect(() => {
+    if (
+      !shouldAutoOpenSwapAmount({
+        pendingPick: autoOpenAmountRef.current,
+        hasFrom: !!fromWalletSelected,
+        hasTo: !!toWalletSelected,
+        amount: confirmedAmountFrom || amountFrom,
+        useSendMax,
+        loading: loadingWalletFromStatus || loadingEnterAmountBtn,
+        anotherSheetVisible:
+          amountModalVisible ||
+          fromWalletSelectorModalVisible ||
+          toWalletSelectorModalVisible ||
+          bottomNotificationVisible,
+      })
+    ) {
+      // An amount already in place settles the pick: nothing to open later
+      if (
+        autoOpenAmountRef.current &&
+        fromWalletSelected &&
+        toWalletSelected &&
+        (useSendMax || (confirmedAmountFrom || amountFrom) > 0)
+      ) {
+        autoOpenAmountRef.current = false;
+      }
+      return;
+    }
+    const timer = setTimeout(() => {
+      autoOpenAmountRef.current = false;
+      showModal('amount');
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [
+    fromWalletSelected,
+    toWalletSelected,
+    confirmedAmountFrom,
+    amountFrom,
+    useSendMax,
+    loadingWalletFromStatus,
+    loadingEnterAmountBtn,
+    amountModalVisible,
+    fromWalletSelectorModalVisible,
+    toWalletSelectorModalVisible,
+    bottomNotificationVisible,
+  ]);
+
   useEffect(() => {
     if (!resetSwipeButton) {
       return;
@@ -5088,6 +5150,14 @@ const SwapCryptoRoot: React.FC = () => {
         onDismiss={(fromWallet: Wallet) => {
           hideModal('fromWalletSelector');
           if (fromWallet?.currencyAbbreviation) {
+            if (
+              !isSameWalletPick(
+                fromWallet,
+                latestSelectionRef.current.fromWalletSelected,
+              )
+            ) {
+              autoOpenAmountRef.current = true;
+            }
             setFromWallet(fromWallet);
           }
         }}

@@ -11,6 +11,7 @@ import {
   isSwapAssetListed,
   isSwapPartnerEligible,
   isSwapToStillSupported,
+  shouldAutoOpenSwapAmount,
   SwapAmountLimits,
   SwapLimitsReply,
   withSwapLimitsTimeout,
@@ -570,6 +571,48 @@ describe('swap-limits', () => {
           expect(cap).toBeLessThanOrEqual(max);
         }
       }
+    });
+  });
+
+  describe('shouldAutoOpenSwapAmount', () => {
+    const ready = {
+      pendingPick: true,
+      hasFrom: true,
+      hasTo: true,
+      amount: undefined,
+      useSendMax: false,
+      loading: false,
+      anotherSheetVisible: false,
+    };
+
+    it('opens once a pick completes the pair with no amount', () => {
+      expect(shouldAutoOpenSwapAmount(ready)).toBe(true);
+      expect(shouldAutoOpenSwapAmount({...ready, amount: 0})).toBe(true);
+    });
+
+    it('does not open without a user pick (preselection on mount)', () => {
+      expect(shouldAutoOpenSwapAmount({...ready, pendingPick: false})).toBe(
+        false,
+      );
+    });
+
+    it('waits for both wallets', () => {
+      expect(shouldAutoOpenSwapAmount({...ready, hasFrom: false})).toBe(false);
+      expect(shouldAutoOpenSwapAmount({...ready, hasTo: false})).toBe(false);
+    });
+
+    it('leaves an amount already set alone', () => {
+      expect(shouldAutoOpenSwapAmount({...ready, amount: 0.01})).toBe(false);
+      expect(shouldAutoOpenSwapAmount({...ready, useSendMax: true})).toBe(
+        false,
+      );
+    });
+
+    it('waits while loading or while another sheet is open', () => {
+      expect(shouldAutoOpenSwapAmount({...ready, loading: true})).toBe(false);
+      expect(
+        shouldAutoOpenSwapAmount({...ready, anotherSheetVisible: true}),
+      ).toBe(false);
     });
   });
 });
