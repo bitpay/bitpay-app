@@ -2302,6 +2302,11 @@ const BuyAndSellRoot = ({
 
   useEffect(() => {
     KeyEvent.onKeyUpListener((keyEvent: any) => {
+      // The listener stays registered while a checkout or KYC screen is on
+      // top of this one: typing there must not change the amount behind it.
+      if (!navigation.isFocused()) {
+        return;
+      }
       if (keyEvent.pressedKey === '\b') {
         onCellPress('backspace');
       } else if (keyEvent.pressedKey === '\r' && continueEnabled) {
