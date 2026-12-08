@@ -624,6 +624,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
               selectedValue={pillsOpts.selectedValue}
               showMinPill={true}
               showMaxPill={true}
+              minPillDisabled={!limitsOpts?.maxWalletAmount && !minLimit}
               maxPillDisabled={!limitsOpts?.maxWalletAmount && !maxLimit}
               hideFiatPills={false}
               onPillPress={(pillValue: string | undefined) => {
@@ -631,52 +632,68 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                   setUseSendMax(false);
                   const pillValueStr = pillValue?.toString();
                   pillsOpts.onPillPress?.(pillValueStr);
+                  const walletAmount = limitsOpts?.maxWalletAmount
+                    ? Number(limitsOpts.maxWalletAmount)
+                    : undefined;
+                  // A share of what can be swapped: the balance, capped by
+                  // the range's max when there is one
+                  const setShareAmount = (decimalValue: number) => {
+                    const rangeMax = limitsOpts?.limits?.maxAmount;
+                    const _maxAmountToUse =
+                      walletAmount !== undefined && rangeMax !== undefined
+                        ? Math.min(walletAmount, rangeMax)
+                        : walletAmount ?? rangeMax ?? 0;
+                    const maxAmountToUse = (
+                      _maxAmountToUse * decimalValue
+                    ).toFixed(8);
+                    if (primaryIsFiat && rate) {
+                      const maxAmountFiat = (
+                        Number(maxAmountToUse) * rate
+                      ).toFixed(2);
+                      curValRef.current = maxAmountFiat;
+                      updateAmountRef.current(maxAmountFiat, true);
+                    } else {
+                      curValRef.current = maxAmountToUse;
+                      updateAmountRef.current(maxAmountToUse, true);
+                    }
+                  };
                   if (pillValueStr) {
                     switch (pillValueStr) {
-                      case 'min':
-                        if (limitsOpts?.limits?.minAmount) {
-                          // set min pill to +5% of actual min limit to avoid edge cases
-                          const _minAmount =
-                            Number(limitsOpts.limits.minAmount) * 1.05;
+                      case 'min': {
+                        // +5% over the pair's minimum to avoid edge cases
+                        const rangeMin = limitsOpts?.limits?.minAmount;
+                        const _minAmount = rangeMin
+                          ? Number(rangeMin) * 1.05
+                          : undefined;
+                        // No minimum for the pair (a partner sends none, or
+                        // a limits call failed), or one the balance can't
+                        // cover: MIN is the same as 50%
+                        if (
+                          _minAmount === undefined ||
+                          (walletAmount !== undefined &&
+                            _minAmount > walletAmount)
+                        ) {
+                          setShareAmount(0.5);
+                          return;
+                        }
+                        if (primaryIsFiat && rate) {
+                          // Up to the next cent: rounded to the nearest, a
+                          // small minimum converts back under itself
+                          const minAmountFiat = (
+                            Math.ceil(_minAmount * rate * 100) / 100
+                          ).toFixed(2);
+                          curValRef.current = minAmountFiat;
+                          updateAmountRef.current(minAmountFiat, true);
+                        } else {
                           const minAmount = _minAmount.toString();
-                          if (primaryIsFiat && rate) {
-                            const minAmountFiat = (_minAmount * rate).toFixed(
-                              2,
-                            );
-                            curValRef.current = minAmountFiat;
-                            updateAmountRef.current(minAmountFiat, true);
-                          } else {
-                            curValRef.current = minAmount;
-                            updateAmountRef.current(minAmount, true);
-                          }
+                          curValRef.current = minAmount;
+                          updateAmountRef.current(minAmount, true);
                         }
                         return;
+                      }
                       case '50':
                       case '75':
-                        const decimalValue = pillValueStr === '50' ? 0.5 : 0.75;
-                        // A share of what can be swapped: the balance, capped
-                        // by the range's max when there is one
-                        const walletAmount = limitsOpts?.maxWalletAmount
-                          ? Number(limitsOpts.maxWalletAmount)
-                          : undefined;
-                        const rangeMax = limitsOpts?.limits?.maxAmount;
-                        const _maxAmountToUse =
-                          walletAmount !== undefined && rangeMax !== undefined
-                            ? Math.min(walletAmount, rangeMax)
-                            : walletAmount ?? rangeMax ?? 0;
-                        const maxAmountToUse = (
-                          _maxAmountToUse * decimalValue
-                        ).toFixed(8);
-                        if (primaryIsFiat && rate) {
-                          const maxAmountFiat = (
-                            Number(maxAmountToUse) * rate
-                          ).toFixed(2);
-                          curValRef.current = maxAmountFiat;
-                          updateAmountRef.current(maxAmountFiat, true);
-                        } else {
-                          curValRef.current = maxAmountToUse;
-                          updateAmountRef.current(maxAmountToUse, true);
-                        }
+                        setShareAmount(pillValueStr === '50' ? 0.5 : 0.75);
                         return;
                       case 'max':
                         swapCryptoSendMax();
