@@ -193,6 +193,52 @@ describe('SwapCryptoApproveErc20', () => {
     expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('lets a TSS wallet go back mid-sign and answers when the sign settles', async () => {
+    mockParams.wallet.tssKeyId = 'tss-key-1';
+    await renderApprove();
+
+    act(() => {
+      mockSwipeProps.onSwipeComplete();
+    });
+    await settle();
+    expect(mockSwipeProps.disabled).toBe(true);
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({
+      gestureEnabled: true,
+    });
+
+    // The back goes through, but the approve may still go out: no answer yet
+    expect(removeScreen('GO_BACK')).not.toHaveBeenCalled();
+    expect(mockParams.onDismiss).not.toHaveBeenCalled();
+
+    await act(async () => {
+      mockSettlePublish.resolve({id: 'tx-1'});
+    });
+    await settle(1100);
+    // Already gone: a goBack here would pop the swap screen
+    expect(mockNavigation.goBack).not.toHaveBeenCalled();
+    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockParams.onDismiss).toHaveBeenCalledWith({id: 'tx-1'}, undefined);
+  });
+
+  it('answers a TSS back as a dismiss when the sign is then rejected', async () => {
+    mockParams.wallet.tssKeyId = 'tss-key-1';
+    await renderApprove();
+
+    act(() => {
+      mockSwipeProps.onSwipeComplete();
+    });
+    await settle();
+    removeScreen('GO_BACK');
+
+    await act(async () => {
+      mockSettlePublish.reject('password canceled');
+    });
+    await settle(300);
+    expect(mockNavigation.goBack).not.toHaveBeenCalled();
+    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockParams.onDismiss).toHaveBeenCalledWith(undefined, undefined);
+  });
+
   it('lets the user swipe again after a wrong password', async () => {
     await renderApprove();
 
