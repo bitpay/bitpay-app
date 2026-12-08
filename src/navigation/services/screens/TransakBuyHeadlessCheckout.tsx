@@ -951,7 +951,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     orderRequestedRef.current = true;
     submittingCardRef.current = false;
     setButtonState('loading');
-    closeAddCard();
+    closeCardModals();
     try {
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
