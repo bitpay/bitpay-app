@@ -170,3 +170,17 @@ describe('BottomAmount - swap amount shown in fiat', () => {
     expect(getByText('Insufficient funds')).toBeTruthy();
   });
 });
+
+describe('BottomAmount - typing after a pill', () => {
+  it('clears the selected pill, so MAX is turned off once the user types', () => {
+    const onPillPress = jest.fn();
+    const {getByText} = renderSheet({
+      pillsOpts: {onPillPress, selectedValue: 'max', showMaxPill: true},
+    });
+
+    fireEvent.press(getByText('5'));
+
+    // SwapCryptoRoot's onPillPress(undefined) resets useSendMax and sendMaxInfo
+    expect(onPillPress).toHaveBeenCalledWith(undefined);
+  });
+});
