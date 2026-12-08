@@ -401,6 +401,12 @@ describe('swap-error-recovery', () => {
     it('does not read every invalid-params error as an expired rate', () => {
       // Same JSON-RPC codes, but about the request, not the rate: retrying
       // the quote would not help
+      expect(
+        classifySwapError({code: -32603, message: 'Rate limit exceeded'}),
+      ).not.toBe('rateExpired');
+      expect(classifySwapError({code: -32603, message: 'ratelimit'})).not.toBe(
+        'rateExpired',
+      );
       expect(classifySwapError({code: -32602, message: 'whatever'})).toBe(
         'unknown',
       );

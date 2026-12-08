@@ -319,7 +319,8 @@ const PAIR_TEXT = new RegExp(
     `|\\b(not supported|unsupported) ${PAIR_NOUN}\\b`,
 );
 // Wording that lets a generic JSON-RPC code stand for an expired rate
-const RATE_CODE_TEXT = /\b(rate|quote|offer)|expir/;
+// ("rate limit exceeded" is throttling, not an expired rate)
+const RATE_CODE_TEXT = /\b(rate(?![\s_-]*limit)|quote|offer)|expir/;
 // Transport failures only. A bare "network" or "connection" is often about
 // the coin's network ("invalid network"), which is not a connection problem
 const NETWORK_TEXT =

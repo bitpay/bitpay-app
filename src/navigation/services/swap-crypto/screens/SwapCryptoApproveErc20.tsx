@@ -67,6 +67,7 @@ import {
 } from '../../../wallet/components/SendingToERC20Warning';
 import LinkIcon from '../../../../components/icons/link-icon/LinkIcon';
 import {getSpenderApprovalWhitelist} from '../../../../store/external-services/external-services.effects';
+import {isTSSWallet} from '../../../../store/wallet/effects/tss-send/tss-send';
 import CopiedSvg from '../../../../../assets/img/copied-success.svg';
 import haptic from '../../../../components/haptic-feedback/haptic';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -458,12 +459,17 @@ const SwapCryptoApproveErc20: React.FC = () => {
   }, []);
 
   // While a sign is under way, keep the user here: leaving would hide the
-  // outcome, and the parent is told when the sign finishes
+  // outcome, and the parent is told when the sign finishes. A TSS sign waits
+  // on the co-signers with no timeout, and this screen shows no TSS progress,
+  // so a TSS user can always go back (the parent stays locked to the offer
+  // either way)
+  const blockBack = signing && !isTSSWallet(wallet);
   useEffect(() => {
-    navigation.setOptions({gestureEnabled: !signing});
+    navigation.setOptions({gestureEnabled: !blockBack});
     return navigation.addListener('beforeRemove', event => {
       const {type} = event.data.action;
       if (
+        !blockBack ||
         !signInFlightRef.current ||
         finishingRef.current ||
         (type !== 'GO_BACK' && type !== 'POP')
@@ -472,7 +478,7 @@ const SwapCryptoApproveErc20: React.FC = () => {
       }
       event.preventDefault();
     });
-  }, [navigation, signing]);
+  }, [navigation, blockBack]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

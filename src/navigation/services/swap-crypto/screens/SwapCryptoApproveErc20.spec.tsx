@@ -151,6 +151,26 @@ describe('SwapCryptoApproveErc20', () => {
     expect(preventDefault).toHaveBeenCalled();
   });
 
+  it('lets a TSS wallet go back while the co-signers are awaited', async () => {
+    mockParams.wallet.tssKeyId = 'tss-key-1';
+    await renderApprove();
+
+    act(() => {
+      mockSwipeProps.onSwipeComplete();
+    });
+    await settle();
+    expect(publishAndSign).toHaveBeenCalledTimes(1);
+    // Still one sign at a time
+    expect(mockSwipeProps.disabled).toBe(true);
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({
+      gestureEnabled: true,
+    });
+
+    const preventDefault = jest.fn();
+    mockBeforeRemove?.({data: {action: {type: 'GO_BACK'}}, preventDefault});
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
   it('lets the user swipe again after a wrong password', async () => {
     await renderApprove();
 
