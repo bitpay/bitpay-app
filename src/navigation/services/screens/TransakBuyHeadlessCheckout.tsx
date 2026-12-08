@@ -353,6 +353,9 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   >(usableSavedCards[0]);
   const [showSelectCardModal, setShowSelectCardModal] = useState(false);
   const [showAddCardModal, setShowAddCardModal] = useState(false);
+  // From opening the new card form until its order is settled, the purchase
+  // is not paid with the selected saved card.
+  const [usingNewCard, setUsingNewCard] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [sessionId, setSessionId] = useState<string>();
   const [formReady, setFormReady] = useState(false);
@@ -399,6 +402,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     addCardOpenRef.current = false;
     setShowAddCardModal(false);
     if (!orderRequestedRef.current) {
+      setUsingNewCard(false);
       setSessionId(undefined);
       setFormReady(false);
       setCardValid(false);
@@ -573,6 +577,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
 
   const openAddCard = () => {
     addCardOpenRef.current = true;
+    setUsingNewCard(true);
     sessionRetriedRef.current = false;
     setShowAddCardModal(true);
     createSession();
@@ -1054,7 +1059,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
             <ThemedText style={styles.rowText}>{t('Using')}</ThemedText>
             <ThemedText style={styles.rowText}>
               {t('Transak using')}{' '}
-              {!isWalletPayment && selectedCard
+              {!isWalletPayment && selectedCard && !usingNewCard
                 ? getTransakSavedCardLabel(selectedCard)
                 : paymentMethod?.label}
             </ThemedText>
