@@ -70,6 +70,13 @@ describe('swap-crypto-format-utils', () => {
       );
     });
 
+    it('keeps rounding in the limit direction below the last decimal', () => {
+      expect(formatSwapCryptoLimit(1.9999e-9, 'max')).toBe('0.000000001999');
+      expect(formatSwapCryptoLimit(1.23456e-9, 'max')).toBe('0.000000001234');
+      // A tiny minimum rounds up to the last shown decimal, which is enterable.
+      expect(formatSwapCryptoLimit(1.9999e-9, 'min')).toBe('0.00000001');
+    });
+
     it('returns an empty string for missing or invalid input', () => {
       expect(formatSwapCryptoLimit(undefined, 'min')).toBe('');
       expect(formatSwapCryptoLimit('abc', 'max')).toBe('');
