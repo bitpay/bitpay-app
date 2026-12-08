@@ -711,7 +711,7 @@ const BuyAndSellRoot = ({
   );
   const locationData = useAppSelector(({LOCATION}) => LOCATION.locationData);
   const network = useAppSelector(({APP}) => APP.network);
-  const user: User | undefined = useAppSelector(
+  const user: User | null = useAppSelector(
     ({BITPAY_ID}) => BITPAY_ID.user[network],
   );
   const anonymousEid = useAppSelector(({APP}) => APP.brazeEid);
@@ -720,10 +720,6 @@ const BuyAndSellRoot = ({
   const accessTokenTransak: TransakAccessTokenData | undefined = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transak?.[transakEnv],
   );
-  const transakHeadlessUserAuth: TransakHeadlessUserAuthData | undefined =
-    useAppSelector(
-      ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv],
-    );
   const transakPaymentRequests = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.transak,
   );
@@ -4954,18 +4950,21 @@ const BuyAndSellRoot = ({
           selectedOffer?.key === 'transak' &&
           (selectedOffer as CryptoOffer).isHeadless ? (
             <ButtonContainer>
-              <TransakHeadlessDisclaimers
-                termsIds={getTransakHeadlessQuoteScreenTermsIds(
-                  (selectedOffer as CryptoOffer).termsIds,
-                )}
-                paymentMethod={
-                  getTransakHeadlessPaymentMethod(
-                    (selectedPaymentMethod as PaymentMethod | undefined)
-                      ?.method,
-                  ) ?? 'credit_debit_card'
-                }
-                placement={'aboveButton'}
-              />
+              {(['banner', 'aboveButton'] as const).map(placement => (
+                <TransakHeadlessDisclaimers
+                  key={placement}
+                  termsIds={getTransakHeadlessQuoteScreenTermsIds(
+                    (selectedOffer as CryptoOffer).termsIds,
+                  )}
+                  paymentMethod={
+                    getTransakHeadlessPaymentMethod(
+                      (selectedPaymentMethod as PaymentMethod | undefined)
+                        ?.method,
+                    ) ?? 'credit_debit_card'
+                  }
+                  placement={placement}
+                />
+              ))}
             </ButtonContainer>
           ) : null}
           <ButtonContainer>

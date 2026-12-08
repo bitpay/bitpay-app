@@ -1156,7 +1156,10 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
               </ThemedText>
               <ThemedText secondary style={styles.fiatTotalText}>
                 {'≈ '}
-                {formatFiatAmount(Number(quote.fiatAmount), fiatCurrency)}
+                {formatFiatAmount(
+                  Number(quote.fiatAmount) - Number(quote.totalFee),
+                  fiatCurrency,
+                )}
               </ThemedText>
             </View>
           </RowDataContainer>
