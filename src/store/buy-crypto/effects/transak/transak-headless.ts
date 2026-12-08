@@ -59,6 +59,37 @@ export const getTransakHeadlessErrorCodes = (
     ? {statusCode: err.statusCode ?? '', errorCode: err.errorCode ?? ''}
     : {statusCode: '', errorCode: ''};
 
+// Transak explains client errors (amount limits, KYC level, an open order...)
+// in a message the customer can act on. Auth and server errors, and the
+// generic "Request failed with status code" text, tell the customer nothing.
+export const getTransakHeadlessCustomerMessage = (
+  err: unknown,
+): string | undefined => {
+  if (!(err instanceof TransakHeadlessError)) {
+    return undefined;
+  }
+  // Errors built from SDK codes (PAYMENT_CAPTURE_FAILED...) have no status.
+  const {statusCode} = err;
+  if (
+    statusCode === undefined ||
+    statusCode < 400 ||
+    statusCode >= 500 ||
+    statusCode === 401
+  ) {
+    return undefined;
+  }
+  const message = err.message.trim();
+  if (
+    !message ||
+    message === 'Unknown error' ||
+    message.length > 300 ||
+    /^request failed with status code/i.test(message)
+  ) {
+    return undefined;
+  }
+  return message;
+};
+
 export const isTransakHeadlessUnauthorized = (err: unknown): boolean =>
   err instanceof TransakHeadlessError &&
   (err.statusCode === 401 ||

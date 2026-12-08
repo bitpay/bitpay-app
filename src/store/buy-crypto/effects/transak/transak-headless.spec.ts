@@ -1,6 +1,7 @@
 import {Wallet} from '../../../wallet/wallet.models';
 import {TransakHeadlessGetQuoteRequestData} from '../../buy-crypto.models';
 import {
+  getTransakHeadlessCustomerMessage,
   isTransakHeadlessKycApproved,
   isTransakHeadlessKycSessionExpired,
   isTransakHeadlessOverLimit,
@@ -646,5 +647,48 @@ describe('renewTransakHeadlessKycSession', () => {
         'LIGHT',
       ),
     ).rejects.toBeInstanceOf(TransakHeadlessError);
+  });
+});
+
+describe('getTransakHeadlessCustomerMessage', () => {
+  it("shows Transak's reason for a client error", () => {
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError(
+          'Minimum amount should be more than 30',
+          422,
+          4013,
+        ),
+      ),
+    ).toBe('Minimum amount should be more than 30');
+  });
+
+  it('hides auth and server errors', () => {
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('Invalid token', 401, 1002),
+      ),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('Something went wrong', 500, 4021),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('hides SDK codes, generic texts and other errors', () => {
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('PAYMENT_CAPTURE_FAILED'),
+      ),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('Request failed with status code 400', 400),
+      ),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessCustomerMessage(new Error('network')),
+    ).toBeUndefined();
   });
 });
