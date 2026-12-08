@@ -16,6 +16,7 @@ import {
   moonpaySwapGetStatusColor,
   moonpaySwapGetStatusDetails,
   moonpaySwapToUnitAmount,
+  getMoonpaySwapReceiveFiat,
   moonpayAllowanceCovers,
   parseMoonpayAllowance,
 } from './moonpay-swap-utils';
@@ -539,5 +540,58 @@ describe('moonpayAllowanceCovers', () => {
     expect(moonpayAllowanceCovers(fromBws, BigInt('5000000000000000000'))).toBe(
       true,
     );
+  });
+});
+
+describe('getMoonpaySwapReceiveFiat', () => {
+  const quote = (usdIn: unknown, usdOut: unknown) =>
+    ({
+      amountIn: {usdAmount: usdIn},
+      amountOut: {usdAmount: usdOut},
+    } as any);
+
+  it('prices the receive side from the From value and MoonPay USD ratio', () => {
+    // From shows $100.00 on a stale BTC rate; MoonPay values the send at
+    // $96.00 and the receive at $95.04: the receive keeps 99% of the From value
+    expect(getMoonpaySwapReceiveFiat(100, quote(96, 95.04))).toBeCloseTo(
+      99,
+      10,
+    );
+  });
+
+  it('never shows more than the From value unless MoonPay pays out more', () => {
+    expect(getMoonpaySwapReceiveFiat(250, quote(260, 257.4))!).toBeLessThan(
+      250,
+    );
+  });
+
+  it('keeps working outside USD, since only the ratio is used', () => {
+    expect(getMoonpaySwapReceiveFiat(90, quote(100, 98))).toBeCloseTo(88.2, 10);
+  });
+
+  it('accepts numeric strings', () => {
+    expect(getMoonpaySwapReceiveFiat(100, quote('50', '49'))).toBeCloseTo(
+      98,
+      10,
+    );
+  });
+
+  it.each([
+    ['missing in', quote(undefined, 10)],
+    ['missing out', quote(10, undefined)],
+    ['null out', quote(10, null)],
+    ['zero in', quote(0, 10)],
+    ['zero out', quote(10, 0)],
+    ['negative', quote(-1, 10)],
+    ['empty string', quote('', 10)],
+    ['not a number', quote('abc', 10)],
+    ['no amounts', {} as any],
+  ])('returns undefined when the USD values are unusable (%s)', (_, data) => {
+    expect(getMoonpaySwapReceiveFiat(100, data)).toBeUndefined();
+  });
+
+  it('returns undefined when there is no From value to scale', () => {
+    expect(getMoonpaySwapReceiveFiat(0, quote(10, 9))).toBeUndefined();
+    expect(getMoonpaySwapReceiveFiat(NaN, quote(10, 9))).toBeUndefined();
   });
 });

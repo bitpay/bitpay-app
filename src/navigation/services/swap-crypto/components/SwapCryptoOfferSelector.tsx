@@ -80,6 +80,7 @@ import {
   MOONPAY_SWAP_DEFAULT_SLIPPAGE,
   moonpaySwapEnv,
   moonpaySwapToUnitAmount,
+  getMoonpaySwapReceiveFiat,
   getMoonpaySwapSourceTokenFee,
 } from '../utils/moonpay-swap-utils';
 
@@ -1071,40 +1072,50 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         GetPrecision(coinTo, chainTo, quoteWalletTo.tokenAddress),
       );
       if (precisionTo) {
-        offers.moonpay.rateFiat = formatFiatAmount(
+        const toFiatTo = (amount: number) =>
           dispatch(
             toFiat(
-              newRate * precisionTo.unitToSatoshi,
+              amount * precisionTo.unitToSatoshi,
               defaultAltCurrency.isoCode,
               quoteWalletTo.currencyAbbreviation,
               quoteWalletTo.chain,
               rates,
               quoteWalletTo.tokenAddress,
             ),
-          ),
-          defaultAltCurrency.isoCode,
-          {
-            currencyDisplay:
-              defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
-          },
+          );
+        const amountSending = moonpaySwapToUnitAmount(
+          moonpayQuoteData.amountIn,
         );
-
-        offers.moonpay.amountReceivingFiat = formatFiatAmount(
+        const receiveFiat = getMoonpaySwapReceiveFiat(
           dispatch(
             toFiat(
-              amountReceiving * precisionTo.unitToSatoshi,
+              amountSending * precisionFrom.unitToSatoshi,
               defaultAltCurrency.isoCode,
-              quoteWalletTo.currencyAbbreviation,
-              quoteWalletTo.chain,
+              quoteWalletFrom.currencyAbbreviation,
+              quoteWalletFrom.chain,
               rates,
-              quoteWalletTo.tokenAddress,
+              quoteWalletFrom.tokenAddress,
             ),
           ),
+          moonpayQuoteData,
+        );
+        const fiatFormat = {
+          currencyDisplay:
+            defaultAltCurrency.isoCode === 'USD'
+              ? ('symbol' as const)
+              : ('code' as const),
+        };
+        offers.moonpay.rateFiat = formatFiatAmount(
+          receiveFiat !== undefined && amountSending > 0
+            ? receiveFiat / amountSending
+            : toFiatTo(newRate),
           defaultAltCurrency.isoCode,
-          {
-            currencyDisplay:
-              defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
-          },
+          fiatFormat,
+        );
+        offers.moonpay.amountReceivingFiat = formatFiatAmount(
+          receiveFiat ?? toFiatTo(amountReceiving),
+          defaultAltCurrency.isoCode,
+          fiatFormat,
         );
       }
 

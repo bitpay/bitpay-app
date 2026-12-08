@@ -204,6 +204,7 @@ import {
   getMoonpaySwapChainId,
   getMoonpaySwapError,
   getMoonpaySwapActionMismatch,
+  getMoonpaySwapReceiveFiat,
   getMoonpaySwapSourceTokenFee,
   getMoonpaySwapErrorMessage,
   getMoonpaySwapTokenAddress,
@@ -3169,17 +3170,33 @@ const SwapCryptoRoot: React.FC = () => {
       ),
     );
     if (precisionTo) {
-      selectedOffer.amountReceivingFiat = formatFiatAmount(
+      // Priced from what is actually sent: native MAX re-quotes a lower amount
+      const receiveFiat = getMoonpaySwapReceiveFiat(
         dispatch(
           toFiat(
-            amountReceiving * precisionTo.unitToSatoshi,
+            moonpaySwapToUnitAmount(actionData.amountIn) *
+              precisionFrom.unitToSatoshi,
             defaultAltCurrency.isoCode,
-            toWalletSelected.currencyAbbreviation,
-            toWalletSelected.chain,
+            fromWalletSelected.currencyAbbreviation,
+            fromWalletSelected.chain,
             rates,
-            toWalletSelected.tokenAddress,
+            fromWalletSelected.tokenAddress,
           ),
         ),
+        actionData,
+      );
+      selectedOffer.amountReceivingFiat = formatFiatAmount(
+        receiveFiat ??
+          dispatch(
+            toFiat(
+              amountReceiving * precisionTo.unitToSatoshi,
+              defaultAltCurrency.isoCode,
+              toWalletSelected.currencyAbbreviation,
+              toWalletSelected.chain,
+              rates,
+              toWalletSelected.tokenAddress,
+            ),
+          ),
         defaultAltCurrency.isoCode,
         {
           currencyDisplay:
