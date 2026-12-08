@@ -508,6 +508,34 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     );
   };
 
+  const showPriceUpdated = async (afterCardSheet?: boolean) => {
+    if (afterCardSheet) {
+      setButtonState('loading');
+      await sleep(700);
+      if (!mountedRef.current) {
+        return;
+      }
+    }
+    setButtonState(undefined);
+    dispatch(
+      showBottomNotificationModal({
+        type: 'info',
+        title: t('Price updated'),
+        message: t(
+          'The quote has been updated. Please review it and confirm your order again.',
+        ),
+        enableBackdropDismiss: true,
+        actions: [
+          {
+            text: t('OK'),
+            action: () => dispatch(dismissBottomNotificationModal()),
+            primary: true,
+          },
+        ],
+      }),
+    );
+  };
+
   const getFreshQuote = async (
     force?: boolean,
   ): Promise<TransakHeadlessQuoteData> => {
@@ -537,6 +565,16 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     setCardStateError(undefined);
     try {
       const freshQuote = await getFreshQuote(forceNewQuote);
+      if (
+        !isWalletPayment &&
+        !isSameTransakHeadlessQuoteForCustomer(quote, freshQuote)
+      ) {
+        if (mountedRef.current && addCardOpenRef.current) {
+          closeCardModals();
+          showPriceUpdated(true);
+        }
+        return;
+      }
       const session = await transakHeadlessCreateTransactionSession(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -890,24 +928,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       // The screen now shows the fresh quote: the customer confirms it again
       // instead of paying an amount or disclaimers they have not seen.
       if (!isSameTransakHeadlessQuoteForCustomer(quote, freshQuote)) {
-        setButtonState(undefined);
-        dispatch(
-          showBottomNotificationModal({
-            type: 'info',
-            title: t('Price updated'),
-            message: t(
-              'The quote has been updated. Please review it and confirm your order again.',
-            ),
-            enableBackdropDismiss: true,
-            actions: [
-              {
-                text: t('OK'),
-                action: () => dispatch(dismissBottomNotificationModal()),
-                primary: true,
-              },
-            ],
-          }),
-        );
+        showPriceUpdated();
         return;
       }
       orderRequestedRef.current = true;
@@ -1006,10 +1027,16 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (orderRequestedRef.current) {
       return;
     }
-    if (selectedCard) {
-      payWithSavedCard(selectedCard);
+    const card =
+      selectedCard &&
+      usableSavedCards.find(
+        c => c.paymentIdentifierId === selectedCard.paymentIdentifierId,
+      );
+    if (card) {
+      payWithSavedCard(card);
       return;
     }
+    setSelectedCard(undefined);
     openAddCard();
   };
 
