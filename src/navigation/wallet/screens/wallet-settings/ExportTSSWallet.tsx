@@ -23,7 +23,11 @@ import {Controller, useForm} from 'react-hook-form';
 import BoxInput from '../../../../components/form/BoxInput';
 import Button, {ButtonState} from '../../../../components/button/Button';
 import {yupResolver} from '@hookform/resolvers/yup';
-import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
+import {
+  useAppDispatch,
+  useAppSelector,
+  useMount,
+} from '../../../../utils/hooks';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList, WalletScreens} from '../../WalletGroup';
 import {BwcProvider} from '../../../../lib/bwc';
@@ -32,7 +36,13 @@ import {
   sleep,
 } from '../../../../utils/helper-methods';
 import {useTranslation} from 'react-i18next';
-import {Platform, Modal, StyleSheet, View} from 'react-native';
+import {
+  Platform,
+  Modal,
+  ScrollView as RNScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import Haptic from '../../../../components/haptic-feedback/haptic';
 import ChevronUpSvg from '../../../../../assets/img/chevron-up.svg';
@@ -51,7 +61,12 @@ import {Wallet} from '../../../../store/wallet/wallet.models';
 import {checkPrivateKeyEncrypted} from '../../../../store/wallet/utils/wallet';
 import {IsVMChain} from '../../../../store/wallet/utils/currency';
 import {WalletActions} from '../../../../store/wallet';
-import {showBottomNotificationModal} from '../../../../store/app/app.actions';
+import {
+  showBottomNotificationModal,
+  showPinModal,
+} from '../../../../store/app/app.actions';
+import {verifyIdentity} from '../../../../store/wallet/effects/send/send';
+import {Analytics} from '../../../../store/analytics/analytics.effects';
 import {
   CloudBackupError,
   connectToCloud,
@@ -147,6 +162,12 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingHorizontal: gutter,
     paddingBottom: 32,
+  },
+  setPinContent: {
+    gap: 14,
+    paddingTop: 10,
+    paddingHorizontal: 12,
+    paddingBottom: 20,
   },
 });
 
@@ -318,6 +339,12 @@ const ExportTSSWallet = () => {
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
   const key = useAppSelector(({WALLET}) => (keyId ? WALLET.keys[keyId] : null));
+  const biometricLockActive = useAppSelector(
+    ({APP}) => APP.biometricLockActive,
+  );
+  const pinLockActive = useAppSelector(({APP}) => APP.pinLockActive);
+  const hasAppLock = biometricLockActive || pinLockActive;
+  const [identityVerified, setIdentityVerified] = useState(false);
 
   const [shareButtonState, setShareButtonState] = useState<ButtonState>();
   const [cloudButtonState, setCloudButtonState] = useState<ButtonState>();
@@ -336,6 +363,21 @@ const ExportTSSWallet = () => {
       headerTitle: () => <HeaderTitle>{t('Backup Keyshare')}</HeaderTitle>,
     });
   }, [navigation, t]);
+
+  useMount(() => {
+    if (!hasAppLock) {
+      return;
+    }
+    dispatch(verifyIdentity())
+      .then(() => {
+        dispatch(Analytics.track('Passed Backup Authentication', {context}));
+        setIdentityVerified(true);
+      })
+      .catch(() => {
+        dispatch(Analytics.track('Failed Backup Authentication', {context}));
+        navigation.goBack();
+      });
+  });
 
   const schema = yup.object().shape({
     password: yup.string().required(),
@@ -599,6 +641,35 @@ const ExportTSSWallet = () => {
       }),
     );
   };
+
+  if (!hasAppLock) {
+    return (
+      <RNScrollView contentContainerStyle={styles.setPinContent}>
+        <BaseText>
+          {t('Set up an extra layer of security to keep your wallet secure.')}
+        </BaseText>
+        <Button
+          onPress={() =>
+            dispatch(
+              showPinModal({
+                type: 'set',
+                onClose: checked => {
+                  if (checked) {
+                    setIdentityVerified(true);
+                  }
+                },
+              }),
+            )
+          }>
+          {t('Set a PIN')}
+        </Button>
+      </RNScrollView>
+    );
+  }
+
+  if (!identityVerified) {
+    return null;
+  }
 
   return (
     <ExportContainer>
