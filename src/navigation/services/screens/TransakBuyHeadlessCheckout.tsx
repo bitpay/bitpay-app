@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Keyboard,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -384,16 +385,18 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   );
 
   useEffect(() => {
-    const showSub = Keyboard.addListener('keyboardDidShow', e =>
-      setKeyboardHeight(e.endCoordinates.height),
-    );
-    const hideSub = Keyboard.addListener('keyboardDidHide', () =>
-      setKeyboardHeight(0),
-    );
+    const keyboardSubs =
+      Platform.OS === 'android'
+        ? [
+            Keyboard.addListener('keyboardDidShow', e =>
+              setKeyboardHeight(e.endCoordinates.height),
+            ),
+            Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0)),
+          ]
+        : [];
     return () => {
       mountedRef.current = false;
-      showSub.remove();
-      hideSub.remove();
+      keyboardSubs.forEach(sub => sub.remove());
     };
   }, []);
 
