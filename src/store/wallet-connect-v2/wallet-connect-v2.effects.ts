@@ -994,8 +994,12 @@ const approveWCRequest =
             break;
 
           case SOLANA_SIGNING_METHODS.SIGN_MESSAGE:
+            const sol_message = bs58.decode(request.params.message);
+            if (isSolanaTransactionMessage(sol_message)) {
+              throw new Error('A transaction cannot be signed as a message');
+            }
             const sol_signedMessage = await cwcSolTransaction.signMessage({
-              messageBytes: bs58.decode(request.params.message),
+              messageBytes: sol_message,
               key: {privKey: bs58.encode(privKeyBuffer)},
             });
             resolve(
@@ -1246,6 +1250,15 @@ export const getSignedMessage = (request: WCV2RequestType) => {
   }
 
   return convertHexToUtf8(message);
+};
+
+export const isSolanaTransactionMessage = (messageBytes: Uint8Array) => {
+  try {
+    getCompiledTransactionMessageDecoder().decode(messageBytes);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const getSignTypedDataParamsData = (params: string[]) => {

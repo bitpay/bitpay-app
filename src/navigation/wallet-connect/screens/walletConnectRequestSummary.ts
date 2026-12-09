@@ -4,11 +4,13 @@ import {
   SOLANA_SIGNING_METHODS,
 } from '../../../constants/WalletConnectV2';
 import {EVM_BLOCKCHAIN_ID} from '../../../constants/config';
+import bs58 from 'bs58';
 import {
   declaresRequestedChain,
   getAddressFrom,
   getSignedMessage,
   getTypedDataPayload,
+  isSolanaTransactionMessage,
 } from '../../../store/wallet-connect-v2/wallet-connect-v2.effects';
 import {WCV2RequestType} from '../../../store/wallet-connect-v2/wallet-connect-v2.models';
 
@@ -18,6 +20,7 @@ export type RequestSummary = {
   kind:
     | 'sign'
     | 'switchChain'
+    | 'transactionMessage'
     | 'undecodable'
     | 'unsupportedMethod'
     | 'wrongChain';
@@ -27,6 +30,11 @@ export type RequestSummary = {
 const UNDECODABLE: RequestSummary = {
   isMethodSupported: false,
   kind: 'undecodable',
+};
+
+const TRANSACTION_MESSAGE: RequestSummary = {
+  isMethodSupported: false,
+  kind: 'transactionMessage',
 };
 
 const WRONG_CHAIN: RequestSummary = {
@@ -97,13 +105,21 @@ export const getRequestSummary = (request: WCV2RequestType): RequestSummary => {
         isMethodSupported: !!findEvmChain(params),
         kind: 'switchChain',
       };
-    case SOLANA_SIGNING_METHODS.SIGN_MESSAGE:
-      return {
-        address: params?.pubkey,
-        isMethodSupported: true,
-        kind: 'sign',
-        message: params?.message,
-      };
+    case SOLANA_SIGNING_METHODS.SIGN_MESSAGE: {
+      const messageBytes = decode(() => bs58.decode(params?.message));
+
+      if (!messageBytes) {
+        return UNDECODABLE;
+      }
+      return isSolanaTransactionMessage(messageBytes)
+        ? TRANSACTION_MESSAGE
+        : {
+            address: params?.pubkey,
+            isMethodSupported: true,
+            kind: 'sign',
+            message: params?.message,
+          };
+    }
     case SOLANA_SIGNING_METHODS.SIGN_TRANSACTION:
     case SOLANA_SIGNING_METHODS.SIGN_AND_SEND_TRANSACTION:
       return {

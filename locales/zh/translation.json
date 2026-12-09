@@ -2002,6 +2002,7 @@
   "This invoice is no longer accepting payments": "此发票不再接受付款",
   "This invoice is priced in BTC, not BCH. Please try with a BTC wallet instead": "此发票以 BTC 而非 BCH 计价。请尝试改用 BTC 钱包",
   "This key’s recovery phrase is protected with a password. Enter it in Advanced Options, then try again.": "此密钥的恢复短语受密码保护。请在高级选项中输入，然后重试。",
+  "This message is a transaction and cannot be signed as a message.": "此消息是一笔交易，无法作为消息签名。",
   "This operator can transfer all your NFTs in this contract. Approve only if you fully trust this operator.": "此操作方可以转移您在此合约中的所有 NFT。仅在您完全信任此操作方时才批准。",
   "This password cannot be recovered. If this password is lost, funds can only be recovered by reimporting your 12-word recovery phrase.": "此密码无法找回。如果此密码丢失，只能通过重新导入 12 字恢复短语来找回资金。",
   "This payment request does not come from BitPay and was blocked for your protection.": "此付款请求并非来自 BitPay，为保护您的安全已被阻止。",
