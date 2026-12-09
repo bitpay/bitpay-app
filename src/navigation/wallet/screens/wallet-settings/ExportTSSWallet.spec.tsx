@@ -10,15 +10,19 @@ import {
 } from '../../../../utils/cloud-backup/storage';
 
 const mockShare = jest.fn();
-const mockDispatch: jest.Mock = jest.fn(action =>
-  typeof action === 'function' ? action(mockDispatch) : action,
-);
+const mockVerifyIdentityAction = {type: 'TEST/VERIFY_IDENTITY'};
+const mockDispatch: jest.Mock = jest.fn();
 const mockNavigation = {
   setOptions: jest.fn(),
   dispatch: jest.fn(),
+  goBack: jest.fn(),
 };
 const keyId = 'tss-key';
-const mockState: {WALLET: {keys: Record<string, any>}} = {
+const mockState: {
+  APP: {biometricLockActive: boolean; pinLockActive: boolean};
+  WALLET: {keys: Record<string, any>};
+} = {
+  APP: {biometricLockActive: false, pinLockActive: true},
   WALLET: {keys: {}},
 };
 
@@ -45,6 +49,15 @@ jest.mock('../../../../utils/hooks', () => ({
   useAppDispatch: () => mockDispatch,
   useAppSelector: (selector: (state: typeof mockState) => unknown) =>
     selector(mockState),
+  useMount: jest.requireActual('../../../../utils/hooks/useMount').useMount,
+}));
+
+jest.mock('../../../../store/wallet/effects/send/send', () => ({
+  verifyIdentity: () => mockVerifyIdentityAction,
+}));
+
+jest.mock('../../../../store/analytics/analytics.effects', () => ({
+  Analytics: {track: () => ({type: 'TEST/TRACK'})},
 }));
 
 jest.mock('../../../../utils/helper-methods', () => ({
@@ -86,6 +99,12 @@ const saveBackup = (
   fireEvent.press(screen.getByText(button));
 };
 
+const renderVerified = async () => {
+  const screen = render(<ExportTSSWallet />);
+  await act(async () => {});
+  return screen;
+};
+
 const mockSaveCloudKeyshare = saveCloudKeyshare as jest.Mock;
 
 const shownSheets = () =>
@@ -99,12 +118,70 @@ describe('ExportTSSWallet', () => {
     jest
       .spyOn(BwcProvider.getInstance().getEncryption(), 'encryptWithPassword')
       .mockReturnValue({ct: 'cipher'} as any);
+    mockDispatch.mockImplementation(action =>
+      action === mockVerifyIdentityAction
+        ? Promise.resolve()
+        : typeof action === 'function'
+        ? action(mockDispatch)
+        : action,
+    );
+    mockState.APP.pinLockActive = true;
+  });
+
+  it('asks for the PIN before showing the keyshare backup', async () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    let verifyIdentity = () => {};
+    mockDispatch.mockImplementation(action =>
+      action === mockVerifyIdentityAction
+        ? new Promise<void>(resolve => {
+            verifyIdentity = resolve;
+          })
+        : action,
+    );
+    const screen = render(<ExportTSSWallet />);
+
+    expect(screen.queryByText('Save Backup File')).toBeNull();
+
+    await act(async () => verifyIdentity());
+
+    expect(screen.getByText('Save Backup File')).toBeTruthy();
+  });
+
+  it('leaves without showing the keyshare backup when the PIN check fails', async () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockDispatch.mockImplementation(action =>
+      action === mockVerifyIdentityAction
+        ? Promise.reject(new Error('PIN check cancelled'))
+        : action,
+    );
+
+    const screen = await renderVerified();
+
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Save Backup File')).toBeNull();
+  });
+
+  it('offers PIN setup before showing the keyshare backup if app lock is off', () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockState.APP.pinLockActive = false;
+    const screen = render(<ExportTSSWallet />);
+
+    fireEvent.press(screen.getByText('Set a PIN'));
+
+    expect(screen.queryByText('Save Backup File')).toBeNull();
+    expect(mockDispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'APP/SHOW_PIN_MODAL',
+        payload: expect.objectContaining({type: 'set'}),
+      }),
+    );
+    expect(mockDispatch).not.toHaveBeenCalledWith(mockVerifyIdentityAction);
   });
 
   it('keeps path and URI characters of the wallet name out of the backup file path', async () => {
     mockState.WALLET.keys = {[keyId]: makeKey('Savings #1 / BTC:ETH?%')};
     mockShare.mockImplementation(() => Promise.resolve());
-    const screen = render(<ExportTSSWallet />);
+    const screen = await renderVerified();
 
     saveBackup(screen);
 
@@ -121,7 +198,7 @@ describe('ExportTSSWallet', () => {
   it('saves the encrypted keyshare to the cloud and marks the key backed up', async () => {
     mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
     mockSaveCloudKeyshare.mockResolvedValue(1700000000000);
-    const screen = render(<ExportTSSWallet />);
+    const screen = await renderVerified();
 
     saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
 
@@ -158,7 +235,7 @@ describe('ExportTSSWallet', () => {
     'does not save to the cloud a password that %s',
     async (_case, password, expectedError) => {
       mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
-      const screen = render(<ExportTSSWallet />);
+      const screen = await renderVerified();
 
       saveBackup(screen, 'Save to {{cloudName}}', password);
       await act(async () => {});
@@ -168,9 +245,9 @@ describe('ExportTSSWallet', () => {
     },
   );
 
-  it('does not offer the cloud for a keyshare backup without its private key', () => {
+  it('does not offer the cloud for a keyshare backup without its private key', async () => {
     mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
-    const screen = render(<ExportTSSWallet />);
+    const screen = await renderVerified();
 
     fireEvent.press(screen.getByText('Show Advanced Options'));
     fireEvent.press(screen.getByText('Do not include private key'));
@@ -192,7 +269,7 @@ describe('ExportTSSWallet', () => {
     mockSaveCloudKeyshare.mockRejectedValue(
       new CloudBackupError(reason as any),
     );
-    const screen = render(<ExportTSSWallet />);
+    const screen = await renderVerified();
 
     saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
 
