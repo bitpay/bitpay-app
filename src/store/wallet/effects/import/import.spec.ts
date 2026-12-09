@@ -19,9 +19,11 @@ import {
   startMigration,
   serverAssistedImport,
   startImportMnemonic,
+  startImportTSSFile,
   startImportWithDerivationPath,
 } from './import';
 import {BwcProvider} from '../../../../lib/bwc';
+import {buildKeyObj} from '../../utils/wallet';
 import {ongoingProcessManager} from '../../../../managers/OngoingProcessManager';
 import {logManager} from '../../../../managers/LogManager';
 
@@ -83,6 +85,7 @@ jest.mock('../../../../lib/bwc', () => {
   const instance = {
     getConstants: jest.fn(() => ({})),
     createKey: jest.fn(),
+    createTssKey: jest.fn(),
     getClient: jest.fn(),
     getBitcore: jest.fn(() => ({})),
     getBitcoreCash: jest.fn(() => ({})),
@@ -469,6 +472,35 @@ describe('startImportMnemonic – key already on the phone', () => {
     expect(
       (store.getState() as any).WALLET.keys['test-key-id'].cloudBackupTimestamp,
     ).toBe(123);
+  });
+});
+
+describe('startImportTSSFile – key name', () => {
+  const bwc = BwcProvider.getInstance() as any;
+
+  afterEach(() => {
+    bwc.createTssKey.mockReset();
+    bwc.getClient.mockReset();
+  });
+
+  it('names a new TSS key like a newly created one', async () => {
+    bwc.createTssKey.mockReturnValue({id: 'tss-1', metadata: {}});
+    bwc.getClient.mockReturnValue({
+      credentials: {walletId: 'w1', coin: 'btc', chain: 'btc'},
+      openWallet: (_opts: unknown, cb: Function) => cb(null, {}),
+      getStatus: (_opts: unknown, cb: Function) => cb(null, {wallet: {}}),
+    });
+    const backup = JSON.stringify({
+      isTSS: true,
+      key: {},
+      credentials: [{walletId: 'w1'}],
+    });
+
+    await configureTestStore({}).dispatch(startImportTSSFile(backup));
+
+    expect(buildKeyObj).toHaveBeenLastCalledWith(
+      expect.objectContaining({keyName: 'My TSSKey'}),
+    );
   });
 });
 

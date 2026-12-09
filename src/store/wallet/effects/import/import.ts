@@ -1685,7 +1685,7 @@ export const startImportTSSFile =
 
         let _key: any = tssKey;
         let processedWallets = validWallets;
-        let keyName: string | undefined;
+        let keyName = tssKey ? 'My TSSKey' : undefined;
 
         if (matchedKey && !opts?.keyId) {
           _key = matchedKey.methods;
