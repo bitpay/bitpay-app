@@ -582,7 +582,7 @@ export const buildTxDetails =
         chain = swapFromChain;
         coin = swapFromCurrencyAbbreviation;
         amount = getWalletConnectNativeAmount(request);
-        if (!IsSVMChain(swapFromChain!)) {
+        if (!IsSVMChain(swapFromChain!) && !proposal) {
           gasLimit =
             (params[0]?.gasLimit && parseInt(params[0]?.gasLimit, 16)) ||
             (params[0]?.gas && parseInt(params[0]?.gas, 16)) ||
@@ -596,7 +596,7 @@ export const buildTxDetails =
               chain: swapFromChain!,
             }));
           fee = gasLimit * gasPrice;
-        } else {
+        } else if (IsSVMChain(swapFromChain!)) {
           const decodedInstructions = request.decodedInstructions;
           const computUnitLimit =
             decodedInstructions?.setComputeUnitLimit?.[0].computeUnitLimit;
