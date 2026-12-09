@@ -2022,6 +2022,7 @@
   "This removes it from this phone. You can restore it with your recovery phrase.": "Dadurch wird er von diesem Telefon entfernt. Sie können ihn mit Ihrer Wiederherstellungsphrase wiederherstellen.",
   "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.": "Diese Anfrage ruft eine Vertragsmethode auf, die die App nicht zusammenfassen kann. Die tatsächliche Wirkung steht in den Daten unten – genehmigen Sie nur, wenn Sie dieser Website vertrauen.",
   "This request could not be decoded and cannot be approved.": "Diese Anfrage konnte nicht dekodiert werden und kann nicht genehmigt werden.",
+  "This request is for a different network than the connected one and cannot be approved.": "Diese Anfrage ist für ein anderes Netzwerk als das verbundene und kann nicht genehmigt werden.",
   "This service is provided by a third party, and you are subject to their": "Dieser Dienst wird von einem Dritten bereitgestellt, und Sie unterliegen dessen",
   "This transaction amount is too small compared to current Bitcoin network fees.": "Dieser Transaktionsbetrag ist im Vergleich zu den aktuellen Bitcoin-Netzwerkgebühren zu gering.",
   "This transaction can be accelerated using a higher fee.": "Diese Transaktion kann durch eine höhere Gebühr beschleunigt werden.",

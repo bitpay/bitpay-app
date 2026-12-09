@@ -174,6 +174,15 @@ const WalletConnectRequestDetails = () => {
       return;
     }
 
+    if (summary.kind === 'wrongChain') {
+      setMethodNotSupportedMsg(
+        t(
+          'This request is for a different network than the connected one and cannot be approved.',
+        ),
+      );
+      return;
+    }
+
     setMessage(summary.message);
   }, [
     _request,
