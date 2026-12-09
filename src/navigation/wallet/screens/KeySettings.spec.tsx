@@ -22,6 +22,13 @@ const cloudBackedUpKey = {
   cloudBackupTimestamp: 1,
   properties: {fingerPrint: 'fp-1', mnemonicEncrypted: 'encrypted'},
 };
+const fileBackedUpTssKey = {
+  id: 'key-1',
+  keyName: 'My TSSKey',
+  wallets: [{tssKeyId: 'tss-1'}],
+  backupComplete: true,
+  properties: {fingerPrint: 'fp-1'},
+};
 const mockState = {
   APP: {
     defaultAltCurrency: {isoCode: 'USD'},
@@ -100,18 +107,24 @@ describe('KeySettings', () => {
   });
 
   it('shows a TSS key backed up to a file as a manual backup', () => {
-    mockState.WALLET.keys = {
-      'key-1': {
-        id: 'key-1',
-        keyName: 'My TSSKey',
-        wallets: [{tssKeyId: 'tss-1'}],
-        backupComplete: true,
-        properties: {fingerPrint: 'fp-1'},
-      },
-    };
+    mockState.WALLET.keys = {'key-1': fileBackedUpTssKey};
 
     const {getByText} = render(<KeySettings />);
 
     expect(getByText('Manual')).toBeTruthy();
+  });
+
+  it('tells that a TSS key with a keyshare backup can be restored after deleting it', () => {
+    mockState.WALLET.keys = {'key-1': fileBackedUpTssKey};
+    const {getByText} = render(<KeySettings />);
+
+    fireEvent.press(getByText('Delete Key'));
+    const sheet = mockDispatch.mock.calls
+      .map(([action]) => action?.payload)
+      .find(payload => payload?.actions);
+
+    expect(sheet.message).toBe(
+      'This removes it from this phone. You can restore it from your backup.',
+    );
   });
 });
