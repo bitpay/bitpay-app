@@ -120,14 +120,17 @@ describe('ExportTSSWallet', () => {
 
   it('saves the encrypted keyshare to the cloud and marks the key backed up', async () => {
     mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
-    mockSaveCloudKeyshare.mockResolvedValue(undefined);
+    mockSaveCloudKeyshare.mockResolvedValue(1700000000000);
     const screen = render(<ExportTSSWallet />);
 
     saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
 
     await waitFor(() =>
       expect(mockDispatch).toHaveBeenCalledWith(
-        WalletActions.setBackupComplete(keyId),
+        WalletActions.setCloudBackupComplete({
+          keyId,
+          timestamp: 1700000000000,
+        }),
       ),
     );
     expect(
@@ -200,7 +203,10 @@ describe('ExportTSSWallet', () => {
       messages,
     );
     expect(mockDispatch).not.toHaveBeenCalledWith(
-      WalletActions.setBackupComplete(keyId),
+      WalletActions.setCloudBackupComplete({
+        keyId,
+        timestamp: expect.any(Number),
+      }),
     );
   });
 });

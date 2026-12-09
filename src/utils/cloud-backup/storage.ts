@@ -243,8 +243,14 @@ export const saveCloudBackupFile = async (
   }
 };
 
-export const saveCloudKeyshare = (keyRef: string, contents: string) =>
-  saveCloudBackupFile(getCloudKeyshareFileName(Date.now(), keyRef), contents);
+export const saveCloudKeyshare = async (keyRef: string, contents: string) => {
+  const createdAt = Date.now();
+  await saveCloudBackupFile(
+    getCloudKeyshareFileName(createdAt, keyRef),
+    contents,
+  );
+  return createdAt;
+};
 
 export const listCloudBackups = async (): Promise<CloudBackupGroup[]> => {
   const storage = getCloudStorage();

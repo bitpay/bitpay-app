@@ -14,6 +14,14 @@ const mockOngoingProcess = {
   showOngoingProcess: jest.fn(),
   hideOngoingProcess: jest.fn(),
 };
+const cloudBackedUpKey = {
+  id: 'key-1',
+  keyName: 'My Key',
+  wallets: [],
+  backupComplete: true,
+  cloudBackupTimestamp: 1,
+  properties: {fingerPrint: 'fp-1', mnemonicEncrypted: 'encrypted'},
+};
 const mockState = {
   APP: {
     defaultAltCurrency: {isoCode: 'USD'},
@@ -21,16 +29,7 @@ const mockState = {
   },
   WALLET: {
     customTokenOptionsByAddress: {},
-    keys: {
-      'key-1': {
-        id: 'key-1',
-        keyName: 'My Key',
-        wallets: [],
-        backupComplete: true,
-        cloudBackupTimestamp: 1,
-        properties: {fingerPrint: 'fp-1', mnemonicEncrypted: 'encrypted'},
-      },
-    },
+    keys: {} as Record<string, any>,
   },
 };
 
@@ -72,6 +71,7 @@ jest.mock('../../../utils/cloud-backup/storage', () => ({
 describe('KeySettings', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockState.WALLET.keys = {'key-1': cloudBackedUpKey};
   });
 
   it('deletes only the key and leaves its cloud backup in place', async () => {
@@ -97,5 +97,21 @@ describe('KeySettings', () => {
       keyId: 'key-1',
       confirmed: true,
     });
+  });
+
+  it('shows a TSS key backed up to a file as a manual backup', () => {
+    mockState.WALLET.keys = {
+      'key-1': {
+        id: 'key-1',
+        keyName: 'My TSSKey',
+        wallets: [{tssKeyId: 'tss-1'}],
+        backupComplete: true,
+        properties: {fingerPrint: 'fp-1'},
+      },
+    };
+
+    const {getByText} = render(<KeySettings />);
+
+    expect(getByText('Manual')).toBeTruthy();
   });
 });
