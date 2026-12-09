@@ -1,6 +1,6 @@
 import React from 'react';
 import {AppState, AppStateStatus} from 'react-native';
-import {act, render} from '@test/render';
+import {act, fireEvent, render} from '@test/render';
 import BoxInput from './BoxInput';
 
 describe('BoxInput', () => {
@@ -25,6 +25,48 @@ describe('BoxInput', () => {
       <BoxInput type="password" value="4111" onChangeText={onChangeText} />,
     );
 
+    act(() => onAppStateChange('background'));
+
+    expect(onChangeText).toHaveBeenCalledWith('');
+  });
+
+  it('keeps a password input through an inactive within 20 seconds of focusing it', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const onChangeText = jest.fn();
+    const {getByTestId} = render(
+      <BoxInput
+        testID="password"
+        type="password"
+        value="4111"
+        onChangeText={onChangeText}
+      />,
+    );
+
+    fireEvent(getByTestId('password'), 'focus');
+    now.mockReturnValue(20999);
+    act(() => onAppStateChange('inactive'));
+
+    expect(onChangeText).not.toHaveBeenCalled();
+
+    now.mockReturnValue(21000);
+    act(() => onAppStateChange('inactive'));
+
+    expect(onChangeText).toHaveBeenCalledWith('');
+  });
+
+  it('clears a just-focused password input when the app goes to the background', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const onChangeText = jest.fn();
+    const {getByTestId} = render(
+      <BoxInput
+        testID="password"
+        type="password"
+        value="4111"
+        onChangeText={onChangeText}
+      />,
+    );
+
+    fireEvent(getByTestId('password'), 'focus');
     act(() => onAppStateChange('background'));
 
     expect(onChangeText).toHaveBeenCalledWith('');

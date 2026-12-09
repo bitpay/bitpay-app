@@ -107,6 +107,21 @@ describe('FileOrText', () => {
     expect(queryByText('Clipboard')).toBeNull();
   });
 
+  it('keeps the backup and password through an inactive right after focusing the password', async () => {
+    const changeAppState = mockAppStateChanges();
+    const {getByTestId, getByText} = render(<FileOrText />);
+
+    await paste(getByText, await cloudBackup());
+    changeAppState('active');
+    jest.spyOn(Date, 'now').mockReturnValue(1000);
+    fireEvent(getByTestId('password-box-input'), 'focus');
+    fireEvent.changeText(getByTestId('password-box-input'), password);
+    changeAppState('inactive');
+
+    expect(getByText('Clipboard')).toBeTruthy();
+    expect(getByTestId('password-box-input').props.value).toBe(password);
+  });
+
   it('drops a paste that resolves after the app went to the background', async () => {
     const changeAppState = mockAppStateChanges();
     let resolvePaste: (text: string) => void = () => {};
