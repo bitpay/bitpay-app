@@ -22,6 +22,7 @@ import {AltCurrenciesRowProps} from '../../../../components/list/AltCurrenciesRo
 import BottomAmountPills, {BottomAmountPillsProps} from './BottomAmountPills';
 import {formatSwapLimit, getSwapAmountError} from '../utils/swap-limits';
 import {
+  getMinPillAmount,
   getPercentPillAmount,
   getSheetWalletLimit,
 } from '../utils/swap-from-balance';
@@ -663,10 +664,11 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                   if (pillValueStr) {
                     switch (pillValueStr) {
                       case 'min': {
-                        // +5% over the pair's minimum to avoid edge cases
+                        // +5% over the pair's minimum to avoid edge cases,
+                        // capped by the pair's maximum
                         const rangeMin = limitsOpts?.limits?.minAmount;
                         const _minAmount = rangeMin
-                          ? Number(rangeMin) * 1.05
+                          ? getMinPillAmount(Number(rangeMin), maxLimit)
                           : undefined;
                         // No minimum for the pair (a partner sends none, or
                         // a limits call failed), or one the balance can't
@@ -688,7 +690,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                           curValRef.current = minAmountFiat;
                           updateAmountRef.current(minAmountFiat, true);
                         } else {
-                          const minAmount = _minAmount.toString();
+                          const minAmount = _minAmount.toFixed(8);
                           curValRef.current = minAmount;
                           updateAmountRef.current(minAmount, true);
                         }

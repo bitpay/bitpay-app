@@ -3,6 +3,7 @@ import {
   capMaxAmountToSwapLimit,
   FromBalanceRefresh,
   getLatestWallet,
+  getMinPillAmount,
   getPercentPillAmount,
   getPreselectedWalletSide,
   getRefreshedPreselectedWalletSide,
@@ -440,5 +441,34 @@ describe('getPercentPillAmount', () => {
       confirmed: true,
     });
     expect(getPercentPillAmount(fresh, 10, 0.5)).toBe('0.50000000');
+  });
+});
+
+describe('getMinPillAmount', () => {
+  it('pads the minimum by 5%', () => {
+    expect(getMinPillAmount(1, 10)).toBe(1.05);
+    expect(getMinPillAmount(1, undefined)).toBe(1.05);
+  });
+
+  it('never goes over the swap maximum', () => {
+    expect(getMinPillAmount(1, 1.02)).toBe(1.02);
+    expect(getMinPillAmount(1, 1)).toBe(1);
+  });
+
+  it('ignores a missing or zero maximum', () => {
+    expect(getMinPillAmount(2, 0)).toBe(2.1);
+  });
+
+  it('gives a plain 8-decimal amount, never a float artefact', () => {
+    const v = getMinPillAmount(0.0001, undefined);
+    expect(v).toBe(0.000105);
+    expect(v.toFixed(8)).toBe('0.00010500');
+    expect(getMinPillAmount(1e-7, undefined).toFixed(8)).toBe('0.00000010');
+  });
+
+  it('stays at or above the minimum when padded', () => {
+    for (const min of [0.29, 0.0123, 7.77, 1234.5678, 0.00051]) {
+      expect(getMinPillAmount(min, undefined)).toBeGreaterThanOrEqual(min);
+    }
   });
 });
