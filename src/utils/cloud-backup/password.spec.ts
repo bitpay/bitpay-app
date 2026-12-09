@@ -251,7 +251,7 @@ describe('decryptCloudKeyshare', () => {
     });
 
     expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
+      JSON.parse((await decryptCloudKeyshare(files, 'keyshare-pw')).keyshare),
     ).toEqual(contents);
   });
 
@@ -275,9 +275,13 @@ describe('decryptCloudKeyshare', () => {
       [newest]: keyshareBackup({isTSS: true, version: 2}, 'other-pw'),
     });
 
-    expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
-    ).toEqual(contents);
+    const {keyshare, createdAt} = await decryptCloudKeyshare(
+      files,
+      'keyshare-pw',
+    );
+
+    expect(JSON.parse(keyshare)).toEqual(contents);
+    expect(createdAt).toBe(100);
   });
 
   const withoutSalt = () => {
@@ -324,7 +328,7 @@ describe('decryptCloudKeyshare', () => {
     });
 
     expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
+      JSON.parse((await decryptCloudKeyshare(files, 'keyshare-pw')).keyshare),
     ).toEqual(contents);
   });
 
@@ -341,7 +345,7 @@ describe('decryptCloudKeyshare', () => {
     );
 
     expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
+      JSON.parse((await decryptCloudKeyshare(files, 'keyshare-pw')).keyshare),
     ).toEqual(contents);
   });
 

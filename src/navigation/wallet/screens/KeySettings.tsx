@@ -617,7 +617,7 @@ const KeySettings = () => {
                       : moment(_key.cloudBackupTimestamp).format('MMM D, YYYY'),
                   })}
                 </SettingDescription>
-              ) : hasRecoveryPhrase ? (
+              ) : hasRecoveryPhrase || isTSSKey(_key) ? (
                 <SettingDescription>{t('Manual')}</SettingDescription>
               ) : null}
             </Setting>

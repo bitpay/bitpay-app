@@ -118,11 +118,11 @@ const isKeyshareEnvelope = (value: unknown) => {
 export const decryptCloudKeyshare = async (
   files: CloudBackupFileEntry[],
   password: string,
-): Promise<string> => {
+): Promise<{keyshare: string; createdAt: number}> => {
   const encryption = BwcProvider.getInstance().getEncryption();
   let wrongPassword = false;
   let unreadable = false;
-  for (const {name} of files) {
+  for (const {name, createdAt} of files) {
     const text = await readBackupCopy(name);
     if (text === undefined) {
       unreadable = true;
@@ -141,7 +141,7 @@ export const decryptCloudKeyshare = async (
     if (
       (parseJson(decrypted) as {isTSS?: unknown} | undefined)?.isTSS === true
     ) {
-      return decrypted;
+      return {keyshare: decrypted, createdAt};
     }
   }
   if (wrongPassword) {

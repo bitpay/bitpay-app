@@ -571,14 +571,14 @@ const ExportTSSWallet = () => {
         throw new Error('Failed to export keyshare');
       }
       await connectToCloud();
-      await saveCloudKeyshare(
+      const timestamp = await saveCloudKeyshare(
         key.properties?.fingerPrint || key.id,
         encryptedKeyshare,
       );
       setCloudButtonState('success');
       await sleep(500);
       setBackupCompleted(true);
-      dispatch(WalletActions.setBackupComplete(keyId));
+      dispatch(WalletActions.setCloudBackupComplete({keyId, timestamp}));
     } catch (err) {
       showCloudFailure(err);
     } finally {
