@@ -2020,6 +2020,7 @@
   "This invoice is no longer accepting payments": "Оплата по данному счету больше не принимается",
   "This invoice is priced in BTC, not BCH. Please try with a BTC wallet instead": "Цена счета указана в BTC, а не в BCH. Воспользуйтесь кошельком BTC",
   "This key’s recovery phrase is protected with a password. Enter it in Advanced Options, then try again.": "Фраза восстановления этого ключа защищена паролем. Введите его в расширенных настройках и повторите попытку.",
+  "This message is a transaction and cannot be signed as a message.": "Это сообщение является транзакцией, поэтому его нельзя подписать как сообщение.",
   "This operator can transfer all your NFTs in this contract. Approve only if you fully trust this operator.": "Этот оператор сможет переводить все ваши NFT в этом контракте. Одобряйте, только если полностью доверяете этому оператору.",
   "This password cannot be recovered. If this password is lost, funds can only be recovered by reimporting your 12-word recovery phrase.": "Этот пароль восстановить невозможно. Если пароль утрачен, доступ к средствам можно получить только путем импорта фразы восстановления из 12 слов.",
   "This payment request does not come from BitPay and was blocked for your protection.": "Этот запрос на оплату поступил не от BitPay и был заблокирован для вашей защиты.",

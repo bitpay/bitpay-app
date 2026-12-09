@@ -1,3 +1,8 @@
+/**
+ * @jest-environment-options {"customExportConditions": ["node", "require"]}
+ */
+jest.unmock('@solana/kit');
+
 const mockUpdateSession = jest.fn(() => Promise.resolve());
 const mockGetActiveSessions = jest.fn(() => ({}));
 const mockRespondSessionRequest = jest.fn(() => Promise.resolve());
@@ -33,9 +38,14 @@ jest.mock('@reown/walletkit', () => ({
 jest.mock('ethers', () => {
   // test/setup.js stubs isAddress as always true and BigNumber as a spy; these tests
   // need the real predicates and the real numeric parsing
-  const {BigNumber, constants, utils} = jest.requireActual('ethers');
+  const {BigNumber, Wallet, constants, utils} = jest.requireActual('ethers');
 
-  return {BigNumber, constants, ethers: {BigNumber, constants, utils}, utils};
+  return {
+    BigNumber,
+    constants,
+    ethers: {BigNumber, Wallet, constants, utils},
+    utils,
+  };
 });
 
 jest.mock('@walletconnect/utils', () => ({
@@ -50,6 +60,8 @@ jest.mock('@walletconnect/utils', () => ({
   getSdkError: jest.fn((key: string) => ({message: key})),
 }));
 
+import bs58 from 'bs58';
+import {BwcProvider} from '../../lib/bwc';
 import {
   getAddressFrom,
   getGasWalletByRequest,
@@ -704,6 +716,65 @@ describe('walletConnectV2ApproveCallRequest', () => {
         walletConnectV2ApproveCallRequest(request, wallet(SOL_A, 'sol')),
       ),
     ).rejects.toThrow('cannot be signed with the selected account');
+  });
+
+  describe('a solana message', () => {
+    const signMessage = jest.fn(() => Promise.resolve('signature'));
+    const solanaWallet = {
+      chain: 'sol',
+      getRootPath: () => "m/44'/501'/0'",
+      keyId: 'key-1',
+      network: 'livenet',
+      receiveAddress: SOL_A,
+    } as any;
+
+    beforeEach(() => {
+      signMessage.mockClear();
+      jest.spyOn(BwcProvider.getInstance(), 'getCore').mockReturnValue({
+        Deriver: {
+          derivePrivateKeyWithPath: () => ({
+            privKey: bs58.encode(Buffer.alloc(32, 1)),
+          }),
+        },
+        Transactions: {get: () => ({signMessage})},
+      } as any);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const approve = (message: string) => {
+      const {dispatch} = makeStore([buildSession([`${SOL_CHAIN}:${SOL_A}`])], {
+        'key-1': {properties: {xPrivKeyEDDSA: 'xpriv'}},
+      });
+
+      return dispatch(
+        walletConnectV2ApproveCallRequest(
+          buildRequest(
+            'solana_signMessage',
+            {message, pubkey: SOL_A},
+            SOL_CHAIN,
+          ),
+          solanaWallet,
+        ),
+      );
+    };
+
+    it('never signs a transaction as a message', async () => {
+      await expect(
+        approve(
+          '6GhS2ZJmQzm8oPuNz9SKhjStuGcCkdSFMvoQVu1AQhUPapKJeYm9PGJRsaAqxnvX4kCWtVCPQyJghaE8eex8Kq3EsgBurz9sFdYWR7mb4QbZ56XJ3Lc11ZTbDrNyAL6pTxM8GZb2GW9r2SYan8Y3BK2k3mfcMSv1yicn9qp4Uy3BFYUyA6PEqzTVWanEbWVvebQhpsrfJpoo6rR5',
+        ),
+      ).rejects.toThrow('A transaction cannot be signed as a message');
+      expect(signMessage).not.toHaveBeenCalled();
+    });
+
+    it('signs a text message', async () => {
+      await approve(bs58.encode(Buffer.from('Sign in to example.com')));
+
+      expect(signMessage).toHaveBeenCalled();
+    });
   });
 
   it('refuses to sign on a chain the account is not authorized for', async () => {

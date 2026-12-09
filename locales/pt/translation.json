@@ -2019,6 +2019,7 @@
   "This invoice is no longer accepting payments": "Esta fatura deixou de aceitar pagamentos",
   "This invoice is priced in BTC, not BCH. Please try with a BTC wallet instead": "Esta fatura está em BTC, não em BCH. Tente usar uma carteira BTC",
   "This key’s recovery phrase is protected with a password. Enter it in Advanced Options, then try again.": "A frase de recuperação desta chave é protegida por uma senha. Digite-a em Opções avançadas e tente novamente.",
+  "This message is a transaction and cannot be signed as a message.": "Esta mensagem é uma transação e não pode ser assinada como mensagem.",
   "This operator can transfer all your NFTs in this contract. Approve only if you fully trust this operator.": "Este operador pode transferir todos os seus NFTs deste contrato. Aprove somente se confiar totalmente neste operador.",
   "This password cannot be recovered. If this password is lost, funds can only be recovered by reimporting your 12-word recovery phrase.": "Esta senha não pode ser recuperada. Se você perdê-la, os fundos só poderão ser recuperados ao importar novamente sua frase de recuperação de 12 palavras.",
   "This payment request does not come from BitPay and was blocked for your protection.": "Esta solicitação de pagamento não vem da BitPay e foi bloqueada para sua proteção.",
