@@ -1105,10 +1105,10 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
               ? ('symbol' as const)
               : ('code' as const),
         };
+        // Per-coin price of the To coin, the same toFiat Changelly and
+        // THORSwap use, so the offer cards stay comparable
         offers.moonpay.rateFiat = formatFiatAmount(
-          receiveFiat !== undefined && amountSending > 0
-            ? receiveFiat / amountSending
-            : toFiatTo(newRate),
+          toFiatTo(newRate),
           defaultAltCurrency.isoCode,
           fiatFormat,
         );

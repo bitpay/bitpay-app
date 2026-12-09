@@ -222,13 +222,16 @@ const toUsdAmount = (value: unknown): number =>
     ? Number(value)
     : NaN;
 
-// Fiat value of what the swap pays out, priced from the From side. The From
-// value uses the app's cached rate, while toFiat on the To side lands close to
-// MoonPay's live price, so pricing each side on its own showed a receive
-// value above the sent value whenever the From coin had moved since the last
-// rate refresh. MoonPay's own USD values for both sides give the share of the
-// sent value that survives the swap, fees included. undefined when either USD
-// value is missing or unusable: the caller falls back to toFiat
+// Fiat value of what the swap pays out, priced from the From side so it can be
+// compared with the sent value. Both sides' toFiat use the app's cached rates,
+// which can be minutes old. A stablecoin's cached rate is effectively its live
+// price, so when the To coin is one, a From coin that had moved since the last
+// refresh showed a receive value above the sent value. Two volatile coins both
+// lag, and the gap is only the difference between their moves. MoonPay's own
+// USD values for both sides give the share of the sent value that survives the
+// swap, fees included. undefined when either USD value is missing or unusable,
+// or when MoonPay values the payout above the send (no swap pays out more than
+// it takes in): the caller falls back to toFiat
 export const getMoonpaySwapReceiveFiat = (
   fromFiat: number,
   data: Pick<MoonpaySwapQuoteData, 'amountIn' | 'amountOut'>,
@@ -241,7 +244,8 @@ export const getMoonpaySwapReceiveFiat = (
     !Number.isFinite(usdIn) ||
     !Number.isFinite(usdOut) ||
     usdIn <= 0 ||
-    usdOut <= 0
+    usdOut <= 0 ||
+    usdOut > usdIn
   ) {
     return undefined;
   }

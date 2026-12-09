@@ -559,10 +559,18 @@ describe('getMoonpaySwapReceiveFiat', () => {
     );
   });
 
-  it('never shows more than the From value unless MoonPay pays out more', () => {
+  it('never shows more than the From value', () => {
     expect(getMoonpaySwapReceiveFiat(250, quote(260, 257.4))!).toBeLessThan(
       250,
     );
+  });
+
+  it('returns undefined when MoonPay values the payout above the send', () => {
+    expect(getMoonpaySwapReceiveFiat(100, quote(50, 50.01))).toBeUndefined();
+  });
+
+  it('keeps the full From value when MoonPay values both sides the same', () => {
+    expect(getMoonpaySwapReceiveFiat(100, quote(50, 50))).toBe(100);
   });
 
   it('keeps working outside USD, since only the ratio is used', () => {
