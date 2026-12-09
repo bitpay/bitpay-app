@@ -3451,6 +3451,9 @@ const SwapCryptoRoot: React.FC = () => {
       });
       return;
     }
+    if (isStale()) {
+      return;
+    }
 
     const srcChainId = getMoonpaySwapChainId(fromWalletSelected.chain);
     const dstChainId = getMoonpaySwapChainId(toWalletSelected.chain);
