@@ -81,7 +81,7 @@ const MoonpayConnectionSettings = () => {
           : t('Connect MoonPay Account'),
         message: termsRequired
           ? t(
-              'MoonPay needs you to accept its updated Terms of Use before your account can be connected in the app. You can still buy with MoonPay on its website.',
+              'MoonPay needs you to accept its updated Terms of Use before your account can be connected in the app. You can still buy with MoonPay on our integrated widget.',
             )
           : t(
               'Our partner Moonpay is not currently available. Please try again later.',
@@ -174,7 +174,7 @@ const MoonpayConnectionSettings = () => {
         ) : termsAcceptanceRequired ? (
           <NotConnectedText>
             {t(
-              'MoonPay needs you to accept its updated Terms of Use before your account can be connected in the app. You can still buy with MoonPay on its website.',
+              'MoonPay needs you to accept its updated Terms of Use before your account can be connected in the app. You can still buy with MoonPay on our integrated widget.',
             )}
           </NotConnectedText>
         ) : (
