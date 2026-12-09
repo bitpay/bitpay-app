@@ -185,6 +185,12 @@ const OFFERS_AND_PROMOTIONS_GROUP_ID = __DEV__
 const SSL_PINS = {
   BITPAY_LEAF: 'rzdmyE917c+jbCmzOE3GN6bqXznLJW/LOYvG/+PxwvA=',
   GOOGLE_WE1: 'kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=',
+  // Backups for the CA switch. WE1 is an ECDSA P-256 intermediate: Chrome
+  // stops trusting P-256 CA keys on 2027-03-15, and Google Trust Services is
+  // revoking its P-256 intermediates and has paused ECDSA issuance. The next
+  // GTS chain is RSA under GTS Root R1 (later P-384 under GTS Root R4).
+  GTS_ROOT_R1: 'hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=',
+  GTS_ROOT_R4: 'mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=',
 };
 
 // Silent-tier root/jailbreak telemetry: tag Sentry + analytics on detection.
@@ -225,7 +231,12 @@ export const startAppInit = (): Effect => async (dispatch, getState) => {
         await initializeSslPinning({
           'bitpay.com': {
             includeSubdomains: true,
-            publicKeyHashes: [SSL_PINS.BITPAY_LEAF, SSL_PINS.GOOGLE_WE1],
+            publicKeyHashes: [
+              SSL_PINS.BITPAY_LEAF,
+              SSL_PINS.GOOGLE_WE1,
+              SSL_PINS.GTS_ROOT_R1,
+              SSL_PINS.GTS_ROOT_R4,
+            ],
           },
         });
         logManager.info('SSL certificate pinning initialized successfully');
