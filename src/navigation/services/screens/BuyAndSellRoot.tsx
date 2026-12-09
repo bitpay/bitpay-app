@@ -4864,7 +4864,7 @@ const BuyAndSellRoot = ({
               immediateQuote={
                 !userModifiedAmount && !!fromAmount && !isNaN(fromAmount)
               }
-              preferMoonpayApplePay={
+              moonpayEmbeddedEnabled={
                 moonpayEmbeddedEnabled &&
                 !buyCryptoConfig?.moonpay?.config?.embeddedBuyDisabled
               }
