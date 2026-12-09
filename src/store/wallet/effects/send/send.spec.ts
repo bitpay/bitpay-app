@@ -34,6 +34,7 @@ import configureTestStore from '@test/store';
 import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
   buildTransactionProposal,
+  buildTxDetails,
   createTxProposal,
   handleSendError,
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
@@ -148,6 +149,98 @@ describe('a transaction requested over walletConnect', () => {
     );
 
     expect(txp.amount).toBe(Number(ONE_ETH_WEI));
+  });
+
+  const signRequest = (transaction: any) =>
+    ({
+      id: 1,
+      params: {
+        chainId: 'eip155:1',
+        request: {
+          method: 'eth_signTransaction',
+          params: [
+            {
+              data: '0x',
+              from: ACCOUNT_A,
+              gasLimit: '0x5208',
+              nonce: '0x7',
+              to: ACCOUNT_B,
+              value: '0x0',
+              ...transaction,
+            },
+          ],
+        },
+      },
+      swapFromChain: 'eth',
+      swapFromCurrencyAbbreviation: 'eth',
+      topic: 'topic-1',
+    } as any);
+
+  const buildDetails = (request: any): Promise<any> =>
+    walletDispatch(
+      buildTxDetails({
+        context: 'walletConnect',
+        defaultAltCurrencyIsoCode: 'USD',
+        proposal: {
+          amount: 0,
+          chain: 'eth',
+          coin: 'eth',
+          fee: 50000,
+          gasLimit: 50000,
+          gasPrice: 1,
+          nonce: 0,
+        } as any,
+        rates: {},
+        request,
+        wallet: {
+          chain: 'eth',
+          credentials: {walletName: 'ETH'},
+          currencyAbbreviation: 'eth',
+          network: 'livenet',
+        } as any,
+      }),
+    );
+
+  it('shows the fee of the eip-1559 transaction that gets signed', async () => {
+    const txDetails = await buildDetails(
+      signRequest({
+        maxFeePerGas: '0x174876e800',
+        maxPriorityFeePerGas: '0x1',
+        type: 2,
+      }),
+    );
+
+    expect(txDetails.gasLimit).toBe(21000);
+    expect(txDetails.gasPrice).toBe(100);
+    expect(txDetails.nonce).toBe(7);
+    expect(txDetails.fee.cryptoAmount).toBe('0.0021 ETH');
+  });
+
+  it('shows the exact maximum fee of the transaction that gets signed', async () => {
+    const txDetails = await buildDetails(
+      signRequest({
+        gasLimit: '0x186a1',
+        maxFeePerGas: '0x174876e801',
+        maxPriorityFeePerGas: '0x1',
+        type: 2,
+      }),
+    );
+
+    expect(txDetails.fee.cryptoAmount).toBe('0.010000100000100001 ETH');
+  });
+
+  it('shows the fee of the legacy transaction that gets signed', async () => {
+    const txDetails = await buildDetails(signRequest({gasPrice: '0x3b9aca00'}));
+
+    expect(txDetails.gasLimit).toBe(21000);
+    expect(txDetails.gasPrice).toBe(1);
+    expect(txDetails.fee.cryptoAmount).toBe('0.000021 ETH');
+  });
+
+  it('fails instead of showing a transaction that cannot be signed', async () => {
+    await expect(buildDetails(signRequest({type: 3}))).rejects.toThrow(
+      'unsupported transaction type',
+    );
   });
 
   it.each(['approve', 'approveAndCall'])(

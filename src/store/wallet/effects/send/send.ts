@@ -108,6 +108,8 @@ import {Analytics} from '../../../analytics/analytics.effects';
 import {AppActions} from '../../../app';
 import {URL} from '../../../../constants';
 import {WCV2RequestType} from '../../../wallet-connect-v2/wallet-connect-v2.models';
+import {getSignedTransactionFields} from '../../../wallet-connect-v2/wallet-connect-v2.effects';
+import {EIP155_SIGNING_METHODS} from '../../../../constants/WalletConnectV2';
 import {TabsScreens} from '../../../../navigation/tabs/TabsStack';
 import {SupportedTokenOptions} from '../../../../constants/SupportedCurrencyOptions';
 import {BitpaySupportedCoins} from '../../../../constants/currencies';
@@ -540,6 +542,12 @@ export const buildTxDetails =
     feePerKb?: number;
   }): Effect<Promise<TxDetails>> =>
   async dispatch => {
+    const signedTransaction =
+      context === 'walletConnect' &&
+      request?.params.request.method ===
+        EIP155_SIGNING_METHODS.ETH_SIGN_TRANSACTION
+        ? getSignedTransactionFields(request)
+        : undefined;
     return new Promise(async resolve => {
       let gasPrice,
         gasLimit,
@@ -611,6 +619,16 @@ export const buildTxDetails =
         amount = proposal.amount;
         fee = proposal.fee || 0;
         memo = proposal.memo;
+      }
+      if (signedTransaction) {
+        const feePerGas =
+          signedTransaction.type === 2
+            ? signedTransaction.maxFeePerGas!
+            : signedTransaction.gasPrice!;
+        gasPrice = Number(feePerGas.toString());
+        gasLimit = Number(signedTransaction.gasLimit.toString());
+        nonce = signedTransaction.nonce;
+        fee = signedTransaction.gasLimit.mul(feePerGas).toString();
       }
 
       const selectedTransactionCurrency = getCurrencyCodeFromCoinAndChain(
@@ -702,7 +720,7 @@ export const buildTxDetails =
           recipientCoin: coin,
           badgeImg: wallet.badgeImg,
         },
-        ...(fee !== 0 && {
+        ...(Number(fee) !== 0 && {
           fee: {
             feeLevel,
             cryptoAmount: dispatch(

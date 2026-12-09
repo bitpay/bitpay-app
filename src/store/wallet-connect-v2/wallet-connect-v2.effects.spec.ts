@@ -238,6 +238,36 @@ describe('getSignedTransaction', () => {
 
     expect(getSignedTransaction(buildTx(tx))).toEqual({...tx, chainId: 1});
   });
+
+  it('reads the gas limit and type in the json-rpc format', () => {
+    const transaction = getSignedTransaction(
+      buildTx({from: ACCOUNT_A, gas: '0x5208', to: ACCOUNT_B, type: '0x2'}),
+    );
+
+    expect(transaction.gasLimit).toBe('0x5208');
+    expect(transaction.type).toBe(2);
+  });
+
+  it('refuses calldata sent as input instead of data', () => {
+    expect(() =>
+      getSignedTransaction(
+        buildTx({from: ACCOUNT_A, input: '0x1234', to: ACCOUNT_B}),
+      ),
+    ).toThrow('Unsupported transaction field: input');
+  });
+
+  it('signs only the fields of the transaction itself', () => {
+    const tx = JSON.parse(
+      `{"from":"${ACCOUNT_A}","to":"${ACCOUNT_B}","type":2,"__proto__":{"maxFeePerGas":"0x3635c9adc5dea00000"}}`,
+    );
+
+    expect(getSignedTransaction(buildTx(tx))).toEqual({
+      chainId: 1,
+      from: ACCOUNT_A,
+      to: ACCOUNT_B,
+      type: 2,
+    });
+  });
 });
 
 describe('getSignedTypedData', () => {

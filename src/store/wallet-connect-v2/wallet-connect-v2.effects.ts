@@ -1229,15 +1229,51 @@ export const getTypedDataPayload = (request: WCV2RequestType) => {
 export const getSignParamsData = (params: string[]): any =>
   params.find(param => !utils.isAddress(param));
 
+const SIGNED_TRANSACTION_FIELDS = [
+  'accessList',
+  'data',
+  'from',
+  'gasPrice',
+  'maxFeePerGas',
+  'maxPriorityFeePerGas',
+  'nonce',
+  'to',
+  'value',
+];
+
 // a transaction without chainId is signed pre-EIP-155 and replays on any chain, so
 // the authorized chain is always the one that ends up in the signature
 export const getSignedTransaction = (request: WCV2RequestType) => {
   const {chainId} = request.params;
+  const transaction = request.params.request.params[0];
+
+  if (
+    transaction.input !== undefined &&
+    transaction.input !== transaction.data
+  ) {
+    throw new Error('Unsupported transaction field: input');
+  }
 
   return {
-    ...request.params.request.params[0],
+    ...Object.fromEntries(
+      SIGNED_TRANSACTION_FIELDS.filter(
+        field => transaction[field] !== undefined,
+      ).map(field => [field, transaction[field]]),
+    ),
+    gasLimit: transaction.gasLimit ?? transaction.gas,
+    type:
+      transaction.type == null
+        ? undefined
+        : ethers.BigNumber.from(transaction.type).toNumber(),
     chainId: WC_SUPPORTED_CHAINS[chainId as WcSupportedChain]?.chainId,
   };
+};
+
+export const getSignedTransactionFields = (request: WCV2RequestType) => {
+  const transaction = getSignedTransaction(request);
+  delete transaction.from;
+
+  return utils.parseTransaction(utils.serializeTransaction(transaction));
 };
 
 export const getSignedMessage = (request: WCV2RequestType) => {
