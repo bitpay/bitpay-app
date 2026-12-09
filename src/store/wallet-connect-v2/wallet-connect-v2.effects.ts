@@ -3,6 +3,7 @@ import {
   WC_SUPPORTED_CHAINS,
   EIP155_SIGNING_METHODS,
   EIP155_METHODS_NOT_INTERACTION_NEEDED,
+  EIP155_TYPED_DATA_METHODS,
   WcSupportedChain,
   WALLETCONNECT_V2_METADATA,
   WALLET_CONNECT_SUPPORTED_CHAINS,
@@ -574,12 +575,23 @@ export const walletConnectV2SubscribeToEvents =
     );
   };
 
-const parseAndFormatChainId = (chainId: string) => {
-  const parsedChainId = chainId.startsWith('0x')
-    ? parseInt(chainId, 16)
-    : parseInt(chainId, 10);
+export const declaresRequestedChain = (request: WCV2RequestType): boolean => {
+  const {method, params} = request.params.request;
+  const declaredChainId = EIP155_TYPED_DATA_METHODS.includes(method)
+    ? getSignedTypedData(request).domain.chainId
+    : params?.[0]?.chainId;
 
-  return `eip155:${parsedChainId}`;
+  if (declaredChainId === undefined || declaredChainId === null) {
+    return true;
+  }
+  try {
+    return (
+      `eip155:${ethers.BigNumber.from(declaredChainId).toString()}` ===
+      request.params.chainId
+    );
+  } catch {
+    return false;
+  }
 };
 
 const getNamespacesAccounts = (
@@ -615,7 +627,6 @@ const assertAuthorizedSigner =
     const {chainId} = request.params;
     const walletAddress = wallet.receiveAddress;
     const requestAddress = getAddressFrom(request);
-    const declaredChainId = request.params.request.params?.[0]?.chainId;
     const supportedChain = WALLET_CONNECT_SUPPORTED_CHAINS[chainId];
     const sessionV2: WCV2SessionType | undefined =
       getState().WALLET_CONNECT_V2.sessions.find(
@@ -630,8 +641,7 @@ const assertAuthorizedSigner =
       !!supportedChain &&
       wallet.chain === supportedChain.chain &&
       wallet.network === supportedChain.network &&
-      (declaredChainId === undefined ||
-        parseAndFormatChainId(String(declaredChainId)) === chainId);
+      declaresRequestedChain(request);
 
     if (
       !walletAddress ||

@@ -150,6 +150,17 @@ describe('getRequestSummary', () => {
     expect(summary).toEqual({isMethodSupported: false, kind: 'undecodable'});
   });
 
+  it('refuses typed data whose domain names another chain than the session', () => {
+    const summary = getRequestSummary(
+      buildRequest('eth_signTypedData_v4', [
+        ACCOUNT_A,
+        JSON.stringify({...JSON.parse(PERMIT), domain: {chainId: 137}}),
+      ]),
+    );
+
+    expect(summary).toEqual({isMethodSupported: false, kind: 'wrongChain'});
+  });
+
   it('refuses typed data whose primary type is ambiguous', () => {
     const summary = getRequestSummary(
       buildRequest('eth_signTypedData_v4', [

@@ -2011,6 +2011,7 @@
   "This removes it from this phone. You can restore it with your recovery phrase.": "这会将其从此手机中移除。您可以使用恢复短语恢复它。",
   "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.": "此请求调用了应用无法概括的合约方法。实际效果在下方数据中——仅当您信任此网站时才批准。",
   "This request could not be decoded and cannot be approved.": "无法解码此请求，因此无法批准。",
+  "This request is for a different network than the connected one and cannot be approved.": "此请求针对的网络与已连接的网络不同，因此无法批准。",
   "This service is provided by a third party, and you are subject to their": "此服务由第三方提供，您需要遵守其",
   "This transaction amount is too small compared to current Bitcoin network fees.": "与当前的比特币网络费相比，此交易金额过小。",
   "This transaction can be accelerated using a higher fee.": "可以支付更高的费用来加速此交易。",

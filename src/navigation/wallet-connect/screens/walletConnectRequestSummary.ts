@@ -1,9 +1,11 @@
 import {
   EIP155_SIGNING_METHODS,
+  EIP155_TYPED_DATA_METHODS,
   SOLANA_SIGNING_METHODS,
 } from '../../../constants/WalletConnectV2';
 import {EVM_BLOCKCHAIN_ID} from '../../../constants/config';
 import {
+  declaresRequestedChain,
   getAddressFrom,
   getSignedMessage,
   getTypedDataPayload,
@@ -13,13 +15,23 @@ import {WCV2RequestType} from '../../../store/wallet-connect-v2/wallet-connect-v
 export type RequestSummary = {
   address?: string;
   isMethodSupported: boolean;
-  kind: 'sign' | 'switchChain' | 'undecodable' | 'unsupportedMethod';
+  kind:
+    | 'sign'
+    | 'switchChain'
+    | 'undecodable'
+    | 'unsupportedMethod'
+    | 'wrongChain';
   message?: any;
 };
 
 const UNDECODABLE: RequestSummary = {
   isMethodSupported: false,
   kind: 'undecodable',
+};
+
+const WRONG_CHAIN: RequestSummary = {
+  isMethodSupported: false,
+  kind: 'wrongChain',
 };
 
 const decode = <T>(read: () => T): T | undefined => {
@@ -33,12 +45,6 @@ const decode = <T>(read: () => T): T | undefined => {
 export type MessageView =
   | {kind: 'fields'; value: {[key: string]: any}}
   | {kind: 'raw'; value: string};
-
-const TYPED_DATA_METHODS: string[] = [
-  EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA,
-  EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA_V3,
-  EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA_V4,
-];
 
 const findEvmChain = (params: any): string | undefined => {
   const chainId = parseInt(params?.[0]?.chainId, 16);
@@ -57,14 +63,17 @@ export const getRequestSummary = (request: WCV2RequestType): RequestSummary => {
     case EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA_V4: {
       const payload = decode(() => getTypedDataPayload(request));
 
-      return payload
+      if (!payload) {
+        return UNDECODABLE;
+      }
+      return declaresRequestedChain(request)
         ? {
             address: getAddressFrom(request),
             isMethodSupported: true,
             kind: 'sign',
             message: payload,
           }
-        : UNDECODABLE;
+        : WRONG_CHAIN;
     }
     case EIP155_SIGNING_METHODS.ETH_SIGN:
     case EIP155_SIGNING_METHODS.PERSONAL_SIGN: {
@@ -109,8 +118,8 @@ export const getRequestSummary = (request: WCV2RequestType): RequestSummary => {
 };
 
 export const getMessageView = (message: any, method: string): MessageView =>
-  // typed data arrives already normalized to the payload that gets hashed; for every
-  // other method the signed artifact is the string itself, so it is shown verbatim
-  TYPED_DATA_METHODS.includes(method) && message && typeof message === 'object'
+  EIP155_TYPED_DATA_METHODS.includes(method) &&
+  message &&
+  typeof message === 'object'
     ? {kind: 'fields', value: message}
     : {kind: 'raw', value: String(message ?? '')};

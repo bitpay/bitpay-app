@@ -2029,6 +2029,7 @@
   "This removes it from this phone. You can restore it with your recovery phrase.": "Ключ будет удалён с этого телефона. Его можно восстановить с помощью фразы восстановления.",
   "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.": "Этот запрос вызывает метод контракта, который приложение не может описать. Реальное действие указано в данных ниже — подтверждайте, только если доверяете этому сайту.",
   "This request could not be decoded and cannot be approved.": "Не удалось декодировать этот запрос, поэтому его нельзя одобрить.",
+  "This request is for a different network than the connected one and cannot be approved.": "Этот запрос предназначен для другой сети, а не для подключенной, поэтому его нельзя одобрить.",
   "This service is provided by a third party, and you are subject to their": "Данную услугу предоставляет сторонняя компания, и на вас распространяются соответствующие",
   "This transaction amount is too small compared to current Bitcoin network fees.": "Сумма транзакции слишком мала по сравнению с текущими комиссиями сети Bitcoin.",
   "This transaction can be accelerated using a higher fee.": "Эту транзакцию можно ускорить, повысив комиссию.",

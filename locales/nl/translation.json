@@ -2022,6 +2022,7 @@
   "This removes it from this phone. You can restore it with your recovery phrase.": "Hiermee wordt hij van deze telefoon verwijderd. U kunt hem herstellen met uw herstelzin.",
   "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.": "Dit verzoek roept een contractmethode aan die de app niet kan samenvatten. Het werkelijke effect staat in de gegevens hieronder – keur alleen goed als u deze site vertrouwt.",
   "This request could not be decoded and cannot be approved.": "Dit verzoek kon niet worden gedecodeerd en kan niet worden goedgekeurd.",
+  "This request is for a different network than the connected one and cannot be approved.": "Dit verzoek is voor een ander netwerk dan het verbonden netwerk en kan niet worden goedgekeurd.",
   "This service is provided by a third party, and you are subject to their": "Deze dienst wordt geleverd door een derde. U bent onderworpen aan hun",
   "This transaction amount is too small compared to current Bitcoin network fees.": "Dit transactiebedrag is te laag vergeleken met de huidige Bitcoin-netwerkkosten.",
   "This transaction can be accelerated using a higher fee.": "Deze transactie kan worden versneld met hogere kosten.",

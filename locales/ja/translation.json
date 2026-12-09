@@ -2011,6 +2011,7 @@
   "This removes it from this phone. You can restore it with your recovery phrase.": "このスマートフォンから削除されます。リカバリーフレーズで復元できます。",
   "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.": "このリクエストは、アプリが要約できないコントラクトメソッドを呼び出します。実際の効果は以下のデータに含まれています。このサイトを信頼できる場合のみ承認してください。",
   "This request could not be decoded and cannot be approved.": "このリクエストはデコードできないため、承認できません。",
+  "This request is for a different network than the connected one and cannot be approved.": "このリクエストは接続中とは別のネットワーク向けのため、承認できません。",
   "This service is provided by a third party, and you are subject to their": "本サービスは、サードパーティーが提供するものであり、お客様は、そのサードバーティーのに従うものとします",
   "This transaction amount is too small compared to current Bitcoin network fees.": "この取引額は現在のビットコインネットワーク手数料に比べて低すぎます。",
   "This transaction can be accelerated using a higher fee.": "この取引はより高い手数料を使用することにより、スピードを上げることができます。",

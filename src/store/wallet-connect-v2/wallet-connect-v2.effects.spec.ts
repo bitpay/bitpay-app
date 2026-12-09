@@ -607,6 +607,49 @@ describe('walletConnectV2ApproveCallRequest', () => {
     expect(send).toHaveBeenCalled();
   });
 
+  it('refuses to sign typed data whose domain names another chain', async () => {
+    const {dispatch} = makeStore([buildSession([`eip155:137:${ACCOUNT_A}`])]);
+    const send = jest.fn(() => Promise.resolve({} as any));
+    const request = buildRequest(
+      'eth_signTypedData_v4',
+      [ACCOUNT_A, JSON.stringify({domain: {chainId: 1}})],
+      'eip155:137',
+    );
+
+    await expect(
+      dispatch(
+        walletConnectV2ApproveCallRequest(
+          request,
+          wallet(ACCOUNT_A, 'matic'),
+          send,
+        ),
+      ),
+    ).rejects.toThrow('cannot be signed with the selected account');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('signs typed data whose domain names the authorized chain', async () => {
+    const {dispatch} = makeStore([buildSession([`eip155:137:${ACCOUNT_A}`])]);
+    const send = jest.fn(() =>
+      Promise.resolve({id: 1, jsonrpc: '2.0', result: '0xsig'} as any),
+    );
+    const request = buildRequest(
+      'eth_signTypedData_v4',
+      [ACCOUNT_A, JSON.stringify({domain: {chainId: '0x89'}})],
+      'eip155:137',
+    );
+
+    await dispatch(
+      walletConnectV2ApproveCallRequest(
+        request,
+        wallet(ACCOUNT_A, 'matic'),
+        send,
+      ),
+    );
+
+    expect(send).toHaveBeenCalled();
+  });
+
   it('refuses to sign with an account the request does not name', async () => {
     const {dispatch} = makeStore([
       buildSession([`eip155:1:${ACCOUNT_A}`, `eip155:1:${ACCOUNT_B}`]),

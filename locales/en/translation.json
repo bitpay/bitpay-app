@@ -2022,6 +2022,7 @@
   "This removes it from this phone. You can restore it with your recovery phrase.": "This removes it from this phone. You can restore it with your recovery phrase.",
   "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.": "This request calls a contract method the app can't summarize. The real effect is in the data below — only approve if you trust this site.",
   "This request could not be decoded and cannot be approved.": "This request could not be decoded and cannot be approved.",
+  "This request is for a different network than the connected one and cannot be approved.": "This request is for a different network than the connected one and cannot be approved.",
   "This service is provided by a third party, and you are subject to their": "This service is provided by a third party, and you are subject to their",
   "This transaction amount is too small compared to current Bitcoin network fees.": "This transaction amount is too small compared to current Bitcoin network fees.",
   "This transaction can be accelerated using a higher fee.": "This transaction can be accelerated using a higher fee.",
