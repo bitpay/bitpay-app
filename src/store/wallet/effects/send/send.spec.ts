@@ -296,6 +296,39 @@ describe('a transaction requested over walletConnect', () => {
     expect(txDetails.fee.cryptoAmount).toBe('0.000021 ETH');
   });
 
+  it('shows the proposal it already estimated instead of estimating again', async () => {
+    const request = {...buildRequest(), id: 1, topic: 'topic-1'};
+    delete request.params.request.params[0].gasLimit;
+
+    const txDetails = await walletDispatch(
+      buildTxDetails({
+        context: 'walletConnect',
+        defaultAltCurrencyIsoCode: 'USD',
+        proposal: {
+          amount: Number(ONE_ETH_WEI),
+          chain: 'eth',
+          coin: 'eth',
+          fee: 50000,
+          gasLimit: 50000,
+          gasPrice: 1,
+          nonce: 0,
+        } as any,
+        rates: {},
+        request,
+        wallet: {
+          chain: 'eth',
+          credentials: {walletName: 'ETH'},
+          currencyAbbreviation: 'eth',
+          getEstimateGas: (_params: any, cb: any) =>
+            cb(new Error('estimate failed')),
+          network: 'livenet',
+        } as any,
+      }),
+    );
+
+    expect(txDetails.gasLimit).toBe(50000);
+  });
+
   it('shows the native value of the transaction that gets signed', async () => {
     const txDetails = await buildDetails(
       signRequest({gasPrice: '0x3b9aca00', value: '0x2386f26fc10000'}),

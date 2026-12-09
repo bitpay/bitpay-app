@@ -248,6 +248,14 @@ describe('getSignedTransaction', () => {
     expect(transaction.type).toBe(2);
   });
 
+  it('signs eip-1559 fees without a declared type as eip-1559', () => {
+    expect(
+      getSignedTransaction(
+        buildTx({from: ACCOUNT_A, maxFeePerGas: '0x174876e800', to: ACCOUNT_B}),
+      ).type,
+    ).toBe(2);
+  });
+
   it('refuses calldata sent as input instead of data', () => {
     expect(() =>
       getSignedTransaction(

@@ -1254,6 +1254,13 @@ export const getSignedTransaction = (request: WCV2RequestType) => {
     throw new Error('Unsupported transaction field: input');
   }
 
+  const type =
+    transaction.type ??
+    (transaction.maxFeePerGas != null ||
+    transaction.maxPriorityFeePerGas != null
+      ? 2
+      : undefined);
+
   return {
     ...Object.fromEntries(
       SIGNED_TRANSACTION_FIELDS.filter(
@@ -1261,10 +1268,7 @@ export const getSignedTransaction = (request: WCV2RequestType) => {
       ).map(field => [field, transaction[field]]),
     ),
     gasLimit: transaction.gasLimit ?? transaction.gas,
-    type:
-      transaction.type == null
-        ? undefined
-        : ethers.BigNumber.from(transaction.type).toNumber(),
+    type: type == null ? undefined : ethers.BigNumber.from(type).toNumber(),
     chainId: WC_SUPPORTED_CHAINS[chainId as WcSupportedChain]?.chainId,
   };
 };
