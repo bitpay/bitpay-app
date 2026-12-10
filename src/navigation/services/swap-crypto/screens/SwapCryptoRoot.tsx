@@ -134,7 +134,7 @@ import {
   SatToUnitString,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
-import {maxBy, minBy, orderBy, uniqBy} from '../../../../utils/array';
+import {maxBy, minBy, uniqBy} from '../../../../utils/array';
 import {
   addWallet,
   AddWalletData,
@@ -183,6 +183,11 @@ import {
   SwapCryptoExchangeKey,
   SwapCryptoSupportedExchanges,
 } from '../utils/swap-crypto-utils';
+import {
+  formatSwapCryptoAmount,
+  formatSwapCryptoLimit,
+  sortSwapCoinsBySupportedOrder,
+} from '../utils/swap-crypto-format-utils';
 import {moonpaySwapGetTokenList} from '../../../../store/swap-crypto/effects/moonpay-swap/moonpay-swap';
 import {
   getChainFromMoonpaySwapChainId,
@@ -432,6 +437,14 @@ const OfferSelectorContainer: React.FC<
 
 let swapCryptoConfig: SwapCryptoConfig | undefined;
 
+// Our supported currencies in display order, keyed like swap coin symbols.
+const getSupportedCurrencyOrder = (): string[] =>
+  SupportedCurrencyOptions.map(currency =>
+    currency.chain
+      ? getCurrencyAbbreviation(currency.currencyAbbreviation, currency.chain)
+      : currency.currencyAbbreviation,
+  );
+
 const SwapCryptoRoot: React.FC = () => {
   // Timer ref for intervals/timeouts (avoid module scope)
   const countDownRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -456,9 +469,6 @@ const SwapCryptoRoot: React.FC = () => {
   const selectedSwapToChainFilter = useAppSelector(
     ({APP}) => APP.selectedLocalChainFilterOption,
   );
-  useAppSelector(({LOCATION}) => LOCATION.locationData);
-  const network = useAppSelector(({APP}) => APP.network);
-  useAppSelector(({BITPAY_ID}) => BITPAY_ID.user[network]);
   const {tokenOptionsByAddress, tokenDataByAddress} = useTokenContext();
   const rates = useAppSelector(({RATE}) => RATE.rates);
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
@@ -517,14 +527,16 @@ const SwapCryptoRoot: React.FC = () => {
   const selectedAccountAddress = route.params?.selectedAccount;
   // ~21k token symbols: built once per token list, not on every render
   // (each rebuild was ~60-90 ms of JS on every keypress and modal toggle).
-  const allSupportedTokens: string[] = useMemo(
-    () => [
-      ...Object.entries(tokenOptionsByAddress).map(([k, {symbol}]) => {
-        const chain = getChainFromTokenByAddressKey(k);
-        return getExternalServiceSymbol(symbol.toLowerCase(), chain);
-      }),
-      ...SUPPORTED_TOKENS,
-    ],
+  // Set so the per-currency filters below are O(1) instead of scanning 21k.
+  const allSupportedTokens: Set<string> = useMemo(
+    () =>
+      new Set<string>([
+        ...Object.entries(tokenOptionsByAddress).map(([k, {symbol}]) => {
+          const chain = getChainFromTokenByAddressKey(k);
+          return getExternalServiceSymbol(symbol.toLowerCase(), chain);
+        }),
+        ...SUPPORTED_TOKENS,
+      ]),
     [tokenOptionsByAddress],
   );
   const preSetPartner: SwapCryptoExchangeKey | undefined =
@@ -860,8 +872,8 @@ const SwapCryptoRoot: React.FC = () => {
         msg = t(
           'You are trying to send more funds than you have available (spendableAmount coin). Make sure you do not have funds locked by pending transaction proposals or enter a valid amount. Entered amount: amountFrom coin',
           {
-            spendableAmount: spendableAmount?.toFixed(8),
-            amountFrom: amountToCheck?.toFixed(8),
+            spendableAmount: formatSwapCryptoLimit(spendableAmount, 'max'),
+            amountFrom: formatSwapCryptoAmount(amountToCheck),
             coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
           },
         );
@@ -873,8 +885,8 @@ const SwapCryptoRoot: React.FC = () => {
         msg = t(
           'You are trying to send less than the minimum amount (minAmount coin) for this exchange. Entered amount: amountFrom coin',
           {
-            minAmount: swapLimits.minAmount?.toFixed(8),
-            amountFrom: amountToCheck?.toFixed(8),
+            minAmount: formatSwapCryptoLimit(swapLimits.minAmount, 'min'),
+            amountFrom: formatSwapCryptoAmount(amountToCheck),
             coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
           },
         );
@@ -886,8 +898,8 @@ const SwapCryptoRoot: React.FC = () => {
         msg = t(
           'You are trying to send more than the maximum amount (maxAmount coin) for this exchange. Entered amount: amountFrom coin',
           {
-            maxAmount: swapLimits.maxAmount?.toFixed(8),
-            amountFrom: amountToCheck?.toFixed(8),
+            maxAmount: formatSwapCryptoLimit(swapLimits.maxAmount, 'max'),
+            amountFrom: formatSwapCryptoAmount(amountToCheck),
             coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
           },
         );
@@ -1272,23 +1284,10 @@ const SwapCryptoRoot: React.FC = () => {
         ),
     );
 
-    // Sort the array with our supported coins first and then the unsupported ones sorted alphabetically
-    const orderedArray = SupportedCurrencyOptions.map(currency =>
-      currency.chain
-        ? getCurrencyAbbreviation(currency.currencyAbbreviation, currency.chain)
-        : currency.currencyAbbreviation,
-    );
-    let coinsToOrdered = orderBy(
+    // Our supported coins first, then the unsupported ones sorted alphabetically
+    let coinsToOrdered = sortSwapCoinsBySupportedOrder(
       coinsTo,
-      [
-        coin => {
-          return orderedArray.includes(coin.symbol)
-            ? orderedArray.indexOf(coin.symbol)
-            : orderedArray.length;
-        },
-        'name',
-      ],
-      ['asc', 'asc'],
+      getSupportedCurrencyOrder(),
     );
 
     setSwapCryptoSupportedCoinsTo(coinsToOrdered);
@@ -1678,7 +1677,7 @@ const SwapCryptoRoot: React.FC = () => {
       // If currency is not EVM => return true
       // If currency is EVM => check tokens
       (!changellySupportedEvmChains.includes(currencyBlockchain) ||
-        allSupportedTokens.includes(
+        allSupportedTokens.has(
           getExternalServiceSymbol(
             currency.name,
             getChainFromChangellyBlockchain(currency.name, currency.blockchain),
@@ -1688,7 +1687,7 @@ const SwapCryptoRoot: React.FC = () => {
         // If currency is not SVM => return true
         // If currency is SVM => check tokens
         !changellySupportedSvmChains.includes(currencyBlockchain) ||
-        allSupportedTokens.includes(
+        allSupportedTokens.has(
           getExternalServiceSymbol(
             currency.name,
             getChainFromChangellyBlockchain(currency.name, currency.blockchain),
@@ -1778,26 +1777,10 @@ const SwapCryptoRoot: React.FC = () => {
 
       // TODO: add support to float-rate coins supported by Changelly
 
-      // Sort the array with our supported coins first and then the unsupported ones sorted alphabetically
-      const orderedArray = SupportedCurrencyOptions.map(currency =>
-        currency.chain
-          ? getCurrencyAbbreviation(
-              currency.currencyAbbreviation,
-              currency.chain,
-            )
-          : currency.currencyAbbreviation,
-      );
-      let supportedCoins = orderBy(
+      // Our supported coins first, then the unsupported ones sorted alphabetically
+      let supportedCoins = sortSwapCoinsBySupportedOrder(
         supportedCoinsWithFixRateEnabled,
-        [
-          coin => {
-            return orderedArray.includes(coin.symbol)
-              ? orderedArray.indexOf(coin.symbol)
-              : orderedArray.length;
-          },
-          'name',
-        ],
-        ['asc', 'asc'],
+        getSupportedCurrencyOrder(),
       );
 
       return supportedCoins;
@@ -1818,7 +1801,7 @@ const SwapCryptoRoot: React.FC = () => {
         (['eth', 'matic', 'polygon', 'arb', 'base', 'op'].includes(
           currency.protocol.toLowerCase(),
         )
-          ? allSupportedTokens.includes(
+          ? allSupportedTokens.has(
               getExternalServiceSymbol(
                 currency.ticker.toLowerCase(),
                 currency.protocol.toLowerCase(),
@@ -1920,26 +1903,10 @@ const SwapCryptoRoot: React.FC = () => {
         'symbol',
       );
 
-      // Sort the array with our supported coins first and then the unsupported ones sorted alphabetically
-      const orderedArray = SupportedCurrencyOptions.map(currency =>
-        currency.chain
-          ? getCurrencyAbbreviation(
-              currency.currencyAbbreviation,
-              currency.chain,
-            )
-          : currency.currencyAbbreviation,
-      );
-      let supportedCoins = orderBy(
+      // Our supported coins first, then the unsupported ones sorted alphabetically
+      let supportedCoins = sortSwapCoinsBySupportedOrder(
         supportedCoinsWithFixRateEnabled,
-        [
-          coin => {
-            return orderedArray.includes(coin.symbol)
-              ? orderedArray.indexOf(coin.symbol)
-              : orderedArray.length;
-          },
-          'name',
-        ],
-        ['asc', 'asc'],
+        getSupportedCurrencyOrder(),
       );
 
       return supportedCoins;
@@ -2004,23 +1971,10 @@ const SwapCryptoRoot: React.FC = () => {
 
     const supportedCoinsUnique = uniqBy(supportedCoins, 'symbol');
 
-    // Sort the array with our supported coins first and then the unsupported ones sorted alphabetically
-    const orderedArray = SupportedCurrencyOptions.map(currency =>
-      currency.chain
-        ? getCurrencyAbbreviation(currency.currencyAbbreviation, currency.chain)
-        : currency.currencyAbbreviation,
-    );
-    return orderBy(
+    // Our supported coins first, then the unsupported ones sorted alphabetically
+    return sortSwapCoinsBySupportedOrder(
       supportedCoinsUnique,
-      [
-        coin => {
-          return orderedArray.includes(coin.symbol)
-            ? orderedArray.indexOf(coin.symbol)
-            : orderedArray.length;
-        },
-        'name',
-      ],
-      ['asc', 'asc'],
+      getSupportedCurrencyOrder(),
     );
   };
 
@@ -2242,26 +2196,10 @@ const SwapCryptoRoot: React.FC = () => {
           allSupportedCoins = uniqBy(allSupportedCoins, 'symbol');
         }
 
-        // Sort the array with our supported coins first and then the unsupported ones sorted alphabetically
-        const orderedArray = SupportedCurrencyOptions.map(currency =>
-          currency.chain
-            ? getCurrencyAbbreviation(
-                currency.currencyAbbreviation,
-                currency.chain,
-              )
-            : currency.currencyAbbreviation,
-        );
-        let allSupportedCoinsOrdered = orderBy(
+        // Our supported coins first, then the unsupported ones sorted alphabetically
+        let allSupportedCoinsOrdered = sortSwapCoinsBySupportedOrder(
           allSupportedCoins,
-          [
-            coin => {
-              return orderedArray.includes(coin.symbol)
-                ? orderedArray.indexOf(coin.symbol)
-                : orderedArray.length;
-            },
-            'name',
-          ],
-          ['asc', 'asc'],
+          getSupportedCurrencyOrder(),
         );
 
         if (allSupportedCoinsOrdered?.length > 0) {
@@ -2425,7 +2363,7 @@ const SwapCryptoRoot: React.FC = () => {
 
     if (now > expirationTime) {
       setPaymentExpired(true);
-      setRemainingTimeStr('Expired');
+      setRemainingTimeStr(t('Expired'));
       if (countDownRef.current) {
         clearInterval(countDownRef.current);
         countDownRef.current = null;
@@ -2678,9 +2616,8 @@ const SwapCryptoRoot: React.FC = () => {
       setAmountFrom(Number(data.result.amountExpectedFrom));
       setDisplayAmount(undefined);
       setAmountTo(Number(data.result.amountExpectedTo));
-      selectedOffer.amountReceiving = Number(data.result.amountExpectedTo)
-        .toFixed(4)
-        .replace(/\.?0+$/, '');
+      // Raw amount: the UI formats it on render
+      selectedOffer.amountReceiving = String(data.result.amountExpectedTo);
 
       const precisionTo = dispatch(
         GetPrecision(
@@ -3273,9 +3210,7 @@ const SwapCryptoRoot: React.FC = () => {
     const amountReceiving = moonpaySwapToUnitAmount(actionData.amountOut);
     setAmountTo(amountReceiving);
     // eslint-disable-next-line react-hooks/immutability -- same in-place offer update the Changelly and Thorswap paths use
-    selectedOffer.amountReceiving = amountReceiving
-      .toFixed(4)
-      .replace(/\.?0+$/, '');
+    selectedOffer.amountReceiving = String(amountReceiving);
 
     const precisionTo = dispatch(
       GetPrecision(
@@ -3985,7 +3920,7 @@ const SwapCryptoRoot: React.FC = () => {
         enableBackdropDismiss: true,
         actions: [
           {
-            text: 'OK',
+            text: t('OK'),
             action: async () => {
               dispatch(dismissBottomNotificationModal());
             },
@@ -4035,9 +3970,8 @@ const SwapCryptoRoot: React.FC = () => {
       }
       const fixedRateId = data.result[0].id;
       setAmountTo(Number(data.result[0].amountTo));
-      selectedOffer.amountReceiving = Number(data.result[0].amountTo)
-        .toFixed(4)
-        .replace(/\.?0+$/, '');
+      // Raw amount: the UI formats it on render
+      selectedOffer.amountReceiving = String(data.result[0].amountTo);
 
       const precisionTo = dispatch(
         GetPrecision(
@@ -4132,7 +4066,7 @@ const SwapCryptoRoot: React.FC = () => {
         title:
           fromWalletSelected?.credentials?.n > 1
             ? t('Payment Sent')
-            : t('Payment Accepted'),
+            : t('Swap submitted'),
       });
 
       await sleep(1200);
@@ -4482,8 +4416,8 @@ const SwapCryptoRoot: React.FC = () => {
                           ? getEVMAccountName(fromWalletSelected, keys)
                           : `${
                               IsSVMChain(fromWalletSelected.chain)
-                                ? 'Solana Account'
-                                : 'EVM Account'
+                                ? t('Solana Account')
+                                : t('EVM Account')
                             }${
                               Number(fromWalletSelected.credentials.account) ===
                               0
@@ -4767,8 +4701,8 @@ const SwapCryptoRoot: React.FC = () => {
                       ? getEVMAccountName(toWalletSelected, keys)
                       : `${
                           IsSVMChain(toWalletSelected.chain)
-                            ? 'Solana Account'
-                            : 'EVM Account'
+                            ? t('Solana Account')
+                            : t('EVM Account')
                         }${
                           Number(toWalletSelected.credentials.account) === 0
                             ? ''
@@ -4895,8 +4829,14 @@ const SwapCryptoRoot: React.FC = () => {
                           <AmountText
                             numberOfLines={1}
                             ellipsizeMode="tail"
-                            textLength={selectedOffer.amountReceiving?.length}>
-                            {selectedOffer.amountReceiving || 0}
+                            textLength={
+                              formatSwapCryptoAmount(
+                                selectedOffer.amountReceiving,
+                              ).length
+                            }>
+                            {formatSwapCryptoAmount(
+                              selectedOffer.amountReceiving,
+                            )}
                           </AmountText>
                         ) : null}
                       </AmountClickableContainer>
@@ -4955,7 +4895,9 @@ const SwapCryptoRoot: React.FC = () => {
                                   <DataText
                                     numberOfLines={1}
                                     ellipsizeMode="tail">
-                                    {selectedOffer?.amountReceiving +
+                                    {formatSwapCryptoAmount(
+                                      selectedOffer?.amountReceiving,
+                                    ) +
                                       ` ${toWalletSelected.currencyAbbreviation.toUpperCase()}`}
                                   </DataText>
                                 ) : null}
@@ -5097,8 +5039,8 @@ const SwapCryptoRoot: React.FC = () => {
                               <>
                                 {txData.totalExchangeFee === undefined
                                   ? '-'
-                                  : `${Number(txData.totalExchangeFee).toFixed(
-                                      6,
+                                  : `${formatSwapCryptoAmount(
+                                      txData.totalExchangeFee,
                                     )} ${(
                                       txData.totalExchangeFeeCoin ??
                                       toWalletSelected.currencyAbbreviation

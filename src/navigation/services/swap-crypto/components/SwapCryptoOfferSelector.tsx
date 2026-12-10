@@ -4,11 +4,7 @@ import {Caution, Slate, SlateDark, White} from '../../../../styles/colors';
 import {useTranslation} from 'react-i18next';
 import {StyleSheet, Text, View, ViewProps} from 'react-native';
 import SelectorArrowRight from '../../../../../assets/img/selector-arrow-right.svg';
-import {
-  useNavigation,
-  StackActions,
-  useIsFocused,
-} from '@react-navigation/native';
+import {useNavigation, StackActions} from '@react-navigation/native';
 import {cloneDeep} from '../../../../utils/object';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {BaseText} from '../../../../components/styled/Text';
@@ -39,6 +35,7 @@ import {
   SwapCryptoExchangeKey,
   SwapCryptoSupportedExchanges,
 } from '../utils/swap-crypto-utils';
+import {formatSwapCryptoLimit} from '../utils/swap-crypto-format-utils';
 import {SwapCryptoLimits} from '../../../../store/swap-crypto/swap-crypto.models';
 import {
   ThorswapGetSwapQuoteData,
@@ -388,7 +385,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   const {t} = useTranslation();
   const logger = useLogger();
   const navigation = useNavigation();
-  useIsFocused();
   const dispatch = useAppDispatch();
   const rates = useAppSelector(({RATE}) => RATE.rates);
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
@@ -539,14 +535,29 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       (offers.changelly.amountLimits?.max &&
         amountFrom > offers.changelly.amountLimits.max)
     ) {
-      offers.changelly.outOfLimitMsg = t(
-        'There are no Changelly offers available, as the current swap limits for this exchange must be between and',
-        {
-          min: offers.changelly.amountLimits.min,
-          max: offers.changelly.amountLimits.max,
-          coin: coinFrom.toUpperCase(),
-        },
-      );
+      const {min, max} = offers.changelly.amountLimits;
+      const coin = coinFrom.toUpperCase();
+      // Drop the previous amount's quote so it can't stay selectable
+      offers.changelly.amountReceiving = undefined;
+      offers.changelly.amountReceivingFiat = undefined;
+      const minStr = formatSwapCryptoLimit(min, 'min');
+      const maxStr = formatSwapCryptoLimit(max, 'max');
+      // Only one limit may be known: don't render "between X and undefined"
+      offers.changelly.outOfLimitMsg =
+        min && max
+          ? t(
+              'There are no Changelly offers available, as the current swap limits for this exchange must be between and',
+              {min: minStr, max: maxStr, coin},
+            )
+          : min && amountFrom < min
+          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+              min: minStr,
+              coin,
+            })
+          : t('The maximum amount for this swap is {{max}} {{coin}}.', {
+              max: maxStr,
+              coin,
+            });
       setFinishedChangelly(true);
       return;
     }
@@ -589,6 +600,8 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         return;
       }
 
+      offers.changelly.outOfLimitMsg = undefined;
+      offers.changelly.errorMsg = undefined;
       offers.changelly.quoteData = changellyQuoteData.result[0];
       offers.changelly.amountReceiving = changellyQuoteData.result[0].amountTo;
       offers.changelly.rate = Number(changellyQuoteData.result[0].result) // result == rate
@@ -701,14 +714,29 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       (offers.thorswap.amountLimits?.max &&
         amountFrom > offers.thorswap.amountLimits?.max)
     ) {
-      offers.thorswap.outOfLimitMsg = t(
-        'There are no THORSwap offers available, as the current swap limits for this exchange must be between and',
-        {
-          min: offers.thorswap.amountLimits.min,
-          max: offers.thorswap.amountLimits.max,
-          coin: coinFrom.toUpperCase(),
-        },
-      );
+      const {min, max} = offers.thorswap.amountLimits;
+      const coin = coinFrom.toUpperCase();
+      // Drop the previous amount's quote so it can't stay selectable
+      offers.thorswap.amountReceiving = undefined;
+      offers.thorswap.amountReceivingFiat = undefined;
+      const minStr = formatSwapCryptoLimit(min, 'min');
+      const maxStr = formatSwapCryptoLimit(max, 'max');
+      // Only one limit may be known: don't render "between X and undefined"
+      offers.thorswap.outOfLimitMsg =
+        min && max
+          ? t(
+              'There are no THORSwap offers available, as the current swap limits for this exchange must be between and',
+              {min: minStr, max: maxStr, coin},
+            )
+          : min && amountFrom < min
+          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+              min: minStr,
+              coin,
+            })
+          : t('The maximum amount for this swap is {{max}} {{coin}}.', {
+              max: maxStr,
+              coin,
+            });
       setFinishedThorswap(true);
       return;
     }
@@ -979,15 +1007,19 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         min && max
           ? t(
               'There are no MoonPay offers available, as the current swap limits for this exchange must be between {{min}} {{coin}} and {{max}} {{coin}}',
-              {min, max, coin},
+              {
+                min: formatSwapCryptoLimit(min, 'min'),
+                max: formatSwapCryptoLimit(max, 'max'),
+                coin,
+              },
             )
           : min && amountFrom < min
           ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
-              min,
+              min: formatSwapCryptoLimit(min, 'min'),
               coin,
             })
           : t('The maximum amount for this swap is {{max}} {{coin}}.', {
-              max,
+              max: formatSwapCryptoLimit(max, 'max'),
               coin,
             });
       clearMoonpayQuote();
@@ -1306,12 +1338,12 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         ? t('Insufficient funds')
         : swapLimits.minAmount && amountFrom < swapLimits.minAmount
         ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
-            min: swapLimits.minAmount,
+            min: formatSwapCryptoLimit(swapLimits.minAmount, 'min'),
             coin,
           })
         : swapLimits.maxAmount && amountFrom > swapLimits.maxAmount
         ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
-            max: swapLimits.maxAmount,
+            max: formatSwapCryptoLimit(swapLimits.maxAmount, 'max'),
             coin,
           })
         : undefined;
