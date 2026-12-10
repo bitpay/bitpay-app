@@ -1,9 +1,16 @@
 import {Wallet} from '../../../wallet/wallet.models';
 import {TransakHeadlessGetQuoteRequestData} from '../../buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
+  getTransakHeadlessCustomerMessage,
+  getTransakHeadlessTokenExpiresAt,
   isTransakHeadlessKycApproved,
+  isTransakHeadlessKycSessionExpired,
   isTransakHeadlessOverLimit,
   prepareTransakHeadlessCheckout,
+  refreshTransakHeadlessUserAuthIfNeeded,
+  renewTransakHeadlessKycSession,
+  shouldRefreshTransakHeadlessUserAuth,
   TransakHeadlessError,
   transakHeadlessGetOrderQuote,
   transakHeadlessGetQuoteAndKyc,
@@ -539,5 +546,350 @@ describe('prepareTransakHeadlessCheckout', () => {
         ownOrderIds: ['headless-order'],
       }),
     ).resolves.toMatchObject({status: 'unavailable'});
+  });
+});
+
+describe('isTransakHeadlessKycSessionExpired', () => {
+  it('is expired when the quote of the session is gone', () => {
+    expect(
+      isTransakHeadlessKycSessionExpired({
+        code: 'STEP_SUBMIT_FAILED',
+        message: 'Quote not found',
+      }),
+    ).toBe(true);
+  });
+
+  it('is expired when the session cannot be loaded', () => {
+    expect(
+      isTransakHeadlessKycSessionExpired({code: 'CONFIG_LOAD_FAILED'}),
+    ).toBe(true);
+  });
+
+  it('is not expired for a step the customer can retry', () => {
+    expect(
+      isTransakHeadlessKycSessionExpired({
+        code: 'STEP_SUBMIT_FAILED',
+        message: 'Invalid postal code',
+      }),
+    ).toBe(false);
+    expect(
+      isTransakHeadlessKycSessionExpired({code: 'STEP_SUBMIT_FAILED'}),
+    ).toBe(false);
+  });
+});
+
+describe('renewTransakHeadlessKycSession', () => {
+  it('creates a KYC session with a new quote', async () => {
+    const wallet = createWallet({
+      transakHeadlessGetKycRequirement: jest.fn(() =>
+        ok({status: 'ADDITIONAL_FORMS_REQUIRED'}),
+      ),
+    });
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'DARK',
+      ),
+    ).resolves.toEqual({status: 'kyc', sessionId: 'kyc-session-id'});
+    expect(wallet.transakHeadlessGetQuote).toHaveBeenCalledTimes(1);
+    expect(wallet.transakHeadlessCreateKycSession).toHaveBeenCalledWith({
+      env: 'sandbox',
+      userAccessToken: 'user-token',
+      quoteId: 'quote-id',
+      config: {colorMode: 'DARK'},
+    });
+  });
+
+  it('is approved without a KYC session once Transak approves the KYC', async () => {
+    const wallet = createWallet();
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'LIGHT',
+      ),
+    ).resolves.toEqual({status: 'approved'});
+    expect(wallet.transakHeadlessCreateKycSession).not.toHaveBeenCalled();
+  });
+
+  it('is unavailable when the KYC has no forms left to fill in', async () => {
+    const wallet = createWallet({
+      transakHeadlessGetKycRequirement: jest.fn(() =>
+        ok({status: 'SUBMITTED', kycType: 'STANDARD'}),
+      ),
+    });
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'LIGHT',
+      ),
+    ).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'kyc: SUBMITTED (STANDARD)',
+    });
+    expect(wallet.transakHeadlessCreateKycSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects when Transak rejects the session', async () => {
+    const wallet = createWallet({
+      transakHeadlessGetQuote: jest.fn(() =>
+        Promise.resolve({
+          body: {error: {statusCode: 401, message: 'Unauthorized'}},
+        }),
+      ),
+    });
+    await expect(
+      renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        'user-token',
+        'LIGHT',
+      ),
+    ).rejects.toBeInstanceOf(TransakHeadlessError);
+  });
+});
+
+describe('getTransakHeadlessCustomerMessage', () => {
+  it("shows Transak's reason for a client error", () => {
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError(
+          'Minimum amount should be more than 30',
+          422,
+          4013,
+        ),
+      ),
+    ).toBe('Minimum amount should be more than 30');
+  });
+
+  it('hides auth and server errors', () => {
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('Invalid token', 401, 1002),
+      ),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('Something went wrong', 500, 4021),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('hides SDK codes, generic texts and other errors', () => {
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('PAYMENT_CAPTURE_FAILED'),
+      ),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessCustomerMessage(
+        new TransakHeadlessError('Request failed with status code 400', 400),
+      ),
+    ).toBeUndefined();
+    expect(
+      getTransakHeadlessCustomerMessage(new Error('network')),
+    ).toBeUndefined();
+  });
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const tokenWithExp = (expSeconds: number): string =>
+  [
+    'header',
+    Buffer.from(JSON.stringify({exp: expSeconds}))
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/[=]+$/, ''),
+    'signature',
+  ].join('.');
+
+describe('shouldRefreshTransakHeadlessUserAuth', () => {
+  const now = 1_800_000_000_000;
+  const userAuth = (expiresAt: number) => ({
+    accessToken: 'token',
+    expiresAt,
+    email: 'user@example.com',
+  });
+
+  it('refreshes during the last week of the session', () => {
+    expect(
+      shouldRefreshTransakHeadlessUserAuth(userAuth(now + 3 * DAY_MS), now),
+    ).toBe(true);
+  });
+
+  it('does not refresh a recent or an expired session', () => {
+    expect(
+      shouldRefreshTransakHeadlessUserAuth(userAuth(now + 20 * DAY_MS), now),
+    ).toBe(false);
+    expect(
+      shouldRefreshTransakHeadlessUserAuth(userAuth(now - DAY_MS), now),
+    ).toBe(false);
+    expect(shouldRefreshTransakHeadlessUserAuth(undefined, now)).toBe(false);
+  });
+});
+
+describe('getTransakHeadlessTokenExpiresAt', () => {
+  it("reads the token's exp claim", () => {
+    expect(getTransakHeadlessTokenExpiresAt(tokenWithExp(1_900_000_000))).toBe(
+      1_900_000_000_000,
+    );
+  });
+
+  it('is undefined for a token it cannot read', () => {
+    expect(getTransakHeadlessTokenExpiresAt('not-a-jwt')).toBeUndefined();
+    expect(getTransakHeadlessTokenExpiresAt('a.b.c')).toBeUndefined();
+  });
+});
+
+describe('refreshTransakHeadlessUserAuthIfNeeded', () => {
+  const run = (
+    wallet: Wallet,
+    stored: {accessToken: string; expiresAt: number; email: string},
+  ) => {
+    const dispatch = jest.fn();
+    const getState = () =>
+      ({
+        BUY_CRYPTO: {tokens: {transakHeadlessUser: {sandbox: stored}}},
+      } as any);
+    return {
+      dispatch,
+      result: refreshTransakHeadlessUserAuthIfNeeded(wallet, 'sandbox')(
+        dispatch,
+        getState,
+        undefined,
+      ),
+    };
+  };
+
+  it('saves a refreshed session that lasts longer', async () => {
+    const newExp = Math.floor((Date.now() + 30 * DAY_MS) / 1000);
+    const wallet = createWallet({
+      transakHeadlessRefreshToken: jest.fn(() =>
+        ok({accessToken: tokenWithExp(newExp)}),
+      ),
+    });
+    const stored = {
+      accessToken: 'old-token',
+      expiresAt: Date.now() + 2 * DAY_MS,
+      email: 'user@example.com',
+    };
+    const {dispatch, result} = run(wallet, stored);
+
+    const renewed = await result;
+
+    expect(renewed).toEqual({
+      ...stored,
+      accessToken: tokenWithExp(newExp),
+      expiresAt: newExp * 1000,
+    });
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {env: 'sandbox', userAuth: renewed},
+      }),
+    );
+  });
+
+  it('keeps the current session when the refresh fails', async () => {
+    const wallet = createWallet({
+      transakHeadlessRefreshToken: jest.fn(() =>
+        Promise.reject(new Error('network')),
+      ),
+    });
+    const stored = {
+      accessToken: 'old-token',
+      expiresAt: Date.now() + 2 * DAY_MS,
+      email: 'user@example.com',
+    };
+    const {dispatch, result} = run(wallet, stored);
+
+    expect(await result).toBe(stored);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not restore a session removed while refreshing', async () => {
+    const newExp = Math.floor((Date.now() + 30 * DAY_MS) / 1000);
+    const stored = {
+      accessToken: 'old-token',
+      expiresAt: Date.now() + 2 * DAY_MS,
+      email: 'user@example.com',
+    };
+    let current: typeof stored | undefined = stored;
+    const wallet = createWallet({
+      transakHeadlessRefreshToken: jest.fn(() => {
+        current = undefined;
+        return ok({accessToken: tokenWithExp(newExp)});
+      }),
+    });
+    const dispatch = jest.fn();
+    const getState = () =>
+      ({
+        BUY_CRYPTO: {tokens: {transakHeadlessUser: {sandbox: current}}},
+      } as any);
+
+    await refreshTransakHeadlessUserAuthIfNeeded(wallet, 'sandbox')(
+      dispatch,
+      getState,
+      undefined,
+    );
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh a session far from expiring', async () => {
+    const refresh = jest.fn();
+    const wallet = createWallet({transakHeadlessRefreshToken: refresh});
+    const stored = {
+      accessToken: 'token',
+      expiresAt: Date.now() + 20 * DAY_MS,
+      email: 'user@example.com',
+    };
+
+    expect(await run(wallet, stored).result).toBe(stored);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('forgetTransakHeadlessUserAuth', () => {
+  const run = (storedAccessToken: string, rejectedAccessToken: string) => {
+    const dispatch = jest.fn();
+    const getState = () =>
+      ({
+        BUY_CRYPTO: {
+          tokens: {
+            transakHeadlessUser: {
+              sandbox: {
+                accessToken: storedAccessToken,
+                expiresAt: Date.now() + DAY_MS,
+                email: 'user@example.com',
+              },
+            },
+          },
+        },
+      } as any);
+    forgetTransakHeadlessUserAuth('sandbox', rejectedAccessToken)(
+      dispatch,
+      getState,
+      undefined,
+    );
+    return dispatch;
+  };
+
+  it('clears the stored session when its token was rejected', () => {
+    expect(run('token', 'token')).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {env: 'sandbox', userAuth: undefined},
+      }),
+    );
+  });
+
+  it('keeps a session the customer signed in to again', () => {
+    expect(run('new-token', 'old-token')).not.toHaveBeenCalled();
   });
 });

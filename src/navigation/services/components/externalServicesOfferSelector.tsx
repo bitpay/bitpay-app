@@ -51,12 +51,15 @@ import {
   SardineGetQuoteRequestData,
   SimplexGetQuoteRequestData,
   TransakGetQuoteRequestData,
+  TransakHeadlessQuoteData,
+  TransakHeadlessUserAuthData,
   TransakPaymentType,
   TransakQuoteData,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
   calculateAnyFiatToAltFiat,
   getBuyCryptoFiatLimits,
+  getMoonpayEmbeddedAnonymousCredentials,
   getMoonpayEmbeddedApplePaySupported,
   getMoonpayEmbeddedCredentials,
   getMoonpayEmbeddedGooglePaySupported,
@@ -120,10 +123,16 @@ import {transakGetFiatCurrencies} from '../../../store/buy-crypto/effects/transa
 import {
   getTransakChainFormat,
   getTransakCoinFormat,
+  getTransakHeadlessPaymentMethod,
+  getTransakHeadlessUnavailableReason,
+  getTransakHeadlessUnsupportedTermsIds,
   getTransakPaymentMethodFormat,
   getTransakSelectedPaymentMethodData,
+  isTransakHeadlessPaymentMethodEnabled,
+  isTransakHeadlessUserAuthValid,
   transakEnv,
 } from '../buy-crypto/utils/transak-utils';
+import {transakHeadlessGetQuote} from '../../../store/buy-crypto/effects/transak/transak-headless';
 import {
   RampGetAssetsData,
   RampGetAssetsRequestData,
@@ -321,6 +330,8 @@ export type CryptoOffer = {
   paymentMethodKey?: TransakPaymentType; // Transak
   outOfLimitMsg?: string;
   isEmbedded?: boolean; // Moonpay embedded flow
+  isHeadless?: boolean; // Transak headless flow
+  termsIds?: string[]; // Transak headless: disclaimers the quote requires
 };
 
 const offersDefault: {
@@ -533,7 +544,7 @@ interface ExternalServicesOfferSelectorProps {
     };
   };
   refreshTrigger?: number;
-  preferMoonpayApplePay?: boolean;
+  moonpayEmbeddedEnabled?: boolean;
   immediateQuote?: boolean;
 }
 
@@ -559,7 +570,7 @@ const ExternalServicesOfferSelector: React.FC<
   preSetPartner,
   preLoadPartnersData,
   refreshTrigger,
-  preferMoonpayApplePay,
+  moonpayEmbeddedEnabled,
   immediateQuote,
 }) => {
   const theme = useTheme();
@@ -578,6 +589,10 @@ const ExternalServicesOfferSelector: React.FC<
   const sellCryptoOpts: SellCryptoStateOpts = useAppSelector(
     ({SELL_CRYPTO}) => SELL_CRYPTO.opts,
   );
+  const transakHeadlessUserAuth: TransakHeadlessUserAuthData | undefined =
+    useAppSelector(
+      ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv],
+    );
 
   const paymentMethodsConfig =
     context === 'buyCrypto'
@@ -1104,8 +1119,11 @@ const ExternalServicesOfferSelector: React.FC<
     ) {
       // Moonpay only accepts EUR as a base currency for SEPA payments
       offers.moonpay.fiatCurrency = 'EUR';
-    } else if (moonpayPaymentMethod === 'cash_app') {
-      // Moonpay only accepts USD as a base currency for Cash App payments
+    } else if (
+      moonpayPaymentMethod === 'cash_app' ||
+      moonpayPaymentMethod === 'ach_bank_transfer'
+    ) {
+      // Moonpay only accepts USD as a base currency for Cash App and ACH payments
       offers.moonpay.fiatCurrency = 'USD';
     }
 
@@ -1181,7 +1199,7 @@ const ExternalServicesOfferSelector: React.FC<
         },
       );
     if (
-      preferMoonpayApplePay &&
+      moonpayEmbeddedEnabled &&
       isMoonpayEmbeddedPaymentMethod &&
       quoteWallet
     ) {
@@ -2013,8 +2031,77 @@ const ExternalServicesOfferSelector: React.FC<
     setFinishedSimplex(true);
   };
 
+  // With a Transak session, the offer shows the quote the headless checkout
+  // will charge, as MoonPay embedded does, along with the disclaimers Transak
+  // requires for the customer's KYC country. Whenever headless cannot run this
+  // purchase, the standard quote is used instead.
+  const getTransakHeadlessOfferQuote = async (
+    quoteWallet: Wallet,
+  ): Promise<TransakHeadlessQuoteData | undefined> => {
+    const headlessPaymentMethod = getTransakHeadlessPaymentMethod(
+      paymentMethod?.method as PaymentMethodKey | undefined,
+    );
+    if (
+      context !== 'buyCrypto' ||
+      !headlessPaymentMethod ||
+      !isTransakHeadlessUserAuthValid(transakHeadlessUserAuth)
+    ) {
+      return undefined;
+    }
+    const unavailableReason = getTransakHeadlessUnavailableReason(
+      paymentMethod?.method as PaymentMethodKey | undefined,
+      buyCryptoConfig,
+      country,
+      {
+        applePaySupported:
+          Platform.OS === 'ios' && getMoonpayEmbeddedApplePaySupported(),
+        googlePaySupported: Platform.OS === 'android',
+      },
+    );
+    if (unavailableReason) {
+      return undefined;
+    }
+    try {
+      const TRANSAK_TIMEOUT = 8000;
+      const timeoutPromise = new Promise<never>((_resolve, reject) =>
+        setTimeout(
+          () => reject(new Error('Transak headless quote timed out')),
+          TRANSAK_TIMEOUT,
+        ),
+      );
+      const quote = await Promise.race([
+        transakHeadlessGetQuote(quoteWallet, {
+          env: transakEnv,
+          fiatCurrency: offers.transak.fiatCurrency.toUpperCase(),
+          cryptoCurrency: getTransakCoinFormat(coin),
+          network: getTransakChainFormat(quoteWallet.chain) ?? 'mainnet',
+          paymentMethod: headlessPaymentMethod,
+          fiatAmount: offers.transak.fiatAmount,
+          userAccessToken: transakHeadlessUserAuth.accessToken,
+        }),
+        timeoutPromise,
+      ]);
+      if (
+        !quote?.quoteId ||
+        !quote.cryptoAmount ||
+        getTransakHeadlessUnsupportedTermsIds(quote.termsIds).length
+      ) {
+        return undefined;
+      }
+      return quote;
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.warn(
+        `Transak headless quote failed, using the standard quote: ${errMsg}`,
+      );
+      return undefined;
+    }
+  };
+
   const getTransakQuote = async (quoteWallet: Wallet): Promise<void> => {
     logger.debug('Transak getting quote');
+    offers.transak.isHeadless = undefined;
+    offers.transak.termsIds = undefined;
 
     if (buyCryptoConfig?.transak?.disabled) {
       let err = buyCryptoConfig?.transak?.disabledMessage
@@ -2106,6 +2193,30 @@ const ExternalServicesOfferSelector: React.FC<
       setFinishedTransak(true);
       return;
     } else {
+      const headlessQuote = await getTransakHeadlessOfferQuote(quoteWallet);
+      if (headlessQuote) {
+        offers.transak.outOfLimitMsg = undefined;
+        offers.transak.errorMsg = undefined;
+        offers.transak.quoteData = headlessQuote;
+        offers.transak.isHeadless = true;
+        offers.transak.termsIds = headlessQuote.termsIds;
+        offers.transak.amountCost = headlessQuote.fiatAmount;
+        offers.transak.fee = headlessQuote.totalFee;
+        offers.transak.buyAmount =
+          headlessQuote.fiatAmount - headlessQuote.totalFee;
+        const precision = dispatch(
+          GetPrecision(coin, chain, quoteWallet.tokenAddress),
+        );
+        if (offers.transak.buyAmount && precision) {
+          offers.transak.fiatMoney = Number(
+            offers.transak.buyAmount / headlessQuote.cryptoAmount,
+          ).toFixed(precision.unitDecimals);
+        }
+        offers.transak.amountReceiving = headlessQuote.cryptoAmount.toString();
+        logger.debug('Transak getting headless quote: SUCCESS');
+        setFinishedTransak(true);
+        return;
+      }
       try {
         const requestData: TransakGetQuoteRequestData = {
           env: transakEnv,
@@ -3019,6 +3130,59 @@ const ExternalServicesOfferSelector: React.FC<
     refreshTrigger,
   ]);
 
+  const canBuyOfferRunHeadless = (offer: CryptoOffer): boolean => {
+    switch (offer.key) {
+      case 'moonpay': {
+        if (offer.isEmbedded) {
+          return true;
+        }
+        if (!moonpayEmbeddedEnabled) {
+          return false;
+        }
+        const status = getMoonpayEmbeddedStatus();
+        const connected =
+          status === 'active' &&
+          isMoonpayEmbeddedCredentialsValid() &&
+          !!getMoonpayEmbeddedCredentials();
+        const canConnect =
+          status === 'connectionRequired' &&
+          !!getMoonpayEmbeddedAnonymousCredentials();
+        return (
+          (connected || canConnect || status === 'checking') &&
+          isMoonpayEmbeddedPaymentMethodEnabled(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            {
+              applePaySupported: getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
+              // SEPA's capability is only known after connecting, so the
+              // connect flow assumes it (see continueToMoonpay).
+              sepaHeadlessSupported: connected
+                ? getMoonpayEmbeddedSepaSupported()
+                : true,
+            },
+          )
+        );
+      }
+      case 'transak':
+        return (
+          !!offer.isHeadless ||
+          isTransakHeadlessPaymentMethodEnabled(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            country,
+            {
+              applePaySupported:
+                Platform.OS === 'ios' && getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: Platform.OS === 'android',
+            },
+          )
+        );
+      default:
+        return false;
+    }
+  };
+
   useEffect(() => {
     if (context !== 'buyCrypto') {
       return;
@@ -3099,24 +3263,15 @@ const ExternalServicesOfferSelector: React.FC<
         }
         return;
       }
-      const _selectedOffer = [...filteredOffers].reduce((prev, curr) =>
+      const headlessOffers = filteredOffers.filter(canBuyOfferRunHeadless);
+      const offerToSelect = (
+        headlessOffers.length > 0 ? headlessOffers : filteredOffers
+      ).reduce((prev, curr) =>
         parseFloat(curr.amountReceiving || '0') >
         parseFloat(prev.amountReceiving || '0')
           ? curr
           : prev,
       );
-      const shouldPreferMoonpayOffer =
-        !!preferMoonpayApplePay && paymentMethod?.method === 'applePay';
-      const moonpayOffer = offers.moonpay;
-      const preferredMoonpayOfferIsAvailable =
-        shouldPreferMoonpayOffer &&
-        !!moonpayOffer?.showOffer &&
-        !!moonpayOffer?.amountReceiving &&
-        moonpayOffer.amountReceiving !== '0' &&
-        Number(moonpayOffer.amountReceiving) > 0;
-      const offerToSelect = preferredMoonpayOfferIsAvailable
-        ? moonpayOffer
-        : _selectedOffer;
       setSelectedOffer(offerToSelect);
       onSelectOffer?.(offerToSelect);
       setOfferWarnMsg(undefined);

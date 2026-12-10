@@ -3,6 +3,7 @@ import {
   FormatAmount,
   FromBaseUnits,
   ParseAmount,
+  RoundAmountStrToTwoDecimals,
   ToBaseUnits,
   parseAmountToStringIfBN,
   formatDisplayAmount,
@@ -362,5 +363,21 @@ describe('formatDisplayAmount', () => {
   it('accepts a string amount and leaves anything that is not a number alone', () => {
     expect(formatDisplayAmount('30.54193050940302')).toBe('30.54193');
     expect(formatDisplayAmount('NaN')).toBe('NaN');
+  });
+});
+
+describe('RoundAmountStrToTwoDecimals', () => {
+  it.each([
+    ['1,234.567891 USDC', '1,234.57 USDC'],
+    ['12.344999 USDT', '12.34 USDT'],
+    ['999.995 USDC', '1,000.00 USDC'],
+    ['-0.125 USDC', '-0.13 USDC'],
+    ['5.10 USDC', '5.10 USDC'],
+    ['5.00 USDC.e', '5.00 USDC.e'],
+    ['0.004 USDC', '0.004 USDC'],
+    ['(possible double spend)', '(possible double spend)'],
+    ['', ''],
+  ])('formats %p as %p', (input, expected) => {
+    expect(RoundAmountStrToTwoDecimals(input)).toBe(expected);
   });
 });

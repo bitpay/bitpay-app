@@ -228,7 +228,7 @@ export function MoonpayEmbeddedCredentialManager() {
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     let mounted = true;
-    ApplePushProvisioningModule.canAddPaymentPass()
+    ApplePushProvisioningModule.canMakePayments()
       .then((can: boolean) => {
         if (mounted) setApplePaySupported(!!can);
       })

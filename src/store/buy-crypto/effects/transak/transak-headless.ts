@@ -9,12 +9,16 @@ import {
   TransakHeadlessSavedCard,
   TransakHeadlessSendOtpData,
   TransakHeadlessTransactionSessionData,
+  TransakHeadlessUserAuthData,
   TransakHeadlessUserDetailsData,
   TransakHeadlessUserLimitsData,
   TransakHeadlessVerifyOtpData,
   TransakStatusKey,
 } from '../../buy-crypto.models';
 import {getTransakHeadlessUnsupportedTermsIds} from '../../../../navigation/services/buy-crypto/utils/transak-utils';
+import {Effect} from '../../../index';
+import {updateHeadlessUserAuthTransak} from '../../buy-crypto.actions';
+import {logManager} from '../../../../managers/LogManager';
 
 // Transak's Whitelabel API answers errors with a body instead of a failed
 // request, and BWS passes it through, so it is turned into an error here.
@@ -59,6 +63,37 @@ export const getTransakHeadlessErrorCodes = (
     ? {statusCode: err.statusCode ?? '', errorCode: err.errorCode ?? ''}
     : {statusCode: '', errorCode: ''};
 
+// Transak explains client errors (amount limits, KYC level, an open order...)
+// in a message the customer can act on. Auth and server errors, and the
+// generic "Request failed with status code" text, tell the customer nothing.
+export const getTransakHeadlessCustomerMessage = (
+  err: unknown,
+): string | undefined => {
+  if (!(err instanceof TransakHeadlessError)) {
+    return undefined;
+  }
+  // Errors built from SDK codes (PAYMENT_CAPTURE_FAILED...) have no status.
+  const {statusCode} = err;
+  if (
+    statusCode === undefined ||
+    statusCode < 400 ||
+    statusCode >= 500 ||
+    statusCode === 401
+  ) {
+    return undefined;
+  }
+  const message = err.message.trim();
+  if (
+    !message ||
+    message === 'Unknown error' ||
+    message.length > 300 ||
+    /^request failed with status code/i.test(message)
+  ) {
+    return undefined;
+  }
+  return message;
+};
+
 export const isTransakHeadlessUnauthorized = (err: unknown): boolean =>
   err instanceof TransakHeadlessError &&
   (err.statusCode === 401 ||
@@ -98,6 +133,136 @@ export const transakHeadlessVerifyOtp = async (
   },
 ): Promise<TransakHeadlessVerifyOtpData> =>
   unwrap(await wallet.transakHeadlessVerifyOtp(requestData));
+
+export const transakHeadlessRefreshToken = async (
+  wallet: Wallet,
+  requestData: {env: TransakEnv; userAccessToken: string},
+): Promise<{accessToken: string}> =>
+  unwrap(await wallet.transakHeadlessRefreshToken(requestData));
+
+// User tokens last 30 days and only a token that has not expired yet can be
+// refreshed, so the session is renewed during its last week of use.
+export const TRANSAK_HEADLESS_REFRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const shouldRefreshTransakHeadlessUserAuth = (
+  userAuth: TransakHeadlessUserAuthData | undefined,
+  now: number = Date.now(),
+): userAuth is TransakHeadlessUserAuthData =>
+  !!userAuth?.accessToken &&
+  userAuth.expiresAt > now &&
+  userAuth.expiresAt - now < TRANSAK_HEADLESS_REFRESH_WINDOW_MS;
+
+// The refresh response has no ttl, unlike Verify User OTP: the expiry is read
+// from the token's own exp claim (seconds).
+export const getTransakHeadlessTokenExpiresAt = (
+  accessToken: string,
+): number | undefined => {
+  try {
+    const payload = accessToken.split('.')[1];
+    if (!payload) {
+      return undefined;
+    }
+    const json = Buffer.from(
+      payload.replace(/-/g, '+').replace(/_/g, '/'),
+      'base64',
+    ).toString('utf8');
+    const exp = JSON.parse(json)?.exp;
+    return typeof exp === 'number' && exp > 0 ? exp * 1000 : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const refreshTransakHeadlessUserAuth = async (
+  wallet: Wallet,
+  env: TransakEnv,
+  userAuth: TransakHeadlessUserAuthData,
+  save: (userAuth: TransakHeadlessUserAuthData) => void,
+): Promise<TransakHeadlessUserAuthData> => {
+  try {
+    const {accessToken} = await transakHeadlessRefreshToken(wallet, {
+      env,
+      userAccessToken: userAuth.accessToken,
+    });
+    const expiresAt = accessToken
+      ? getTransakHeadlessTokenExpiresAt(accessToken)
+      : undefined;
+    if (!accessToken || !expiresAt || expiresAt <= userAuth.expiresAt) {
+      logManager.warn(
+        '[TransakHeadless] token refresh returned no longer-lived token',
+      );
+      return userAuth;
+    }
+    const renewed: TransakHeadlessUserAuthData = {
+      ...userAuth,
+      accessToken,
+      expiresAt,
+    };
+    save(renewed);
+    logManager.debug('[TransakHeadless] user token refreshed');
+    return renewed;
+  } catch (err) {
+    logManager.warn(
+      `[TransakHeadless] token refresh failed: ${
+        err instanceof Error ? err.message : JSON.stringify(err)
+      }`,
+    );
+    return userAuth;
+  }
+};
+
+// Order history refreshes several orders at once: they share one refresh.
+const refreshesInFlight: {
+  [env in TransakEnv]?: Promise<TransakHeadlessUserAuthData | undefined>;
+} = {};
+
+// Renews the stored session when it is about to expire and returns the one to
+// use. A failed refresh keeps the current session: it is still valid.
+export const refreshTransakHeadlessUserAuthIfNeeded =
+  (
+    wallet: Wallet,
+    env: TransakEnv,
+  ): Effect<Promise<TransakHeadlessUserAuthData | undefined>> =>
+  async (dispatch, getState) => {
+    const userAuth = getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[env];
+    if (!shouldRefreshTransakHeadlessUserAuth(userAuth)) {
+      return userAuth;
+    }
+    const inFlight = refreshesInFlight[env];
+    if (inFlight) {
+      return inFlight;
+    }
+    const refresh = refreshTransakHeadlessUserAuth(
+      wallet,
+      env,
+      userAuth,
+      auth => {
+        if (
+          getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[env]
+            ?.accessToken === userAuth.accessToken
+        ) {
+          dispatch(updateHeadlessUserAuthTransak({env, userAuth: auth}));
+        }
+      },
+    );
+    refreshesInFlight[env] = refresh;
+    try {
+      return await refresh;
+    } finally {
+      delete refreshesInFlight[env];
+    }
+  };
+
+export const forgetTransakHeadlessUserAuth =
+  (env: TransakEnv, rejectedAccessToken: string): Effect<void> =>
+  (dispatch, getState) => {
+    if (
+      getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[env]?.accessToken ===
+      rejectedAccessToken
+    ) {
+      dispatch(updateHeadlessUserAuthTransak({env, userAuth: undefined}));
+    }
+  };
 
 export const transakHeadlessLogout = async (
   wallet: Wallet,
@@ -318,6 +483,81 @@ export const transakHeadlessGetOrderQuote = async (
   return {quote, kyc};
 };
 
+const getTransakHeadlessKycSession = async (
+  wallet: Wallet,
+  env: TransakEnv,
+  userAccessToken: string,
+  quoteId: string,
+  kyc: TransakHeadlessKycRequirementData,
+  colorMode: 'DARK' | 'LIGHT',
+): Promise<
+  {status: 'kyc'; sessionId: string} | {status: 'unavailable'; reason: string}
+> => {
+  if (
+    !TRANSAK_HEADLESS_KYC_FORM_STATUSES.includes(
+      getTransakHeadlessKycStatus(kyc),
+    )
+  ) {
+    return {
+      status: 'unavailable',
+      reason: getTransakHeadlessKycUnavailableReason(kyc),
+    };
+  }
+  const session = await transakHeadlessCreateKycSession(wallet, {
+    env,
+    userAccessToken,
+    quoteId,
+    config: {colorMode},
+  });
+  if (!session?.sessionId) {
+    return {status: 'unavailable', reason: 'kyc session: no sessionId'};
+  }
+  return {status: 'kyc', sessionId: session.sessionId};
+};
+
+// Errors of the TransakKyc component that retrying cannot fix: the session,
+// or the quote it was created with, is no longer valid.
+export const isTransakHeadlessKycSessionExpired = ({
+  code,
+  message,
+}: {
+  code: string;
+  message?: string;
+}): boolean =>
+  code === 'CONFIG_LOAD_FAILED' ||
+  (code === 'STEP_SUBMIT_FAILED' && /quote not found/i.test(message ?? ''));
+
+export type TransakHeadlessKycSessionRenewal =
+  | {status: 'kyc'; sessionId: string}
+  | {status: 'approved'}
+  | {status: 'unavailable'; reason: string};
+
+// A KYC session is tied to the quote it was created with: once that quote
+// expires, Transak rejects the forms with "Quote not found".
+export const renewTransakHeadlessKycSession = async (
+  wallet: Wallet,
+  quoteRequestData: TransakHeadlessGetQuoteRequestData,
+  userAccessToken: string,
+  colorMode: 'DARK' | 'LIGHT',
+): Promise<TransakHeadlessKycSessionRenewal> => {
+  const {quote, kyc} = await transakHeadlessGetQuoteAndKyc(
+    wallet,
+    quoteRequestData,
+    userAccessToken,
+  );
+  if (isTransakHeadlessKycApproved(kyc)) {
+    return {status: 'approved'};
+  }
+  return getTransakHeadlessKycSession(
+    wallet,
+    quoteRequestData.env,
+    userAccessToken,
+    quote.quoteId,
+    kyc,
+    colorMode,
+  );
+};
+
 export type TransakHeadlessPreparation =
   | {
       status: 'ready';
@@ -357,27 +597,20 @@ export const prepareTransakHeadlessCheckout = async (
     const quoteFetchedAt = Date.now();
 
     if (!isTransakHeadlessKycApproved(kyc)) {
-      if (
-        !opts.kycSession ||
-        !TRANSAK_HEADLESS_KYC_FORM_STATUSES.includes(
-          getTransakHeadlessKycStatus(kyc),
-        )
-      ) {
+      if (!opts.kycSession) {
         return {
           status: 'unavailable',
           reason: getTransakHeadlessKycUnavailableReason(kyc),
         };
       }
-      const session = await transakHeadlessCreateKycSession(wallet, {
+      return await getTransakHeadlessKycSession(
+        wallet,
         env,
         userAccessToken,
-        quoteId: quote.quoteId,
-        config: {colorMode: opts.kycSession.colorMode},
-      });
-      if (!session?.sessionId) {
-        return {status: 'unavailable', reason: 'kyc session: no sessionId'};
-      }
-      return {status: 'kyc', sessionId: session.sessionId};
+        quote.quoteId,
+        kyc,
+        opts.kycSession.colorMode,
+      );
     }
 
     const kycType = getTransakHeadlessKycType(kyc);

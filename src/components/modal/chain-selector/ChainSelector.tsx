@@ -411,6 +411,7 @@ const ChainSelectorModalContent = ({
   );
 
   const borderRadius = useMemo(() => (Platform.OS === 'ios' ? 12 : 0), []);
+  const keyboardDismissMode = Platform.OS === 'ios' ? 'on-drag' : undefined;
 
   return (
     <SheetModal
@@ -443,6 +444,7 @@ const ChainSelectorModalContent = ({
         <HideableView show={!!searchVal}>
           {searchResults.length ? (
             <FlashList
+              keyboardDismissMode={keyboardDismissMode}
               contentContainerStyle={contentContainerStyle}
               data={searchResults}
               renderItem={renderChainItem}
@@ -463,6 +465,7 @@ const ChainSelectorModalContent = ({
 
         <HideableView show={!searchVal}>
           <FlashList
+            keyboardDismissMode={keyboardDismissMode}
             contentContainerStyle={contentContainerStyle}
             data={chainList}
             renderItem={renderItem}

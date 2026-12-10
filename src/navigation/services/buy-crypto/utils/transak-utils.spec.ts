@@ -3,6 +3,9 @@ import {
   getTransakHeadlessConnectionWallet,
   getTransakHeadlessFallbackReason,
   getTransakHeadlessRedirectResult,
+  getTransakHeadlessExchangeRate,
+  getTransakHeadlessQuoteFee,
+  getTransakHeadlessQuoteScreenTermsIds,
   getTransakHeadlessRedirectUrls,
   getTransakHeadlessUnavailableReason,
   getTransakHeadlessUnsupportedTermsIds,
@@ -424,6 +427,39 @@ describe('getTransakHeadlessRedirectResult', () => {
 });
 
 describe('Transak headless disclaimers', () => {
+  it('keeps only the disclaimers that go on the quote screen', () => {
+    expect(
+      getTransakHeadlessQuoteScreenTermsIds([
+        'TRANSAK_TERMS_OF_SERVICE',
+        'MICA_EEA_BUY',
+        'US_TERMS_RETURNING',
+      ]),
+    ).toEqual(['MICA_EEA_BUY']);
+    expect(getTransakHeadlessQuoteScreenTermsIds(undefined)).toEqual([]);
+  });
+
+  it('reads the fees and the exchange rate of a headless quote', () => {
+    const quote = {
+      quoteId: 'q1',
+      conversionPrice: 0.00065297,
+      fiatAmount: 50,
+      cryptoAmount: 0.03068961,
+      network: 'ethereum',
+      totalFee: 3,
+      feeBreakdown: [
+        {name: 'Transak fee', value: 3, id: 'transak_fee'},
+        {name: 'Network/Exchange fee', value: 0, id: 'network_fee'},
+      ],
+    };
+    expect(getTransakHeadlessQuoteFee(quote, 'transak_fee')).toBe(3);
+    expect(getTransakHeadlessQuoteFee(quote, 'network_fee')).toBeUndefined();
+    expect(getTransakHeadlessQuoteFee(quote, 'partner_fee')).toBeUndefined();
+    expect(getTransakHeadlessExchangeRate(quote)).toBeCloseTo(1531.46, 1);
+    expect(
+      getTransakHeadlessExchangeRate({...quote, conversionPrice: 0}),
+    ).toBeUndefined();
+  });
+
   it('finds the disclaimers the app cannot show', () => {
     expect(
       getTransakHeadlessUnsupportedTermsIds([
