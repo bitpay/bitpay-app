@@ -25,6 +25,7 @@ import {
   moonpaySwapGetStatusColor,
   moonpaySwapGetStatusDetails,
 } from '../../../../services/swap-crypto/utils/moonpay-swap-utils';
+import {formatDisplayAmount} from '../../../../../store/wallet/effects/amount/amount';
 import {MOONPAY_SUPPORT_URL} from '../../../../services/buy-crypto/utils/moonpay-utils';
 import {useTranslation} from 'react-i18next';
 import {ExternalServiceContainer} from '../styled/ExternalServicesDetails';
@@ -67,7 +68,8 @@ const MoonpaySwapSettings: React.FC = () => {
                     }}>
                     <PrRowLeft>
                       <PrTxtFiatAmount>
-                        {swapTx.amountFrom} {swapTx.coinFrom.toUpperCase()}
+                        {formatDisplayAmount(swapTx.amountFrom)}{' '}
+                        {swapTx.coinFrom.toUpperCase()}
                       </PrTxtFiatAmount>
                       {!!swapTx.status && (
                         <PrTxtStatus
@@ -82,7 +84,8 @@ const MoonpaySwapSettings: React.FC = () => {
                     </PrRowLeft>
                     <PrRowRight>
                       <PrTxtCryptoAmount>
-                        {swapTx.amountTo} {swapTx.coinTo.toUpperCase()}
+                        {formatDisplayAmount(swapTx.amountTo)}{' '}
+                        {swapTx.coinTo.toUpperCase()}
                       </PrTxtCryptoAmount>
                       <PrTxtDate>{moment(swapTx.date).fromNow()}</PrTxtDate>
                     </PrRowRight>
