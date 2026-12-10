@@ -9,6 +9,7 @@ import {
   getMoonpayEmbeddedAnonymousCredentials,
   getMoonpayEmbeddedStatus,
   isMoonpayEmbeddedCredentialsValid,
+  MOONPAY_EMBEDDED_CHECK_WAIT_MS,
   MoonpayEmbeddedCheckStatus,
   requestMoonpayEmbeddedRecheck,
   setMoonpayEmbeddedAnonymousCredentials,
@@ -39,8 +40,6 @@ import {
   UnlinkButton,
   UnlinkText,
 } from './ConnectionSettingsComponents';
-
-const MOONPAY_EMBEDDED_CHECK_WAIT_MS = 12 * 1000;
 
 const MoonpayConnectionSettings = () => {
   const {t} = useTranslation();

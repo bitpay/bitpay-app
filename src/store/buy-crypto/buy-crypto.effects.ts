@@ -241,6 +241,8 @@ export const requestMoonpayEmbeddedRecheck = (): void => {
   _moonpayEmbeddedRecheckListener?.();
 };
 
+export const MOONPAY_EMBEDDED_CHECK_WAIT_MS = 12 * 1000;
+
 const isMoonpayEmbeddedStatusSettled = (
   status: MoonpayEmbeddedCheckStatus | undefined,
 ): boolean => status !== undefined && status !== 'checking';
