@@ -294,11 +294,12 @@ describe('encryptKeyshareBackup', () => {
   });
 
   it('refuses to export a key encrypted with a spending password it was not given', () => {
+    const lockedKey = keyLockedWithSpendingPassword();
     const encryptWithPassword = spyOnKeyshareEncryption();
 
-    expect(() =>
-      encryptKeyshareBackup(keyLockedWithSpendingPassword(), password),
-    ).toThrow('Key is encrypted, decryptPassword is required');
+    expect(() => encryptKeyshareBackup(lockedKey, password)).toThrow(
+      'Key is encrypted, decryptPassword is required',
+    );
     expect(encryptWithPassword).not.toHaveBeenCalled();
   });
 });
