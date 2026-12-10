@@ -1582,6 +1582,13 @@ export const startImportTSSFile =
           }
 
           tssKey = BWCProvider.createTssKey(data.key);
+          if (!tssKey.fingerPrintEDDSA && tssKey.toObj().mnemonic) {
+            try {
+              tssKey.addKeyByAlgorithm('EDDSA');
+            } catch {
+              logManager.warn('[ImportTSS] Could not add the EDDSA key');
+            }
+          }
           tssMetadata = tssKey.metadata;
 
           logManager.info('[ImportTSS] TssKey recreated successfully');
@@ -1685,7 +1692,7 @@ export const startImportTSSFile =
 
         let _key: any = tssKey;
         let processedWallets = validWallets;
-        let keyName: string | undefined;
+        let keyName = tssKey ? 'My TSSKey' : undefined;
 
         if (matchedKey && !opts?.keyId) {
           _key = matchedKey.methods;

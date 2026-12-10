@@ -85,12 +85,13 @@ export const checkBackupPassword =
   (
     password: string,
     keyRef: string,
+    kind: CloudBackupKind = 'phrase',
   ): Effect<Promise<CloudBackupPasswordCheck | 'locked'>> =>
   async dispatch => {
     if (dispatch(isBackupPasswordLocked())) {
       return 'locked';
     }
-    const check = await checkCloudBackupPassword(password, keyRef);
+    const check = await checkCloudBackupPassword(password, keyRef, kind);
     if (check === 'wrong') {
       dispatch(registerWrongBackupPassword());
     } else if (check === 'match') {
@@ -290,10 +291,10 @@ export const useCloudBackupRestore = ({
     await sleep(1000);
     let text: string | undefined;
     let payload: CloudBackupPayload | undefined;
-    let keyshare: string | undefined;
+    let restoredKeyshare: {keyshare: string; createdAt: number} | undefined;
     try {
       if (backup.source === 'cloud' && backup.kind === 'keyshare') {
-        keyshare = await decryptCloudKeyshare(backup.files, password);
+        restoredKeyshare = await decryptCloudKeyshare(backup.files, password);
       } else if (backup.source === 'cloud') {
         const restored = await decryptNewestCloudBackup(backup.files, password);
         text = restored?.text;
@@ -336,10 +337,10 @@ export const useCloudBackupRestore = ({
       }
       return 'failed';
     }
-    if (keyshare) {
-      const decryptedKeyshare = keyshare;
+    if (restoredKeyshare) {
+      const {keyshare, createdAt} = restoredKeyshare;
       dispatch(AppActions.backupPasswordFailedAttempts(0));
-      const {key: keyshareKey} = JSON.parse(decryptedKeyshare);
+      const {key: keyshareKey} = JSON.parse(keyshare);
       const existingTssKey = keyshareKey
         ? getMatchedKey(
             keyshareKey,
@@ -348,12 +349,17 @@ export const useCloudBackupRestore = ({
             ),
           )
         : undefined;
-      return importAndOpen(backup.source, async () =>
-        existingTssKey
-          ? existingTssKey
-          : ((await dispatch<any>(
-              startImportTSSFile(decryptedKeyshare, {}),
-            )) as Key),
+      return importAndOpen(
+        backup.source,
+        async () =>
+          existingTssKey
+            ? existingTssKey
+            : ((await dispatch<any>(startImportTSSFile(keyshare, {}))) as Key),
+        key => {
+          dispatch(
+            setCloudBackupComplete({keyId: key.id, timestamp: createdAt}),
+          );
+        },
       );
     }
     if (!text || !payload) {
