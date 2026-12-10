@@ -32,6 +32,12 @@ export const PenGlyph = ({color, size = 20}: GlyphProps) => (
   </Svg>
 );
 
+export const FileGlyph = ({color, size = 20}: GlyphProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6" {...strokeProps(color)} />
+  </Svg>
+);
+
 export const PrintGlyph = ({color, size = 20}: GlyphProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Path

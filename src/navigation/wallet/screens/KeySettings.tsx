@@ -442,17 +442,17 @@ const KeySettings = () => {
       showBottomNotificationModal({
         type: 'error',
         title: t('Delete {{keyName}}?', {keyName}),
-        message: !hasRecoveryPhrase
+        message: cloudBackupTimestamp
+          ? t(
+              'This removes it from this phone. You can restore it from your backup.',
+            )
+          : !hasRecoveryPhrase
           ? t('Permanently deletes all wallets using this key.') +
             '\n' +
             t('THIS ACTION CANNOT BE REVERSED.')
           : needsBackup
           ? t(
               'Its recovery phrase isn’t backed up. If you delete it, any funds in it are gone for good.',
-            )
-          : cloudBackupTimestamp
-          ? t(
-              'This removes it from this phone. You can restore it from your backup.',
             )
           : t(
               'This removes it from this phone. You can restore it with your recovery phrase.',
@@ -617,7 +617,7 @@ const KeySettings = () => {
                       : moment(_key.cloudBackupTimestamp).format('MMM D, YYYY'),
                   })}
                 </SettingDescription>
-              ) : hasRecoveryPhrase ? (
+              ) : hasRecoveryPhrase || isTSSKey(_key) ? (
                 <SettingDescription>{t('Manual')}</SettingDescription>
               ) : null}
             </Setting>

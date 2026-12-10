@@ -19,9 +19,11 @@ import {
   startMigration,
   serverAssistedImport,
   startImportMnemonic,
+  startImportTSSFile,
   startImportWithDerivationPath,
 } from './import';
 import {BwcProvider} from '../../../../lib/bwc';
+import {buildKeyObj} from '../../utils/wallet';
 import {ongoingProcessManager} from '../../../../managers/OngoingProcessManager';
 import {logManager} from '../../../../managers/LogManager';
 
@@ -83,6 +85,7 @@ jest.mock('../../../../lib/bwc', () => {
   const instance = {
     getConstants: jest.fn(() => ({})),
     createKey: jest.fn(),
+    createTssKey: jest.fn(),
     getClient: jest.fn(),
     getBitcore: jest.fn(() => ({})),
     getBitcoreCash: jest.fn(() => ({})),
@@ -469,6 +472,87 @@ describe('startImportMnemonic – key already on the phone', () => {
     expect(
       (store.getState() as any).WALLET.keys['test-key-id'].cloudBackupTimestamp,
     ).toBe(123);
+  });
+});
+
+describe('startImportTSSFile', () => {
+  const bwc = BwcProvider.getInstance() as any;
+  const backup = JSON.stringify({
+    isTSS: true,
+    key: {},
+    credentials: [{walletId: 'w1'}],
+  });
+  const mockTssKey = (props = {}) => {
+    const tssKey = {
+      id: 'tss-1',
+      metadata: {},
+      toObj: () => ({mnemonic: 'party phrase'}),
+      addKeyByAlgorithm: jest.fn(),
+      ...props,
+    };
+    bwc.createTssKey.mockReturnValue(tssKey);
+    return tssKey;
+  };
+
+  beforeEach(() => {
+    bwc.getClient.mockReturnValue({
+      credentials: {walletId: 'w1', coin: 'btc', chain: 'btc'},
+      openWallet: (_opts: unknown, cb: Function) => cb(null, {}),
+      getStatus: (_opts: unknown, cb: Function) => cb(null, {wallet: {}}),
+    });
+  });
+
+  afterEach(() => {
+    bwc.createTssKey.mockReset();
+    bwc.getClient.mockReset();
+  });
+
+  it('names a new TSS key like a newly created one', async () => {
+    mockTssKey();
+
+    await configureTestStore({}).dispatch(startImportTSSFile(backup));
+
+    expect(buildKeyObj).toHaveBeenLastCalledWith(
+      expect.objectContaining({keyName: 'My TSSKey'}),
+    );
+  });
+
+  it('adds back the EDDSA key that keyshare backups leave out', async () => {
+    const tssKey = mockTssKey();
+
+    await configureTestStore({}).dispatch(startImportTSSFile(backup));
+
+    expect(tssKey.addKeyByAlgorithm).toHaveBeenCalledWith('EDDSA');
+  });
+
+  it('keeps the EDDSA key an older backup already has', async () => {
+    const tssKey = mockTssKey({fingerPrintEDDSA: 'eddsa-id'});
+
+    await configureTestStore({}).dispatch(startImportTSSFile(backup));
+
+    expect(tssKey.addKeyByAlgorithm).not.toHaveBeenCalled();
+  });
+
+  it('does not derive EDDSA from the ECDSA key of a backup without a phrase', async () => {
+    const tssKey = mockTssKey({toObj: () => ({mnemonic: null})});
+
+    await configureTestStore({}).dispatch(startImportTSSFile(backup));
+
+    expect(tssKey.addKeyByAlgorithm).not.toHaveBeenCalled();
+  });
+
+  it('imports the key even if the EDDSA key cannot be added', async () => {
+    mockTssKey({
+      addKeyByAlgorithm: jest.fn(() => {
+        throw new Error('Password is required for encrypted content');
+      }),
+    });
+
+    await configureTestStore({}).dispatch(startImportTSSFile(backup));
+
+    expect(buildKeyObj).toHaveBeenLastCalledWith(
+      expect.objectContaining({keyName: 'My TSSKey'}),
+    );
   });
 });
 

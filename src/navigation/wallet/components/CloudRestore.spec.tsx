@@ -336,7 +336,11 @@ describe('checkBackupPassword', () => {
       const check = await store.dispatch(checkBackupPassword('pw', 'key-1'));
 
       expect(check).toBe(result);
-      expect(checkCloudBackupPassword).toHaveBeenCalledWith('pw', 'key-1');
+      expect(checkCloudBackupPassword).toHaveBeenCalledWith(
+        'pw',
+        'key-1',
+        'phrase',
+      );
       expect(store.getState().APP.backupPasswordFailedAttempts).toBe(
         expectedAttempts,
       );
@@ -638,7 +642,10 @@ describe('useCloudBackupRestore', () => {
 
   it('restores a keyshare backup through the TSS import, with its balances', async () => {
     const restoredKey = {id: 'tss-1', wallets: []};
-    (decryptCloudKeyshare as jest.Mock).mockResolvedValue('{"isTSS":true}');
+    (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+      keyshare: '{"isTSS":true}',
+      createdAt: 1,
+    });
     (startImportTSSFile as jest.Mock).mockReturnValue(() =>
       Promise.resolve(restoredKey),
     );
@@ -681,9 +688,10 @@ describe('useCloudBackupRestore', () => {
 
   it('opens a TSS key already on this phone instead of importing its keyshare again', async () => {
     const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
-    (decryptCloudKeyshare as jest.Mock).mockResolvedValue(
-      JSON.stringify({isTSS: true, key: {id: 'tss-1'}}),
-    );
+    (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+      keyshare: JSON.stringify({isTSS: true, key: {id: 'tss-1'}}),
+      createdAt: 1,
+    });
 
     const result = await restoreWith(store, {
       source: 'cloud',
@@ -698,6 +706,25 @@ describe('useCloudBackupRestore', () => {
     );
   });
 
+  it('remembers the time of the cloud keyshare backup a TSS key on this phone is restored from', async () => {
+    const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
+    (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+      keyshare: JSON.stringify({isTSS: true, key: {id: 'tss-1'}}),
+      createdAt: 1,
+    });
+
+    const result = await restoreWith(store, {
+      source: 'cloud',
+      kind: 'keyshare',
+      files: [{name: 'BitPay-Keyshare-1.json', createdAt: 1}],
+    });
+
+    expect(result).toBe('unlocked');
+    expect(store.getState().WALLET.keys['tss-1']).toMatchObject({
+      cloudBackupTimestamp: 1,
+    });
+  });
+
   it.each([
     ['belongs to another key', [{tssKeyId: 'tss-1'}], 'tss-2'],
     ['matches a key that is not a TSS key', [{}], 'tss-1'],
@@ -706,7 +733,10 @@ describe('useCloudBackupRestore', () => {
     async (_case, wallets, keyshareKeyId) => {
       const restoredKey = {id: keyshareKeyId, wallets: []};
       const keyshare = JSON.stringify({isTSS: true, key: {id: keyshareKeyId}});
-      (decryptCloudKeyshare as jest.Mock).mockResolvedValue(keyshare);
+      (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+        keyshare,
+        createdAt: 1,
+      });
       (startImportTSSFile as jest.Mock).mockReturnValue(() =>
         Promise.resolve(restoredKey),
       );
