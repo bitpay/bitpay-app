@@ -85,12 +85,13 @@ export const checkBackupPassword =
   (
     password: string,
     keyRef: string,
+    kind: CloudBackupKind = 'phrase',
   ): Effect<Promise<CloudBackupPasswordCheck | 'locked'>> =>
   async dispatch => {
     if (dispatch(isBackupPasswordLocked())) {
       return 'locked';
     }
-    const check = await checkCloudBackupPassword(password, keyRef);
+    const check = await checkCloudBackupPassword(password, keyRef, kind);
     if (check === 'wrong') {
       dispatch(registerWrongBackupPassword());
     } else if (check === 'match') {

@@ -157,6 +157,44 @@ describe('checkCloudBackupPassword', () => {
   });
 });
 
+describe('checkCloudBackupPassword for keyshare backups', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('checks the password only against the keyshare backups of the key', async () => {
+    const phrase = getCloudBackupFileName(100, 'aaaa1111');
+    const keyshare = getCloudKeyshareFileName(200, 'aaaa1111');
+    const otherKey = getCloudKeyshareFileName(300, 'bbbb2222');
+    mockFiles({
+      [phrase]: await backup(100, 'aaaa1111', 'phrase-pw'),
+      [keyshare]: keyshareBackup({isTSS: true}, password),
+      [otherKey]: keyshareBackup({isTSS: true}, 'other-pw'),
+    });
+
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+    expect(
+      await checkCloudBackupPassword('phrase-pw', 'aaaa1111', 'keyshare'),
+    ).toBe('wrong');
+    expect(mockReadCloudBackupFile).not.toHaveBeenCalledWith(phrase);
+    expect(mockReadCloudBackupFile).not.toHaveBeenCalledWith(otherKey);
+  });
+
+  it('reports none when the key has no keyshare backup', async () => {
+    mockFiles({
+      [getCloudBackupFileName(100, 'aaaa1111')]: await backup(
+        100,
+        'aaaa1111',
+        password,
+      ),
+    });
+
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('none');
+  });
+});
+
 describe('decryptNewestCloudBackup', () => {
   beforeEach(() => jest.clearAllMocks());
 

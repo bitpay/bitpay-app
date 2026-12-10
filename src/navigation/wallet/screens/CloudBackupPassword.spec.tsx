@@ -1,8 +1,12 @@
 import React from 'react';
 import {AppState, Platform} from 'react-native';
+import {StackActions} from '@react-navigation/native';
 import {act, fireEvent, render} from '@test/render';
 import CloudBackupPassword from './CloudBackupPassword';
-import {startCloudBackup} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
+import {
+  startCloudBackup,
+  startCloudKeyshareBackup,
+} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
 import {
   CloudBackupError,
   connectToCloud,
@@ -18,6 +22,7 @@ const mockNavigation = {
   setOptions: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
   dispatch: jest.fn(),
+  goBack: jest.fn(),
   isFocused: jest.fn(() => true),
 };
 const mockTranslate = (key: string) => key;
@@ -66,6 +71,9 @@ jest.mock('../../../utils/helper-methods', () => ({
 
 jest.mock('../../../store/wallet/effects/cloud-backup/cloud-backup', () => ({
   startCloudBackup: jest.fn(() => ({type: 'TEST/CLOUD_BACKUP'})),
+  startCloudKeyshareBackup: jest.fn(() => ({
+    type: 'TEST/CLOUD_KEYSHARE_BACKUP',
+  })),
 }));
 
 jest.mock('../../../store/analytics/analytics.effects', () => ({
@@ -109,6 +117,7 @@ const mockAppStateChanges = () => {
 const keyId = 'key-1';
 const password = 'Str0ng!Backup-Pw';
 const mockStartCloudBackup = startCloudBackup as jest.Mock;
+const mockStartCloudKeyshareBackup = startCloudKeyshareBackup as jest.Mock;
 
 describe('CloudBackupPassword', () => {
   const os = Platform.OS;
@@ -158,49 +167,68 @@ describe('CloudBackupPassword', () => {
     expect(mockStartCloudBackup).toHaveBeenCalledTimes(1);
   });
 
-  it('opens Google sign-in even if the backup password has been cleared', async () => {
-    Platform.OS = 'android';
-    const changeAppState = mockAppStateChanges();
-    mockDispatch.mockImplementation(action =>
-      action?.type === 'TEST/CLOUD_BACKUP'
-        ? Promise.reject(new CloudBackupError('unavailable'))
-        : undefined,
-    );
-    mockRoute.params = {keyId, words: ['abandon'], mode: 'create'};
-    mockState.WALLET.keys = {[keyId]: {id: keyId}};
-    const {getByTestId, findByText} = render(<CloudBackupPassword />);
+  it.each([
+    {
+      backup: 'phrase',
+      words: ['abandon'],
+      backupAction: 'TEST/CLOUD_BACKUP',
+      startBackup: mockStartCloudBackup,
+    },
+    {
+      backup: 'keyshare',
+      words: undefined,
+      backupAction: 'TEST/CLOUD_KEYSHARE_BACKUP',
+      startBackup: mockStartCloudKeyshareBackup,
+    },
+  ])(
+    'opens Google sign-in even if the $backup backup password has been cleared',
+    async ({words, backupAction, startBackup}) => {
+      Platform.OS = 'android';
+      const changeAppState = mockAppStateChanges();
+      mockDispatch.mockImplementation(action =>
+        action?.type === backupAction
+          ? Promise.reject(new CloudBackupError('unavailable'))
+          : undefined,
+      );
+      mockRoute.params = {keyId, words, mode: 'create'};
+      mockState.WALLET.keys = {[keyId]: {id: keyId}};
+      const {getByTestId, findByText} = render(<CloudBackupPassword />);
 
-    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
-    fireEvent.changeText(
-      getByTestId('cloud-backup-confirm-password-input'),
-      password,
-    );
-    await act(async () => {
-      fireEvent.press(getByTestId('cloud-backup-save-button'));
-    });
-    const connect = await findByText('Connect');
-    changeAppState('background');
-    (connectToCloud as jest.Mock).mockRejectedValueOnce(
-      new CloudBackupError('network'),
-    );
-    await act(async () => {
-      fireEvent.press(connect);
-    });
-    expect(await findByText('You’re offline')).toBeTruthy();
-    await act(async () => {
-      fireEvent.press(await findByText('Try Again'));
-    });
+      fireEvent.changeText(
+        getByTestId('cloud-backup-password-input'),
+        password,
+      );
+      fireEvent.changeText(
+        getByTestId('cloud-backup-confirm-password-input'),
+        password,
+      );
+      await act(async () => {
+        fireEvent.press(getByTestId('cloud-backup-save-button'));
+      });
+      const connect = await findByText('Connect');
+      changeAppState('background');
+      (connectToCloud as jest.Mock).mockRejectedValueOnce(
+        new CloudBackupError('network'),
+      );
+      await act(async () => {
+        fireEvent.press(connect);
+      });
+      expect(await findByText('You’re offline')).toBeTruthy();
+      await act(async () => {
+        fireEvent.press(await findByText('Try Again'));
+      });
 
-    expect((connectToCloud as jest.Mock).mock.calls).toEqual([
-      [{chooseAccount: true}],
-      [{chooseAccount: true}],
-    ]);
-    expect(getByTestId('cloud-backup-password-input').props.value).toBe('');
-    expect(getByTestId('cloud-backup-confirm-password-input').props.value).toBe(
-      '',
-    );
-    expect(mockStartCloudBackup).toHaveBeenCalledTimes(1);
-  });
+      expect((connectToCloud as jest.Mock).mock.calls).toEqual([
+        [{chooseAccount: true}],
+        [{chooseAccount: true}],
+      ]);
+      expect(getByTestId('cloud-backup-password-input').props.value).toBe('');
+      expect(
+        getByTestId('cloud-backup-confirm-password-input').props.value,
+      ).toBe('');
+      expect(startBackup).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('keeps the passwords through an inactive right after focusing a password field', () => {
     jest.spyOn(Date, 'now').mockReturnValue(1000);
@@ -257,7 +285,11 @@ describe('CloudBackupPassword', () => {
           lockedOut ? 0 : 1,
         );
         if (!lockedOut) {
-          expect(mockCheckBackupPassword).toHaveBeenCalledWith(password, keyId);
+          expect(mockCheckBackupPassword).toHaveBeenCalledWith(
+            password,
+            keyId,
+            'phrase',
+          );
         }
       }
     },
@@ -495,4 +527,92 @@ describe('CloudBackupPassword', () => {
       );
     },
   );
+
+  it.each([
+    ['create', false],
+    ['change', true],
+  ])(
+    'in %s mode, saves the keyshare of a shared key, revoking older backups: %s, and goes back to the methods',
+    async (mode, revokeOlder) => {
+      mockRoute.params = {keyId, mode, decryptPassword: 'spending-pw'};
+      mockState.WALLET.keys = {[keyId]: {id: keyId}};
+      const {getByTestId} = render(<CloudBackupPassword />);
+
+      fireEvent.changeText(
+        getByTestId('cloud-backup-password-input'),
+        password,
+      );
+      fireEvent.changeText(
+        getByTestId('cloud-backup-confirm-password-input'),
+        password,
+      );
+      await act(async () => {
+        fireEvent.press(getByTestId('cloud-backup-save-button'));
+      });
+
+      expect(mockStartCloudKeyshareBackup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: {id: keyId},
+          password,
+          decryptPassword: 'spending-pw',
+          revokeOlder,
+        }),
+      );
+      expect(mockStartCloudBackup).not.toHaveBeenCalled();
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(
+        mockDispatch.mock.calls.some(
+          ([action]) => action?.payload?.title === 'Backup complete',
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('checks the password against the keyshare backups when backing up a shared key again', async () => {
+    mockCheckBackupPassword.mockResolvedValue('match');
+    mockRoute.params = {keyId, mode: 'again'};
+    mockState.WALLET.keys = {[keyId]: {id: keyId}};
+    const {getByTestId} = render(<CloudBackupPassword />);
+
+    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-save-button'));
+    });
+
+    expect(mockCheckBackupPassword).toHaveBeenCalledWith(
+      password,
+      keyId,
+      'keyshare',
+    );
+    expect(mockStartCloudKeyshareBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the backup file, keeping the spending password, when the keyshare cannot be saved to the cloud', async () => {
+    mockDispatch.mockImplementation(action =>
+      action?.type === 'TEST/CLOUD_KEYSHARE_BACKUP'
+        ? Promise.reject(new CloudBackupError('unavailable'))
+        : undefined,
+    );
+    mockRoute.params = {keyId, mode: 'create', decryptPassword: 'spending-pw'};
+    mockState.WALLET.keys = {[keyId]: {id: keyId}};
+    const {getByTestId, getByText} = render(<CloudBackupPassword />);
+
+    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
+    fireEvent.changeText(
+      getByTestId('cloud-backup-confirm-password-input'),
+      password,
+    );
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-save-button'));
+    });
+    fireEvent.press(getByText('Save Backup File Instead'));
+
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+      StackActions.replace('ExportTSSWallet', {
+        keyId,
+        decryptPassword: 'spending-pw',
+      }),
+    );
+  });
 });
