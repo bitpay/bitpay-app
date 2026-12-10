@@ -73,7 +73,6 @@ export const startCloudBackup =
 const hasEncryptedSecrets = (keyData: any): boolean =>
   [
     keyData.xPrivKeyEncrypted,
-    keyData.xPrivKeyEDDSAEncrypted,
     keyData.mnemonicEncrypted,
     keyData.keychain?.privateKeyShareEncrypted,
     keyData.keychain?.reducedPrivateKeyShareEncrypted,
@@ -92,13 +91,10 @@ export const encryptKeyshareBackup = (
     const tempKey = new TssKey(keyData);
     tempKey.decrypt(decryptPassword);
     keyData = tempKey.toObj();
-    if (keyData.xPrivKeyEDDSAEncrypted) {
-      keyData.xPrivKeyEDDSA = BWC.getEncryption()
-        .decryptWithPassword(keyData.xPrivKeyEDDSAEncrypted, decryptPassword)
-        .toString();
-      keyData.xPrivKeyEDDSAEncrypted = null;
-    }
   }
+  delete keyData.xPrivKeyEDDSA;
+  delete keyData.xPrivKeyEDDSAEncrypted;
+  delete keyData.fingerPrintEDDSA;
   if (hasEncryptedSecrets(keyData)) {
     throw new Error('Key is encrypted, decryptPassword is required');
   }

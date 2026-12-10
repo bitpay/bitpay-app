@@ -301,7 +301,7 @@ describe('encryptKeyshareBackup', () => {
     });
   });
 
-  it('saves every secret of a key locked with a spending password decrypted, EDDSA included', () => {
+  it('saves a key locked with a spending password decrypted and without EDDSA', () => {
     const lockedKey = keyLockedWithSpendingPassword();
     const encryptWithPassword = spyOnKeyshareEncryption();
 
@@ -315,17 +315,40 @@ describe('encryptKeyshareBackup', () => {
     expect(saved).toMatchObject({
       xPrivKey: 'ecdsa-xpriv',
       xPrivKeyEncrypted: null,
-      xPrivKeyEDDSA: 'eddsa-xpriv',
-      xPrivKeyEDDSAEncrypted: null,
       keychain: {
         privateKeyShareEncrypted: null,
         reducedPrivateKeyShareEncrypted: null,
       },
     });
+    expect(saved).not.toHaveProperty('xPrivKeyEDDSA');
+    expect(saved).not.toHaveProperty('xPrivKeyEDDSAEncrypted');
+    expect(saved).not.toHaveProperty('fingerPrintEDDSA');
     expect(Buffer.from(saved.keychain.privateKeyShare.data).toString()).toBe(
       'share',
     );
     expect(lockedKey.methods.isPrivKeyEncrypted()).toBe(true);
+    expect(lockedKey.methods.toObj().fingerPrintEDDSA).toBe('efgh5678');
+  });
+
+  it('leaves out an EDDSA key kept in plain text', () => {
+    const encryptWithPassword = spyOnKeyshareEncryption();
+    const plainKey = {
+      ...tssKey,
+      methods: {
+        toObj: () => ({
+          xPrivKey: 'ecdsa-xpriv',
+          xPrivKeyEDDSA: 'eddsa-xpriv',
+          fingerPrintEDDSA: 'efgh5678',
+          keychain: {},
+        }),
+      },
+    };
+
+    encryptKeyshareBackup(plainKey, password);
+
+    expect(
+      JSON.parse(encryptWithPassword.mock.calls[0][0] as string).key,
+    ).toEqual({xPrivKey: 'ecdsa-xpriv', keychain: {}});
   });
 
   it('refuses to export a key encrypted with a spending password it was not given', () => {
