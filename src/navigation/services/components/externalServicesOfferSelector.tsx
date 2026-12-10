@@ -1104,8 +1104,11 @@ const ExternalServicesOfferSelector: React.FC<
     ) {
       // Moonpay only accepts EUR as a base currency for SEPA payments
       offers.moonpay.fiatCurrency = 'EUR';
-    } else if (moonpayPaymentMethod === 'cash_app') {
-      // Moonpay only accepts USD as a base currency for Cash App payments
+    } else if (
+      moonpayPaymentMethod === 'cash_app' ||
+      moonpayPaymentMethod === 'ach_bank_transfer'
+    ) {
+      // Moonpay only accepts USD as a base currency for Cash App and ACH payments
       offers.moonpay.fiatCurrency = 'USD';
     }
 
