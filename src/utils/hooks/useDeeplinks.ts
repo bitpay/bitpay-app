@@ -6,6 +6,7 @@ import {
 import {useMemo, useRef} from 'react';
 import {DeviceEventEmitter, Linking, NativeModules} from 'react-native';
 import AppsFlyer from 'react-native-appsflyer';
+import {IS_IOS} from '../../constants';
 import {
   APP_CRYPTO_PREFIX,
   APP_DEEPLINK_PREFIX,
@@ -121,7 +122,9 @@ export const useUrlEventHandler = () => {
   return handlerRef.current;
 };
 
-export const useDeeplinks = () => {
+export const useDeeplinks = (
+  runWhenUnlocked: (openLink: () => void) => void,
+) => {
   const urlEventHandler = useUrlEventHandler();
   const logger = useLogger();
   const biometricLockActive = useAppSelector(
@@ -160,7 +163,9 @@ export const useDeeplinks = () => {
           }
         };
 
-        if (pinLockActive || biometricLockActive) {
+        if (IS_IOS) {
+          runWhenUnlocked(handleUrl);
+        } else if (pinLockActive || biometricLockActive) {
           if (lockAuthorizedUntil) {
             const timeSinceBoot = await NativeModules.Timer.getRelativeTime();
             const totalSecs =
@@ -207,7 +212,12 @@ export const useDeeplinks = () => {
           const {deep_link_value} = data;
 
           if (deep_link_value) {
-            urlEventHandler({url: deep_link_value});
+            const openLink = () => urlEventHandler({url: deep_link_value});
+            if (IS_IOS) {
+              runWhenUnlocked(openLink);
+            } else {
+              openLink();
+            }
           }
 
           return;
@@ -224,6 +234,7 @@ export const useDeeplinks = () => {
     [
       logger,
       urlEventHandler,
+      runWhenUnlocked,
       pinLockActive,
       biometricLockActive,
       lockAuthorizedUntil,

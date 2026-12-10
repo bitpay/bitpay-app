@@ -27,7 +27,7 @@ import CloudflareChallengeModal from './components/modal/cloudflare-challenge/Cl
 import FocusGatedReduxScreen from './components/focus-gated-redux-screen/FocusGatedReduxScreen';
 import {DeviceEmitterEvents} from './constants/device-emitter-events';
 import {baseNavigatorOptions} from './constants/NavigationOptions';
-import {LOCK_AUTHORIZED_TIME} from './constants/Lock';
+import {IS_IOS} from './constants';
 import BiometricModal from './components/modal/biometric/BiometricModal';
 import ArchaxBanner from './components/archax/archax-banner';
 import {AppEffects, AppActions} from './store/app';
@@ -138,7 +138,6 @@ import {
 } from './perf/PerfMonitor';
 import {reportFullyDrawn} from './perf/fullyDrawn';
 import {markFirstScreenShown} from './utils/startupSignals';
-import {isPasswordAutofillWindowOpen} from './utils/passwordAutofillWindow';
 import {showBlur} from './store/app/app.actions';
 import SettingsGroup, {
   SettingsGroupParamList,
@@ -175,6 +174,7 @@ import {isBwcPayProVerificationFailureLog} from './store/wallet/effects/paypro/p
 import * as Sentry from '@sentry/react-native';
 import {navigationRef} from './navigation/NavigationService';
 import {
+  createAppLockLifecycle,
   runPortfolioPopulateOnAppLaunch,
   runPostUnlockStartupWork,
 } from './Root.helpers';
@@ -358,7 +358,59 @@ export default () => {
   useTranslation();
   const dispatch = useAppDispatch();
   const reduxStore = useStore();
-  const linking = useDeeplinks();
+  const appLock = useMemo(() => {
+    const blurScreenList: string[] = [
+      OnboardingScreens.IMPORT,
+      OnboardingScreens.RECOVERY_PHRASE,
+      OnboardingScreens.VERIFY_PHRASE,
+      TabsScreens.HOME,
+      WalletScreens.ADDRESSES,
+      WalletScreens.ALL_ADDRESSES,
+      WalletScreens.COPAYERS,
+      WalletScreens.INVITE_COSIGNERS,
+      WalletScreens.EXPORT_KEY,
+      WalletScreens.EXPORT_WALLET,
+      WalletScreens.JOIN_MULTISIG,
+      WalletScreens.KEY_OVERVIEW,
+      WalletScreens.ACCOUNT_DETAILS,
+      WalletScreens.TRANSACTION_PROPOSAL_NOTIFICATIONS,
+      WalletScreens.WALLET_DETAILS,
+      WalletScreens.VERIFY_PHRASE,
+      WalletScreens.EXTENDED_PRIVATE_KEY,
+      WalletScreens.CLOUD_BACKUP_PASSWORD,
+      WalletScreens.RESTORE_FROM_CLOUD_PASSWORD,
+      AuthScreens.LOGIN,
+      AuthScreens.CREATE_ACCOUNT,
+      AuthScreens.SECURE_ACCOUNT,
+    ];
+
+    return createAppLockLifecycle({
+      dispatch,
+      getAppState: () => (reduxStore.getState() as RootState).APP,
+      getRelativeTime: () => Timer.getRelativeTime(),
+      getAppStatus: () => AppState.currentState,
+      isIOS: IS_IOS,
+      isNavigationReady: () => navigationRef.isReady(),
+      setInAppMessagesReady: ready => {
+        if (ready) {
+          InAppMessageModule.notifyReactNativeAppLoaded();
+        } else {
+          InAppMessageModule.notifyReactNativeAppPaused();
+        }
+      },
+      shouldBlurCurrentScreen: () => {
+        const currentNavState = navigationRef.getState()?.routes?.slice(-1)[0];
+        const currentScreen =
+          currentNavState?.name ?? navigationRef.getCurrentRoute()?.name;
+        const currentTab = currentNavState?.state?.index;
+        return (
+          (!!currentScreen && blurScreenList.includes(currentScreen)) ||
+          (currentScreen === 'Tabs' && (!currentTab || currentTab === 0))
+        );
+      },
+    });
+  }, [dispatch, reduxStore]);
+  const linking = useDeeplinks(appLock.runWhenUnlocked);
   const urlEventHandler = useUrlEventHandler();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
   const lastSystemEnabledRef = useRef<boolean | null>(null);
@@ -370,18 +422,12 @@ export default () => {
   const onboardingCompleted = useAppSelector(
     ({APP}) => APP.onboardingCompleted,
   );
-  const checkingBiometricForSending = useAppSelector(
-    ({APP}) => APP.checkingBiometricForSending,
-  );
   const appColorScheme = useAppSelector(({APP}) => APP.colorScheme);
   const appLanguage = useAppSelector(({APP}) => APP.defaultLanguage);
   const pinLockActive = useAppSelector(({APP}) => APP.pinLockActive);
   const failedAppInit = useAppSelector(({APP}) => APP.failedAppInit);
   const biometricLockActive = useAppSelector(
     ({APP}) => APP.biometricLockActive,
-  );
-  const lockAuthorizedUntil = useAppSelector(
-    ({APP}) => APP.lockAuthorizedUntil,
   );
   // keys is only used in one-time migration effects
   // avoid Root re-rendering on every wallet balance update.
@@ -414,31 +460,6 @@ export default () => {
       }`,
     );
   });
-
-  const blurScreenList: string[] = [
-    OnboardingScreens.IMPORT,
-    OnboardingScreens.RECOVERY_PHRASE,
-    OnboardingScreens.VERIFY_PHRASE,
-    TabsScreens.HOME,
-    WalletScreens.ADDRESSES,
-    WalletScreens.ALL_ADDRESSES,
-    WalletScreens.COPAYERS,
-    WalletScreens.INVITE_COSIGNERS,
-    WalletScreens.EXPORT_KEY,
-    WalletScreens.EXPORT_WALLET,
-    WalletScreens.JOIN_MULTISIG,
-    WalletScreens.KEY_OVERVIEW,
-    WalletScreens.ACCOUNT_DETAILS,
-    WalletScreens.TRANSACTION_PROPOSAL_NOTIFICATIONS,
-    WalletScreens.WALLET_DETAILS,
-    WalletScreens.VERIFY_PHRASE,
-    WalletScreens.EXTENDED_PRIVATE_KEY,
-    WalletScreens.CLOUD_BACKUP_PASSWORD,
-    WalletScreens.RESTORE_FROM_CLOUD_PASSWORD,
-    AuthScreens.LOGIN,
-    AuthScreens.CREATE_ACCOUNT,
-    AuthScreens.SECURE_ACCOUNT,
-  ];
 
   const debouncedOnStateChange = useMemo(
     () =>
@@ -594,94 +615,30 @@ export default () => {
     };
   }, [dispatch]);
 
-  // CHECK PIN || BIOMETRIC
   useEffect(() => {
-    async function onAppStateChange(status: AppStateStatus) {
-      // status === 'active' when the app goes from background to foreground,
-
-      const showLockOption = () => {
-        if (biometricLockActive) {
-          dispatch(AppActions.showBiometricModal({}));
-        } else if (pinLockActive) {
-          const {pinModalConfig} = (reduxStore.getState() as RootState).APP;
-          if (pinModalConfig?.type !== 'check' || pinModalConfig.onClose) {
-            dispatch(AppActions.showPinModal({type: 'check'}));
-            pinModalConfig?.onClose?.(false);
-          }
-        } else {
-          dispatch(AppActions.showBlur(false));
-        }
-      };
-
-      if (onboardingCompleted && navigationRef.isReady()) {
-        if (status === 'active' && checkingBiometricForSending) {
-          dispatch(AppActions.checkingBiometricForSending(false));
-          dispatch(AppActions.showBlur(false));
-        } else if (status === 'inactive' && checkingBiometricForSending) {
-          dispatch(AppActions.showBlur(false));
-        } else if (status === 'active' && !failedAppInit) {
-          if (lockAuthorizedUntil) {
-            const timeSinceBoot = await Timer.getRelativeTime();
-            const totalSecs =
-              Number(lockAuthorizedUntil) - Number(timeSinceBoot);
-            if (totalSecs < 0) {
-              dispatch(AppActions.lockAuthorizedUntil(undefined));
-              showLockOption();
-            } else {
-              const currentTimeSinceBoot = await Timer.getRelativeTime();
-              const authorizedUntil =
-                Number(currentTimeSinceBoot) + LOCK_AUTHORIZED_TIME;
-              dispatch(AppActions.lockAuthorizedUntil(authorizedUntil));
-              dispatch(AppActions.showBlur(false));
-            }
-          } else {
-            showLockOption();
-          }
-        } else if (failedAppInit) {
-          dispatch(AppActions.showBlur(false));
-        } else {
-          const currentNavState = navigationRef
-            .getState()
-            ?.routes?.slice(-1)[0];
-          const currentScreen: string | undefined =
-            currentNavState?.name ?? navigationRef.getCurrentRoute()?.name;
-          const currentTab: number | undefined = currentNavState?.state?.index;
-          if (
-            (currentScreen && blurScreenList.includes(currentScreen)) ||
-            (currentScreen === 'Tabs' && (!currentTab || currentTab === 0))
-          ) {
-            dispatch(AppActions.showBlur(true));
-          } else {
-            dispatch(AppActions.showBlur(false));
-          }
-          if (status === 'inactive' && isPasswordAutofillWindowOpen()) {
-            const timeSinceBoot = await Timer.getRelativeTime();
-            dispatch(
-              AppActions.lockAuthorizedUntil(
-                Number(timeSinceBoot) + LOCK_AUTHORIZED_TIME,
-              ),
-            );
-          }
-        }
-      }
-    }
-
-    const subscriptionAppStateChange = AppState.addEventListener(
+    const appStateSubscription = AppState.addEventListener(
       'change',
-      onAppStateChange,
+      appLock.onAppStateChange,
     );
-    return () => subscriptionAppStateChange.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- blurScreenList is a constant array rebuilt every render; listing it would re-subscribe on every render
-  }, [
-    dispatch,
-    onboardingCompleted,
-    pinLockActive,
-    lockAuthorizedUntil,
-    biometricLockActive,
-    checkingBiometricForSending,
-    failedAppInit,
-    reduxStore,
-  ]);
+    if (AppState.currentState === 'background') {
+      void appLock.onAppStateChange('background');
+    }
+    const unlockSubscription = DeviceEventEmitter.addListener(
+      DeviceEmitterEvents.APP_LOCK_MODAL_DISMISSED,
+      appLock.onUnlocked,
+    );
+
+    return () => {
+      appStateSubscription.remove();
+      unlockSubscription.remove();
+    };
+  }, [appLock]);
+
+  useEffect(() => {
+    if (onboardingCompleted) {
+      appLock.onOnboardingCompleted();
+    }
+  }, [appLock, onboardingCompleted]);
 
   // Silent Push Notifications
   useEffect(() => {
@@ -698,45 +655,6 @@ export default () => {
     return () =>
       DeviceEventEmitter.removeAllListeners('SilentPushNotification');
   }, [dispatch]);
-
-  // IAM handler
-  useEffect(() => {
-    function onAppStateChange(status: AppStateStatus) {
-      // App should be ready to show IAM (after PIN or Biometric)
-      if (status === 'active') {
-        if (pinLockActive || biometricLockActive) {
-          const _subscriptionToPinModalDismissed =
-            DeviceEventEmitter.addListener(
-              DeviceEmitterEvents.APP_LOCK_MODAL_DISMISSED,
-              async () => {
-                _subscriptionToPinModalDismissed.remove();
-                InAppMessageModule.notifyReactNativeAppLoaded();
-              },
-            );
-        } else if (!onboardingCompleted) {
-          const _subscriptionToOnboardingCompleted =
-            DeviceEventEmitter.addListener(
-              DeviceEmitterEvents.APP_ONBOARDING_COMPLETED,
-              async () => {
-                _subscriptionToOnboardingCompleted.remove();
-                InAppMessageModule.notifyReactNativeAppLoaded();
-              },
-            );
-        } else {
-          InAppMessageModule.notifyReactNativeAppLoaded();
-        }
-      } else {
-        InAppMessageModule.notifyReactNativeAppPaused();
-      }
-    }
-
-    const subscriptionAppStateChange = AppState.addEventListener(
-      'change',
-      onAppStateChange,
-    );
-
-    return () => subscriptionAppStateChange.remove();
-  }, [pinLockActive, biometricLockActive, onboardingCompleted]);
 
   // Patch BWC logger to forward logs to the debug screen.
   // Note: BWC logs full request bodies — we filter long messages to avoid clutter.
@@ -796,6 +714,8 @@ export default () => {
             } else if (biometricLockActive) {
               await sleep(500);
               dispatch(AppActions.showBiometricModal({}));
+            } else {
+              appLock.onUnlocked();
             }
 
             const urlHandler = async () => {

@@ -961,12 +961,14 @@ export const renewSubscription = (): Effect => (dispatch, getState) => {
 
 export const requestNotificationsPermissions =
   (): Effect<Promise<boolean>> => async dispatch => {
-    const timeSinceBoot = await NativeModules.Timer.getRelativeTime();
-    dispatch(
-      AppActions.lockAuthorizedUntil(
-        Number(timeSinceBoot) + LOCK_AUTHORIZED_TIME,
-      ),
-    );
+    if (Platform.OS !== 'ios') {
+      const timeSinceBoot = await NativeModules.Timer.getRelativeTime();
+      dispatch(
+        AppActions.lockAuthorizedUntil(
+          Number(timeSinceBoot) + LOCK_AUTHORIZED_TIME,
+        ),
+      );
+    }
     const {status} = await requestNotifications([
       'alert',
       'badge',
