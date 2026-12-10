@@ -81,6 +81,10 @@ import {
 } from '../../../../store/swap-crypto/models/thorswap.models';
 import {Black, White} from '../../../../styles/colors';
 import {useOngoingProcess} from '../../../../contexts';
+import {
+  findWhitelistedSpender,
+  SpenderDataWhitelist,
+} from '../utils/spender-whitelist';
 
 const CircleCheckIcon = require('../../../../../assets/img/circle-check.png');
 
@@ -131,30 +135,24 @@ const DataLabel = React.forwardRef<Text, React.ComponentProps<typeof BaseText>>(
 );
 DataLabel.displayName = 'DataLabel';
 
-interface SpenderDataWhitelist {
-  address: string;
-  contractName: string;
-  name: string;
-  url: string;
-}
-
 // Temporary: the swaps.xyz routers that MoonPay swaps approve tokens to. BWS
 // lists them once bitcore 65eec980e (fix/moonpay-swap-router-whitelist) is in
 // production; until then the Approve screen would call them unverified.
 // Remove this list when getSpenderApprovalWhitelist returns them.
 // Source: https://docs.swaps.xyz/resources/contract-addresses
 const MOONPAY_ROUTERS_PENDING_BWS: SpenderDataWhitelist[] = [
-  ['0x1b6257CAE4192e62B629eFCa21771be3D759183D', 'Ethereum'],
-  ['0xa6f6e791C0152fb983162A216BFa9229e30896C6', 'Ethereum'],
-  ['0x38630c8ec92494CF96ded12060d8136B75e7a8b5', 'Polygon'],
-  ['0x186693930246ADe77266BA9192Ff91f3E7eD86a7', 'Polygon'],
-  ['0x5813877Cdda5F0f56EeaB9326A42804A09e2CD8c', 'Arbitrum'],
-  ['0x8Caab918EF27Ee30dC8f37cC0fc62cd8c5B07977', 'Arbitrum'],
-  ['0x0929222bC7Cc533aecC1ccFe9d9Bd6ecbB0CBF43', 'Base'],
-  ['0x6A75890a41CEb02CDB99942E6a555Eb81eA961Aa', 'Base'],
-  ['0xA9A62213787F6e609065f20c369dBFDFD6e32bE0', 'Optimism'],
-].map(([address, network]) => ({
+  ['0x1b6257CAE4192e62B629eFCa21771be3D759183D', 'eth', 'Ethereum'],
+  ['0xa6f6e791C0152fb983162A216BFa9229e30896C6', 'eth', 'Ethereum'],
+  ['0x38630c8ec92494CF96ded12060d8136B75e7a8b5', 'matic', 'Polygon'],
+  ['0x186693930246ADe77266BA9192Ff91f3E7eD86a7', 'matic', 'Polygon'],
+  ['0x5813877Cdda5F0f56EeaB9326A42804A09e2CD8c', 'arb', 'Arbitrum'],
+  ['0x8Caab918EF27Ee30dC8f37cC0fc62cd8c5B07977', 'arb', 'Arbitrum'],
+  ['0x0929222bC7Cc533aecC1ccFe9d9Bd6ecbB0CBF43', 'base', 'Base'],
+  ['0x6A75890a41CEb02CDB99942E6a555Eb81eA961Aa', 'base', 'Base'],
+  ['0xA9A62213787F6e609065f20c369dBFDFD6e32bE0', 'op', 'Optimism'],
+].map(([address, chain, network]) => ({
   address,
+  chain,
   contractName: `swaps.xyz Router (${network})`,
   name: 'MoonPay',
   url: 'https://www.moonpay.com',
@@ -259,10 +257,10 @@ const SwapCryptoApproveErc20: React.FC = () => {
         ...bwsWhitelist,
         ...MOONPAY_ROUTERS_PENDING_BWS,
       ];
-      const knownContract = spenderDataWhitelist.find(contract => {
-        return (
-          contract?.address?.toLowerCase() === spenderData.address.toLowerCase()
-        );
+      const knownContract = findWhitelistedSpender(spenderDataWhitelist, {
+        address: spenderData.address,
+        chain: wallet.chain,
+        network: wallet.network,
       });
 
       if (knownContract) {
