@@ -35,7 +35,6 @@ import {
   LightBlack,
   Slate10,
   Caution,
-  Slate30,
 } from '../../../../styles/colors';
 import {
   SwapCryptoCard,
@@ -63,6 +62,7 @@ import {
   ItemDivisor,
   SwapCardAccountText,
   SwapCurrenciesButton,
+  SwapRecoveryContainer,
 } from '../styled/SwapCryptoRoot.styled';
 import {SwapCryptoGroupParamList, SwapCryptoScreens} from '../SwapCryptoGroup';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
@@ -92,6 +92,8 @@ import {
   getOrCreateAssociatedTokenAddress,
 } from '../../../../utils/helper-methods';
 import {useLogger} from '../../../../utils/hooks/useLogger';
+import {useStore} from 'react-redux';
+import type {RootState} from '../../../../store';
 import {
   GetName,
   GetPrecision,
@@ -134,7 +136,7 @@ import {
   SatToUnitString,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
-import {maxBy, minBy, uniqBy} from '../../../../utils/array';
+import {uniqBy} from '../../../../utils/array';
 import {
   addWallet,
   AddWalletData,
@@ -179,13 +181,27 @@ import {
   ThorswapGetCurrenciesRequestData,
 } from '../../../../store/swap-crypto/models/thorswap.models';
 import {
-  isPairSupported,
+  isSwapPartnerEligibleForWallets,
+  isUnsupportedSwapMultisig,
   SwapCryptoExchangeKey,
   SwapCryptoSupportedExchanges,
 } from '../utils/swap-crypto-utils';
 import {
+  canKeepSwapAmount,
+  CombinedSwapLimits,
+  combineSwapLimits,
+  createSwapLimitsLoader,
+  getSwapAmountError,
+  getSwapLimitsCacheKey,
+  getSwapSendMaxCap,
+  isQuotedSwapAmount,
+  isSameWalletPick,
+  isSwapAssetListed,
+  isSwapToStillSupported,
+  shouldAutoOpenSwapAmount,
+} from '../utils/swap-limits';
+import {
   formatSwapCryptoAmount,
-  formatSwapCryptoLimit,
   sortSwapCoinsBySupportedOrder,
 } from '../utils/swap-crypto-format-utils';
 import {moonpaySwapGetTokenList} from '../../../../store/swap-crypto/effects/moonpay-swap/moonpay-swap';
@@ -194,8 +210,10 @@ import {
   getMoonpaySwapChainId,
   getMoonpaySwapError,
   getMoonpaySwapActionMismatch,
+  getMoonpaySwapReceiveFiat,
   getMoonpaySwapSourceTokenFee,
   getMoonpaySwapErrorMessage,
+  getMoonpaySwapErrorKind,
   getMoonpaySwapTokenAddress,
   isMoonpaySwapDepositFlow,
   isMoonpaySwapDepositTx,
@@ -208,7 +226,6 @@ import {
 } from '../utils/moonpay-swap-utils';
 import {
   AmountActionStamp,
-  capMaxAmountToSwapLimit,
   FromBalanceRefresh,
   getLatestWallet,
   getPreselectedWalletSide,
@@ -217,16 +234,11 @@ import {
   getSheetWalletLimit,
   getSpendableForFundsCheck,
   isAmountActionCurrent,
-  isAmountOverSpendable,
   isFromBalanceConfirmed,
-  isKnownAmount,
   nextPreselectRecheck,
   shouldMovePreselectedWalletToTo,
 } from '../utils/swap-from-balance';
-import {
-  createPaymentGate,
-  shouldClearCreateTxAfterStaleApproval,
-} from '../utils/payment-gate';
+import {createPaymentGate} from '../utils/payment-gate';
 import {
   MoonpaySwapActionData,
   MoonpaySwapActionRequestData,
@@ -286,6 +298,30 @@ import SwapCryptoTxDataSkeleton from './SwapCryptoTxDataSkeleton';
 import TSSProgressTracker from '../../../wallet/components/TSSProgressTracker';
 import SwapCryptoFiatSwitcherIcon from '../../../../components/icons/external-services/swap/SwapCryptoFiatSwitcherIcon';
 import BottomAmountModal from '../components/BottomAmountModal';
+import SwapCryptoCountdown from '../components/SwapCryptoCountdown';
+import Button from '../../../../components/button/Button';
+import {H5, Paragraph} from '../../../../components/styled/Text';
+import {waitUntil} from '../utils/wait-until';
+import {
+  SwapErrorStage,
+  captureGenerations,
+  classifySwapError,
+  getMoonpayCheckoutErrorStage,
+  getSwapCreateTxErrorMessage,
+  getSwapErrorRecovery,
+  getSwapErrorText,
+  getSwapErrorUserMessage,
+  getSwapUserErrorMessage,
+  isSwapQuoteExpired,
+  parseSwapExpiry,
+  QuoteExpiryKey,
+  SwapErrorKind,
+  createCheckoutLock,
+  runAfterBroadcast,
+  runSwapRetry,
+  shouldHandleQuoteExpiry,
+  swapUserError,
+} from '../utils/swap-error-recovery';
 import {
   SWAP_CRYPTO_CACHE_TTL,
   getSwapCryptoPrefetchedData,
@@ -446,8 +482,6 @@ const getSupportedCurrencyOrder = (): string[] =>
   );
 
 const SwapCryptoRoot: React.FC = () => {
-  // Timer ref for intervals/timeouts (avoid module scope)
-  const countDownRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const {t} = useTranslation();
   const theme = useTheme();
   const _isSmallScreen = HEIGHT < 700;
@@ -468,6 +502,9 @@ const SwapCryptoRoot: React.FC = () => {
   const keys: {[key: string]: Key} = useAppSelector(({WALLET}) => WALLET.keys);
   const selectedSwapToChainFilter = useAppSelector(
     ({APP}) => APP.selectedLocalChainFilterOption,
+  );
+  const bottomNotificationVisible = useAppSelector(
+    ({APP}) => APP.showBottomNotificationModal,
   );
   const {tokenOptionsByAddress, tokenDataByAddress} = useTokenContext();
   const rates = useAppSelector(({RATE}) => RATE.rates);
@@ -551,7 +588,35 @@ const SwapCryptoRoot: React.FC = () => {
     minAmount: undefined,
     maxAmount: undefined,
   });
+  // false while the limits for the current pair are on their way: quoting
+  // then would use the previous pair's limits
+  const [swapLimitsReady, setSwapLimitsReady] = useState(false);
+  // Limits per pair and partner set for the life of the screen
+  const [swapLimitsLoader] = useState(() =>
+    createSwapLimitsLoader<SwapCryptoExchangeKey>(),
+  );
   const [selectedPillValue, setSelectedPillValue] = useState<number | string>();
+  // Set by a From or To pick that changes the wallet: the amount sheet opens
+  // by itself once that pick leaves both wallets selected and no amount
+  const autoOpenAmountRef = useRef(false);
+  // What is selected now, for code that runs after an await
+  const latestSelectionRef = useRef({
+    fromWalletSelected,
+    toWalletSelected,
+    useDefaultToWallet,
+    confirmedAmountFrom,
+    useSendMax,
+    selectedOffer,
+  });
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: setFromWallet reads the selection as it is after its balance refresh, not as it was when the pick started
+  latestSelectionRef.current = {
+    fromWalletSelected,
+    toWalletSelected,
+    useDefaultToWallet,
+    confirmedAmountFrom,
+    useSendMax,
+    selectedOffer,
+  };
 
   // Refs to capture raw API responses during conventional fetch (for cache write-back)
   const changellyRawRef = useRef<ChangellyCurrency[] | undefined>(undefined);
@@ -561,9 +626,62 @@ const SwapCryptoRoot: React.FC = () => {
   );
 
   // Checkout props
-  const [remainingTimeStr, setRemainingTimeStr] = useState<string>('');
+  // Unix seconds the Changelly order must be paid by. The countdown itself
+  // ticks in SwapCryptoCountdown, so the screen does not re-render every second
+  const [paymentExpiresAt, setPaymentExpiresAt] = useState<number>();
   const [paymentExpired, setPaymentExpired] = useState(false);
+  // A checkout that failed before anything was signed. The user stays here and
+  // either asks for a new quote for the same pair and amount (retry) or, when
+  // the amount itself was refused, picks another one (editAmount)
+  const [checkoutError, setCheckoutError] = useState<{
+    msg: string;
+    action: 'retry' | 'editAmount';
+  }>();
+  // Held once publishAndSign was started for the current checkout, or once
+  // the ERC-20 approve swipe was committed. A tx may be on its way, so from
+  // then on nothing may sign again or start a new checkout: no expiry or error
+  // offers one, the slide, amount, wallet and offer pickers are locked, and an
+  // offer change is ignored. Released only when signing stopped before
+  // anything was signed, or (approve) once the allowance is confirmed. The
+  // state mirrors the lock for rendering
+  const [checkoutLockState, setCheckoutLockState] = useState({
+    signAttempted: false,
+    approveAttempted: false,
+  });
+  const [checkoutLock] = useState(() =>
+    createCheckoutLock(setCheckoutLockState),
+  );
+  const checkoutLocked =
+    checkoutLockState.signAttempted || checkoutLockState.approveAttempted;
+  // The checkout and expiry the "Get new quote" panel was already opened for,
+  // so a remounted countdown does not report (and track) the same expiry twice
+  const expiryHandledForRef = useRef<QuoteExpiryKey | undefined>(undefined);
+  // retrySwapQuote is running (the sheet and the panel both offer it)
+  const retryInFlightRef = useRef(false);
+  // Whether the checkout the recovery panel was opened for was replaced since
+  const recoveryPanelReplacedRef = useRef<(() => boolean) | undefined>(
+    undefined,
+  );
   const [resetSwipeButton, setResetSwipeButton] = useState(false);
+  // The offer selector's way to change the offer. Ignored while a sign may be
+  // under way, so the checkout being signed is never swapped for another
+  // A Changelly checkout moves amountFrom to the amount it expects to
+  // receive. Another offer was quoted for the amount the user entered, so it
+  // starts from that again. Re-picking the offer on screen keeps its checkout
+  const onSelectOffer = useCallback(
+    (offer: SwapCryptoOffer | undefined) => {
+      if (checkoutLock.isLocked()) {
+        return;
+      }
+      const {selectedOffer: current, confirmedAmountFrom: entered} =
+        latestSelectionRef.current;
+      if (offer && offer !== current && entered) {
+        setAmountFrom(entered);
+      }
+      setSelectedOffer(offer);
+    },
+    [checkoutLock],
+  );
   // const [amountExpectedFrom, setAmountExpectedFrom] =
   //     useState<number>(amountFrom);
   // The Solana token-account owner each built proposal needs, keyed by
@@ -585,6 +703,8 @@ const SwapCryptoRoot: React.FC = () => {
   const [changellyPoliciesModalVisible, setChangellyPoliciesModalVisible] =
     useState(false);
   const [exchangeTxId, setExchangeTxId] = useState<string>();
+  // Same id, readable from callbacks made before it was set
+  const exchangeTxIdRef = useRef<string | undefined>(undefined);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showCheckTermsMsg, setShowCheckTermsMsg] = useState(false);
 
@@ -614,8 +734,11 @@ const SwapCryptoRoot: React.FC = () => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      // A limits reply still on its way would write the partners' limits,
+      // which are module state, for the next swap screen
+      swapLimitsLoader.cancel();
     };
-  }, []);
+  }, [swapLimitsLoader]);
 
   // From-wallet balance. Picking a From wallet forces a status refresh, since
   // the stored balance can be minutes old, but the screen no longer waits for
@@ -743,16 +866,79 @@ const SwapCryptoRoot: React.FC = () => {
     Array<{id: string; name: string; signed: boolean}>
   >([]);
 
+  // Whether the TSS progress sheet is still on its way out. A TSS sign error
+  // closes it right before the error sheet opens, which iOS would drop, so
+  // showError waits for its onModalHide as it does for the amount sheet
+  const tssSheetStateRef = useRef<'shown' | 'hiding' | 'hidden'>('hidden');
+  const tssSheetListenersRef = useRef(new Set<() => void>());
+  const setTssProgressModalVisible = useCallback((visible: boolean) => {
+    if (visible) {
+      tssSheetStateRef.current = 'shown';
+    } else if (tssSheetStateRef.current === 'shown') {
+      tssSheetStateRef.current = 'hiding';
+    }
+    setShowTSSProgressModal(visible);
+  }, []);
+  const onTssSheetHide = () => {
+    tssSheetStateRef.current = 'hidden';
+    tssSheetListenersRef.current.forEach(listener => listener());
+  };
+
   const tssCallbacks = useTSSCallbacks({
     setTssStatus,
     setTssProgress,
     setTssCopayers,
     tssCopayers,
-    setShowTSSProgressModal,
+    setShowTSSProgressModal: setTssProgressModalVisible,
     setResetSwipeButton,
   });
 
+  // Whether the amount sheet is still on its way out. An error sheet opened
+  // while it closes is dropped on iOS, so showError waits for its onModalHide
+  const amountSheetStateRef = useRef<'shown' | 'hiding' | 'hidden'>('hidden');
+  const amountSheetListenersRef = useRef(new Set<() => void>());
+  const onAmountSheetHide = () => {
+    amountSheetStateRef.current = 'hidden';
+    amountSheetListenersRef.current.forEach(listener => listener());
+  };
+
+  // react-redux store, read directly so a wait can follow APP changes
+  const store = useStore<RootState>();
+  const DISMISS_WAIT_TIMEOUT_MS = 1500;
+  const waitOngoingProcessHidden = () =>
+    waitUntil(
+      () => store.getState().APP.activeModalId !== 'ongoingProcess',
+      store.subscribe,
+      DISMISS_WAIT_TIMEOUT_MS,
+    );
+  const waitAmountSheetHidden = () =>
+    waitUntil(
+      () => amountSheetStateRef.current !== 'hiding',
+      listener => {
+        amountSheetListenersRef.current.add(listener);
+        return () => {
+          amountSheetListenersRef.current.delete(listener);
+        };
+      },
+      DISMISS_WAIT_TIMEOUT_MS,
+    );
+  const waitTssSheetHidden = () =>
+    waitUntil(
+      () => tssSheetStateRef.current !== 'hiding',
+      listener => {
+        tssSheetListenersRef.current.add(listener);
+        return () => {
+          tssSheetListenersRef.current.delete(listener);
+        };
+      },
+      DISMISS_WAIT_TIMEOUT_MS,
+    );
+
   const showModal = (id: string) => {
+    if (checkoutLock.isLocked()) {
+      // Amount and wallets are locked while a swap tx may be on its way
+      return;
+    }
     switch (id) {
       case 'fromWalletSelector':
         setFromWalletSelectorModalVisible(true);
@@ -761,6 +947,7 @@ const SwapCryptoRoot: React.FC = () => {
         setToWalletSelectorModalVisible(true);
         break;
       case 'amount':
+        amountSheetStateRef.current = 'shown';
         setAmountModalVisible(true);
         break;
       default:
@@ -777,6 +964,9 @@ const SwapCryptoRoot: React.FC = () => {
         setToWalletSelectorModalVisible(false);
         break;
       case 'amount':
+        if (amountSheetStateRef.current === 'shown') {
+          amountSheetStateRef.current = 'hiding';
+        }
         setAmountModalVisible(false);
         break;
       default:
@@ -794,6 +984,22 @@ const SwapCryptoRoot: React.FC = () => {
     selectedChainFilterOption: selectedSwapToChainFilter,
     livenetOnly: true,
   });
+
+  // undefined only when the balance is unknown: 0 is an empty wallet
+  const getSpendableUnits = useCallback(
+    (wallet: Wallet): number | undefined =>
+      wallet.balance?.satSpendable != null
+        ? dispatch(
+            SatToUnit(
+              wallet.balance.satSpendable,
+              wallet.currencyAbbreviation,
+              wallet.chain,
+              wallet.tokenAddress,
+            ),
+          )
+        : undefined,
+    [dispatch],
+  );
 
   // The latest checkAmount, for a check deferred until the balance refresh
   const checkAmountRef =
@@ -836,101 +1042,45 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
 
-      let msg: string | undefined;
-      let amountFromIsInvalid = false;
-      let spendableAmount: number | undefined;
-      const satSpendable =
-        getStoreWallet(fromWalletSelected).balance?.satSpendable;
+      // The store wallet: fromWalletSelected keeps the balance it was picked
+      // with. A 0 counts only once this screen's refresh got it from the
+      // server: the default balance is 0 and a failed refresh keeps the stored
+      // one. Reads the ref: a check run right after the refresh is ahead of
+      // render
+      const spendableAmount = getSpendableForFundsCheck(
+        getSpendableUnits(getStoreWallet(fromWalletSelected)),
+        isFromBalanceConfirmed(
+          fromBalanceRefreshRef.current,
+          fromWalletSelected.id,
+        ),
+      );
 
-      // A 0 counts only once this screen's refresh got it from the server:
-      // the default balance is 0 and a failed refresh keeps the stored one.
-      // Reads the ref: a check run right after the refresh is ahead of render
-      if (isKnownAmount(satSpendable)) {
-        spendableAmount = getSpendableForFundsCheck(
-          dispatch(
-            SatToUnit(
-              satSpendable,
-              fromWalletSelected.currencyAbbreviation,
-              fromWalletSelected.chain,
-              fromWalletSelected.tokenAddress,
-            ),
-          ),
-          isFromBalanceConfirmed(
-            fromBalanceRefreshRef.current,
-            fromWalletSelected.id,
-          ),
-        );
-      }
-
+      const amountError = getSwapAmountError({
+        amount: amountToCheck,
+        spendable: spendableAmount,
+        limits: swapLimits,
+      });
       logger.debug(
         `Checking amountFrom ${amountToCheck} against spendableAmount ${spendableAmount} and swap limits ${JSON.stringify(
           swapLimits,
-        )}`,
+        )}: ${amountError ?? 'valid'}`,
       );
 
-      if (isAmountOverSpendable(amountToCheck, spendableAmount)) {
-        msg = t(
-          'You are trying to send more funds than you have available (spendableAmount coin). Make sure you do not have funds locked by pending transaction proposals or enter a valid amount. Entered amount: amountFrom coin',
-          {
-            spendableAmount: formatSwapCryptoLimit(spendableAmount, 'max'),
-            amountFrom: formatSwapCryptoAmount(amountToCheck),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else if (
-        swapLimits?.minAmount &&
-        amountToCheck < swapLimits.minAmount
-      ) {
-        msg = t(
-          'You are trying to send less than the minimum amount (minAmount coin) for this exchange. Entered amount: amountFrom coin',
-          {
-            minAmount: formatSwapCryptoLimit(swapLimits.minAmount, 'min'),
-            amountFrom: formatSwapCryptoAmount(amountToCheck),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else if (
-        swapLimits?.maxAmount &&
-        amountToCheck > swapLimits.maxAmount
-      ) {
-        msg = t(
-          'You are trying to send more than the maximum amount (maxAmount coin) for this exchange. Entered amount: amountFrom coin',
-          {
-            maxAmount: formatSwapCryptoLimit(swapLimits.maxAmount, 'max'),
-            amountFrom: formatSwapCryptoAmount(amountToCheck),
-            coin: fromWalletSelected?.currencyAbbreviation.toUpperCase(),
-          },
-        );
-        amountFromIsInvalid = true;
-      } else {
-        msg = undefined;
-        amountFromIsInvalid = false;
-      }
-
-      if (amountFromIsInvalid) {
-        showError({msg: msg});
+      // Keep an out-of-range amount as typed instead of wiping it: the offer
+      // row says what is wrong, and checks again once this pair's limits load
+      if (amountError) {
         setLoading(false);
-        setAmountFrom(0);
-        setConfirmedAmountFrom(undefined);
-        setDisplayAmount(undefined);
         setSelectedOffer(undefined);
         setCtxp(undefined);
         setTxData(undefined);
-        setFormatedAmountFrom('');
-        setUseSendMax(false);
-        setSendMaxInfo(undefined);
-        setSelectedPillValue(undefined);
-      } else {
-        setConfirmedAmountFrom(amountToCheck);
-        if (amountEdited) {
-          setQuoteRequestId(id => id + 1);
-        }
+      }
+      setConfirmedAmountFrom(amountToCheck);
+      if (amountEdited) {
+        setQuoteRequestId(id => id + 1);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- showError and the balance helpers are recreated every render; they are read when checkAmount runs
-    [fromWalletSelected, swapLimits, dispatch, t, logger],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getStoreWallet is recreated every render; it is read when checkAmount runs
+    [fromWalletSelected, swapLimits, getSpendableUnits, logger],
   );
   useEffect(() => {
     checkAmountRef.current = checkAmount;
@@ -1193,10 +1343,19 @@ const SwapCryptoRoot: React.FC = () => {
     if (!swapCryptoSupportedCoinsFrom) {
       return;
     }
-    const fromWallet = getStoreWallet(selectedFromWallet);
-    if (!useDefaultToWallet) {
-      setToWalletSelected(undefined);
+
+    // Re-picking the wallet in use changes nothing: keep its quote, its
+    // checkout and the wallet object the selector is quoting with
+    if (
+      isSameWalletPick(
+        selectedFromWallet,
+        latestSelectionRef.current.fromWalletSelected,
+      )
+    ) {
+      setLoadingWalletFromStatus(false);
+      return;
     }
+    const fromWallet = getStoreWallet(selectedFromWallet);
 
     // A new pick: waits for the previous From wallet are stale, and their
     // spinners go with them
@@ -1210,19 +1369,14 @@ const SwapCryptoRoot: React.FC = () => {
       refreshFromWalletBalance(fromWallet);
     }
 
-    setAmountFrom(0);
-    setConfirmedAmountFrom(undefined);
-    setDisplayAmount(undefined);
-    setSelectedOffer(undefined);
-    setCtxp(undefined);
-    setTxData(undefined);
-    setSwapLimits({minAmount: undefined, maxAmount: undefined});
-    setFormatedAmountFrom('');
-    setUseSendMax(false);
-    setSendMaxInfo(undefined);
-    setSelectedPillValue(undefined);
-    setLoading(false);
-    setLoadingEnterAmountBtn(false);
+    // The selection as it is now, not as this render's closure saw it
+    const {
+      fromWalletSelected: previousFrom,
+      toWalletSelected: currentTo,
+      useDefaultToWallet: currentUseDefaultTo,
+      confirmedAmountFrom: currentAmount,
+      useSendMax: currentUseSendMax,
+    } = latestSelectionRef.current;
 
     let possibleCoinsTo: SwapCryptoCoin[] = [];
 
@@ -1230,21 +1384,20 @@ const SwapCryptoRoot: React.FC = () => {
     // Do not show exchange offer if coinFrom is not supported.
     Object.values(swapCryptoExchangesDefault).forEach(exchange => {
       if (exchange.supportedCoins && exchange.supportedCoins.length > 0) {
-        const isCoinPresentedInExchange = exchange.supportedCoins.find(
-          coin =>
-            coin.symbol ===
-            getExternalServiceSymbol(
-              fromWallet.currencyAbbreviation,
-              fromWallet.chain,
-            ),
+        // The symbol alone can name another token: match the contract too
+        const isCoinPresentedInExchange = isSwapAssetListed(
+          getExternalServiceSymbol(
+            fromWallet.currencyAbbreviation,
+            fromWallet.chain,
+          ),
+          fromWallet.tokenAddress,
+          exchange.supportedCoins,
         );
 
-        // A MoonPay deposit has to be broadcast and registered right away, so
-        // it can't wait on multisig co-signers. TSS wallets sign immediately
-        const isUnsupportedMultisig =
-          exchange.key === 'moonpay' &&
-          fromWallet.credentials?.n > 1 &&
-          !isTSSWallet(fromWallet);
+        const isUnsupportedMultisig = isUnsupportedSwapMultisig(
+          exchange.key,
+          fromWallet,
+        );
 
         // Start from the BWS config on every pick: showOffer is overwritten
         // here, so reading it back would keep an exchange hidden for good
@@ -1290,24 +1443,138 @@ const SwapCryptoRoot: React.FC = () => {
       getSupportedCurrencyOrder(),
     );
 
+    // Changing From keeps the To pick (the default To too) only if a partner
+    // that the limits request would ask can quote the new pair, and the
+    // amount if it is the same asset and the new wallet covers it. The amount
+    // is the one the user entered (and the selector quotes), not the one a
+    // Changelly checkout moved amountFrom to
+    const keepToWallet =
+      !!currentTo &&
+      isSwapToStillSupported(
+        getExternalServiceSymbol(
+          currentTo.currencyAbbreviation,
+          currentTo.chain,
+        ),
+        getExternalServiceSymbol(
+          fromWallet.currencyAbbreviation,
+          fromWallet.chain,
+        ),
+        coinsToOrdered.map(coin => coin.symbol),
+      ) &&
+      getEligibleSwapExchanges(fromWallet, currentTo).length > 0;
+    const keepAmount =
+      keepToWallet &&
+      canKeepSwapAmount({
+        previousFrom,
+        nextFrom: fromWallet,
+        amount: currentAmount ?? 0,
+        spendable: getSpendableUnits(fromWallet),
+        useSendMax: currentUseSendMax,
+      });
+
+    if (!keepToWallet) {
+      setToWalletSelected(undefined);
+      if (currentUseDefaultTo && currentTo) {
+        // No partner swaps the new From into it: let the user pick a To
+        logger.debug(
+          'Releasing the default To wallet: no partner for the pair',
+        );
+        setUseDefaultToWallet(false);
+      }
+    }
+    if (keepAmount && currentAmount) {
+      // The next checkout sends amountFrom with a rate quoted for the entered
+      // amount: they must be the same number
+      setAmountFrom(currentAmount);
+    } else {
+      setAmountFrom(0);
+      setConfirmedAmountFrom(undefined);
+      setDisplayAmount(undefined);
+      setFormatedAmountFrom('');
+    }
+    setSelectedOffer(undefined);
+    setCtxp(undefined);
+    setTxData(undefined);
+    // The From wallet always changes here (re-picking it returned early), so
+    // the limits effect runs again: hold quoting until it has this pair's
+    setSwapLimits({minAmount: undefined, maxAmount: undefined});
+    setSwapLimitsReady(false);
+    setUseSendMax(false);
+    setSendMaxInfo(undefined);
+    setSelectedPillValue(undefined);
+    setLoading(false);
+    setLoadingEnterAmountBtn(false);
+
     setSwapCryptoSupportedCoinsTo(coinsToOrdered);
     setFromWalletSelected(fromWallet);
     setLoadingWalletFromStatus(false);
   };
 
   const setToWallet = (toWallet: Wallet) => {
+    // Re-picking the wallet in use changes nothing: nothing would re-quote,
+    // so clearing the offer would leave no way to continue
+    if (
+      isSameWalletPick(toWallet, latestSelectionRef.current.toWalletSelected)
+    ) {
+      return;
+    }
     setSelectedOffer(undefined);
     setCtxp(undefined);
     setTxData(undefined);
     setSwapLimits({minAmount: undefined, maxAmount: undefined});
+    setSwapLimitsReady(false);
     setToWalletSelected(toWallet);
   };
 
+  const applySwapLimits = (
+    combined: CombinedSwapLimits<SwapCryptoExchangeKey>,
+  ) => {
+    // Every partner's own range: a partner left out of this pair or whose
+    // call failed must not keep the range of the previous pair
+    SwapCryptoSupportedExchanges.forEach(exchange => {
+      swapCryptoExchangesDefault[exchange].limits =
+        combined.byExchange[exchange];
+    });
+    const {minAmount, maxAmount} = combined.limits;
+    setSwapLimits(prev =>
+      prev.minAmount === minAmount && prev.maxAmount === maxAmount
+        ? prev
+        : {minAmount, maxAmount},
+    );
+    setSwapLimitsReady(true);
+    setLoadingEnterAmountBtn(false);
+  };
+
+  // The partners that can quote this pair now: the offer selector quotes by
+  // the same rule. The limits request and the keep-To check on a From change
+  // share it, so a kept To always has one. A partner disabled by config shows
+  // its message in the selector but is never asked for limits
+  const getEligibleSwapExchanges = (
+    from: Wallet,
+    to: Wallet,
+  ): SwapCryptoExchangeKey[] =>
+    Object.values(swapCryptoExchangesDefault)
+      .filter(
+        exchange =>
+          !exchange.disabled &&
+          isSwapPartnerEligibleForWallets({
+            exchange: exchange.key,
+            fromWallet: from,
+            toWallet: to,
+            supportedCoins: exchange.supportedCoins,
+            preSetPartner,
+            removed: !!swapCryptoConfig?.[exchange.key]?.removed,
+          }),
+      )
+      .map(exchange => exchange.key);
+
   const swapGetLimits = async () => {
+    // Any reply still on its way is for a pair the user has left
+    const requestId = swapLimitsLoader.start();
     if (!fromWalletSelected || !toWalletSelected) {
+      setLoadingEnterAmountBtn(false);
       return;
     }
-    setLoadingEnterAmountBtn(true);
 
     const pair =
       getExternalServiceSymbol(
@@ -1319,26 +1586,34 @@ const SwapCryptoRoot: React.FC = () => {
         toWalletSelected.currencyAbbreviation,
         toWalletSelected.chain,
       );
-    logger.debug('Updating max and min with pair: ' + pair);
 
-    const enabledExchanges = Object.values(swapCryptoExchangesDefault)
-      .filter(
-        exchange =>
-          (!preSetPartner || exchange.key === preSetPartner) &&
-          exchange.showOffer &&
-          !exchange.disabled &&
-          exchange.supportedCoins &&
-          exchange.supportedCoins.length > 0 &&
-          isPairSupported(
-            exchange.key,
-            fromWalletSelected.currencyAbbreviation,
-            fromWalletSelected.chain,
-            toWalletSelected.currencyAbbreviation,
-            toWalletSelected.chain,
-            exchange.supportedCoins,
-          ),
-      )
-      .map(exchange => exchange.key);
+    const enabledExchanges = getEligibleSwapExchanges(
+      fromWalletSelected,
+      toWalletSelected,
+    );
+    if (!enabledExchanges.length) {
+      // No range to load, and nothing worth caching: the selector reports
+      // that no partner has an offer
+      logger.warn('No partner can quote the pair: ' + pair);
+      applySwapLimits(combineSwapLimits<SwapCryptoExchangeKey>([]));
+      return;
+    }
+
+    const cacheKey = getSwapLimitsCacheKey(
+      fromWalletSelected,
+      toWalletSelected,
+      enabledExchanges,
+    );
+    const cached = swapLimitsLoader.getCached(cacheKey);
+    if (cached) {
+      logger.debug('Using cached max and min for pair: ' + pair);
+      applySwapLimits(cached);
+      return;
+    }
+
+    logger.debug('Updating max and min with pair: ' + pair);
+    setSwapLimitsReady(false);
+    setLoadingEnterAmountBtn(true);
 
     const getLimitsPromiseByExchange = (exchange: SwapCryptoExchangeKey) => {
       switch (exchange) {
@@ -1353,95 +1628,39 @@ const SwapCryptoRoot: React.FC = () => {
       }
     };
 
-    const getLimitsPromises = enabledExchanges.map(exchange =>
-      getLimitsPromiseByExchange(exchange),
-    );
-
     try {
-      const responseByExchange = await Promise.allSettled([
-        ...getLimitsPromises,
-        sleep(400),
-      ]);
-      const responseByExchangeKey = responseByExchange.map((res, index) => {
-        const exchangeKey: SwapCryptoExchangeKey | undefined =
-          enabledExchanges[index] ?? undefined;
-        return {exchangeKey, promiseRes: res};
-      });
-
-      let allLimits: SwapLimits[] = [];
-
-      if (responseByExchangeKey instanceof Array) {
-        responseByExchangeKey.forEach(e => {
-          if (e.promiseRes.status === 'rejected') {
+      // A partner without limits (Thorswap) or whose call failed or timed out
+      // leaves the range open: each partner's quote then reports its own min
+      // and max. Only a complete reply is cached
+      const combined = await swapLimitsLoader.load(
+        requestId,
+        cacheKey,
+        enabledExchanges,
+        exchange =>
+          getLimitsPromiseByExchange(exchange).catch(err => {
             logger.debug(
-              `Swap crypto getLimits[${
-                e.exchangeKey
-              }] Rejected: + ${JSON.stringify(e.promiseRes.reason)}`,
+              `Swap crypto getLimits[${exchange}] Rejected: + ${JSON.stringify(
+                err instanceof Error ? err.message : err,
+              )}`,
             );
-          } else if (e.promiseRes.status === 'fulfilled') {
-            switch (e.exchangeKey) {
-              case 'changelly':
-                swapCryptoExchangesDefault.changelly.limits = {
-                  min: e.promiseRes.value?.minAmount
-                    ? Number(e.promiseRes.value.minAmount)
-                    : undefined,
-                  max: e.promiseRes.value?.maxAmount
-                    ? Number(e.promiseRes.value.maxAmount)
-                    : undefined,
-                };
-                allLimits.push(e.promiseRes.value as SwapLimits);
-                break;
-              case 'thorswap':
-                swapCryptoExchangesDefault.thorswap.limits = {
-                  min: e.promiseRes.value?.minAmount
-                    ? Number(e.promiseRes.value.minAmount)
-                    : undefined,
-                  max: e.promiseRes.value?.maxAmount
-                    ? Number(e.promiseRes.value.maxAmount)
-                    : undefined,
-                };
-                allLimits.push(e.promiseRes.value as SwapLimits);
-                break;
-              case 'moonpay':
-                swapCryptoExchangesDefault.moonpay.limits = {
-                  min: e.promiseRes.value?.minAmount
-                    ? Number(e.promiseRes.value.minAmount)
-                    : undefined,
-                  max: e.promiseRes.value?.maxAmount
-                    ? Number(e.promiseRes.value.maxAmount)
-                    : undefined,
-                };
-                allLimits.push(e.promiseRes.value as SwapLimits);
-                break;
-            }
-          }
-        });
-
-        if (allLimits.length > 0) {
-          // If at least one enabled exchange does not have limits, then I set the limits to undefined,
-          // this way the user can put any value in Amount modal
-          const minMinAmount = allLimits.find(
-            limit => limit.minAmount === undefined,
-          )
-            ? undefined
-            : minBy(allLimits, 'minAmount')?.minAmount;
-          const maxMaxAmount = allLimits.find(
-            limit => limit.maxAmount === undefined,
-          )
-            ? undefined
-            : maxBy(allLimits, 'maxAmount')?.maxAmount;
-
-          setSwapLimits({
-            minAmount: minMinAmount,
-            maxAmount: maxMaxAmount,
-          });
-        }
+            throw err;
+          }),
+        {minWaitMs: 400},
+      );
+      if (!combined) {
+        logger.debug('Dropping stale max and min for pair: ' + pair);
+        return;
       }
-      setLoadingEnterAmountBtn(false);
+      applySwapLimits(combined);
     } catch (err) {
+      if (!swapLimitsLoader.isCurrent(requestId)) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error('Swap crypto getLimits Error: ' + errMsg);
-      setLoadingEnterAmountBtn(false);
+      // No range then: let each partner's own quote gate the amount instead
+      // of leaving the selector waiting on limits that won't come
+      applySwapLimits(combineSwapLimits<SwapCryptoExchangeKey>([]));
       const msg = t(
         'Swap Crypto feature is not available at this moment. Please try again later.',
       );
@@ -1547,12 +1766,12 @@ const SwapCryptoRoot: React.FC = () => {
     }
 
     // Swaps between named VMs (EVM, Solana) take any amount, so swaps.xyz only
-    // returns limits for deposit routes. Use the smallest unit as the minimum
-    // so the amount screen keeps working when MoonPay is the only partner
+    // returns limits for deposit routes. No minimum then: the amount screen
+    // and the selector both treat a missing bound as open
     const moonpaySwapLimits: SwapLimits = {
       minAmount: pathsData.srcToken?.minAmount
         ? Number(pathsData.srcToken.minAmount)
-        : 1 / precisionFrom.unitToSatoshi,
+        : undefined,
       maxAmount: pathsData.srcToken?.maxAmount
         ? Number(pathsData.srcToken.maxAmount)
         : undefined,
@@ -1603,16 +1822,39 @@ const SwapCryptoRoot: React.FC = () => {
     msg?: string;
     actions?: any[];
     goBack?: boolean;
+    // Where the swap failed. 'quote' and 'checkout' errors keep the user here
+    // with a way to try again; 'config', 'approval' and 'broadcast' leave
+    stage?: SwapErrorStage;
+    // What the provider error was about. An amount the partner refused (or a
+    // balance too low) fails the same way again, so it asks for a new amount
+    // instead of offering Try again
+    kind?: SwapErrorKind;
     reason?: string;
     errorMsgLog?: string;
     fireAnalytics?: boolean;
   }) => {
+    const recovery = opts.stage
+      ? getSwapErrorRecovery(opts.stage, {
+          signAttempted: checkoutLock.isLocked(),
+          kind: opts.kind,
+        })
+      : undefined;
+    const canRetry = recovery === 'retry';
+    const editAmount = recovery === 'editAmount';
+    const staysOnScreen = canRetry || editAmount;
+    const goBack = recovery === 'eject' || (!recovery && !!opts.goBack);
+    const msg = opts?.msg ?? t('Unknown Error');
+    // True once the checkout this error belongs to was replaced (a retry, a
+    // new offer or new inputs) while the sheet waited to open
+    const checkoutReplaced = captureGenerations([
+      changellyCheckoutGenRef,
+      moonpayCheckoutGenRef,
+    ]);
+
     hideOngoingProcess();
-    await sleep(400);
     setLoading(false);
     setLoadingEnterAmountBtn(false);
     setLoadingCreateTx(false);
-    await sleep(600);
 
     if (opts?.fireAnalytics) {
       dispatch(
@@ -1631,29 +1873,149 @@ const SwapCryptoRoot: React.FC = () => {
       );
     }
 
-    dispatch(
-      showBottomNotificationModal({
-        type: 'error',
-        title: opts?.title ?? t('Error'),
-        message: opts?.msg ?? t('Unknown Error'),
-        onBackdropDismiss: opts?.goBack ? () => navigation.goBack() : () => {},
-        enableBackdropDismiss: true,
-        actions: opts?.actions ?? [
+    // iOS drops a sheet presented while another modal is still dismissing.
+    // Wait for the overlay (and the amount or TSS progress sheet, if one was
+    // just closed) to be gone rather than guessing with a fixed delay
+    await Promise.all([
+      waitOngoingProcessHidden(),
+      waitAmountSheetHidden(),
+      waitTssSheetHidden(),
+    ]);
+    if (!isMountedRef.current) {
+      return;
+    }
+    if (staysOnScreen && checkoutReplaced()) {
+      // A newer checkout is on screen. Its Try again would throw it away, and
+      // its own errors report themselves. Eject errors are always shown
+      return;
+    }
+    if (staysOnScreen) {
+      // Stays on screen after the sheet closes, in place of the slide
+      recoveryPanelReplacedRef.current = checkoutReplaced;
+      setCheckoutError({msg, action: editAmount ? 'editAmount' : 'retry'});
+    }
+
+    const retryAction = {
+      text: t('Try again'),
+      action: () => {
+        retrySwapQuote(checkoutReplaced);
+      },
+      primary: true,
+    };
+    const leaveSwap = async () => {
+      dispatch(dismissBottomNotificationModal());
+      await sleep(1000);
+      if (isMountedRef.current) {
+        navigation.goBack();
+      }
+    };
+    const defaultActions = canRetry
+      ? [
+          retryAction,
+          {
+            text: t('Cancel'),
+            action: () => {},
+          },
+        ]
+      : [
           {
             text: t('OK'),
             action: async () => {
-              if (opts?.goBack) {
-                dispatch(dismissBottomNotificationModal());
-                await sleep(1000);
-                navigation.goBack();
+              if (goBack) {
+                await leaveSwap();
               }
             },
             primary: true,
           },
-        ],
+        ];
+    // An error's own buttons (e.g. Buy Crypto) leave the swap too when it
+    // ejects. Leave first: those buttons navigate from the root
+    const ownActions =
+      opts?.actions && goBack
+        ? opts.actions.map(a => ({
+            ...a,
+            action: async (state: RootState) => {
+              await leaveSwap();
+              await a.action?.(state);
+            },
+          }))
+        : opts?.actions;
+
+    dispatch(
+      showBottomNotificationModal({
+        type: 'error',
+        title: opts?.title ?? t('Error'),
+        message: msg,
+        onBackdropDismiss: goBack ? () => navigation.goBack() : () => {},
+        enableBackdropDismiss: true,
+        // Errors with their own actions (e.g. Buy Crypto for a missing fee)
+        // still offer the retry the panel shows
+        actions: ownActions
+          ? canRetry
+            ? [...ownActions, {...retryAction, primary: false}]
+            : ownActions
+          : defaultActions,
       }),
     );
   };
+
+  // Drops everything the failed checkout built. Bumping both generations makes
+  // any reply still in flight for it land on nothing
+  const resetSwapCheckout = () => {
+    changellyCheckoutGenRef.current++;
+    moonpayCheckoutGenRef.current++;
+    if (exchangeTxIdRef.current) {
+      // Changelly already opened this order (the BWS proposal failed after
+      // it). It is left unpaid and expires; the retry opens a new one
+      logger.warn(
+        `Swap retry: abandoning unpaid Changelly order ${exchangeTxIdRef.current}`,
+      );
+      exchangeTxIdRef.current = undefined;
+    }
+    setCtxp(undefined);
+    setTxData(undefined);
+    setExchangeTxId(undefined);
+    setMoonpayActionData(undefined);
+    setMoonpayPendingApproval(undefined);
+    setPaymentExpired(false);
+    setPaymentExpiresAt(undefined);
+    setCheckoutError(undefined);
+    recoveryPanelReplacedRef.current = undefined;
+    expiryHandledForRef.current = undefined;
+    setSelectedOffer(undefined);
+  };
+
+  // Only for errors before anything was signed (see getSwapErrorRecovery):
+  // quotes again for the same wallets and amount
+  // Never while the checkout is locked. One run at a time: the sheet and the
+  // panel can both ask for it. isReplaced is the caller's own check: true once
+  // the checkout its button belonged to was replaced. A checkout replaced
+  // while this waits for the sheet is never reset either
+  const retrySwapQuote = (isReplaced?: () => boolean) =>
+    runSwapRetry({
+      inFlightRef: retryInFlightRef,
+      isLocked: checkoutLock.isLocked,
+      isMounted: () => isMountedRef.current,
+      generations: [changellyCheckoutGenRef, moonpayCheckoutGenRef],
+      isReplaced,
+      // Re-quoting can open the error sheet again, so let this one close first
+      waitForSheet: () =>
+        waitUntil(
+          () => {
+            const {APP} = store.getState();
+            return (
+              !APP.showBottomNotificationModal &&
+              !APP.bottomNotificationModalConfig
+            );
+          },
+          store.subscribe,
+          DISMISS_WAIT_TIMEOUT_MS,
+        ),
+      restart: () => {
+        resetSwapCheckout();
+        setQuoteRequestId(id => id + 1);
+      },
+    });
 
   const filterChangellyCurrenciesConditions = (
     currency: ChangellyCurrency,
@@ -2222,9 +2584,7 @@ const SwapCryptoRoot: React.FC = () => {
           const msg = t(
             'Swap Crypto feature is not available at this moment. Please try again later.',
           );
-          hideOngoingProcess();
-          await sleep(500);
-          showError({msg, reason, goBack: true, fireAnalytics: true});
+          showError({msg, reason, stage: 'config', fireAnalytics: true});
         }
       }
     } catch (err) {
@@ -2234,9 +2594,7 @@ const SwapCryptoRoot: React.FC = () => {
       const msg = t(
         'Swap Crypto feature is not available at this moment. Please try again later.',
       );
-      hideOngoingProcess();
-      await sleep(500);
-      showError({msg, reason, goBack: true, fireAnalytics: true});
+      showError({msg, reason, stage: 'config', fireAnalytics: true});
     }
   };
 
@@ -2245,6 +2603,11 @@ const SwapCryptoRoot: React.FC = () => {
     createToWalletData?: AddWalletData,
   ) => {
     if (toWallet?.currencyAbbreviation) {
+      if (
+        !isSameWalletPick(toWallet, latestSelectionRef.current.toWalletSelected)
+      ) {
+        autoOpenAmountRef.current = true;
+      }
       setToWallet(toWallet);
     } else if (createToWalletData && isTSSKey(createToWalletData.key)) {
       await dispatch(
@@ -2294,6 +2657,7 @@ const SwapCryptoRoot: React.FC = () => {
             context: 'swapCrypto',
           }),
         );
+        autoOpenAmountRef.current = true;
         setToWallet(createdToWallet);
         await sleep(300);
         hideOngoingProcess();
@@ -2341,53 +2705,50 @@ const SwapCryptoRoot: React.FC = () => {
   };
 
   const paymentTimeControl = (expires: string): void => {
-    const expirationTime = Math.floor(new Date(expires).getTime() / 1000);
     setPaymentExpired(false);
-    setExpirationTime(expirationTime);
-
-    // Clear any previous interval
-    if (countDownRef.current) {
-      clearInterval(countDownRef.current);
-    }
-    countDownRef.current = setInterval(() => {
-      setExpirationTime(expirationTime);
-    }, 1000);
+    // An unparseable payTill means no known expiry: show none rather than a
+    // skeleton that never resolves
+    setPaymentExpiresAt(parseSwapExpiry(expires));
   };
 
-  const setExpirationTime = (expirationTime: number): void => {
+  // SwapCryptoCountdown owns the tick and calls this once it runs out. Also
+  // called at swipe time, so a slide at 00:00 does not beat the tick
+  const onPaymentExpired = (): void => {
+    const checkoutGen = changellyCheckoutGenRef.current;
+    if (
+      paymentExpiresAt === undefined ||
+      !shouldHandleQuoteExpiry({
+        signAttempted: checkoutLock.isLocked(),
+        expiresAt: paymentExpiresAt,
+        checkoutGen,
+        handledFor: expiryHandledForRef.current,
+      })
+    ) {
+      // Signing is under way (its own result decides what comes next), or
+      // this expiry was already handled for this checkout
+      return;
+    }
+    expiryHandledForRef.current = {checkoutGen, expiresAt: paymentExpiresAt};
+    recoveryPanelReplacedRef.current = captureGenerations([
+      changellyCheckoutGenRef,
+      moonpayCheckoutGenRef,
+    ]);
+    setPaymentExpired(true);
     if (!fromWalletSelected || !toWalletSelected) {
       return;
     }
-
-    const now = Math.floor(Date.now() / 1000);
-
-    if (now > expirationTime) {
-      setPaymentExpired(true);
-      setRemainingTimeStr(t('Expired'));
-      if (countDownRef.current) {
-        clearInterval(countDownRef.current);
-        countDownRef.current = null;
-      }
-      dispatch(
-        Analytics.track('Failed Crypto Swap', {
-          exchange: 'changelly',
-          context: 'SwapCryptoRoot - ChangellyCheckout',
-          reasonForFailure: 'Time to make the payment expired',
-          amountFrom: amountFrom || '',
-          fromCoin:
-            fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
-          fromChain: fromWalletSelected.chain?.toLowerCase() || '',
-          toCoin: toWalletSelected.currencyAbbreviation?.toLowerCase() || '',
-          toChain: toWalletSelected.chain?.toLowerCase() || '',
-        }),
-      );
-      return;
-    }
-
-    const totalSecs = expirationTime - now;
-    const m = Math.floor(totalSecs / 60);
-    const s = totalSecs % 60;
-    setRemainingTimeStr(('0' + m).slice(-2) + ':' + ('0' + s).slice(-2));
+    dispatch(
+      Analytics.track('Failed Crypto Swap', {
+        exchange: 'changelly',
+        context: 'SwapCryptoRoot - ChangellyCheckout',
+        reasonForFailure: 'Time to make the payment expired',
+        amountFrom: amountFrom || '',
+        fromCoin: fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
+        fromChain: fromWalletSelected.chain?.toLowerCase() || '',
+        toCoin: toWalletSelected.currencyAbbreviation?.toLowerCase() || '',
+        toChain: toWalletSelected.chain?.toLowerCase() || '',
+      }),
+    );
   };
 
   const isChangellyStale = (gen: number) =>
@@ -2426,7 +2787,7 @@ const SwapCryptoRoot: React.FC = () => {
       const msg = t(
         'There was an error while creating the exchange transaction. Please try again later.',
       );
-      showError({msg});
+      showError({msg, stage: 'checkout'});
     }
   };
 
@@ -2444,8 +2805,23 @@ const SwapCryptoRoot: React.FC = () => {
       return;
     }
 
-    const _fixedRateId =
-      fixedRateId ?? (selectedOffer.quoteData as ChangellyRateResult)?.id;
+    const quoteData = selectedOffer.quoteData as
+      | ChangellyRateResult
+      | undefined;
+    // The offer's rate id is only good for the amount it was quoted for:
+    // quote the amount about to be sent instead of sending a mismatch
+    if (
+      !fixedRateId &&
+      !isQuotedSwapAmount(quoteData?.amountFrom, amountFrom)
+    ) {
+      logger.debug(
+        `Changelly rate was quoted for ${quoteData?.amountFrom}, not ${amountFrom}. Getting a new one`,
+      );
+      await changellyUpdateReceivingAmount(tries, gen);
+      return;
+    }
+    // quoteData is untyped (it holds any partner's quote), as before
+    const _fixedRateId = fixedRateId ?? selectedOffer.quoteData?.id;
 
     try {
       addressFrom = (await dispatch<any>(
@@ -2460,8 +2836,11 @@ const SwapCryptoRoot: React.FC = () => {
       }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error('createFixTransaction: ' + errMsg);
-      hideOngoingProcess();
-      await sleep(400);
+      // Nothing was ordered yet. Clears the loading state and offers a retry
+      showError({
+        msg: t('Could not prepare the swap. Please try again.'),
+        stage: 'checkout',
+      });
       return;
     }
     if (isChangellyStale(gen)) {
@@ -2519,29 +2898,28 @@ const SwapCryptoRoot: React.FC = () => {
           } to ${toWalletSelected.currencyAbbreviation.toLowerCase()}_${
             toWalletSelected.chain
           }`;
-          showError({msg, reason, goBack: true, fireAnalytics: true});
-        } else if (
-          Math.abs(data.error.code) === 32602 ||
-          Math.abs(data.error.code) === 32603
-        ) {
+          showError({msg, reason, stage: 'checkout', fireAnalytics: true});
+        } else if (classifySwapError(data.error) === 'rateExpired') {
+          // -32602 / -32603 unless the wording names another reason, such
+          // as a minimal amount
           logger.debug(
             'Changelly rateId was expired or already used. Generating a new one',
           );
           if (tries < 2) {
             changellyUpdateReceivingAmount(tries, gen);
           } else {
-            const msg = t(
-              'Failed to create transaction for Changelly, please try again later.',
-            );
+            const msg = t('This quote expired. Get a new quote to continue.');
             const reason = 'Rate expired or already used';
-            showError({msg, reason, goBack: true, fireAnalytics: true});
+            showError({msg, reason, stage: 'checkout', fireAnalytics: true});
           }
         } else {
           const reason = 'createFixTransaction Error';
           showError({
-            msg: data.error.message,
+            msg: getSwapErrorUserMessage(data.error),
+            kind: classifySwapError(data.error),
             reason,
-            goBack: true,
+            errorMsgLog: getSwapErrorText(data.error),
+            stage: 'checkout',
             fireAnalytics: true,
           });
         }
@@ -2612,6 +2990,7 @@ const SwapCryptoRoot: React.FC = () => {
         ? data.result.payinExtraId
         : undefined; // (destinationTag) Used for coins like: XRP, XLM, EOS, IGNIS, BNB, XMR, ARDOR, DCT, XEM
       setExchangeTxId(data.result.id);
+      exchangeTxIdRef.current = data.result.id;
       // setAmountExpectedFrom(Number(data.result.amountExpectedFrom));
       setAmountFrom(Number(data.result.amountExpectedFrom));
       setDisplayAmount(undefined);
@@ -2744,6 +3123,9 @@ const SwapCryptoRoot: React.FC = () => {
         setLoadingCreateTx(false);
         hideOngoingProcess();
         await sleep(400);
+        if (isChangellyStale(gen)) {
+          return;
+        }
 
         if (useSendMax) {
           showSendMaxWarning(
@@ -2765,28 +3147,22 @@ const SwapCryptoRoot: React.FC = () => {
             reason,
             errorMsgLog: err.code,
             actions: err.actions,
-            goBack: true,
+            kind: classifySwapError(err),
+            stage: 'checkout',
             fireAnalytics: true,
           });
           return;
         }
 
-        let msg = t('Error creating transaction');
-        let errorMsgLog;
-
-        if (typeof err === 'string') {
-          msg = msg + `: ${err}`;
-          errorMsgLog = err;
-        } else if (typeof err?.message === 'string') {
-          msg = msg + `: ${err.message}`;
-          errorMsgLog = err.message;
-        }
-
+        // The proposal's own error text goes to the logs, not on screen
+        const errorMsgLog = err ? getSwapErrorText(err) : undefined;
+        logger.error(reason + ': ' + errorMsgLog);
         showError({
-          msg,
+          msg: getSwapCreateTxErrorMessage(err),
+          kind: classifySwapError(err),
           reason,
           errorMsgLog,
-          goBack: true,
+          stage: 'checkout',
           fireAnalytics: true,
         });
         return;
@@ -2801,7 +3177,7 @@ const SwapCryptoRoot: React.FC = () => {
       const msg = t(
         'Changelly is not available at this moment. Please try again later.',
       );
-      showError({msg, reason, goBack: true, fireAnalytics: true});
+      showError({msg, reason, stage: 'checkout', fireAnalytics: true});
       return;
     }
   };
@@ -2962,7 +3338,35 @@ const SwapCryptoRoot: React.FC = () => {
     }
   };
 
-  const createMoonpayTransaction = async () => {
+  // afterApproval: the ERC-20 approve tx for this swap is already out, so no
+  // error from here on may offer a new checkout
+  // A getAction rejection as translated text, and what it was about. A swaps.xyz
+  // error (amount limits, no route) has its own mapping; anything else goes
+  // through the shared classifier. The provider wording only reaches the logs
+  const getMoonpayGetActionError = (
+    err: unknown,
+  ): {msg: string; kind: SwapErrorKind} => {
+    const moonpayError = getMoonpaySwapError(err);
+    if (moonpayError) {
+      return {
+        msg: getMoonpaySwapErrorMessage(
+          moonpayError,
+          fromWalletSelected?.currencyAbbreviation,
+        ),
+        kind: getMoonpaySwapErrorKind(moonpayError),
+      };
+    }
+    return {
+      msg: getSwapErrorUserMessage(
+        err,
+        t('Could not get crypto offer. Please try again later.'),
+      ),
+      kind: classifySwapError(err),
+    };
+  };
+
+  const createMoonpayTransaction = async (opts?: {afterApproval?: boolean}) => {
+    const errorStage = getMoonpayCheckoutErrorStage(opts?.afterApproval);
     if (
       !fromWalletSelected ||
       !toWalletSelected ||
@@ -2979,6 +3383,7 @@ const SwapCryptoRoot: React.FC = () => {
     }
     const checkoutGen = ++moonpayCheckoutGenRef.current;
     const isStale = () =>
+      !isMountedRef.current ||
       checkoutGen !== moonpayCheckoutGenRef.current ||
       checkoutKey !== moonpayCheckoutKeyRef.current;
 
@@ -3004,10 +3409,17 @@ const SwapCryptoRoot: React.FC = () => {
         createWalletAddress({wallet: toWalletSelected, newAddress: false}),
       )) as string;
     } catch (err) {
+      if (isStale()) {
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error('createMoonpayTransaction: ' + errMsg);
-      hideOngoingProcess();
-      await sleep(400);
+      // Clears the loading state. Before an approval nothing was ordered yet,
+      // so this offers a retry
+      showError({
+        msg: t('Could not prepare the swap. Please try again.'),
+        stage: errorStage,
+      });
       return;
     }
 
@@ -3025,7 +3437,7 @@ const SwapCryptoRoot: React.FC = () => {
       showError({
         msg: t('Could not get crypto offer. Please try again later.'),
         reason,
-        goBack: true,
+        stage: errorStage,
         fireAnalytics: true,
       });
       return;
@@ -3063,15 +3475,10 @@ const SwapCryptoRoot: React.FC = () => {
         : 'moonpaySwapGetAction Catch Error';
       logger.error('Moonpay Swap getAction Error: ' + errMsg);
       showError({
-        msg: moonpayError
-          ? getMoonpaySwapErrorMessage(
-              moonpayError,
-              fromWalletSelected.currencyAbbreviation,
-            )
-          : t('Could not get crypto offer. Please try again later.'),
+        ...getMoonpayGetActionError(err),
         reason,
         errorMsgLog: errMsg,
-        goBack: true,
+        stage: errorStage,
         fireAnalytics: true,
       });
       return;
@@ -3088,7 +3495,7 @@ const SwapCryptoRoot: React.FC = () => {
       showError({
         msg: t('Could not get crypto offer. Please try again later.'),
         reason,
-        goBack: true,
+        stage: errorStage,
         fireAnalytics: true,
       });
       return;
@@ -3104,7 +3511,7 @@ const SwapCryptoRoot: React.FC = () => {
       showError({
         msg: t('Could not get crypto offer. Please try again later.'),
         reason: 'moonpaySwapGetAction Error. Mismatched ' + mismatch,
-        goBack: true,
+        stage: errorStage,
         fireAnalytics: true,
       });
       return;
@@ -3133,13 +3540,14 @@ const SwapCryptoRoot: React.FC = () => {
         const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
         logger.error('Moonpay Swap native max: ' + errMsg);
         showError({
+          // Only our own messages. Anything else (e.g. a bad value from the
+          // partner) goes to the log
           msg:
-            err instanceof Error && err.message
-              ? err.message
-              : t('Could not get crypto offer. Please try again later.'),
+            getSwapUserErrorMessage(err) ??
+            t('Could not get crypto offer. Please try again later.'),
           reason: 'moonpaySwap native max gas reserve Error',
           errorMsgLog: errMsg,
-          goBack: true,
+          stage: errorStage,
           fireAnalytics: true,
         });
         return;
@@ -3166,17 +3574,12 @@ const SwapCryptoRoot: React.FC = () => {
           const moonpayError = getMoonpaySwapError(err);
           logger.error('Moonpay Swap getAction (native max) Error: ' + errMsg);
           showError({
-            msg: moonpayError
-              ? getMoonpaySwapErrorMessage(
-                  moonpayError,
-                  fromWalletSelected.currencyAbbreviation,
-                )
-              : t('Could not get crypto offer. Please try again later.'),
+            ...getMoonpayGetActionError(err),
             reason: moonpayError
               ? 'moonpaySwapGetAction Error. ' + moonpayError.code
               : 'moonpaySwapGetAction Catch Error',
             errorMsgLog: errMsg,
-            goBack: true,
+            stage: errorStage,
             fireAnalytics: true,
           });
           return;
@@ -3199,7 +3602,7 @@ const SwapCryptoRoot: React.FC = () => {
           showError({
             msg: t('Could not get crypto offer. Please try again later.'),
             reason: 'moonpaySwapGetAction Error. Mismatched ' + maxMismatch,
-            goBack: true,
+            stage: errorStage,
             fireAnalytics: true,
           });
           return;
@@ -3220,17 +3623,33 @@ const SwapCryptoRoot: React.FC = () => {
       ),
     );
     if (precisionTo) {
-      selectedOffer.amountReceivingFiat = formatFiatAmount(
+      // Priced from what is actually sent: native MAX re-quotes a lower amount
+      const receiveFiat = getMoonpaySwapReceiveFiat(
         dispatch(
           toFiat(
-            amountReceiving * precisionTo.unitToSatoshi,
+            moonpaySwapToUnitAmount(actionData.amountIn) *
+              precisionFrom.unitToSatoshi,
             defaultAltCurrency.isoCode,
-            toWalletSelected.currencyAbbreviation,
-            toWalletSelected.chain,
+            fromWalletSelected.currencyAbbreviation,
+            fromWalletSelected.chain,
             rates,
-            toWalletSelected.tokenAddress,
+            fromWalletSelected.tokenAddress,
           ),
         ),
+        actionData,
+      );
+      selectedOffer.amountReceivingFiat = formatFiatAmount(
+        receiveFiat ??
+          dispatch(
+            toFiat(
+              amountReceiving * precisionTo.unitToSatoshi,
+              defaultAltCurrency.isoCode,
+              toWalletSelected.currencyAbbreviation,
+              toWalletSelected.chain,
+              rates,
+              toWalletSelected.tokenAddress,
+            ),
+          ),
         defaultAltCurrency.isoCode,
         {
           currencyDisplay:
@@ -3396,6 +3815,9 @@ const SwapCryptoRoot: React.FC = () => {
       setLoadingCreateTx(false);
       hideOngoingProcess();
       await sleep(400);
+      if (isStale()) {
+        return;
+      }
 
       if (useSendMax) {
         showSendMaxWarning(
@@ -3416,28 +3838,22 @@ const SwapCryptoRoot: React.FC = () => {
           reason,
           errorMsgLog: err.code,
           actions: err.actions,
-          goBack: true,
+          kind: classifySwapError(err),
+          stage: errorStage,
           fireAnalytics: true,
         });
         return;
       }
 
-      let msg = t('Error creating transaction');
-      let errorMsgLog;
-
-      if (typeof err === 'string') {
-        msg = msg + `: ${err}`;
-        errorMsgLog = err;
-      } else if (typeof err?.message === 'string') {
-        msg = msg + `: ${err.message}`;
-        errorMsgLog = err.message;
-      }
-
+      // The proposal's own error text goes to the logs, not on screen
+      const errorMsgLog = err ? getSwapErrorText(err) : undefined;
+      logger.error(reason + ': ' + errorMsgLog);
       showError({
-        msg,
+        msg: getSwapCreateTxErrorMessage(err),
+        kind: classifySwapError(err),
         reason,
         errorMsgLog,
-        goBack: true,
+        stage: errorStage,
         fireAnalytics: true,
       });
     }
@@ -3452,7 +3868,7 @@ const SwapCryptoRoot: React.FC = () => {
     tx: MoonpaySwapEvmTransaction,
     from: string,
   ): Promise<string | undefined> => {
-    const feeError = new Error(
+    const feeError = swapUserError(
       t('Could not estimate the network fee for this swap. Please try again.'),
     );
     let gasLimit: bigint;
@@ -3497,7 +3913,7 @@ const SwapCryptoRoot: React.FC = () => {
     }
     const maxAmount = spendable - gasReserve;
     if (maxAmount <= BigInt(0)) {
-      throw new Error(t('Insufficient funds for fee.'));
+      throw swapUserError(t('Insufficient funds for fee.'));
     }
     return maxAmount.toString();
   };
@@ -3606,9 +4022,12 @@ const SwapCryptoRoot: React.FC = () => {
     }
   };
 
+  // isStale stops the Moralis fallback (and its paging) once the caller no
+  // longer needs the answer, e.g. the screen closed during the approval poll
   const getMoonpayTokenAllowance = async (
     ownerAddress: string,
     spenderAddress: string,
+    isStale?: () => boolean,
   ): Promise<bigint> => {
     if (!fromWalletSelected?.tokenAddress) {
       return BigInt(0);
@@ -3656,6 +4075,10 @@ const SwapCryptoRoot: React.FC = () => {
       }
     }
 
+    if (isStale?.()) {
+      return BigInt(0);
+    }
+
     const reqData: {
       chain: string;
       ownerAddress: string;
@@ -3682,7 +4105,7 @@ const SwapCryptoRoot: React.FC = () => {
         if (spenderData) {
           return BigInt(spenderData.value ?? '0');
         }
-        if (!approvesData?.cursor) {
+        if (!approvesData?.cursor || isStale?.()) {
           return BigInt(0);
         }
         reqData.cursor = approvesData.cursor;
@@ -3708,6 +4131,7 @@ const SwapCryptoRoot: React.FC = () => {
       const allowance = await getMoonpayTokenAllowance(
         ownerAddress,
         spenderAddress,
+        isStale,
       );
       if (isStale()) {
         return false;
@@ -3736,6 +4160,9 @@ const SwapCryptoRoot: React.FC = () => {
       paymentGate.release(paymentHolder);
       return;
     }
+    // The checkout this approval belongs to. A retry with the same inputs
+    // starts a new one, which the poll below must not complete
+    const approvalCheckoutGen = moonpayCheckoutGenRef.current;
     hideOngoingProcess();
     const coin = fromWalletSelected.currencyAbbreviation.toUpperCase();
     // Exact decimal string: a float here can approve a few wei too little.
@@ -3760,6 +4187,12 @@ const SwapCryptoRoot: React.FC = () => {
               dispatch(dismissBottomNotificationModal());
               navigation.navigate(SwapCryptoScreens.SWAP_CRYPTO_APPROVE, {
                 context: 'swapCrypto',
+                // From the approve swipe on, an approve may be signed or out:
+                // the swap screen is locked as for a swap sign. It comes off
+                // only if the approve stopped before signing, or once the
+                // allowance is confirmed. Anything else leaves the swap
+                onSignStart: () => checkoutLock.setApproveAttempted(true),
+                onSignStopped: () => checkoutLock.setApproveAttempted(false),
                 onDismiss: async (approveTxSent, err) => {
                   if (err) {
                     paymentGate.release(paymentHolder);
@@ -3768,20 +4201,34 @@ const SwapCryptoRoot: React.FC = () => {
                       title: t('Approve method Error'),
                       msg: err,
                       reason: 'Moonpay Swap approve Error',
-                      goBack: true,
+                      stage: 'approval',
                       fireAnalytics: true,
                     });
                     return;
                   }
                   if (!approveTxSent?.txid) {
-                    // The approve screen already closed itself. Stay on the
-                    // swap so the user can slide again or pick another offer
                     paymentGate.release(paymentHolder);
+                    if (!checkoutLock.isApproveAttempted()) {
+                      // Closed before the approve swipe, or the sign stopped
+                      // before signing. Stay on the swap so the user can
+                      // slide again or pick another offer
+                      return;
+                    }
+                    // Signed, but no tx came back: it may still be out
+                    await sleep(1000);
+                    showError({
+                      title: t('Approve method Error'),
+                      msg: t('Could not send transaction'),
+                      reason: 'Moonpay Swap approve sent no tx',
+                      stage: 'approval',
+                      fireAnalytics: true,
+                    });
                     return;
                   }
                   setLoadingCreateTx(true);
                   const isStale = () =>
                     !isMountedRef.current ||
+                    approvalCheckoutGen !== moonpayCheckoutGenRef.current ||
                     moonpayCheckoutKey !== moonpayCheckoutKeyRef.current;
                   const approved = await waitForMoonpayApproval(
                     ownerAddress,
@@ -3790,18 +4237,23 @@ const SwapCryptoRoot: React.FC = () => {
                     isStale,
                   );
                   paymentGate.release(paymentHolder);
+                  if (!isMountedRef.current) {
+                    return;
+                  }
                   if (isStale()) {
-                    // The screen closed, or the swap changed while the approval
-                    // confirmed. A newer offer's checkout owns the spinner;
-                    // with no offer selected nothing else clears it
-                    if (
-                      shouldClearCreateTxAfterStaleApproval({
-                        isMounted: isMountedRef.current,
-                        hasSelectedOffer: !!selectedOfferRef.current,
-                      })
-                    ) {
-                      setLoadingCreateTx(false);
-                    }
+                    // The swap is locked from the approve swipe on, so its
+                    // checkout should not have changed. If it did, the lock
+                    // stays and the swap is left as for any approval error
+                    setLoadingCreateTx(false);
+                    showError({
+                      title: t('Approve method Error'),
+                      msg: t(
+                        'Could not get crypto offer. Please try again later.',
+                      ),
+                      reason: 'Moonpay Swap approve checkout changed',
+                      stage: 'approval',
+                      fireAnalytics: true,
+                    });
                     return;
                   }
                   if (!approved) {
@@ -3812,13 +4264,17 @@ const SwapCryptoRoot: React.FC = () => {
                         'Could not get crypto offer. Please try again later.',
                       ),
                       reason: 'Moonpay Swap approve tx not confirmed in time',
-                      goBack: true,
+                      stage: 'approval',
                       fireAnalytics: true,
                     });
                     return;
                   }
                   setMoonpayPendingApproval(undefined);
-                  createMoonpayTransaction();
+                  // The allowance is confirmed: the user may slide for the
+                  // swap itself. The approve tx is out, so errors from here
+                  // on are terminal
+                  checkoutLock.setApproveAttempted(false);
+                  createMoonpayTransaction({afterApproval: true});
                 },
                 // The store copy, as makePayment uses: the held object keeps
                 // the balance from when it was picked, and publishAndSign's
@@ -3962,10 +4418,17 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
       if (data.error) {
-        const msg =
-          t('Changelly getFixRateForAmount Error: ') + data.error.message;
         const reason = 'getFixRateForAmount Error';
-        showError({msg, reason, goBack: true, fireAnalytics: true});
+        const errorMsgLog = getSwapErrorText(data.error);
+        logger.error(reason + ': ' + errorMsgLog);
+        showError({
+          msg: getSwapErrorUserMessage(data.error),
+          kind: classifySwapError(data.error),
+          reason,
+          errorMsgLog,
+          stage: 'checkout',
+          fireAnalytics: true,
+        });
         return;
       }
       const fixedRateId = data.result[0].id;
@@ -4011,11 +4474,17 @@ const SwapCryptoRoot: React.FC = () => {
       let msg = t(
         'Changelly is not available at this moment. Please try again later.',
       );
-      showError({msg, reason, goBack: true, fireAnalytics: true});
+      showError({msg, reason, stage: 'checkout', fireAnalytics: true});
     }
   };
 
   const makePayment = async () => {
+    if (checkoutLock.isLocked()) {
+      // A sign for this screen already started (e.g. the TSS sheet was swiped
+      // away mid-sign), or an approve is under way. Never sign a second time
+      logger.warn('makePayment: the checkout is locked');
+      return;
+    }
     if (!fromWalletSelected || !ctxp) {
       throw new Error(`No necessary data to make the payment`);
     }
@@ -4030,12 +4499,16 @@ const SwapCryptoRoot: React.FC = () => {
 
     const key = keys[fromWalletSelected.keyId];
 
-    // From here the offer must stay as it is: the balance check in the offer
+    // From here the swap tx may go out: no retry and no new quote
+    checkoutLock.setSignAttempted(true);
+    // ...and the offer must stay as it is: the balance check in the offer
     // selector no longer drops it. Released only if signing stops before
     // anything is broadcast
     const paymentHolder = paymentGate.hold();
+
+    let broadcastedTx: Partial<TransactionProposal> | undefined;
     try {
-      const broadcastedTx = await dispatch(
+      broadcastedTx = (await dispatch(
         publishAndSign({
           txp: ctxp! as TransactionProposal,
           key,
@@ -4046,82 +4519,166 @@ const SwapCryptoRoot: React.FC = () => {
             ? ataOwnerByTxpIdRef.current[ctxp.id]
             : undefined,
           ...(isTSSWallet(fromWalletSelected) && {tssCallbacks}),
-          ...(isTSSWallet(fromWalletSelected) && {setShowTSSProgressModal}),
+          ...(isTSSWallet(fromWalletSelected) && {
+            setShowTSSProgressModal: setTssProgressModalVisible,
+          }),
         }),
-      );
-      if (selectedOffer?.key === 'moonpay') {
-        const txHash = (broadcastedTx as Partial<TransactionProposal>)?.txid;
-        saveMoonpayTx(txHash);
-        if (txHash) {
-          // Save first and don't hold the success screen. registerMoonpayTx
-          // retries in the background and never throws
-          registerMoonpayTx(txHash);
-        }
-      } else {
-        saveChangellyTx();
-      }
-
-      showPaymentSent({
-        onCloseModal,
-        title:
-          fromWalletSelected?.credentials?.n > 1
-            ? t('Payment Sent')
-            : t('Swap submitted'),
-      });
-
-      await sleep(1200);
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 1,
-          routes: [
-            {
-              name: RootStacks.TABS,
-              params: {screen: TabsScreens.HOME},
-            },
-            {
-              name:
-                selectedOffer?.key === 'moonpay'
-                  ? ExternalServicesSettingsScreens.MOONPAY_SWAP_SETTINGS
-                  : ExternalServicesSettingsScreens.CHANGELLY_SETTINGS,
-            },
-          ],
-        }),
-      );
+      )) as Partial<TransactionProposal>;
     } catch (err: any) {
+      await onPublishAndSignError(err, paymentHolder);
+      return;
+    }
+
+    // The swap tx is out. Nothing below may report a failure, and the lock
+    // stays on: a throw is logged and the user still sees the tx was sent
+    await runAfterBroadcast(
+      [
+        {
+          name: 'record',
+          run: () => {
+            if (selectedOffer?.key === 'moonpay') {
+              const txHash = broadcastedTx?.txid;
+              saveMoonpayTx(txHash);
+              if (txHash) {
+                // Save first and don't hold the success screen.
+                // registerMoonpayTx retries in the background and never throws
+                registerMoonpayTx(txHash);
+              }
+            } else {
+              saveChangellyTx();
+            }
+          },
+        },
+        {
+          name: 'paymentSent',
+          run: () =>
+            showPaymentSent({
+              onCloseModal,
+              title:
+                fromWalletSelected?.credentials?.n > 1
+                  ? t('Payment Sent')
+                  : t('Swap submitted'),
+            }),
+          fallback: () =>
+            dispatch(
+              showBottomNotificationModal({
+                type: 'success',
+                title: t('Payment Sent'),
+                message: t(
+                  'Transaction sent from bitpay wallet. The swap process may take a few minutes, please wait.',
+                ),
+                enableBackdropDismiss: true,
+                actions: [{text: t('OK'), action: () => {}, primary: true}],
+              }),
+            ),
+        },
+        {
+          name: 'leave',
+          run: async () => {
+            await sleep(1200);
+            navigation.dispatch(
+              CommonActions.reset({
+                index: 1,
+                routes: [
+                  {
+                    name: RootStacks.TABS,
+                    params: {screen: TabsScreens.HOME},
+                  },
+                  {
+                    name:
+                      selectedOffer?.key === 'moonpay'
+                        ? ExternalServicesSettingsScreens.MOONPAY_SWAP_SETTINGS
+                        : ExternalServicesSettingsScreens.CHANGELLY_SETTINGS,
+                  },
+                ],
+              }),
+            );
+          },
+        },
+      ],
+      (step, err) => {
+        const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+        logger.error(`Swap sent, but ${step} failed: ${errMsg}`);
+      },
+    );
+  };
+
+  // publishAndSign rejected. Some rejections stop it before anything is signed;
+  // any other one may come after the swap tx went out
+  const onPublishAndSignError = async (err: any, paymentHolder: number) => {
+    // These stop publishAndSign before it publishes or signs anything, so the
+    // checkout is as it was before the slide. Anything else (including a
+    // device rejecting the signature) keeps the guard on
+    const stoppedBeforeSign = [
+      'invalid password',
+      'password canceled',
+      'biometric check failed',
+    ].includes(err);
+    if (stoppedBeforeSign) {
+      // Reset the slide first: the lock comes off only once the slide is
+      // back, so a half-finished gesture can't start a new sign
       await sleep(500);
       setResetSwipeButton(true);
-      switch (err) {
-        case 'invalid password':
-          paymentGate.release(paymentHolder);
-          dispatch(showBottomNotificationModal(WrongPasswordError()));
-          break;
-        case 'password canceled':
-        case 'biometric check failed':
-        case 'user denied transaction':
-          paymentGate.release(paymentHolder);
-          break;
-        default:
-          const errMsg =
-            err instanceof Error ? err.message : JSON.stringify(err);
-          let msg = t('Uh oh, something went wrong. Please try again later');
-          const reason = 'publishAndSign Error';
-          logger.error(reason + ': ' + errMsg);
-          let errorMsgLog: string | undefined;
-          if (typeof err === 'string') {
-            errorMsgLog = err;
-            msg = `${msg}.\n${BWCErrorMessage(err)}`;
-          } else if (typeof err?.message === 'string') {
-            errorMsgLog = err.message;
-            msg = `${msg}.\n${BWCErrorMessage(err)}`;
-          }
-          showError({
-            msg,
-            reason,
-            errorMsgLog,
-            goBack: true,
-            fireAnalytics: true,
-          });
+      checkoutLock.setSignAttempted(false);
+      paymentGate.release(paymentHolder);
+      if (isSwapQuoteExpired(paymentExpiresAt)) {
+        // The quote ran out while the password or biometric prompt was open
+        onPaymentExpired();
       }
+    }
+    // Otherwise the slide stays locked: the error sheet below leaves the swap
+    if (
+      !stoppedBeforeSign &&
+      fromWalletSelected &&
+      isTSSWallet(fromWalletSelected) &&
+      tssSheetStateRef.current === 'shown'
+    ) {
+      // Some TSS failures (e.g. a Solana simulation failure) reject before
+      // the TSS callbacks report the error, so the progress sheet is still
+      // up. Close it so the error sheet below waits for it, not under it
+      setTssProgressModalVisible(false);
+    }
+    switch (err) {
+      case 'invalid password':
+        dispatch(showBottomNotificationModal(WrongPasswordError()));
+        break;
+      case 'password canceled':
+        break;
+      case 'biometric check failed':
+        break;
+      case 'user denied transaction':
+        // publishAndSign never throws this today; kept in case it starts
+        // to. Not known to stop before signing, so the guard stays on.
+        // Leave the swap rather than strand the user on a locked screen
+        logger.warn('publishAndSign: user denied transaction');
+        showError({
+          msg: t('Could not send transaction'),
+          reason: 'publishAndSign user denied',
+          errorMsgLog: err,
+          stage: 'broadcast',
+          fireAnalytics: true,
+        });
+        break;
+      default:
+        const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+        let msg = t('Uh oh, something went wrong. Please try again later');
+        const reason = 'publishAndSign Error';
+        logger.error(reason + ': ' + errMsg);
+        let errorMsgLog: string | undefined;
+        if (typeof err === 'string') {
+          errorMsgLog = err;
+          msg = `${msg}.\n${BWCErrorMessage(err)}`;
+        } else if (typeof err?.message === 'string') {
+          errorMsgLog = err.message;
+          msg = `${msg}.\n${BWCErrorMessage(err)}`;
+        }
+        showError({
+          msg,
+          reason,
+          errorMsgLog,
+          stage: 'broadcast',
+          fireAnalytics: true,
+        });
     }
   };
 
@@ -4130,6 +4687,10 @@ const SwapCryptoRoot: React.FC = () => {
   };
 
   const onSwipeComplete = async () => {
+    if (checkoutLock.isLocked()) {
+      // The slide is locked once a sign or approve started; a stale gesture
+      return;
+    }
     if (
       selectedOffer?.key === 'moonpay' &&
       moonpayPendingApproval &&
@@ -4145,6 +4706,15 @@ const SwapCryptoRoot: React.FC = () => {
         moonpayPendingApproval.walletDecimals,
         paymentGate.hold(),
       );
+      return;
+    }
+    if (
+      selectedOffer?.key === 'changelly' &&
+      isSwapQuoteExpired(paymentExpiresAt)
+    ) {
+      // The countdown ticks once a second, so it may not have caught up yet
+      setResetSwipeButton(true);
+      onPaymentExpired();
       return;
     }
     try {
@@ -4264,13 +4834,6 @@ const SwapCryptoRoot: React.FC = () => {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time init; loads cached swap options or fetches them
     init();
-
-    return () => {
-      if (countDownRef.current) {
-        clearInterval(countDownRef.current);
-        countDownRef.current = null;
-      }
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, []);
 
@@ -4337,18 +4900,55 @@ const SwapCryptoRoot: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the From refresh finishes; the other values are read at that time
   }, [fromBalanceRefreshState]);
 
-  // eslint-disable-next-line react-hooks/immutability -- resets the countdown ref and pending proposal whenever a new offer is selected
+  // The From coin's decimals, for capping MAX at the pair's maximum
+  const fromUnitDecimals = (): number | undefined =>
+    fromWalletSelected
+      ? dispatch(
+          GetPrecision(
+            fromWalletSelected.currencyAbbreviation,
+            fromWalletSelected.chain,
+            fromWalletSelected.tokenAddress,
+          ),
+        )?.unitDecimals
+      : undefined;
+
+  // MAX pressed before this pair's limits arrived used the whole balance:
+  // once they are here, cap it the way MAX does with the limits in hand
   useEffect(() => {
+    if (!useSendMax || !swapLimitsReady || !confirmedAmountFrom) {
+      return;
+    }
+    const cap = getSwapSendMaxCap(
+      confirmedAmountFrom,
+      swapLimits.maxAmount,
+      fromUnitDecimals(),
+    );
+    if (cap === undefined) {
+      return;
+    }
+    logger.debug(`Capping the MAX amount to the pair's maximum: ${cap}`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the limits arrive after MAX was pressed: the amount is corrected once they do
+    setUseSendMax(false);
+    setSendMaxInfo(undefined);
+    handleAmountChange(cap);
+    checkAmount(cap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the limits or the send-max amount change; the handlers are read at that time
+  }, [useSendMax, swapLimitsReady, swapLimits.maxAmount, confirmedAmountFrom]);
+
+  // eslint-disable-next-line react-hooks/immutability -- resets the countdown and pending proposal whenever a new offer is selected
+  useEffect(() => {
+    if (checkoutLock.isLocked()) {
+      // The checkout being signed must stay as it is. Offer changes are
+      // blocked at the source; this only guards against one slipping through
+      return;
+    }
     // Any offer change, including to none, makes a running Changelly checkout stale
     const changellyGen = ++changellyCheckoutGenRef.current;
-    // A Changelly expiry must not hide the slide for the next offer
-    if (countDownRef.current) {
-      clearInterval(countDownRef.current);
-      countDownRef.current = null;
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the previous offer's expiry state whenever the offer changes
+    // A Changelly expiry or a checkout error must not hide the slide for the next offer
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the previous offer's checkout state whenever the offer changes
     setPaymentExpired(false);
-    setRemainingTimeStr('');
+    setPaymentExpiresAt(undefined);
+    setCheckoutError(undefined);
     if (selectedOffer) {
       setLoadingCreateTx(true);
       // Never keep the previous partner's proposal around for the new offer
@@ -4357,6 +4957,7 @@ const SwapCryptoRoot: React.FC = () => {
       setMoonpayActionData(undefined);
       setMoonpayPendingApproval(undefined);
       setExchangeTxId(undefined);
+      exchangeTxIdRef.current = undefined;
       logger.debug(`${selectedOffer.key} offer selected. Creating Tx...`);
       switch (selectedOffer.key) {
         case 'changelly':
@@ -4373,6 +4974,56 @@ const SwapCryptoRoot: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- creates the tx only when the selected offer changes; createChangellyTransaction is read at that time
   }, [selectedOffer, logger]);
+
+  // Picking the second wallet goes straight to the amount. The wait lets the
+  // selector sheet finish closing: iOS drops a sheet that opens during
+  // another's close animation
+  useEffect(() => {
+    if (
+      !shouldAutoOpenSwapAmount({
+        pendingPick: autoOpenAmountRef.current,
+        hasFrom: !!fromWalletSelected,
+        hasTo: !!toWalletSelected,
+        amount: confirmedAmountFrom || amountFrom,
+        useSendMax,
+        loading: loadingWalletFromStatus || loadingEnterAmountBtn,
+        anotherSheetVisible:
+          amountModalVisible ||
+          fromWalletSelectorModalVisible ||
+          toWalletSelectorModalVisible ||
+          bottomNotificationVisible,
+      })
+    ) {
+      // An amount already in place settles the pick: nothing to open later
+      if (
+        autoOpenAmountRef.current &&
+        fromWalletSelected &&
+        toWalletSelected &&
+        (useSendMax || (confirmedAmountFrom || amountFrom) > 0)
+      ) {
+        autoOpenAmountRef.current = false;
+      }
+      return;
+    }
+    const timer = setTimeout(() => {
+      autoOpenAmountRef.current = false;
+      showModal('amount');
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showModal is recreated every render; listing it would reset the 600ms timer on each render
+  }, [
+    fromWalletSelected,
+    toWalletSelected,
+    confirmedAmountFrom,
+    amountFrom,
+    useSendMax,
+    loadingWalletFromStatus,
+    loadingEnterAmountBtn,
+    amountModalVisible,
+    fromWalletSelectorModalVisible,
+    toWalletSelectorModalVisible,
+    bottomNotificationVisible,
+  ]);
 
   useEffect(() => {
     if (!resetSwipeButton) {
@@ -4520,6 +5171,7 @@ const SwapCryptoRoot: React.FC = () => {
                         <AmountClickableContainer
                           testID="swap-crypto-enter-amount-button"
                           accessibilityLabel={t('Enter amount')}
+                          disabled={checkoutLocked}
                           onPress={() => {
                             if (!fromWalletSelected || !toWalletSelected) {
                               return;
@@ -4659,6 +5311,7 @@ const SwapCryptoRoot: React.FC = () => {
                       <SwapCurrenciesButton
                         testID="swap-crypto-toggle-fiat-display-button"
                         accessibilityLabel={t('Toggle fiat display')}
+                        disabled={checkoutLocked}
                         onPress={() => {
                           setDisplayAmount(undefined);
                           setDisplayInFiat(!displayInFiat);
@@ -4951,7 +5604,8 @@ const SwapCryptoRoot: React.FC = () => {
               copayers={tssCopayers}
               onCopayersInitialized={setTssCopayers}
               isModalVisible={showTSSProgressModal}
-              onModalVisibilityChange={setShowTSSProgressModal}
+              onModalVisibilityChange={setTssProgressModalVisible}
+              onModalHide={onTssSheetHide}
               context={'swapCrypto'}
             />
           ) : null}
@@ -4978,15 +5632,17 @@ const SwapCryptoRoot: React.FC = () => {
                   preLoadPartnersData={swapCryptoExchangesDefault}
                   useSendMax={useSendMax}
                   sendMaxInfo={sendMaxInfo}
+                  onSelectOffer={onSelectOffer}
+                  locked={checkoutLocked}
                   selectedWalletFromBalanceConfirmed={isFromBalanceConfirmed(
                     fromBalanceRefreshState,
                     fromWalletSelected.id,
                   )}
                   paymentInProgress={paymentInProgress}
-                  onSelectOffer={setSelectedOffer}
                   setOffersLoading={setOffersLoading}
                   // getWarnMsg={getWarnMsg}
                   swapLimits={swapLimits}
+                  swapLimitsReady={swapLimitsReady}
                 />
                 {fromWalletSelected && toWalletSelected ? (
                   <>
@@ -5063,21 +5719,19 @@ const SwapCryptoRoot: React.FC = () => {
                             </OfferSelectorText>
                           </OfferSelectorContainerLeft>
                           <OfferSelectorContainerRight>
-                            {txData &&
-                            !loadingCreateTx &&
-                            !offersLoading &&
-                            !!remainingTimeStr ? (
-                              <OfferSelectorText
-                                style={{
-                                  textAlign: 'right',
-                                  color: paymentExpired
-                                    ? Caution
-                                    : theme.dark
-                                    ? Slate30
-                                    : SlateDark,
-                                }}>
-                                {remainingTimeStr}
-                              </OfferSelectorText>
+                            {txData && !loadingCreateTx && !offersLoading ? (
+                              paymentExpiresAt ? (
+                                <SwapCryptoCountdown
+                                  key={paymentExpiresAt}
+                                  expiresAt={paymentExpiresAt}
+                                  onExpired={onPaymentExpired}
+                                />
+                              ) : (
+                                // The partner gave no usable expiry
+                                <OfferSelectorText style={{textAlign: 'right'}}>
+                                  -
+                                </OfferSelectorText>
+                              )
                             ) : (
                               <SwapCryptoTxDataSkeleton />
                             )}
@@ -5132,7 +5786,36 @@ const SwapCryptoRoot: React.FC = () => {
           ) : null}
         </ScrollView>
 
-        {!paymentExpired ? (
+        {(paymentExpired || checkoutError) && !checkoutLocked ? (
+          // Never while a sign or approval is under way or after one: a tx may
+          // be out
+          <SwapRecoveryContainer testID="swap-crypto-recovery">
+            <H5>{paymentExpired ? t('Quote expired') : t('Error')}</H5>
+            <Paragraph style={{marginTop: 8, marginBottom: 16}}>
+              {paymentExpired
+                ? t('This quote expired. Get a new quote to continue.')
+                : checkoutError?.msg}
+            </Paragraph>
+            {!paymentExpired && checkoutError?.action === 'editAmount' ? (
+              // The same amount would fail again: send the user to the editor
+              <Button
+                testID="swap-crypto-recovery-button"
+                buttonStyle={'primary'}
+                onPress={() => showModal('amount')}>
+                {t('Enter amount')}
+              </Button>
+            ) : (
+              <Button
+                testID="swap-crypto-recovery-button"
+                buttonStyle={'primary'}
+                onPress={() =>
+                  retrySwapQuote(recoveryPanelReplacedRef.current)
+                }>
+                {paymentExpired ? t('Get new quote') : t('Try again')}
+              </Button>
+            )}
+          </SwapRecoveryContainer>
+        ) : (
           <>
             {!canContinue ? (
               <TouchableOpacity
@@ -5151,14 +5834,16 @@ const SwapCryptoRoot: React.FC = () => {
             ) : (
               <SwipeButton
                 title={t('Slide to swap')}
-                disabled={false}
+                // Locked from the first sign on: the slide resets itself after
+                // a swipe, and a second one must never sign again
+                disabled={checkoutLocked}
                 // eslint-disable-next-line react-hooks/immutability -- the slide can start a MoonPay checkout after an approval, which updates the offer in place like the offer-change path
                 onSwipeComplete={onSwipeComplete}
                 forceReset={resetSwipeButton}
               />
             )}
           </>
-        ) : null}
+        )}
 
         <ChangellyPoliciesModal
           isVisible={changellyPoliciesModalVisible}
@@ -5198,6 +5883,14 @@ const SwapCryptoRoot: React.FC = () => {
         onDismiss={(fromWallet: Wallet) => {
           hideModal('fromWalletSelector');
           if (fromWallet?.currencyAbbreviation) {
+            if (
+              !isSameWalletPick(
+                fromWallet,
+                latestSelectionRef.current.fromWalletSelected,
+              )
+            ) {
+              autoOpenAmountRef.current = true;
+            }
             // The user's own pick, even of the pre-selected wallet, is not
             // moved to To by that wallet's refresh
             preselectRecheckWalletIdRef.current = nextPreselectRecheck({
@@ -5232,12 +5925,24 @@ const SwapCryptoRoot: React.FC = () => {
       </SheetModal>
 
       <BottomAmountModal
+        onModalHide={onAmountSheetHide}
         amountEnteredIsFiat={displayInFiat}
         isVisible={amountModalVisible}
         modalTitle={t('Swap Amount')}
         context={'swapCrypto'}
         limitsOpts={{
+          // Exact units from the satoshi balance: the display string is
+          // rounded, which would turn away the last digits of a full balance
           maxWalletAmount:
+            (fromWalletSelected?.balance?.satSpendable != null &&
+              dispatch(
+                SatToUnitString(
+                  fromWalletSelected.balance.satSpendable,
+                  fromWalletSelected.currencyAbbreviation,
+                  fromWalletSelected.chain,
+                  fromWalletSelected.tokenAddress,
+                ),
+              )) ||
             // @ts-ignore
             fromWalletBalance?.cryptoSpendable?.replaceAll(',', ''),
           maxWalletAmountPending: fromBalancePending,
@@ -5397,21 +6102,28 @@ const SwapCryptoRoot: React.FC = () => {
                 }
               }
 
+              // More than the pair's maximum is no longer the whole balance:
+              // swap the maximum instead, as an amount the user entered
+              const cap = newAmount
+                ? getSwapSendMaxCap(
+                    newAmount,
+                    swapLimits.maxAmount,
+                    fromUnitDecimals(),
+                  )
+                : undefined;
+              // Capped, MAX is not a send-max: no fee taken from it and no
+              // send-max warning
+              const capped = cap !== undefined;
+              if (capped) {
+                newAmount = cap;
+              }
               if (newAmount) {
-                // Above the swap maximum, MAX is that maximum, as the amount
-                // sheet already shows: the wallet's figure would be rejected
-                // by the amount check and the amount cleared. Not a send-max
-                // then: no fee taken from it and no send-max warning
-                const max = capMaxAmountToSwapLimit(
-                  newAmount,
-                  swapLimits?.maxAmount,
-                );
                 // Set only now: set before the wait, the send-max flag outlived
                 // a newer amount and would have sent the whole balance
-                setUseSendMax(!max.capped);
-                setSendMaxInfo(max.capped ? undefined : maxSendInfo);
+                setUseSendMax(!capped);
+                setSendMaxInfo(capped ? undefined : maxSendInfo);
                 setSelectedPillValue('max');
-                handleAmountChange(max.amount, undefined, true);
+                handleAmountChange(newAmount, undefined, true);
               }
             }
           },

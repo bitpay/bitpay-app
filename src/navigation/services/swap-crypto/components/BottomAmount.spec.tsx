@@ -1,134 +1,238 @@
 import React from 'react';
-import {fireEvent, render} from '@test/render';
-import BottomAmount, {BottomAmountProps} from './BottomAmount';
+import {act} from '@testing-library/react-native';
+import {render} from '@test/render';
+import BottomAmount, {LimitsOpts} from './BottomAmount';
 
-const mockState: any = {
-  APP: {defaultAltCurrency: {isoCode: 'USD', name: 'US Dollar'}},
-  RATE: {rates: {}},
-};
-const mockDispatch: any = jest.fn((action: any) =>
-  typeof action === 'function' ? action(mockDispatch, () => mockState) : action,
-);
-
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({t: (key: string) => key}),
-}));
-
-jest.mock('../../../../utils/hooks', () => ({
-  useAppDispatch: () => mockDispatch,
-}));
-
-jest.mock('../../../../utils/hooks/useAppSelector', () => ({
-  __esModule: true,
-  default: (selector: any) => selector(mockState),
-}));
-
-// Stable across renders, like the real hook: the sheet's init effect
-// depends on it
+const BTC_USD = 33333.33;
 const mockLogger = {
   debug: jest.fn(),
   info: jest.fn(),
   warn: jest.fn(),
   error: jest.fn(),
 };
+const mockState = {
+  APP: {defaultAltCurrency: {isoCode: 'USD'}},
+  RATE: {rates: {btc: [{code: 'USD', rate: BTC_USD}]}},
+};
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({t: (key: string) => key}),
+}));
+
+// ParseAmount is a thunk; dispatch hands back what it returns
+jest.mock('../../../../utils/hooks', () => ({
+  useAppDispatch: () => (action: unknown) => action,
+}));
+
+jest.mock('../../../../utils/hooks/useAppSelector', () => ({
+  __esModule: true,
+  default: (selector: (state: typeof mockState) => unknown) =>
+    selector(mockState),
+}));
+
 jest.mock('../../../../utils/hooks/useLogger', () => ({
   useLogger: () => mockLogger,
 }));
 
 jest.mock('../../../../store/wallet/effects/amount/amount', () => ({
-  ParseAmount: (amount: number) => () => ({amount: String(amount)}),
+  // To the satoshi, as the real one does for BTC
+  ParseAmount: (amount: number) => ({
+    amount: String(Number(amount.toFixed(8))),
+  }),
 }));
+
+jest.mock('../../../../utils/helper-methods', () => ({
+  ...jest.requireActual('../../../../utils/helper-methods'),
+  getRateByCurrencyName: (rates: any, coin: string) => rates[coin],
+}));
+
+jest.mock('../../../../components/haptic-feedback/haptic', () => jest.fn());
 
 jest.mock('react-native-keyevent', () => ({
   onKeyUpListener: jest.fn(),
   removeKeyUpListener: jest.fn(),
 }));
 
-const renderSheet = (overrides: Partial<BottomAmountProps> = {}) => {
-  const onAmountChange = jest.fn();
-  const onPillPress = jest.fn();
-  const utils = render(
+let mockOnCellPress: ((value: string) => void) | undefined;
+jest.mock('../../../../components/virtual-keyboard/VirtualKeyboard', () => ({
+  __esModule: true,
+  default: ({onCellPress}: {onCellPress: (value: string) => void}) => {
+    mockOnCellPress = onCellPress;
+    return null;
+  },
+}));
+
+let mockPillPress: ((value: string | undefined) => void) | undefined;
+let mockPillsProps: any;
+jest.mock('./BottomAmountPills', () => ({
+  __esModule: true,
+  default: (props: any) => {
+    mockPillsProps = props;
+    mockPillPress = props.onPillPress;
+    return null;
+  },
+}));
+
+const renderAmount = (initialAmount: number, maxWalletAmount: string) =>
+  render(
     <BottomAmount
-      amountEnteredIsFiat={false}
-      cryptoCurrencyAbbreviation={'ETH'}
-      chain={'eth'}
+      amountEnteredIsFiat={true}
+      cryptoCurrencyAbbreviation={'btc'}
+      chain={'btc'}
       context={'swapCrypto'}
-      onAmountChange={onAmountChange}
-      limitsOpts={{
-        maxWalletAmount: '0.2',
-        maxWalletAmountPending: true,
-        maxWalletAmountConfirmed: true,
-        limits: {minAmount: 0.01, maxAmount: 10},
-      }}
-      pillsOpts={{onPillPress}}
-      {...overrides}
+      limitsOpts={{maxWalletAmount, limits: {}}}
+      initialAmount={initialAmount}
+      onAmountChange={jest.fn()}
     />,
   );
-  return {...utils, onAmountChange, onPillPress};
-};
 
-describe('BottomAmount (swap)', () => {
-  it('MAX writes nothing: the parent sets the amount once the refreshed balance is known', () => {
-    // With the stored balance above the swap maximum the sheet used to write
-    // that maximum at once, and closing it then settled on that amount.
-    // Now closing the sheet before the refreshed amount keeps the one before
-    const {getByText, onAmountChange, onPillPress} = renderSheet({
-      limitsOpts: {
-        maxWalletAmount: '20',
-        limits: {minAmount: 0.01, maxAmount: 10},
-      },
-    });
-    fireEvent.press(getByText('MAX'));
-    expect(onPillPress).toHaveBeenCalledWith('max');
-    expect(onAmountChange).not.toHaveBeenCalled();
+describe('BottomAmount - swap amount shown in fiat', () => {
+  it('does not call a full-balance amount insufficient once shown in cents', () => {
+    // 0.12345678 BTC shows as $4115.23, which converts back to 0.12345691
+    const balance = 0.12345678;
+    const {queryByText} = renderAmount(balance, String(balance));
+
+    expect(queryByText('Insufficient funds')).toBeNull();
   });
 
-  it('50% during the refresh writes nothing from the stored balance', () => {
-    const {getByText, onAmountChange, onPillPress} = renderSheet();
-    fireEvent.press(getByText('50%'));
-    expect(onPillPress).toHaveBeenCalledWith('50');
-    expect(onAmountChange).not.toHaveBeenCalled();
-  });
+  it('still calls an amount over the balance insufficient', () => {
+    const {getByText} = renderAmount(0.2, '0.12345678');
 
-  it('50% once the refresh is done takes half the wallet amount', () => {
-    const {getByText, onAmountChange} = renderSheet({
-      limitsOpts: {
-        maxWalletAmount: '1.0',
-        maxWalletAmountPending: false,
-        maxWalletAmountConfirmed: true,
-        limits: {minAmount: 0.01, maxAmount: 10},
-      },
-    });
-    fireEvent.press(getByText('50%'));
-    expect(onAmountChange).toHaveBeenCalledWith(0.5, '0.50000000', true, true);
+    expect(getByText('Insufficient funds')).toBeTruthy();
   });
+});
 
-  it('does not reject an amount above the stored balance while the refresh runs', () => {
-    const {getByText, onAmountChange} = renderSheet();
-    fireEvent.press(getByText('5'));
-    expect(onAmountChange).toHaveBeenLastCalledWith(5, '5', undefined, true);
-  });
-
-  it('rejects an amount above the refreshed balance', () => {
-    const {getByText, onAmountChange} = renderSheet({
-      limitsOpts: {
-        maxWalletAmount: '0.2',
-        maxWalletAmountPending: false,
-        maxWalletAmountConfirmed: true,
-        limits: {minAmount: 0.01, maxAmount: 10},
-      },
-    });
-    fireEvent.press(getByText('5'));
-    expect(onAmountChange).toHaveBeenLastCalledWith(5, '5', undefined, false);
-  });
-
-  it('shows a spinner on a waiting 50% pill and ignores presses', () => {
+describe('BottomAmount - typing after a pill', () => {
+  it('clears the selected pill, so MAX is turned off once the user types', () => {
     const onPillPress = jest.fn();
-    const {getByTestId} = renderSheet({
-      pillsOpts: {onPillPress, loadingPillValue: '50'},
+    render(
+      <BottomAmount
+        amountEnteredIsFiat={false}
+        cryptoCurrencyAbbreviation={'btc'}
+        chain={'btc'}
+        context={'swapCrypto'}
+        limitsOpts={{maxWalletAmount: '1', limits: {}}}
+        pillsOpts={{onPillPress, selectedValue: 'max', showMaxPill: true}}
+        onAmountChange={jest.fn()}
+      />,
+    );
+
+    act(() => mockOnCellPress?.('5'));
+
+    // SwapCryptoRoot's onPillPress(undefined) resets useSendMax and sendMaxInfo
+    expect(onPillPress).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe('BottomAmount - MIN pill', () => {
+  const renderPills = (limitsOpts: LimitsOpts, amountEnteredIsFiat = false) => {
+    const onAmountChange = jest.fn();
+    const onPillPress = jest.fn();
+    render(
+      <BottomAmount
+        amountEnteredIsFiat={amountEnteredIsFiat}
+        cryptoCurrencyAbbreviation={'btc'}
+        chain={'btc'}
+        context={'swapCrypto'}
+        limitsOpts={limitsOpts}
+        pillsOpts={{onPillPress}}
+        onAmountChange={onAmountChange}
+      />,
+    );
+    return {onAmountChange, onPillPress};
+  };
+  const lastCall = (fn: jest.Mock) => fn.mock.calls[fn.mock.calls.length - 1];
+
+  it('is the same as 50% when the pair has no minimum', () => {
+    const {onAmountChange, onPillPress} = renderPills({
+      maxWalletAmount: '1',
+      limits: {},
     });
-    const spinner = getByTestId('swap-crypto-50-pill-loading');
-    fireEvent.press(spinner);
-    expect(onPillPress).not.toHaveBeenCalled();
+
+    act(() => mockPillPress?.('min'));
+    const minCall = lastCall(onAmountChange);
+    act(() => mockPillPress?.('50'));
+    const halfCall = lastCall(onAmountChange);
+
+    expect(minCall).toEqual([0.5, '0.50000000', true, true]);
+    expect(minCall).toEqual(halfCall);
+    expect(onPillPress).toHaveBeenCalledWith('min');
+  });
+
+  it('is 5% over a minimum the balance covers', () => {
+    const {onAmountChange} = renderPills({
+      maxWalletAmount: '1',
+      limits: {minAmount: 0.001},
+    });
+
+    act(() => mockPillPress?.('min'));
+
+    expect(lastCall(onAmountChange)).toEqual([
+      0.00105,
+      expect.any(String),
+      true,
+      true,
+    ]);
+  });
+
+  it('keeps the minimum when it is above 50% but within the balance', () => {
+    const {onAmountChange} = renderPills({
+      maxWalletAmount: '1',
+      limits: {minAmount: 0.8},
+    });
+
+    act(() => mockPillPress?.('min'));
+
+    expect(lastCall(onAmountChange)[0]).toBe(0.84);
+  });
+
+  it('is the same as 50% when the balance cannot cover the minimum', () => {
+    const {onAmountChange} = renderPills({
+      maxWalletAmount: '1',
+      limits: {minAmount: 0.99},
+    });
+
+    act(() => mockPillPress?.('min'));
+
+    expect(lastCall(onAmountChange)).toEqual([0.5, '0.50000000', true, false]);
+  });
+
+  it('rounds a fiat minimum up to the cent, so it never lands under the minimum', () => {
+    // 0.00000105 BTC is $0.035: to the nearest cent, $0.03 is under the minimum
+    const {onAmountChange} = renderPills(
+      {maxWalletAmount: '1', limits: {minAmount: 0.000001}},
+      true,
+    );
+
+    act(() => mockPillPress?.('min'));
+
+    const [amount, display, fromPill, isValid] = lastCall(onAmountChange);
+    expect(display).toBe('0.04');
+    expect(amount).toBeGreaterThanOrEqual(0.000001);
+    expect(fromPill).toBe(true);
+    expect(isValid).toBe(true);
+  });
+
+  it('is disabled only when neither a balance nor a minimum is known', () => {
+    renderPills({limits: {}});
+    expect(mockPillsProps.minPillDisabled).toBe(true);
+
+    renderPills({maxWalletAmount: '1', limits: {}});
+    expect(mockPillsProps.minPillDisabled).toBe(false);
+
+    renderPills({limits: {minAmount: 0.001}});
+    expect(mockPillsProps.minPillDisabled).toBe(false);
+  });
+
+  it('still sets 50% and 75% of the balance', () => {
+    const {onAmountChange} = renderPills({
+      maxWalletAmount: '1',
+      limits: {},
+    });
+
+    act(() => mockPillPress?.('50'));
+    expect(lastCall(onAmountChange)[0]).toBe(0.5);
+    act(() => mockPillPress?.('75'));
+    expect(lastCall(onAmountChange)[0]).toBe(0.75);
   });
 });

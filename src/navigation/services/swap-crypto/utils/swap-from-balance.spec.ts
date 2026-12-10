@@ -421,6 +421,10 @@ describe('getPercentPillAmount', () => {
     expect(getPercentPillAmount(undefined, undefined, 0.5)).toBe('0.00000000');
   });
 
+  it('takes the share of the wallet amount when the pair has no maximum', () => {
+    expect(getPercentPillAmount(2, undefined, 0.75)).toBe('1.50000000');
+  });
+
   it('uses the refreshed balance for 50% pressed during the refresh', () => {
     // While the refresh runs the stored 0.2 is no limit; the pill waits, then
     // works from the refreshed 1.0
