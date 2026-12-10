@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Keyboard,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -73,6 +74,7 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
   getTransakHeadlessCustomerMessage,
   isTransakHeadlessUnauthorized,
   TRANSAK_HEADLESS_CANCEL_REASON,
@@ -383,16 +385,18 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   );
 
   useEffect(() => {
-    const showSub = Keyboard.addListener('keyboardDidShow', e =>
-      setKeyboardHeight(e.endCoordinates.height),
-    );
-    const hideSub = Keyboard.addListener('keyboardDidHide', () =>
-      setKeyboardHeight(0),
-    );
+    const keyboardSubs =
+      Platform.OS === 'android'
+        ? [
+            Keyboard.addListener('keyboardDidShow', e =>
+              setKeyboardHeight(e.endCoordinates.height),
+            ),
+            Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0)),
+          ]
+        : [];
     return () => {
       mountedRef.current = false;
-      showSub.remove();
-      hideSub.remove();
+      keyboardSubs.forEach(sub => sub.remove());
     };
   }, []);
 
@@ -417,12 +421,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const forgetUserSession = () => {
-    dispatch(
-      BuyCryptoActions.updateHeadlessUserAuthTransak({
-        env: transakEnv,
-        userAuth: undefined,
-      }),
-    );
+    dispatch(forgetTransakHeadlessUserAuth(transakEnv, userAuth.accessToken));
   };
 
   const getAnalyticsData = () => ({
@@ -452,7 +451,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (isTransakHeadlessUnauthorized(err)) {
       forgetUserSession();
     }
-    setButtonState(undefined);
+    setButtonState('loading');
     submittingCardRef.current = false;
     // The error is another modal: the card sheet cannot stay open under it.
     closeCardModals();
@@ -468,6 +467,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (!mountedRef.current) {
       return;
     }
+    setButtonState(undefined);
     const nextStep = allowFallback
       ? t(
           'We could not complete your purchase in the app. You can continue on Transak instead.',
@@ -507,6 +507,34 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     );
   };
 
+  const showPriceUpdated = async (afterCardSheet?: boolean) => {
+    if (afterCardSheet) {
+      setButtonState('loading');
+      await sleep(700);
+      if (!mountedRef.current) {
+        return;
+      }
+    }
+    setButtonState(undefined);
+    dispatch(
+      showBottomNotificationModal({
+        type: 'info',
+        title: t('Price updated'),
+        message: t(
+          'The quote has been updated. Please review it and confirm your order again.',
+        ),
+        enableBackdropDismiss: true,
+        actions: [
+          {
+            text: t('OK'),
+            action: () => dispatch(dismissBottomNotificationModal()),
+            primary: true,
+          },
+        ],
+      }),
+    );
+  };
+
   const getFreshQuote = async (
     force?: boolean,
   ): Promise<TransakHeadlessQuoteData> => {
@@ -536,6 +564,16 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     setCardStateError(undefined);
     try {
       const freshQuote = await getFreshQuote(forceNewQuote);
+      if (
+        !isWalletPayment &&
+        !isSameTransakHeadlessQuoteForCustomer(quote, freshQuote)
+      ) {
+        if (mountedRef.current && addCardOpenRef.current) {
+          closeCardModals();
+          showPriceUpdated(true);
+        }
+        return;
+      }
       const session = await transakHeadlessCreateTransactionSession(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -558,6 +596,14 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         setSessionId(session.sessionId);
       }
     } catch (err) {
+      if (!isWalletPayment && !addCardOpenRef.current) {
+        logger.warn(
+          `[TransakHeadlessCheckout] createSession failed after the card form was closed: ${getErrorString(
+            err,
+          )}`,
+        );
+        return;
+      }
       showError({err, reason: 'createSession', allowFallback: true});
     } finally {
       creatingSessionRef.current = false;
@@ -881,26 +927,14 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       // The screen now shows the fresh quote: the customer confirms it again
       // instead of paying an amount or disclaimers they have not seen.
       if (!isSameTransakHeadlessQuoteForCustomer(quote, freshQuote)) {
-        setButtonState(undefined);
-        dispatch(
-          showBottomNotificationModal({
-            type: 'info',
-            title: t('Price updated'),
-            message: t(
-              'The quote has been updated. Please review it and confirm your order again.',
-            ),
-            enableBackdropDismiss: true,
-            actions: [
-              {
-                text: t('OK'),
-                action: () => dispatch(dismissBottomNotificationModal()),
-                primary: true,
-              },
-            ],
-          }),
-        );
+        showPriceUpdated();
         return;
       }
+      // A second tap before the button showed as loading got here too.
+      if (orderRequestedRef.current) {
+        return;
+      }
+      orderRequestedRef.current = true;
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -941,7 +975,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     orderRequestedRef.current = true;
     submittingCardRef.current = false;
     setButtonState('loading');
-    closeAddCard();
+    closeCardModals();
     try {
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
@@ -961,6 +995,9 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const onPaymentFormError = ({code}: {code: string}) => {
+    if (orderRequestedRef.current) {
+      return;
+    }
     // An expired or invalid session: one new session is worth a try before
     // giving up, since the customer has not paid anything yet. Its quote may
     // be what Transak rejected, so the new session gets a new quote too.
@@ -969,6 +1006,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       logger.warn(
         '[TransakHeadlessCheckout] payment form config failed, new session',
       );
+      setButtonState(undefined);
+      submittingCardRef.current = false;
       createSession(true);
       return;
     }
@@ -993,10 +1032,19 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const onPressPay = () => {
-    if (selectedCard) {
-      payWithSavedCard(selectedCard);
+    if (orderRequestedRef.current) {
       return;
     }
+    const card =
+      selectedCard &&
+      usableSavedCards.find(
+        c => c.paymentIdentifierId === selectedCard.paymentIdentifierId,
+      );
+    if (card) {
+      payWithSavedCard(card);
+      return;
+    }
+    setSelectedCard(undefined);
     openAddCard();
   };
 
@@ -1259,9 +1307,16 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         animationIn={'fadeInUp'}
         animationOut={'fadeOutDown'}
         isVisible={showAddCardModal || showSelectCardModal}
-        onBackButtonPress={() =>
-          showAddCardModal ? closeAddCard() : setShowSelectCardModal(false)
-        }
+        onBackButtonPress={() => {
+          if (buttonState) {
+            return;
+          }
+          if (showAddCardModal) {
+            closeAddCard();
+          } else {
+            setShowSelectCardModal(false);
+          }
+        }}
         onBackdropPress={() => {
           // The card form fills the screen: a stray tap must not lose it.
           if (showSelectCardModal && !showAddCardModal) {

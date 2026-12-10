@@ -287,6 +287,9 @@ export const getMoonpayPaymentMethodFormat = (
   let moonpayPaymentMethod: MoonpayPaymentType | undefined;
   if (method) {
     switch (method) {
+      case 'ach':
+        moonpayPaymentMethod = 'ach_bank_transfer';
+        break;
       case 'debitCard':
       case 'creditCard':
         moonpayPaymentMethod = isEmbeddedFlow ? 'card' : 'credit_debit_card';

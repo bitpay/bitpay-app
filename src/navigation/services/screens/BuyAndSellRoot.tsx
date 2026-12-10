@@ -63,6 +63,7 @@ import {
   roundUpNice,
   setMoonpayEmbeddedCredentials,
   setMoonpayEmbeddedStatus,
+  MOONPAY_EMBEDDED_CHECK_WAIT_MS,
   waitForMoonpayEmbeddedCheck,
 } from '../../../store/buy-crypto/buy-crypto.effects';
 import KeyEvent from 'react-native-keyevent';
@@ -689,8 +690,6 @@ export interface BuyAndSellRootProps {
 
 let buyCryptoConfig: BuyCryptoConfig | undefined;
 let sellCryptoConfig: SellCryptoConfig | undefined;
-
-const MOONPAY_EMBEDDED_CHECK_WAIT_MS = 12 * 1000;
 
 const BuyAndSellRoot = ({
   route,
@@ -4864,7 +4863,7 @@ const BuyAndSellRoot = ({
               immediateQuote={
                 !userModifiedAmount && !!fromAmount && !isNaN(fromAmount)
               }
-              preferMoonpayApplePay={
+              moonpayEmbeddedEnabled={
                 moonpayEmbeddedEnabled &&
                 !buyCryptoConfig?.moonpay?.config?.embeddedBuyDisabled
               }

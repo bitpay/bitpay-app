@@ -47,6 +47,7 @@ import {BusyOverlay} from '../../../components/backup/BrandLoader';
 import {ResultView} from '../../../components/backup/ResultView';
 import {showTopToast} from '../../../components/backup/TopToast';
 import {backupRedirect} from './Backup';
+import {isPasswordAutofillWindowOpen} from '../../../utils/passwordAutofillWindow';
 import {
   checkBackupPassword,
   useBackupPasswordLockout,
@@ -114,7 +115,10 @@ const CloudBackupPassword = () => {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'inactive' || state === 'background') {
+      if (
+        state === 'background' ||
+        (state === 'inactive' && !isPasswordAutofillWindowOpen())
+      ) {
         setPassword('');
         setConfirmPassword('');
       }

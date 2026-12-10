@@ -191,6 +191,29 @@ describe('CloudBackupPassword', () => {
     expect(mockStartCloudBackup).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the passwords through an inactive right after focusing a password field', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1000);
+    const changeAppState = mockAppStateChanges();
+    mockRoute.params = {keyId, words: ['abandon'], mode: 'create'};
+    mockState.WALLET.keys = {[keyId]: {id: keyId}};
+    const {getByTestId} = render(<CloudBackupPassword />);
+
+    fireEvent(getByTestId('cloud-backup-password-input'), 'focus');
+    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
+    fireEvent.changeText(
+      getByTestId('cloud-backup-confirm-password-input'),
+      password,
+    );
+    changeAppState('inactive');
+
+    expect(getByTestId('cloud-backup-password-input').props.value).toBe(
+      password,
+    );
+    expect(getByTestId('cloud-backup-confirm-password-input').props.value).toBe(
+      password,
+    );
+  });
+
   it.each([
     ['create', true, true],
     ['again', true, false],

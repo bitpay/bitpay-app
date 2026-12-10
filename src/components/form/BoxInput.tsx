@@ -28,6 +28,10 @@ import {ActiveOpacity} from '../styled/Containers';
 import {BaseText} from '../styled/Text';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useLatestCallback} from '../../utils/hooks/useLatestCallback';
+import {
+  isPasswordAutofillWindowOpen,
+  openPasswordAutofillWindow,
+} from '../../utils/passwordAutofillWindow';
 
 type InputType = 'password' | 'phone' | 'search' | 'number';
 
@@ -267,6 +271,9 @@ const BoxInput = React.forwardRef<
 
     const _onFocus = () => {
       setIsFocused(true);
+      if (isPassword) {
+        openPasswordAutofillWindow();
+      }
       onFocus && onFocus();
     };
 
@@ -297,7 +304,11 @@ const BoxInput = React.forwardRef<
 
     useEffect(() => {
       const sub = AppState.addEventListener('change', state => {
-        if (isPassword && (state === 'inactive' || state === 'background')) {
+        if (
+          isPassword &&
+          (state === 'background' ||
+            (state === 'inactive' && !isPasswordAutofillWindowOpen()))
+        ) {
           clearText();
         }
       });
@@ -322,6 +333,8 @@ const BoxInput = React.forwardRef<
             editable={!disabled}
             ref={ref}
             secureTextEntry={isPassword && isSecureTextEntry}
+            autoCorrect={isPassword ? false : props.autoCorrect}
+            spellCheck={isPassword ? false : props.spellCheck}
             onFocus={_onFocus}
             onBlur={_onBlur}
             isFocused={isFocused}
