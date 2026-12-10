@@ -70,11 +70,6 @@ jest.mock('../../../../store/wallet/utils/wallet', () => ({
   ),
 }));
 
-jest.mock('../../../../components/modal/base/sheet/SheetModal', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 // Captured from https://api-v2.swaps.xyz/api/getQuote: 0.05 ETH (Ethereum) -> BTC
 const ethToBtcQuote = {
   vmId: 'evm',
@@ -268,6 +263,33 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     expect(offer.amountReceiving).toBe('0.0014258');
     expect(offer.fee).toBeCloseTo(0.0005);
     expect(offer.estimatedTime).toBe('0h 0m 25s');
+  });
+
+  it('shows the best-offer partner without letting the user change it', async () => {
+    const walletFrom = makeWallet('eth', 'eth', ethToBtcQuote);
+    const walletTo = makeWallet('btc', 'btc', undefined);
+    const onSelectOffer = jest.fn();
+
+    const {getByTestId, getByText, queryByText} = renderSelector(
+      walletFrom,
+      walletTo,
+      0.05,
+      onSelectOffer,
+    );
+    await flushQuotes();
+
+    await waitFor(() => expect(getByText('MoonPay')).toBeTruthy());
+
+    const row = getByTestId('swap-offer-partner-row');
+    expect(row.props.onPress).toBeUndefined();
+    expect(row.props.onClick).toBeUndefined();
+    expect(row.props.onResponderRelease).toBeUndefined();
+    expect(row.props.accessibilityRole).toBeUndefined();
+    // The partner list sheet is gone, so there is nothing to switch to.
+    expect(queryByText('Partners')).toBeNull();
+    expect(onSelectOffer).toHaveBeenLastCalledWith(
+      expect.objectContaining({key: 'moonpay'}),
+    );
   });
 
   it('asks for a deposit address when swapping from a non-EVM chain', async () => {
