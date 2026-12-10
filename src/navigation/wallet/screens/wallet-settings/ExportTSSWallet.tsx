@@ -386,7 +386,10 @@ const ExportTSSWallet = () => {
     };
 
     if (!dontIncludePrivateKey) {
-      backup.key = keyData;
+      backup.key = {...keyData};
+      delete backup.key.xPrivKeyEDDSA;
+      delete backup.key.xPrivKeyEDDSAEncrypted;
+      delete backup.key.fingerPrintEDDSA;
     }
 
     const encrypted = BWC.getEncryption().encryptWithPassword(

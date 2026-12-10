@@ -118,31 +118,51 @@ describe('ExportTSSWallet', () => {
     );
   });
 
-  it('saves the encrypted keyshare to the cloud and marks the key backed up', async () => {
-    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
-    mockSaveCloudKeyshare.mockResolvedValue(undefined);
-    const screen = render(<ExportTSSWallet />);
+  it.each(['xPrivKeyEDDSA', 'xPrivKeyEDDSAEncrypted'])(
+    'saves the keyshare to the cloud without %s and marks it backed up',
+    async eddsaField => {
+      const keyData = {
+        xPrivKey: 'ecdsa-key',
+        keychain: {privateKeyShare: 'ecdsa-share'},
+      };
+      const eddsaData = {
+        [eddsaField]: 'eddsa-key',
+        fingerPrintEDDSA: 'eddsa-id',
+      };
+      const originalKeyData = {...keyData, ...eddsaData};
+      const key = makeKey('Savings');
+      key.methods.toObj = () => originalKeyData;
+      mockState.WALLET.keys = {[keyId]: key};
+      mockSaveCloudKeyshare.mockResolvedValue(undefined);
+      const screen = render(<ExportTSSWallet />);
 
-    saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
+      saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
 
-    await waitFor(() =>
-      expect(mockDispatch).toHaveBeenCalledWith(
-        WalletActions.setBackupComplete(keyId),
-      ),
-    );
-    expect(
-      BwcProvider.getInstance().getEncryption().encryptWithPassword,
-    ).toHaveBeenCalledWith(
-      expect.stringContaining('"isTSS":true'),
-      strongPassword,
-      {iter: 600_000},
-    );
-    expect(mockSaveCloudKeyshare).toHaveBeenCalledWith(
-      keyId,
-      JSON.stringify({ct: 'cipher'}),
-    );
-    expect(shownSheets()).toEqual([]);
-  });
+      await waitFor(() =>
+        expect(mockDispatch).toHaveBeenCalledWith(
+          WalletActions.setBackupComplete(keyId),
+        ),
+      );
+      expect(
+        BwcProvider.getInstance().getEncryption().encryptWithPassword,
+      ).toHaveBeenCalledWith(
+        JSON.stringify({
+          isTSS: true,
+          version: 1,
+          credentials: [{keyId}],
+          key: keyData,
+        }),
+        strongPassword,
+        {iter: 600_000},
+      );
+      expect(originalKeyData).toEqual({...keyData, ...eddsaData});
+      expect(mockSaveCloudKeyshare).toHaveBeenCalledWith(
+        keyId,
+        JSON.stringify({ct: 'cipher'}),
+      );
+      expect(shownSheets()).toEqual([]);
+    },
+  );
 
   it.each([
     [
