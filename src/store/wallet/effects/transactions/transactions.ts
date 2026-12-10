@@ -5,7 +5,7 @@ import {
   TransactionDetailsBuilt,
 } from '../../wallet.models';
 import {HistoricRate, Rates} from '../../../rate/rate.models';
-import {FormatAmountStr} from '../amount/amount';
+import {FormatAmountStr, RoundAmountStrToTwoDecimals} from '../amount/amount';
 import {BwcProvider} from '../../../../lib/bwc';
 import {partition, uniqBy} from '../../../../utils/array';
 import {SAFE_CONFIRMATIONS} from '../../../../constants/wallet';
@@ -13,6 +13,7 @@ import {
   IsCustomERCToken,
   IsERCToken,
   IsSVMChain,
+  IsFiatStableCoin,
   IsUtxoChain,
 } from '../../utils/currency';
 import {ToAddress, ToLtcAddress} from '../address/address';
@@ -1057,6 +1058,11 @@ export const BuildUiFriendlyList = (
   walletId: string,
   isAccountDetailsView?: boolean,
 ): any[] => {
+  const isFiatStableCoin = IsFiatStableCoin(
+    currencyAbbreviation,
+    chain,
+    tokenAddress,
+  );
   return transactionList.map(transaction => {
     const {
       confirmations,
@@ -1241,7 +1247,10 @@ export const BuildUiFriendlyList = (
       transaction.uiValue = t('(possible double spend)');
     } else {
       if (!isTxForPaymentFee) {
-        transaction.uiValue = amountStr;
+        // Fiat-pegged stablecoins are shown like fiat in the history list: 2 decimals.
+        transaction.uiValue = isFiatStableCoin
+          ? RoundAmountStrToTwoDecimals(amountStr)
+          : amountStr;
       }
     }
 
