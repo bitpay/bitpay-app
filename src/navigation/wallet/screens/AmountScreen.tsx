@@ -96,9 +96,18 @@ const AmountScreen: React.FC<
   NativeStackScreenProps<WalletGroupParamList, WalletScreens.AMOUNT>
 > = ({navigation, route}) => {
   const {t} = useTranslation();
-  const [buttonState, setButtonState] = useState<ButtonState>();
+  const [buttonState, _setButtonState] = useState<ButtonState>();
   const [showWalletOptions, setShowWalletOptions] = useState(false);
   const [isSendMax, setIsSendMax] = useState(false);
+
+  // A failed send-max attempt releases the send-max lock so the user can
+  // retry or type an amount; handled here rather than in an effect.
+  const setButtonState = useCallback((state: ButtonState) => {
+    _setButtonState(state);
+    if (state === 'failed') {
+      setIsSendMax(false);
+    }
+  }, []);
 
   const {
     wallet,
@@ -122,12 +131,6 @@ const AmountScreen: React.FC<
   useLayoutEffect(() => {
     onSendMaxPressedRef.current = onSendMaxPressed;
   });
-
-  useEffect(() => {
-    if (buttonState === 'failed') {
-      setIsSendMax(false);
-    }
-  }, [buttonState]);
 
   useEffect(
     () => navigation.addListener('focus', () => setIsSendMax(false)),
