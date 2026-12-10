@@ -1189,6 +1189,10 @@ const SwapCryptoRoot: React.FC = () => {
     moonpayCheckoutKey,
   );
   const moonpayApprovalQuote = txData ? undefined : txDataShown;
+  // The slide opens the approval first, as the old Thorswap Approve step did
+  const swipeTitle = moonpayApprovalQuote
+    ? t('Slide to approve')
+    : t('Slide to swap');
 
   const canContinue = useMemo(() => {
     return (
@@ -5677,47 +5681,47 @@ const SwapCryptoRoot: React.FC = () => {
                 />
                 {fromWalletSelected && toWalletSelected ? (
                   <>
-                    <ItemDivisor />
-                    <OfferSelectorItemRow>
-                      <OfferSelectorContainerLeft>
-                        <OfferSelectorText>
-                          {t('Network Fee')}
-                        </OfferSelectorText>
-                      </OfferSelectorContainerLeft>
-                      <OfferSelectorContainerRight>
-                        {txData && !loadingCreateTx && !offersLoading ? (
-                          <OfferSelectorText style={{textAlign: 'right'}}>
-                            {displayInFiat && txData.minerFeeFiat ? (
-                              <>{txData.minerFeeFiat}</>
-                            ) : (
-                              <>
-                                {dispatch(
-                                  FormatAmountStr(
-                                    // @ts-ignore
-                                    BitpaySupportedCoins[
-                                      fromWalletSelected.chain
-                                    ]?.feeCurrency,
-                                    fromWalletSelected.chain,
-                                    undefined,
-                                    txData.minerFee,
-                                  ),
+                    {/* The swap tx can't be estimated before the allowance
+                    exists. Like the other approval flows, its fee row only
+                    appears once the approval is done; the approval's own fee
+                    is on the approve screen */}
+                    {!moonpayApprovalQuote ? (
+                      <>
+                        <ItemDivisor />
+                        <OfferSelectorItemRow>
+                          <OfferSelectorContainerLeft>
+                            <OfferSelectorText>
+                              {t('Network Fee')}
+                            </OfferSelectorText>
+                          </OfferSelectorContainerLeft>
+                          <OfferSelectorContainerRight>
+                            {txData && !loadingCreateTx && !offersLoading ? (
+                              <OfferSelectorText style={{textAlign: 'right'}}>
+                                {displayInFiat && txData.minerFeeFiat ? (
+                                  <>{txData.minerFeeFiat}</>
+                                ) : (
+                                  <>
+                                    {dispatch(
+                                      FormatAmountStr(
+                                        // @ts-ignore
+                                        BitpaySupportedCoins[
+                                          fromWalletSelected.chain
+                                        ]?.feeCurrency,
+                                        fromWalletSelected.chain,
+                                        undefined,
+                                        txData.minerFee,
+                                      ),
+                                    )}
+                                  </>
                                 )}
-                              </>
+                              </OfferSelectorText>
+                            ) : (
+                              <SwapCryptoTxDataSkeleton />
                             )}
-                          </OfferSelectorText>
-                        ) : moonpayApprovalQuote &&
-                          !loadingCreateTx &&
-                          !offersLoading ? (
-                          // The swap tx can't be estimated before the
-                          // allowance exists: its fee shows after the approval
-                          <OfferSelectorText style={{textAlign: 'right'}}>
-                            {t('Shown after approval')}
-                          </OfferSelectorText>
-                        ) : (
-                          <SwapCryptoTxDataSkeleton />
-                        )}
-                      </OfferSelectorContainerRight>
-                    </OfferSelectorItemRow>
+                          </OfferSelectorContainerRight>
+                        </OfferSelectorItemRow>
+                      </>
+                    ) : null}
                     <ItemDivisor />
                     <OfferSelectorItemRow>
                       <OfferSelectorContainerLeft>
@@ -5860,20 +5864,20 @@ const SwapCryptoRoot: React.FC = () => {
             {!canContinue ? (
               <TouchableOpacity
                 testID="swap-crypto-slide-to-swap-button"
-                accessibilityLabel={t('Slide to swap')}
+                accessibilityLabel={swipeTitle}
                 onPress={() => {
                   scrollViewRef?.current?.scrollToEnd({animated: true});
                   setShowCheckTermsMsg(true);
                 }}>
                 <SwipeButton
-                  title={t('Slide to swap')}
+                  title={swipeTitle}
                   disabled={true}
                   onSwipeComplete={() => {}}
                 />
               </TouchableOpacity>
             ) : (
               <SwipeButton
-                title={t('Slide to swap')}
+                title={swipeTitle}
                 // Locked from the first sign on: the slide resets itself after
                 // a swipe, and a second one must never sign again
                 disabled={checkoutLocked}
