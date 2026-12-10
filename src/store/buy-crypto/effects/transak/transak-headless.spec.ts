@@ -1,6 +1,7 @@
 import {Wallet} from '../../../wallet/wallet.models';
 import {TransakHeadlessGetQuoteRequestData} from '../../buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
   getTransakHeadlessCustomerMessage,
   getTransakHeadlessTokenExpiresAt,
   isTransakHeadlessKycApproved,
@@ -812,6 +813,35 @@ describe('refreshTransakHeadlessUserAuthIfNeeded', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('does not restore a session removed while refreshing', async () => {
+    const newExp = Math.floor((Date.now() + 30 * DAY_MS) / 1000);
+    const stored = {
+      accessToken: 'old-token',
+      expiresAt: Date.now() + 2 * DAY_MS,
+      email: 'user@example.com',
+    };
+    let current: typeof stored | undefined = stored;
+    const wallet = createWallet({
+      transakHeadlessRefreshToken: jest.fn(() => {
+        current = undefined;
+        return ok({accessToken: tokenWithExp(newExp)});
+      }),
+    });
+    const dispatch = jest.fn();
+    const getState = () =>
+      ({
+        BUY_CRYPTO: {tokens: {transakHeadlessUser: {sandbox: current}}},
+      } as any);
+
+    await refreshTransakHeadlessUserAuthIfNeeded(wallet, 'sandbox')(
+      dispatch,
+      getState,
+      undefined,
+    );
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it('does not refresh a session far from expiring', async () => {
     const refresh = jest.fn();
     const wallet = createWallet({transakHeadlessRefreshToken: refresh});
@@ -823,5 +853,43 @@ describe('refreshTransakHeadlessUserAuthIfNeeded', () => {
 
     expect(await run(wallet, stored).result).toBe(stored);
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('forgetTransakHeadlessUserAuth', () => {
+  const run = (storedAccessToken: string, rejectedAccessToken: string) => {
+    const dispatch = jest.fn();
+    const getState = () =>
+      ({
+        BUY_CRYPTO: {
+          tokens: {
+            transakHeadlessUser: {
+              sandbox: {
+                accessToken: storedAccessToken,
+                expiresAt: Date.now() + DAY_MS,
+                email: 'user@example.com',
+              },
+            },
+          },
+        },
+      } as any);
+    forgetTransakHeadlessUserAuth('sandbox', rejectedAccessToken)(
+      dispatch,
+      getState,
+      undefined,
+    );
+    return dispatch;
+  };
+
+  it('clears the stored session when its token was rejected', () => {
+    expect(run('token', 'token')).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {env: 'sandbox', userAuth: undefined},
+      }),
+    );
+  });
+
+  it('keeps a session the customer signed in to again', () => {
+    expect(run('new-token', 'old-token')).not.toHaveBeenCalled();
   });
 });

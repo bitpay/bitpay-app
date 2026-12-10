@@ -271,6 +271,7 @@ export interface MoonpayGetCurrencyLimitsRequestData {
 }
 
 export type MoonpayPaymentType =
+  | 'ach_bank_transfer'
   | 'venmo'
   | 'paypal'
   | 'cash_app'

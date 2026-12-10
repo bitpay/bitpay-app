@@ -69,6 +69,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import {classifyBackupFile} from '../../../utils/cloud-backup/codec';
 import {useBackupPasswordLockout, useCloudBackupRestore} from './CloudRestore';
 import {PassphraseOptions} from '../../../components/backup/PassphraseOptions';
+import {isPasswordAutofillWindowOpen} from '../../../utils/passwordAutofillWindow';
 
 const BWCProvider = BwcProvider.getInstance();
 const Encryption = BWCProvider.getEncryption();
@@ -496,7 +497,9 @@ const FileOrText = () => {
         pasteAlertGuardUntil.current = 0;
       } else if (
         state === 'background' ||
-        (state === 'inactive' && Date.now() >= pasteAlertGuardUntil.current)
+        (state === 'inactive' &&
+          Date.now() >= pasteAlertGuardUntil.current &&
+          !isPasswordAutofillWindowOpen())
       ) {
         clearSensitive();
       }

@@ -236,13 +236,31 @@ export const refreshTransakHeadlessUserAuthIfNeeded =
       wallet,
       env,
       userAuth,
-      auth => dispatch(updateHeadlessUserAuthTransak({env, userAuth: auth})),
+      auth => {
+        if (
+          getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[env]
+            ?.accessToken === userAuth.accessToken
+        ) {
+          dispatch(updateHeadlessUserAuthTransak({env, userAuth: auth}));
+        }
+      },
     );
     refreshesInFlight[env] = refresh;
     try {
       return await refresh;
     } finally {
       delete refreshesInFlight[env];
+    }
+  };
+
+export const forgetTransakHeadlessUserAuth =
+  (env: TransakEnv, rejectedAccessToken: string): Effect<void> =>
+  (dispatch, getState) => {
+    if (
+      getState().BUY_CRYPTO.tokens?.transakHeadlessUser?.[env]?.accessToken ===
+      rejectedAccessToken
+    ) {
+      dispatch(updateHeadlessUserAuthTransak({env, userAuth: undefined}));
     }
   };
 

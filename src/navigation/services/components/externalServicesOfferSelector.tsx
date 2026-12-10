@@ -59,6 +59,7 @@ import {
 import {
   calculateAnyFiatToAltFiat,
   getBuyCryptoFiatLimits,
+  getMoonpayEmbeddedAnonymousCredentials,
   getMoonpayEmbeddedApplePaySupported,
   getMoonpayEmbeddedCredentials,
   getMoonpayEmbeddedGooglePaySupported,
@@ -127,6 +128,7 @@ import {
   getTransakHeadlessUnsupportedTermsIds,
   getTransakPaymentMethodFormat,
   getTransakSelectedPaymentMethodData,
+  isTransakHeadlessPaymentMethodEnabled,
   isTransakHeadlessUserAuthValid,
   transakEnv,
 } from '../buy-crypto/utils/transak-utils';
@@ -542,7 +544,7 @@ interface ExternalServicesOfferSelectorProps {
     };
   };
   refreshTrigger?: number;
-  preferMoonpayApplePay?: boolean;
+  moonpayEmbeddedEnabled?: boolean;
   immediateQuote?: boolean;
 }
 
@@ -568,7 +570,7 @@ const ExternalServicesOfferSelector: React.FC<
   preSetPartner,
   preLoadPartnersData,
   refreshTrigger,
-  preferMoonpayApplePay,
+  moonpayEmbeddedEnabled,
   immediateQuote,
 }) => {
   const theme = useTheme();
@@ -1117,8 +1119,11 @@ const ExternalServicesOfferSelector: React.FC<
     ) {
       // Moonpay only accepts EUR as a base currency for SEPA payments
       offers.moonpay.fiatCurrency = 'EUR';
-    } else if (moonpayPaymentMethod === 'cash_app') {
-      // Moonpay only accepts USD as a base currency for Cash App payments
+    } else if (
+      moonpayPaymentMethod === 'cash_app' ||
+      moonpayPaymentMethod === 'ach_bank_transfer'
+    ) {
+      // Moonpay only accepts USD as a base currency for Cash App and ACH payments
       offers.moonpay.fiatCurrency = 'USD';
     }
 
@@ -1194,7 +1199,7 @@ const ExternalServicesOfferSelector: React.FC<
         },
       );
     if (
-      preferMoonpayApplePay &&
+      moonpayEmbeddedEnabled &&
       isMoonpayEmbeddedPaymentMethod &&
       quoteWallet
     ) {
@@ -3125,6 +3130,59 @@ const ExternalServicesOfferSelector: React.FC<
     refreshTrigger,
   ]);
 
+  const canBuyOfferRunHeadless = (offer: CryptoOffer): boolean => {
+    switch (offer.key) {
+      case 'moonpay': {
+        if (offer.isEmbedded) {
+          return true;
+        }
+        if (!moonpayEmbeddedEnabled) {
+          return false;
+        }
+        const status = getMoonpayEmbeddedStatus();
+        const connected =
+          status === 'active' &&
+          isMoonpayEmbeddedCredentialsValid() &&
+          !!getMoonpayEmbeddedCredentials();
+        const canConnect =
+          status === 'connectionRequired' &&
+          !!getMoonpayEmbeddedAnonymousCredentials();
+        return (
+          (connected || canConnect || status === 'checking') &&
+          isMoonpayEmbeddedPaymentMethodEnabled(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            {
+              applePaySupported: getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
+              // SEPA's capability is only known after connecting, so the
+              // connect flow assumes it (see continueToMoonpay).
+              sepaHeadlessSupported: connected
+                ? getMoonpayEmbeddedSepaSupported()
+                : true,
+            },
+          )
+        );
+      }
+      case 'transak':
+        return (
+          !!offer.isHeadless ||
+          isTransakHeadlessPaymentMethodEnabled(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            country,
+            {
+              applePaySupported:
+                Platform.OS === 'ios' && getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: Platform.OS === 'android',
+            },
+          )
+        );
+      default:
+        return false;
+    }
+  };
+
   useEffect(() => {
     if (context !== 'buyCrypto') {
       return;
@@ -3205,24 +3263,15 @@ const ExternalServicesOfferSelector: React.FC<
         }
         return;
       }
-      const _selectedOffer = [...filteredOffers].reduce((prev, curr) =>
+      const headlessOffers = filteredOffers.filter(canBuyOfferRunHeadless);
+      const offerToSelect = (
+        headlessOffers.length > 0 ? headlessOffers : filteredOffers
+      ).reduce((prev, curr) =>
         parseFloat(curr.amountReceiving || '0') >
         parseFloat(prev.amountReceiving || '0')
           ? curr
           : prev,
       );
-      const shouldPreferMoonpayOffer =
-        !!preferMoonpayApplePay && paymentMethod?.method === 'applePay';
-      const moonpayOffer = offers.moonpay;
-      const preferredMoonpayOfferIsAvailable =
-        shouldPreferMoonpayOffer &&
-        !!moonpayOffer?.showOffer &&
-        !!moonpayOffer?.amountReceiving &&
-        moonpayOffer.amountReceiving !== '0' &&
-        Number(moonpayOffer.amountReceiving) > 0;
-      const offerToSelect = preferredMoonpayOfferIsAvailable
-        ? moonpayOffer
-        : _selectedOffer;
       setSelectedOffer(offerToSelect);
       onSelectOffer?.(offerToSelect);
       setOfferWarnMsg(undefined);
