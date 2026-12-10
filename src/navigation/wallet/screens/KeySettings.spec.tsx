@@ -114,7 +114,7 @@ describe('KeySettings', () => {
     expect(getByText('Manual')).toBeTruthy();
   });
 
-  it('tells that a TSS key with a keyshare backup can be restored after deleting it', () => {
+  it('does not promise that a TSS key backed up only to a file can be restored after deleting it', () => {
     mockState.WALLET.keys = {'key-1': fileBackedUpTssKey};
     const {getByText} = render(<KeySettings />);
 
@@ -124,7 +124,7 @@ describe('KeySettings', () => {
       .find(payload => payload?.actions);
 
     expect(sheet.message).toBe(
-      'This removes it from this phone. You can restore it from your backup.',
+      'Permanently deletes all wallets using this key.\nTHIS ACTION CANNOT BE REVERSED.',
     );
   });
 });

@@ -126,7 +126,7 @@ describe('ExportTSSWallet', () => {
     );
   });
 
-  it('leaves the private key out and says so in the file name when asked', async () => {
+  it('leaves the private key out, says so in the file name and does not mark the key backed up when asked', async () => {
     const key = makeKey('Savings');
     mockState.WALLET.keys = {[keyId]: key};
     mockRouteParams = {keyId, withoutPrivateKey: true};
@@ -134,13 +134,16 @@ describe('ExportTSSWallet', () => {
 
     saveBackup(screen);
 
-    await waitFor(() => expect(RNFS.writeFile).toHaveBeenCalled());
+    await waitFor(() => expect(mockNavigation.goBack).toHaveBeenCalled());
     expect(encryptKeyshareBackup).toHaveBeenCalledWith(key, backupPassword, {
       decryptPassword: undefined,
       withoutPrivateKey: true,
     });
     expect((RNFS.writeFile as jest.Mock).mock.calls[0][0]).toContain(
       'Savings (No Private Key)',
+    );
+    expect(mockDispatch).not.toHaveBeenCalledWith(
+      WalletActions.setBackupComplete(keyId),
     );
   });
 
