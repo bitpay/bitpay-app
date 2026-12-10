@@ -76,7 +76,9 @@ const ExportTSSWallet = () => {
     setShareButtonState('success');
     await sleep(500);
     setShareButtonState(undefined);
-    dispatch(WalletActions.setBackupComplete(keyId));
+    if (!withoutPrivateKey) {
+      dispatch(WalletActions.setBackupComplete(keyId));
+    }
     navigation.goBack();
   };
 
