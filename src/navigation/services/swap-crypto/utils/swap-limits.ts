@@ -418,3 +418,32 @@ export const canKeepSwapAmount = ({
   isSameSwapAsset(previousFrom, nextFrom) &&
   spendable !== undefined &&
   amount <= spendable;
+
+// The amount sheet opens by itself once a pick completes the pair, but only
+// when nothing is in its way: an amount already set (kept across a From
+// change, or MAX), a wallet or the pair's limits still loading (the Enter
+// amount button is hidden then too), or another sheet on screen
+export const shouldAutoOpenSwapAmount = ({
+  pendingPick,
+  hasFrom,
+  hasTo,
+  amount,
+  useSendMax,
+  loading,
+  anotherSheetVisible,
+}: {
+  pendingPick: boolean;
+  hasFrom: boolean;
+  hasTo: boolean;
+  amount?: number;
+  useSendMax: boolean;
+  loading: boolean;
+  anotherSheetVisible: boolean;
+}): boolean =>
+  pendingPick &&
+  hasFrom &&
+  hasTo &&
+  !(amount && amount > 0) &&
+  !useSendMax &&
+  !loading &&
+  !anotherSheetVisible;

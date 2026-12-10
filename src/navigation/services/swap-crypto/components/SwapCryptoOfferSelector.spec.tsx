@@ -4,6 +4,8 @@ import SwapCryptoOfferSelector, {
   SwapCryptoOffer,
 } from './SwapCryptoOfferSelector';
 import {changellyGetFixRateForAmount} from '../utils/changelly-utils';
+import {toFiat} from '../../../../store/wallet/utils/wallet';
+import {formatFiatAmount} from '../../../../utils/helper-methods';
 
 let mockState: any;
 const mockDispatch: any = jest.fn((action: any) =>
@@ -48,6 +50,24 @@ jest.mock('../../../../store/wallet/effects/address/address', () => ({
 jest.mock('../utils/changelly-utils', () => ({
   ...jest.requireActual('../utils/changelly-utils'),
   changellyGetFixRateForAmount: jest.fn(),
+}));
+
+// Fixed prices per coin, so a test can see which wallet and amount were priced
+const MOCK_PRICES: Record<string, {unitToSatoshi: number; price: number}> = {
+  eth: {unitToSatoshi: 1e18, price: 3000},
+  btc: {unitToSatoshi: 1e8, price: 100000},
+};
+jest.mock('../../../../store/wallet/utils/wallet', () => ({
+  ...jest.requireActual('../../../../store/wallet/utils/wallet'),
+  toFiat: jest.fn(
+    (totalAmount: number, _fiatCode: string, currencyAbbreviation: string) =>
+      () => {
+        const coinPrice = MOCK_PRICES[currencyAbbreviation];
+        return coinPrice
+          ? (totalAmount / coinPrice.unitToSatoshi) * coinPrice.price
+          : 0;
+      },
+  ),
 }));
 
 // Captured from https://api-v2.swaps.xyz/api/getQuote: 0.05 ETH (Ethereum) -> BTC
@@ -129,7 +149,7 @@ interface SelectorLimits {
   // null quotes every partner that supports the pair
   preSetPartner?: 'moonpay' | 'changelly' | null;
   setOffersLoading?: (loading: boolean) => void;
-  // The From balance was refreshed: a 0 then counts as known, not as missing
+  // This screen's refresh got the balance from the server
   balanceConfirmed?: boolean;
 }
 
@@ -181,11 +201,11 @@ const selector = (
         },
       } as any
     }
+    selectedWalletFromBalanceConfirmed={balanceConfirmed}
     onSelectOffer={onSelectOffer}
     setOffersLoading={setOffersLoading}
     swapLimits={swapLimits}
     swapLimitsReady={swapLimitsReady}
-    selectedWalletFromBalanceConfirmed={balanceConfirmed}
   />
 );
 
@@ -536,6 +556,98 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     expect(onSelectOffer).not.toHaveBeenCalledWith(
       expect.objectContaining({key: 'moonpay'}),
     );
+  });
+
+  it('quotes when a zero balance is not confirmed by a refresh yet', async () => {
+    const walletFrom = makeWallet('eth', 'eth', ethToBtcQuote);
+    // The default balance is 0 too: until the refresh answers it says nothing
+    walletFrom.balance = {satSpendable: 0, cryptoSpendable: '0'};
+    const walletTo = makeWallet('btc', 'btc', undefined);
+    const onSelectOffer = jest.fn();
+
+    const {queryByText} = renderSelector(
+      walletFrom,
+      walletTo,
+      0.05,
+      onSelectOffer,
+    );
+    await flushQuotes();
+
+    expect(queryByText('Insufficient funds')).toBeNull();
+    expect(walletFrom.moonpaySwapGetQuote).toHaveBeenCalledTimes(1);
+  });
+
+  describe('fiat values on the offer', () => {
+    // 0.05 ETH at $3000 is $150 on the app's rate. MoonPay values the send at
+    // $160 and the payout at $158.40: 99% of the send survives the swap
+    const pricedQuote = (amountIn = ethToBtcQuote.amountIn) => ({
+      ...ethToBtcQuote,
+      amountIn: {...amountIn, usdAmount: 160},
+      amountOut: {...ethToBtcQuote.amountOut, usdAmount: 158.4},
+    });
+    const usd = (amount: number) =>
+      formatFiatAmount(amount, 'USD', {currencyDisplay: 'symbol'});
+    const moonpayOffer = (onSelectOffer: jest.Mock) =>
+      onSelectOffer.mock.calls
+        .map(([offer]) => offer)
+        .filter(offer => offer?.key === 'moonpay')
+        .pop();
+
+    beforeEach(() => {
+      (toFiat as jest.Mock).mockClear();
+    });
+
+    it('prices the receive value from the From wallet and MoonPay amountIn', async () => {
+      // MoonPay sends 0.04 ETH of the 0.05 typed: the receive value has to be
+      // scaled from what MoonPay actually takes, not from the typed amount
+      const amountIn = {...ethToBtcQuote.amountIn, amount: '40000000000000000'};
+      const walletFrom = makeWallet('eth', 'eth', pricedQuote(amountIn));
+      const walletTo = makeWallet('btc', 'btc', undefined);
+      const onSelectOffer = jest.fn();
+
+      renderSelector(walletFrom, walletTo, 0.05, onSelectOffer);
+      await flushQuotes();
+      await waitFor(() => expect(moonpayOffer(onSelectOffer)).toBeTruthy());
+
+      expect(toFiat).toHaveBeenCalledWith(
+        0.04 * 1e18,
+        'USD',
+        'eth',
+        'eth',
+        expect.anything(),
+        undefined,
+      );
+      // $120 on the app's rate (0.04 ETH), 99% of it survives
+      expect(moonpayOffer(onSelectOffer).amountReceivingFiat).toBe(usd(118.8));
+    });
+
+    it("keeps the per-coin line on the To coin's price, like the other offers", async () => {
+      const walletFrom = makeWallet('eth', 'eth', pricedQuote());
+      const walletTo = makeWallet('btc', 'btc', undefined);
+      const onSelectOffer = jest.fn();
+
+      renderSelector(walletFrom, walletTo, 0.05, onSelectOffer);
+      await flushQuotes();
+      await waitFor(() => expect(moonpayOffer(onSelectOffer)).toBeTruthy());
+
+      const offer = moonpayOffer(onSelectOffer);
+      // 0.0014258 BTC for 0.05 ETH is 0.028516 BTC per ETH, at $100,000
+      expect(offer.rateFiat).toBe(usd(2851.6));
+      expect(offer.amountReceivingFiat).toBe(usd(148.5));
+    });
+
+    it("falls back to the To coin's price when MoonPay leaves out the USD values", async () => {
+      const walletFrom = makeWallet('eth', 'eth', ethToBtcQuote);
+      const walletTo = makeWallet('btc', 'btc', undefined);
+      const onSelectOffer = jest.fn();
+
+      renderSelector(walletFrom, walletTo, 0.05, onSelectOffer);
+      await flushQuotes();
+      await waitFor(() => expect(moonpayOffer(onSelectOffer)).toBeTruthy());
+
+      // 0.0014258 BTC at $100,000
+      expect(moonpayOffer(onSelectOffer).amountReceivingFiat).toBe(usd(142.58));
+    });
   });
 });
 

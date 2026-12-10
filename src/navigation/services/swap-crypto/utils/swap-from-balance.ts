@@ -211,8 +211,9 @@ export const getSheetWalletLimit = ({
       );
 
 /**
- * The amount for a 50% or 75% pill: that share of the wallet amount, capped
- * by the swap maximum when there is one. With neither known the pill gives 0.
+ * The amount for a 50% or 75% pill: that share of what can be swapped, the
+ * wallet amount capped by the swap maximum. With only one of the two known,
+ * that one is used; with neither the pill gives 0.
  */
 export const getPercentPillAmount = (
   walletAmount: number | undefined,
@@ -221,7 +222,7 @@ export const getPercentPillAmount = (
 ): string => {
   const base =
     walletAmount !== undefined && swapMaxAmount !== undefined
-      ? Math.min(walletAmount, swapMaxAmount)
+      ? Math.min(walletAmount, Number(swapMaxAmount))
       : walletAmount ?? swapMaxAmount ?? 0;
   return (base * fraction).toFixed(8);
 };

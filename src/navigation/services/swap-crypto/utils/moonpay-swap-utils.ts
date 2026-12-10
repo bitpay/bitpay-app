@@ -220,6 +220,43 @@ export const moonpaySwapToUnitAmount = (
   payment: Pick<MoonpaySwapPaymentData, 'amount' | 'decimals'>,
 ): number => Number(payment.amount) / 10 ** payment.decimals;
 
+const toUsdAmount = (value: unknown): number =>
+  typeof value === 'number'
+    ? value
+    : typeof value === 'string' && value.trim() !== ''
+    ? Number(value)
+    : NaN;
+
+// Fiat value of what the swap pays out, priced from the From side so it can be
+// compared with the sent value. Both sides' toFiat use the app's cached rates,
+// which can be minutes old. A stablecoin's cached rate is effectively its live
+// price, so when the To coin is one, a From coin that had moved since the last
+// refresh showed a receive value above the sent value. Two volatile coins both
+// lag, and the gap is only the difference between their moves. MoonPay's own
+// USD values for both sides give the share of the sent value that survives the
+// swap, fees included. undefined when either USD value is missing or unusable,
+// or when MoonPay values the payout above the send (no swap pays out more than
+// it takes in): the caller falls back to toFiat
+export const getMoonpaySwapReceiveFiat = (
+  fromFiat: number,
+  data: Pick<MoonpaySwapQuoteData, 'amountIn' | 'amountOut'>,
+): number | undefined => {
+  const usdIn = toUsdAmount(data.amountIn?.usdAmount);
+  const usdOut = toUsdAmount(data.amountOut?.usdAmount);
+  if (
+    !Number.isFinite(fromFiat) ||
+    fromFiat <= 0 ||
+    !Number.isFinite(usdIn) ||
+    !Number.isFinite(usdOut) ||
+    usdIn <= 0 ||
+    usdOut <= 0 ||
+    usdOut > usdIn
+  ) {
+    return undefined;
+  }
+  return fromFiat * (usdOut / usdIn);
+};
+
 // BWS returns the ERC-20 allowance as a JSON number, so anything above 2^53 has
 // already been rounded to the nearest double. Keep that double's exact integer
 export const parseMoonpayAllowance = (value: unknown): bigint | undefined => {

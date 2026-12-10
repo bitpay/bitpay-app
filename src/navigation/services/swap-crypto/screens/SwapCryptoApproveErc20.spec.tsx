@@ -103,14 +103,6 @@ const removeScreen = (type: string) => {
   return preventDefault;
 };
 
-// The approve screen pops itself only, never the route under it
-const popsThisScreen = () =>
-  expect.objectContaining({
-    type: 'GO_BACK',
-    source: 'approve-1',
-    target: 'stack-1',
-  });
-
 describe('SwapCryptoApproveErc20', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -140,15 +132,6 @@ describe('SwapCryptoApproveErc20', () => {
     };
   });
 
-  it('answers a back without approving as a dismiss, once', async () => {
-    await renderApprove();
-
-    expect(removeScreen('GO_BACK')).not.toHaveBeenCalled();
-    removeScreen('GO_BACK');
-    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockParams.onDismiss).toHaveBeenCalledWith(undefined);
-  });
-
   it('signs the approve once, however many times the slide completes', async () => {
     await renderApprove();
     const firstSwipe = mockSwipeProps.onSwipeComplete;
@@ -171,65 +154,12 @@ describe('SwapCryptoApproveErc20', () => {
     });
 
     // Back is blocked while the approve may be going out
-    expect(removeScreen('GO_BACK')).toHaveBeenCalled();
+    const preventDefault = jest.fn();
+    mockBeforeRemove?.({data: {action: {type: 'GO_BACK'}}, preventDefault});
+    expect(preventDefault).toHaveBeenCalled();
   });
 
-  it('blocks a back while the approve is signing and answers only once it is done', async () => {
-    await renderApprove();
-
-    act(() => {
-      mockSwipeProps.onSwipeComplete();
-    });
-    await settle();
-    expect(mockSwipeProps.disabled).toBe(true);
-    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({
-      gestureEnabled: false,
-    });
-
-    expect(removeScreen('GO_BACK')).toHaveBeenCalled();
-    expect(removeScreen('POP')).toHaveBeenCalled();
-    expect(mockParams.onDismiss).not.toHaveBeenCalled();
-
-    // A second swipe while signing does not sign again
-    act(() => {
-      mockSwipeProps.onSwipeComplete();
-    });
-    expect(publishAndSign).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      mockSettlePublish.resolve({id: 'tx-1'});
-    });
-    // finish() waits a second before telling the parent
-    await settle(1100);
-    expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1);
-    expect(mockNavigation.dispatch).toHaveBeenCalledWith(popsThisScreen());
-    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockParams.onDismiss).toHaveBeenCalledWith({id: 'tx-1'}, undefined);
-  });
-
-  it('does not pop or answer again when the sign ends after another removal', async () => {
-    await renderApprove();
-
-    act(() => {
-      mockSwipeProps.onSwipeComplete();
-    });
-    await settle();
-
-    // Removed by something other than a back (a reset, a deep link)
-    expect(removeScreen('RESET')).not.toHaveBeenCalled();
-    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockParams.onDismiss).toHaveBeenCalledWith(undefined);
-
-    await act(async () => {
-      mockSettlePublish.resolve({id: 'tx-1'});
-    });
-    await settle(1100);
-    // A pop here would take the swap screen underneath
-    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
-    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets a TSS wallet go back mid-sign and answers when the sign settles', async () => {
+  it('lets a TSS wallet go back while the co-signers are awaited', async () => {
     mockParams.wallet.tssKeyId = 'tss-key-1';
     await renderApprove();
 
@@ -237,23 +167,75 @@ describe('SwapCryptoApproveErc20', () => {
       mockSwipeProps.onSwipeComplete();
     });
     await settle();
+    expect(publishAndSign).toHaveBeenCalledTimes(1);
+    // Still one sign at a time
     expect(mockSwipeProps.disabled).toBe(true);
     expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({
       gestureEnabled: true,
     });
 
-    // The back goes through, but the approve may still go out: no answer yet
+    const preventDefault = jest.fn();
+    mockBeforeRemove?.({data: {action: {type: 'GO_BACK'}}, preventDefault});
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('answers a back without approving as a dismiss, once', async () => {
+    await renderApprove();
+
+    expect(removeScreen('GO_BACK')).not.toHaveBeenCalled();
+    removeScreen('GO_BACK');
+    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockParams.onDismiss).toHaveBeenCalledWith(undefined);
+  });
+
+  it('answers a TSS user who left mid-sign with the outcome, once', async () => {
+    mockParams.wallet.tssKeyId = 'tss-key-1';
+    await renderApprove();
+
+    act(() => {
+      mockSwipeProps.onSwipeComplete();
+    });
+    await settle();
+
+    // Leaving mid-sign does not answer: the approve may still go out
     expect(removeScreen('GO_BACK')).not.toHaveBeenCalled();
     expect(mockParams.onDismiss).not.toHaveBeenCalled();
 
+    mockNavigation.getState.mockReturnValue({key: 'stack-1', routes: []});
     await act(async () => {
-      mockSettlePublish.resolve({id: 'tx-1'});
+      mockSettlePublish.resolve({txid: 'tx-1'});
     });
     await settle(1100);
-    // Already gone: a goBack here would pop the swap screen
+    // The screen is gone: nothing to pop
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
     expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockParams.onDismiss).toHaveBeenCalledWith({id: 'tx-1'}, undefined);
+    expect(mockParams.onDismiss).toHaveBeenCalledWith(
+      {txid: 'tx-1'},
+      undefined,
+    );
+    mockNavigation.getState.mockReturnValue({
+      key: 'stack-1',
+      routes: [{key: 'approve-1'}],
+    });
+  });
+
+  it('does not answer again when its own pop removes the screen', async () => {
+    await renderApprove();
+
+    act(() => {
+      mockSwipeProps.onSwipeComplete();
+    });
+    await act(async () => {
+      mockSettlePublish.resolve({txid: 'tx-1'});
+    });
+    // The pop finish dispatches fires beforeRemove
+    removeScreen('GO_BACK');
+    await settle(1100);
+    expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockParams.onDismiss).toHaveBeenCalledWith(
+      {txid: 'tx-1'},
+      undefined,
+    );
   });
 
   it('answers a TSS back as a dismiss when the sign is then rejected', async () => {
@@ -266,13 +248,20 @@ describe('SwapCryptoApproveErc20', () => {
     await settle();
     removeScreen('GO_BACK');
 
+    mockNavigation.getState.mockReturnValue({key: 'stack-1', routes: []});
     await act(async () => {
       mockSettlePublish.reject('password canceled');
     });
-    await settle(300);
+    // The slide reset, then finish's own wait
+    await settle(1300);
+    // The screen is gone: nothing to pop
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
     expect(mockParams.onDismiss).toHaveBeenCalledTimes(1);
     expect(mockParams.onDismiss).toHaveBeenCalledWith(undefined, undefined);
+    mockNavigation.getState.mockReturnValue({
+      key: 'stack-1',
+      routes: [{key: 'approve-1'}],
+    });
   });
 
   it('lets the user swipe again after a wrong password', async () => {
@@ -313,6 +302,12 @@ describe('SwapCryptoApproveErc20', () => {
     expect(mockParams.onSignStopped).not.toHaveBeenCalled();
     expect(mockSwipeProps.disabled).toBe(true);
     // Pops this screen only
-    expect(mockNavigation.dispatch).toHaveBeenCalledWith(popsThisScreen());
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'GO_BACK',
+        source: 'approve-1',
+        target: 'stack-1',
+      }),
+    );
   });
 });

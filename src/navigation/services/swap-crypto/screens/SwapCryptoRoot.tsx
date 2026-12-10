@@ -187,10 +187,6 @@ import {
   SwapCryptoSupportedExchanges,
 } from '../utils/swap-crypto-utils';
 import {
-  formatSwapCryptoAmount,
-  sortSwapCoinsBySupportedOrder,
-} from '../utils/swap-crypto-format-utils';
-import {
   canKeepSwapAmount,
   CombinedSwapLimits,
   combineSwapLimits,
@@ -202,13 +198,19 @@ import {
   isSameWalletPick,
   isSwapAssetListed,
   isSwapToStillSupported,
+  shouldAutoOpenSwapAmount,
 } from '../utils/swap-limits';
+import {
+  formatSwapCryptoAmount,
+  sortSwapCoinsBySupportedOrder,
+} from '../utils/swap-crypto-format-utils';
 import {moonpaySwapGetTokenList} from '../../../../store/swap-crypto/effects/moonpay-swap/moonpay-swap';
 import {
   getChainFromMoonpaySwapChainId,
   getMoonpaySwapChainId,
   getMoonpaySwapError,
   getMoonpaySwapActionMismatch,
+  getMoonpaySwapReceiveFiat,
   getMoonpaySwapSourceTokenFee,
   getMoonpaySwapErrorMessage,
   getMoonpaySwapErrorKind,
@@ -502,6 +504,9 @@ const SwapCryptoRoot: React.FC = () => {
   const selectedSwapToChainFilter = useAppSelector(
     ({APP}) => APP.selectedLocalChainFilterOption,
   );
+  const bottomNotificationVisible = useAppSelector(
+    ({APP}) => APP.showBottomNotificationModal,
+  );
   const {tokenOptionsByAddress, tokenDataByAddress} = useTokenContext();
   const rates = useAppSelector(({RATE}) => RATE.rates);
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
@@ -624,6 +629,9 @@ const SwapCryptoRoot: React.FC = () => {
     createSwapLimitsLoader<SwapCryptoExchangeKey>(),
   );
   const [selectedPillValue, setSelectedPillValue] = useState<number | string>();
+  // Set by a From or To pick that changes the wallet: the amount sheet opens
+  // by itself once that pick leaves both wallets selected and no amount
+  const autoOpenAmountRef = useRef(false);
   // What is selected now, for code that runs after an await
   const latestSelectionRef = useRef({
     fromWalletSelected,
@@ -754,6 +762,7 @@ const SwapCryptoRoot: React.FC = () => {
   // pair, amount or offer changed while it waited on the network
   const moonpayCheckoutGenRef = useRef(0);
   const moonpayCheckoutKeyRef = useRef('');
+  const selectedOfferRef = useRef<typeof selectedOffer>(undefined);
   // A Changelly checkout drops its results once the offer changes, so a late
   // reply cannot overwrite the proposal of the offer now on screen
   const changellyCheckoutGenRef = useRef(0);
@@ -1071,11 +1080,11 @@ const SwapCryptoRoot: React.FC = () => {
         return;
       }
 
-      // The store wallet: the held one keeps the balance from when it was
-      // picked. A 0 counts only once this screen's refresh got it from the
-      // server: the default balance is 0 and a failed refresh keeps the
-      // stored one. Reads the ref: a check run right after the refresh is
-      // ahead of render
+      // The store wallet: fromWalletSelected keeps the balance it was picked
+      // with. A 0 counts only once this screen's refresh got it from the
+      // server: the default balance is 0 and a failed refresh keeps the stored
+      // one. Reads the ref: a check run right after the refresh is ahead of
+      // render
       const spendableAmount = getSpendableForFundsCheck(
         getSpendableUnits(getStoreWallet(fromWalletSelected)),
         isFromBalanceConfirmed(
@@ -1108,7 +1117,7 @@ const SwapCryptoRoot: React.FC = () => {
         setQuoteRequestId(id => id + 1);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- getStoreWallet and the balance refresh helpers are recreated every render; they are read when checkAmount runs
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getStoreWallet is recreated every render; it is read when checkAmount runs
     [fromWalletSelected, swapLimits, getSpendableUnits, logger],
   );
   useEffect(() => {
@@ -1161,6 +1170,8 @@ const SwapCryptoRoot: React.FC = () => {
   ].join('|');
   // eslint-disable-next-line react-hooks/refs -- latest-value ref: async MoonPay callbacks compare against the checkout key of the current render
   moonpayCheckoutKeyRef.current = moonpayCheckoutKey;
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref: a late approval callback checks whether an offer is selected now
+  selectedOfferRef.current = selectedOffer;
 
   const canContinue = useMemo(() => {
     return (
@@ -1342,8 +1353,7 @@ const SwapCryptoRoot: React.FC = () => {
     }
 
     // Re-picking the wallet in use changes nothing: keep its quote, its
-    // checkout and the wallet object the selector is quoting with. Its
-    // balance refresh is not started again either
+    // checkout and the wallet object the selector is quoting with
     if (
       isSameWalletPick(
         selectedFromWallet,
@@ -1367,8 +1377,7 @@ const SwapCryptoRoot: React.FC = () => {
       refreshFromWalletBalance(fromWallet);
     }
 
-    // As selected now, not as this render saw it: a pre-selected wallet is
-    // applied after its own refresh was awaited
+    // The selection as it is now, not as this render's closure saw it
     const {
       fromWalletSelected: previousFrom,
       toWalletSelected: currentTo,
@@ -2601,6 +2610,11 @@ const SwapCryptoRoot: React.FC = () => {
     createToWalletData?: AddWalletData,
   ) => {
     if (toWallet?.currencyAbbreviation) {
+      if (
+        !isSameWalletPick(toWallet, latestSelectionRef.current.toWalletSelected)
+      ) {
+        autoOpenAmountRef.current = true;
+      }
       setToWallet(toWallet);
     } else if (createToWalletData && isTSSKey(createToWalletData.key)) {
       await dispatch(
@@ -2650,6 +2664,7 @@ const SwapCryptoRoot: React.FC = () => {
             context: 'swapCrypto',
           }),
         );
+        autoOpenAmountRef.current = true;
         setToWallet(createdToWallet);
         await sleep(300);
         hideOngoingProcess();
@@ -3616,17 +3631,33 @@ const SwapCryptoRoot: React.FC = () => {
       ),
     );
     if (precisionTo) {
-      selectedOffer.amountReceivingFiat = formatFiatAmount(
+      // Priced from what is actually sent: native MAX re-quotes a lower amount
+      const receiveFiat = getMoonpaySwapReceiveFiat(
         dispatch(
           toFiat(
-            amountReceiving * precisionTo.unitToSatoshi,
+            moonpaySwapToUnitAmount(actionData.amountIn) *
+              precisionFrom.unitToSatoshi,
             defaultAltCurrency.isoCode,
-            toWalletSelected.currencyAbbreviation,
-            toWalletSelected.chain,
+            fromWalletSelected.currencyAbbreviation,
+            fromWalletSelected.chain,
             rates,
-            toWalletSelected.tokenAddress,
+            fromWalletSelected.tokenAddress,
           ),
         ),
+        actionData,
+      );
+      selectedOffer.amountReceivingFiat = formatFiatAmount(
+        receiveFiat ??
+          dispatch(
+            toFiat(
+              amountReceiving * precisionTo.unitToSatoshi,
+              defaultAltCurrency.isoCode,
+              toWalletSelected.currencyAbbreviation,
+              toWalletSelected.chain,
+              rates,
+              toWalletSelected.tokenAddress,
+            ),
+          ),
         defaultAltCurrency.isoCode,
         {
           currencyDisplay:
@@ -4184,9 +4215,6 @@ const SwapCryptoRoot: React.FC = () => {
                     return;
                   }
                   if (!approveTxSent?.txid) {
-                    // Nothing more to wait for here: the offer selector may
-                    // act on the balance again. If the approve was attempted,
-                    // the checkout lock still holds the offer
                     paymentGate.release(paymentHolder);
                     if (!checkoutLock.isApproveAttempted()) {
                       // Closed before the approve swipe, or the sign stopped
@@ -4216,9 +4244,6 @@ const SwapCryptoRoot: React.FC = () => {
                     BigInt(actionData.amountInMax.amount),
                     isStale,
                   );
-                  // The approval wait is over: the swap swipe holds the
-                  // gate again. The checkout lock stays on until the
-                  // allowance is confirmed below
                   paymentGate.release(paymentHolder);
                   if (!isMountedRef.current) {
                     return;
@@ -4483,12 +4508,12 @@ const SwapCryptoRoot: React.FC = () => {
 
     const key = keys[fromWalletSelected.keyId];
 
-    // From here the offer must stay as it is: the balance check in the offer
+    // From here the swap tx may go out: no retry and no new quote
+    checkoutLock.setSignAttempted(true);
+    // ...and the offer must stay as it is: the balance check in the offer
     // selector no longer drops it. Released only if signing stops before
     // anything is broadcast
     const paymentHolder = paymentGate.hold();
-    // From here the swap tx may go out: no retry and no new quote
-    checkoutLock.setSignAttempted(true);
 
     let broadcastedTx: Partial<TransactionProposal> | undefined;
     try {
@@ -4603,8 +4628,8 @@ const SwapCryptoRoot: React.FC = () => {
       // back, so a half-finished gesture can't start a new sign
       await sleep(500);
       setResetSwipeButton(true);
-      paymentGate.release(paymentHolder);
       checkoutLock.setSignAttempted(false);
+      paymentGate.release(paymentHolder);
       if (isSwapQuoteExpired(paymentExpiresAt)) {
         // The quote ran out while the password or biometric prompt was open
         onPaymentExpired();
@@ -4958,6 +4983,56 @@ const SwapCryptoRoot: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- creates the tx only when the selected offer changes; createChangellyTransaction is read at that time
   }, [selectedOffer, logger]);
+
+  // Picking the second wallet goes straight to the amount. The wait lets the
+  // selector sheet finish closing: iOS drops a sheet that opens during
+  // another's close animation
+  useEffect(() => {
+    if (
+      !shouldAutoOpenSwapAmount({
+        pendingPick: autoOpenAmountRef.current,
+        hasFrom: !!fromWalletSelected,
+        hasTo: !!toWalletSelected,
+        amount: confirmedAmountFrom || amountFrom,
+        useSendMax,
+        loading: loadingWalletFromStatus || loadingEnterAmountBtn,
+        anotherSheetVisible:
+          amountModalVisible ||
+          fromWalletSelectorModalVisible ||
+          toWalletSelectorModalVisible ||
+          bottomNotificationVisible,
+      })
+    ) {
+      // An amount already in place settles the pick: nothing to open later
+      if (
+        autoOpenAmountRef.current &&
+        fromWalletSelected &&
+        toWalletSelected &&
+        (useSendMax || (confirmedAmountFrom || amountFrom) > 0)
+      ) {
+        autoOpenAmountRef.current = false;
+      }
+      return;
+    }
+    const timer = setTimeout(() => {
+      autoOpenAmountRef.current = false;
+      showModal('amount');
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showModal is recreated every render; listing it would reset the 600ms timer on each render
+  }, [
+    fromWalletSelected,
+    toWalletSelected,
+    confirmedAmountFrom,
+    amountFrom,
+    useSendMax,
+    loadingWalletFromStatus,
+    loadingEnterAmountBtn,
+    amountModalVisible,
+    fromWalletSelectorModalVisible,
+    toWalletSelectorModalVisible,
+    bottomNotificationVisible,
+  ]);
 
   useEffect(() => {
     if (!resetSwipeButton) {
@@ -5566,13 +5641,13 @@ const SwapCryptoRoot: React.FC = () => {
                   preLoadPartnersData={swapCryptoExchangesDefault}
                   useSendMax={useSendMax}
                   sendMaxInfo={sendMaxInfo}
+                  onSelectOffer={onSelectOffer}
+                  locked={checkoutLocked}
                   selectedWalletFromBalanceConfirmed={isFromBalanceConfirmed(
                     fromBalanceRefreshState,
                     fromWalletSelected.id,
                   )}
                   paymentInProgress={paymentInProgress}
-                  onSelectOffer={onSelectOffer}
-                  locked={checkoutLocked}
                   setOffersLoading={setOffersLoading}
                   // getWarnMsg={getWarnMsg}
                   swapLimits={swapLimits}
@@ -5817,6 +5892,14 @@ const SwapCryptoRoot: React.FC = () => {
         onDismiss={(fromWallet: Wallet) => {
           hideModal('fromWalletSelector');
           if (fromWallet?.currencyAbbreviation) {
+            if (
+              !isSameWalletPick(
+                fromWallet,
+                latestSelectionRef.current.fromWalletSelected,
+              )
+            ) {
+              autoOpenAmountRef.current = true;
+            }
             // The user's own pick, even of the pre-selected wallet, is not
             // moved to To by that wallet's refresh
             preselectRecheckWalletIdRef.current = nextPreselectRecheck({
@@ -6028,23 +6111,28 @@ const SwapCryptoRoot: React.FC = () => {
                 }
               }
 
+              // More than the pair's maximum is no longer the whole balance:
+              // swap the maximum instead, as an amount the user entered
+              const cap = newAmount
+                ? getSwapSendMaxCap(
+                    newAmount,
+                    swapLimits.maxAmount,
+                    fromUnitDecimals(),
+                  )
+                : undefined;
+              // Capped, MAX is not a send-max: no fee taken from it and no
+              // send-max warning
+              const capped = cap !== undefined;
+              if (capped) {
+                newAmount = cap;
+              }
               if (newAmount) {
-                // More than the pair's maximum is no longer the whole balance:
-                // swap the maximum instead (rounded down so the partner
-                // accepts it), as an amount the user entered. Not a send-max
-                // then: no fee taken from it and no send-max warning
-                const cap = getSwapSendMaxCap(
-                  newAmount,
-                  swapLimits.maxAmount,
-                  fromUnitDecimals(),
-                );
-                const capped = cap !== undefined;
                 // Set only now: set before the wait, the send-max flag outlived
                 // a newer amount and would have sent the whole balance
                 setUseSendMax(!capped);
                 setSendMaxInfo(capped ? undefined : maxSendInfo);
                 setSelectedPillValue('max');
-                handleAmountChange(capped ? cap : newAmount, undefined, true);
+                handleAmountChange(newAmount, undefined, true);
               }
             }
           },

@@ -81,6 +81,10 @@ import {
 } from '../../../../store/swap-crypto/models/thorswap.models';
 import {Black, White} from '../../../../styles/colors';
 import {useOngoingProcess} from '../../../../contexts';
+import {
+  findWhitelistedSpender,
+  SpenderDataWhitelist,
+} from '../utils/spender-whitelist';
 
 const CircleCheckIcon = require('../../../../../assets/img/circle-check.png');
 
@@ -131,30 +135,24 @@ const DataLabel = React.forwardRef<Text, React.ComponentProps<typeof BaseText>>(
 );
 DataLabel.displayName = 'DataLabel';
 
-interface SpenderDataWhitelist {
-  address: string;
-  contractName: string;
-  name: string;
-  url: string;
-}
-
 // Temporary: the swaps.xyz routers that MoonPay swaps approve tokens to. BWS
 // lists them once bitcore 65eec980e (fix/moonpay-swap-router-whitelist) is in
 // production; until then the Approve screen would call them unverified.
 // Remove this list when getSpenderApprovalWhitelist returns them.
 // Source: https://docs.swaps.xyz/resources/contract-addresses
 const MOONPAY_ROUTERS_PENDING_BWS: SpenderDataWhitelist[] = [
-  ['0x1b6257CAE4192e62B629eFCa21771be3D759183D', 'Ethereum'],
-  ['0xa6f6e791C0152fb983162A216BFa9229e30896C6', 'Ethereum'],
-  ['0x38630c8ec92494CF96ded12060d8136B75e7a8b5', 'Polygon'],
-  ['0x186693930246ADe77266BA9192Ff91f3E7eD86a7', 'Polygon'],
-  ['0x5813877Cdda5F0f56EeaB9326A42804A09e2CD8c', 'Arbitrum'],
-  ['0x8Caab918EF27Ee30dC8f37cC0fc62cd8c5B07977', 'Arbitrum'],
-  ['0x0929222bC7Cc533aecC1ccFe9d9Bd6ecbB0CBF43', 'Base'],
-  ['0x6A75890a41CEb02CDB99942E6a555Eb81eA961Aa', 'Base'],
-  ['0xA9A62213787F6e609065f20c369dBFDFD6e32bE0', 'Optimism'],
-].map(([address, network]) => ({
+  ['0x1b6257CAE4192e62B629eFCa21771be3D759183D', 'eth', 'Ethereum'],
+  ['0xa6f6e791C0152fb983162A216BFa9229e30896C6', 'eth', 'Ethereum'],
+  ['0x38630c8ec92494CF96ded12060d8136B75e7a8b5', 'matic', 'Polygon'],
+  ['0x186693930246ADe77266BA9192Ff91f3E7eD86a7', 'matic', 'Polygon'],
+  ['0x5813877Cdda5F0f56EeaB9326A42804A09e2CD8c', 'arb', 'Arbitrum'],
+  ['0x8Caab918EF27Ee30dC8f37cC0fc62cd8c5B07977', 'arb', 'Arbitrum'],
+  ['0x0929222bC7Cc533aecC1ccFe9d9Bd6ecbB0CBF43', 'base', 'Base'],
+  ['0x6A75890a41CEb02CDB99942E6a555Eb81eA961Aa', 'base', 'Base'],
+  ['0xA9A62213787F6e609065f20c369dBFDFD6e32bE0', 'op', 'Optimism'],
+].map(([address, chain, network]) => ({
   address,
+  chain,
   contractName: `swaps.xyz Router (${network})`,
   name: 'MoonPay',
   url: 'https://www.moonpay.com',
@@ -227,8 +225,8 @@ const SwapCryptoApproveErc20: React.FC = () => {
   // Set once the caller has been answered, by finish or by the removal below,
   // so the screen answers once and finish never pops a screen it is not on
   const finishedRef = useRef(false);
-  // Set when a TSS user goes back mid-sign: the screen is gone but the caller
-  // is answered only once the sign settles, since the approve may still go out
+  // Set when a TSS user goes back mid-sign: the screen is gone, and the caller
+  // is answered once the sign settles, since the approve may still go out
   const leftWhileSigningRef = useRef(false);
 
   const finish = async (
@@ -236,24 +234,22 @@ const SwapCryptoApproveErc20: React.FC = () => {
     err?: string,
   ) => {
     if (finishedRef.current) {
-      // Already removed and answered: a goBack now would pop the swap screen
+      // Already answered, by this or by leaving with no sign under way
       return;
     }
     finishedRef.current = true;
     hideOngoingProcess();
-    if (!leftWhileSigningRef.current) {
-      // Pop this screen only. If something else is on top, or the screen is
-      // already gone, a plain goBack would pop the wrong route
-      const state = navigation.getState();
-      if (state?.routes?.some(r => r.key === route.key)) {
-        navigation.dispatch({
-          ...CommonActions.goBack(),
-          source: route.key,
-          target: state.key,
-        });
-      }
-      await sleep(1000);
+    // Pop this screen only. If something else is on top, or the screen is
+    // already gone, a plain goBack would pop the wrong route
+    const state = navigation.getState();
+    if (state?.routes?.some(r => r.key === route.key)) {
+      navigation.dispatch({
+        ...CommonActions.goBack(),
+        source: route.key,
+        target: state.key,
+      });
     }
+    await sleep(1000);
     onDismiss(broadcastedTx, err);
   };
 
@@ -271,10 +267,10 @@ const SwapCryptoApproveErc20: React.FC = () => {
         ...bwsWhitelist,
         ...MOONPAY_ROUTERS_PENDING_BWS,
       ];
-      const knownContract = spenderDataWhitelist.find(contract => {
-        return (
-          contract?.address?.toLowerCase() === spenderData.address.toLowerCase()
-        );
+      const knownContract = findWhitelistedSpender(spenderDataWhitelist, {
+        address: spenderData.address,
+        chain: wallet.chain,
+        network: wallet.network,
       });
 
       if (knownContract) {
@@ -454,8 +450,7 @@ const SwapCryptoApproveErc20: React.FC = () => {
           }
           break;
         default:
-          // The approve may have been signed or sent: stay locked while
-          // finish takes the screen down
+          // The approve may have been signed or sent: stay locked
           const errStr =
             err instanceof Error ? err.message : JSON.stringify(err);
           const log = `Error making payment in publishAndSign: ${errStr}`;
@@ -477,32 +472,33 @@ const SwapCryptoApproveErc20: React.FC = () => {
   }, []);
 
   // While a sign is under way, keep the user here: leaving would hide the
-  // outcome, and the caller is answered when the sign finishes. Leaving
-  // without approving still answers the caller, so the swap screen can
-  // release what it holds for the approval. A TSS sign waits on the
-  // co-signers with no timeout, and this screen shows no TSS progress, so a
-  // TSS user can always go back: the caller is then answered when the sign
-  // settles, not on leaving
-  const tssWallet = isTSSWallet(wallet);
+  // outcome, and the parent is told when the sign finishes. A TSS sign waits
+  // on the co-signers with no timeout, and this screen shows no TSS progress,
+  // so a TSS user can always go back (the parent stays locked to the offer
+  // either way, and finish still answers it once the sign ends). Leaving
+  // with no sign under way answers the caller at once, so the swap screen
+  // can release what it holds for the approval
+  const blockBack = signing && !isTSSWallet(wallet);
   useEffect(() => {
-    navigation.setOptions({gestureEnabled: !signing || tssWallet});
+    navigation.setOptions({gestureEnabled: !blockBack});
     return navigation.addListener('beforeRemove', event => {
-      if (finishedRef.current || leftWhileSigningRef.current) {
+      if (finishedRef.current) {
         return;
       }
-      const {type} = event.data.action;
-      if (signInFlightRef.current && (type === 'GO_BACK' || type === 'POP')) {
-        if (tssWallet) {
-          leftWhileSigningRef.current = true;
+      if (signInFlightRef.current) {
+        const {type} = event.data.action;
+        if (blockBack && (type === 'GO_BACK' || type === 'POP')) {
+          event.preventDefault();
           return;
         }
-        event.preventDefault();
+        // finish answers with the sign's outcome
+        leftWhileSigningRef.current = true;
         return;
       }
       finishedRef.current = true;
       onDismiss(undefined);
     });
-  }, [navigation, onDismiss, signing, tssWallet]);
+  }, [navigation, onDismiss, blockBack]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
