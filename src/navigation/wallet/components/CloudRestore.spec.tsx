@@ -336,7 +336,11 @@ describe('checkBackupPassword', () => {
       const check = await store.dispatch(checkBackupPassword('pw', 'key-1'));
 
       expect(check).toBe(result);
-      expect(checkCloudBackupPassword).toHaveBeenCalledWith('pw', 'key-1');
+      expect(checkCloudBackupPassword).toHaveBeenCalledWith(
+        'pw',
+        'key-1',
+        'phrase',
+      );
       expect(store.getState().APP.backupPasswordFailedAttempts).toBe(
         expectedAttempts,
       );
