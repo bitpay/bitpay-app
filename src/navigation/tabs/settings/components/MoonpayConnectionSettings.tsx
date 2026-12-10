@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useState, useSyncExternalStore} from 'react';
 import {ActivityIndicator} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
@@ -14,6 +14,7 @@ import {
   setMoonpayEmbeddedAnonymousCredentials,
   setMoonpayEmbeddedCredentials,
   setMoonpayEmbeddedStatus,
+  subscribeMoonpayEmbeddedStatus,
   waitForMoonpayEmbeddedCheck,
 } from '../../../../store/buy-crypto/buy-crypto.effects';
 import {
@@ -55,10 +56,15 @@ const MoonpayConnectionSettings = () => {
   const [unlinked, setUnlinked] = useState(false);
   const [checkingConnection, setCheckingConnection] = useState(false);
 
+  const moonpayEmbeddedStatus = useSyncExternalStore(
+    subscribeMoonpayEmbeddedStatus,
+    getMoonpayEmbeddedStatus,
+  );
+
   // Read connection status from module cache
   const isConnected = !unlinked && isMoonpayEmbeddedCredentialsValid();
   const termsAcceptanceRequired =
-    getMoonpayEmbeddedStatus() === 'termsAcceptanceRequired';
+    moonpayEmbeddedStatus === 'termsAcceptanceRequired';
   const displayName =
     [user?.givenName, user?.familyName].filter(Boolean).join(' ') ||
     user?.email ||
