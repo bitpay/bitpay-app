@@ -42,6 +42,10 @@ import {
   moonpayGetSellTransactionDetails,
   moonpayGetTransactionDetailsEmbedded,
 } from '../../../../../store/buy-crypto/effects/moonpay/moonpay';
+import {
+  refreshTransakHeadlessUserAuthIfNeeded,
+  transakHeadlessGetOrderDetails,
+} from '../../../../../store/buy-crypto/effects/transak/transak-headless';
 import {banxaEnv} from '../../../../services/buy-crypto/utils/banxa-utils';
 import {sardineEnv} from '../../../../services/buy-crypto/utils/sardine-utils';
 import {transakEnv} from '../../../../services/buy-crypto/utils/transak-utils';
@@ -567,6 +571,17 @@ export const sardineRefreshOrderDetails =
 // Transak
 // ---------------------------------------------------------------------------
 
+interface TransakOrderStatusData {
+  status?: TransakPaymentData['status'];
+  cryptoAmount?: number;
+  fiatAmount?: number;
+  totalFeeInFiat?: number;
+  fiatCurrency?: string;
+  cryptoCurrency?: string;
+  network?: string;
+  transactionHash?: string;
+}
+
 export const transakRefreshOrderDetails =
   (
     paymentRequest: TransakPaymentData,
@@ -602,76 +617,114 @@ export const transakRefreshOrderDetails =
       return false;
     }
 
-    // Read on every call: a previous order in the same refresh may have just
-    // saved a new token.
-    const accessTokenTransak: TransakAccessTokenData | undefined =
-      getState().BUY_CRYPTO.tokens?.transak?.[transakEnv];
-    // eslint-disable-next-line no-bitwise -- `| 0` truncates the seconds timestamp to an integer
-    const nowTimestamp = (Date.now() / 1000) | 0;
-    let _accessToken = accessTokenTransak?.accessToken;
-    const _expiresAt = accessTokenTransak?.expiresAt;
-    if (!_accessToken || !_expiresAt || _expiresAt < nowTimestamp) {
-      try {
-        if (_expiresAt && _expiresAt < nowTimestamp) {
-          logManager.debug(
-            'Transak access token expired. Fetching new one from TransakDetails...',
-          );
-        }
-        const _tokenData = await selectedWallet.transakGetAccessToken({
-          env: transakEnv,
-        });
-        const tokenData: TransakAccessTokenData | undefined =
-          _tokenData?.body?.data ?? _tokenData?.body ?? _tokenData;
+    const orderId = paymentRequest.order_id;
 
-        if (tokenData?.accessToken) {
-          logManager.debug(
-            'Transak access token fetched successfully from TransakDetails.',
-          );
-          dispatch(
-            BuyCryptoActions.updateAccessTokenTransak({
-              env: transakEnv,
-              ...tokenData,
-            }),
-          );
-          _accessToken = tokenData.accessToken;
-        } else {
-          logManager.error(
-            'Error fetching Transak access token in TransakDetails. Error: No accessToken provided',
-          );
+    const getWidgetOrderData = async (): Promise<
+      TransakOrderStatusData | undefined
+    > => {
+      // Read on every call: a previous order in the same refresh may have just
+      // saved a new token.
+      const accessTokenTransak: TransakAccessTokenData | undefined =
+        getState().BUY_CRYPTO.tokens?.transak?.[transakEnv];
+      // eslint-disable-next-line no-bitwise -- `| 0` truncates the seconds timestamp to an integer
+      const nowTimestamp = (Date.now() / 1000) | 0;
+      let _accessToken = accessTokenTransak?.accessToken;
+      const _expiresAt = accessTokenTransak?.expiresAt;
+      if (!_accessToken || !_expiresAt || _expiresAt < nowTimestamp) {
+        try {
+          if (_expiresAt && _expiresAt < nowTimestamp) {
+            logManager.debug(
+              'Transak access token expired. Fetching new one from TransakDetails...',
+            );
+          }
+          const _tokenData = await selectedWallet.transakGetAccessToken({
+            env: transakEnv,
+          });
+          const tokenData: TransakAccessTokenData | undefined =
+            _tokenData?.body?.data ?? _tokenData?.body ?? _tokenData;
+
+          if (tokenData?.accessToken) {
+            logManager.debug(
+              'Transak access token fetched successfully from TransakDetails.',
+            );
+            dispatch(
+              BuyCryptoActions.updateAccessTokenTransak({
+                env: transakEnv,
+                ...tokenData,
+              }),
+            );
+            _accessToken = tokenData.accessToken;
+          } else {
+            logManager.error(
+              'Error fetching Transak access token in TransakDetails. Error: No accessToken provided',
+            );
+            // Continue anyway, as we can generate a new access token in the BWS if needed.
+          }
+        } catch (err: any) {
+          let msg: string =
+            'Error fetching Transak access token in TransakDetails';
+          if (typeof err === 'string') {
+            msg = msg + `: ${err}`;
+          } else if (typeof err?.message === 'string') {
+            msg = msg + `: ${err.message}`;
+          }
+          logManager.error(msg);
           // Continue anyway, as we can generate a new access token in the BWS if needed.
         }
-      } catch (err: any) {
-        let msg: string =
-          'Error fetching Transak access token in TransakDetails';
-        if (typeof err === 'string') {
-          msg = msg + `: ${err}`;
-        } else if (typeof err?.message === 'string') {
-          msg = msg + `: ${err.message}`;
-        }
-        logManager.error(msg);
-        // Continue anyway, as we can generate a new access token in the BWS if needed.
+      } else {
+        logManager.debug('Using cached Transak access token.');
       }
-    } else {
-      logManager.debug('Using cached Transak access token.');
-    }
 
-    const requestData: TransakGetOrderDetailsRequestData = {
-      env: transakEnv,
-      orderId: paymentRequest.order_id,
-      accessToken: _accessToken,
-    };
-
-    try {
+      const requestData: TransakGetOrderDetailsRequestData = {
+        env: transakEnv,
+        orderId,
+        accessToken: _accessToken,
+      };
       const _orderData = await selectedWallet.transakGetOrderDetails(
         requestData,
       );
       const data = _orderData?.body ?? _orderData;
-
       if (!data?.data) {
         logManager.error('Transak getOrderDetails Error: No data');
+        return undefined;
+      }
+      return data.data;
+    };
+
+    // Headless orders belong to the headless API key, so the partner endpoint
+    // used for widget orders does not find them: they are read with the
+    // customer's own Transak session instead.
+    const getHeadlessOrderData = async (): Promise<
+      TransakOrderStatusData | undefined
+    > => {
+      const userAuth = await dispatch(
+        refreshTransakHeadlessUserAuthIfNeeded(selectedWallet, transakEnv),
+      );
+      if (!userAuth?.accessToken || userAuth.expiresAt <= Date.now()) {
+        logManager.warn(
+          'Transak headless getOrderDetails: user disconnected or session expired',
+        );
+        return undefined;
+      }
+      const order = await transakHeadlessGetOrderDetails(selectedWallet, {
+        env: transakEnv,
+        userAccessToken: userAuth.accessToken,
+        orderId,
+      });
+      if (!order) {
+        logManager.error('Transak headless getOrderDetails Error: No data');
+        return undefined;
+      }
+      return {...order, transactionHash: order.txHash};
+    };
+
+    try {
+      const orderData = paymentRequest.is_headless
+        ? await getHeadlessOrderData()
+        : await getWidgetOrderData();
+      if (!orderData) {
         return false;
       }
-      const orderData = data.data;
       let shouldUpdate = false;
       if (
         orderData.cryptoAmount &&

@@ -14,6 +14,13 @@ RCT_EXPORT_METHOD(canAddPaymentPass:(RCTPromiseResolveBlock)resolve
   resolve(@([PKAddPassesViewController canAddPasses]));
 }
 
+// Whether the device can pay with Apple Pay (hardware and restrictions), as
+// opposed to canAddPaymentPass, which only says passes can be added to Wallet.
+RCT_EXPORT_METHOD(canMakePayments:(RCTPromiseResolveBlock)resolve
+                  rejector:(RCTPromiseRejectBlock)reject) {
+  resolve(@([PKPaymentAuthorizationController canMakePayments]));
+}
+
 // init native view
 RCT_EXPORT_METHOD(startAddPaymentPass:(NSString *)last4 cardHolderName: (NSString *)cardHolderName
 resolver:(RCTPromiseResolveBlock)resolve
