@@ -154,6 +154,8 @@ interface SelectorLimits {
   // null quotes every partner that supports the pair
   preSetPartner?: 'moonpay' | 'changelly' | null;
   setOffersLoading?: (loading: boolean) => void;
+  // This screen's refresh got the balance from the server
+  balanceConfirmed?: boolean;
 }
 
 const selector = (
@@ -169,6 +171,7 @@ const selector = (
     changellyLimits,
     preSetPartner = 'moonpay',
     setOffersLoading = jest.fn(),
+    balanceConfirmed,
   }: SelectorLimits = {},
 ) => (
   <SwapCryptoOfferSelector
@@ -203,6 +206,7 @@ const selector = (
         },
       } as any
     }
+    selectedWalletFromBalanceConfirmed={balanceConfirmed}
     onSelectOffer={onSelectOffer}
     setOffersLoading={setOffersLoading}
     swapLimits={swapLimits}
@@ -518,11 +522,10 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     const walletTo = makeWallet('btc', 'btc', undefined);
     const onSelectOffer = jest.fn();
 
-    const {findByText} = renderSelector(
-      walletFrom,
-      walletTo,
-      0.05,
-      onSelectOffer,
+    const {findByText} = render(
+      selector(walletFrom, walletTo, 0.05, onSelectOffer, {
+        balanceConfirmed: true,
+      }),
     );
     await flushQuotes();
 
@@ -531,6 +534,25 @@ describe('SwapCryptoOfferSelector - MoonPay', () => {
     expect(onSelectOffer).not.toHaveBeenCalledWith(
       expect.objectContaining({key: 'moonpay'}),
     );
+  });
+
+  it('quotes when a zero balance is not confirmed by a refresh yet', async () => {
+    const walletFrom = makeWallet('eth', 'eth', ethToBtcQuote);
+    // The default balance is 0 too: until the refresh answers it says nothing
+    walletFrom.balance = {satSpendable: 0, cryptoSpendable: '0'};
+    const walletTo = makeWallet('btc', 'btc', undefined);
+    const onSelectOffer = jest.fn();
+
+    const {queryByText} = renderSelector(
+      walletFrom,
+      walletTo,
+      0.05,
+      onSelectOffer,
+    );
+    await flushQuotes();
+
+    expect(queryByText('Insufficient funds')).toBeNull();
+    expect(walletFrom.moonpaySwapGetQuote).toHaveBeenCalledTimes(1);
   });
 
   describe('fiat values on the offer', () => {

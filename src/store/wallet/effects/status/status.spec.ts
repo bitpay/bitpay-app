@@ -743,6 +743,115 @@ describe('startUpdateWalletStatus', () => {
     // (wallet reducer handles SUCCESS_UPDATE_WALLET_STATUS)
     expect(state.WALLET).toBeDefined();
   });
+
+  const makeStatusStore = () =>
+    configureTestStore({
+      WALLET: {
+        balanceCacheKey: {},
+        useUnconfirmedFunds: false,
+        keys: {'key-1': {wallets: [makeWallet()]}},
+      },
+      APP: {defaultAltCurrency: {isoCode: 'USD'}},
+      RATE: {rates: {}, lastDayRates: {}},
+    });
+
+  it('resolves true when the status came from the server', async () => {
+    const store = makeStatusStore();
+    const wallet = makeWallet();
+    wallet.getStatus = jest.fn((_opts, cb) => cb(null, makeStatus()));
+
+    await expect(
+      store.dispatch(
+        startUpdateWalletStatus({key: makeKey([wallet]), wallet, force: true}),
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it('resolves false when getStatus failed and the stored status was kept', async () => {
+    const store = makeStatusStore();
+    const wallet = makeWallet();
+    wallet.getStatus = jest.fn((_opts, cb) =>
+      cb(new Error('getStatus error'), null),
+    );
+
+    await expect(
+      store.dispatch(
+        startUpdateWalletStatus({key: makeKey([wallet]), wallet, force: true}),
+      ),
+    ).resolves.toBe(false);
+    // The flag is not stored on the wallet
+    const stored = store.getState().WALLET.keys['key-1'].wallets[0];
+    expect(stored).not.toHaveProperty('fromCache');
+  });
+
+  it('a late cache fallback keeps a status written after its request started', async () => {
+    // A -> B -> A: request 1 starts from the stored wallet (1,000,000 sat), a
+    // newer status (20,000,000 sat) lands, then request 1 fails and falls
+    // back to the wallet it was given
+    const store = createStore(
+      combineReducers({
+        WALLET: walletReducer,
+        WALLET_SECRETS: walletSecretsReducer,
+        APP: () => ({defaultAltCurrency: {isoCode: 'USD'}}),
+        RATE: () => ({rates: {}, lastDayRates: {}}),
+      }),
+      applyMiddleware(thunk),
+    );
+    const heldWallet = makeWallet();
+    store.dispatch(successCreateKey({key: makeKey([heldWallet])}));
+    let failRequest1: () => void = () => {};
+    heldWallet.getStatus = jest.fn((_opts, cb) => {
+      failRequest1 = () => cb(new Error('getStatus error'), null);
+    });
+    const key = makeKey([heldWallet]);
+
+    const request1 = store.dispatch<any>(
+      startUpdateWalletStatus({key, wallet: heldWallet, force: true}),
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(heldWallet.getStatus).toHaveBeenCalled();
+
+    const newerWallet = makeWallet();
+    newerWallet.getStatus = jest.fn((_opts, cb) =>
+      cb(
+        null,
+        makeStatus({
+          balance: {
+            totalAmount: 20_000_000,
+            totalConfirmedAmount: 20_000_000,
+            lockedAmount: 0,
+            lockedConfirmedAmount: 0,
+            availableAmount: 20_000_000,
+            availableConfirmedAmount: 20_000_000,
+          },
+        }),
+      ),
+    );
+    await expect(
+      store.dispatch<any>(
+        startUpdateWalletStatus({key, wallet: newerWallet, force: true}),
+      ),
+    ).resolves.toBe(true);
+    const storedSat = () =>
+      (store.getState() as any).WALLET.keys['key-1'].wallets[0].balance.sat;
+    expect(storedSat()).toBe(20_000_000);
+
+    failRequest1();
+    await expect(request1).resolves.toBe(false);
+    expect(storedSat()).toBe(20_000_000);
+  });
+
+  it('resolves false when the balance cache is still fresh', async () => {
+    (isCacheKeyStale as jest.Mock).mockReturnValueOnce(false);
+    const store = makeStatusStore();
+    const wallet = makeWallet();
+    wallet.getStatus = jest.fn((_opts, cb) => cb(null, makeStatus()));
+
+    await expect(
+      store.dispatch(startUpdateWalletStatus({key: makeKey([wallet]), wallet})),
+    ).resolves.toBe(false);
+    expect(wallet.getStatus).not.toHaveBeenCalled();
+  });
 });
 
 describe('startUpdateAllWalletStatusForReadOnlyKeys', () => {
@@ -1368,6 +1477,7 @@ describe('updateWalletStatus', () => {
     // Should fall back to cached balance
     expect(result.balance).toBeDefined();
     expect(result.pendingTxps).toBe(wallet.pendingTxps);
+    expect(result.fromCache).toBe(true);
   });
 
   it('resolves with updated balance on successful getStatus', async () => {
@@ -1388,6 +1498,7 @@ describe('updateWalletStatus', () => {
     expect(result.balance).toBeDefined();
     expect(result.balance.sat).toBeGreaterThanOrEqual(0);
     expect(Array.isArray(result.pendingTxps)).toBe(true);
+    expect(result.fromCache).toBeUndefined();
   });
 
   it('creates a new address when receiveAddress is missing', async () => {

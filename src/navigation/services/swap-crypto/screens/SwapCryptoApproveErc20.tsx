@@ -213,7 +213,6 @@ const SwapCryptoApproveErc20: React.FC = () => {
   // during a slow sign or broadcast would sign the same approve again
   const signInFlightRef = useRef(false);
   const [signing, setSigning] = useState(false);
-  const finishingRef = useRef(false);
   const key = useAppSelector(
     ({WALLET}: RootState) => WALLET.keys[wallet.keyId],
   );
@@ -223,12 +222,23 @@ const SwapCryptoApproveErc20: React.FC = () => {
     Clipboard.setString(text);
   };
 
+  // Set once the caller has been answered, by finish or by the removal below,
+  // so the screen answers once and finish never pops a screen it is not on
+  const finishedRef = useRef(false);
+  // Set when a TSS user goes back mid-sign: the screen is gone, and the caller
+  // is answered once the sign settles, since the approve may still go out
+  const leftWhileSigningRef = useRef(false);
+
   const finish = async (
     broadcastedTx?: Partial<TransactionProposal>,
     err?: string,
   ) => {
+    if (finishedRef.current) {
+      // Already answered, by this or by leaving with no sign under way
+      return;
+    }
+    finishedRef.current = true;
     hideOngoingProcess();
-    finishingRef.current = true;
     // Pop this screen only. If something else is on top, or the screen is
     // already gone, a plain goBack would pop the wrong route
     const state = navigation.getState();
@@ -430,6 +440,11 @@ const SwapCryptoApproveErc20: React.FC = () => {
           signInFlightRef.current = false;
           setSigning(false);
           onSignStopped?.();
+          if (leftWhileSigningRef.current) {
+            // The user already left: answer as a back without approving
+            finish(undefined);
+            return;
+          }
           if (err === 'invalid password') {
             dispatch(showBottomNotificationModal(WrongPasswordError()));
           }
@@ -460,23 +475,30 @@ const SwapCryptoApproveErc20: React.FC = () => {
   // outcome, and the parent is told when the sign finishes. A TSS sign waits
   // on the co-signers with no timeout, and this screen shows no TSS progress,
   // so a TSS user can always go back (the parent stays locked to the offer
-  // either way)
+  // either way, and finish still answers it once the sign ends). Leaving
+  // with no sign under way answers the caller at once, so the swap screen
+  // can release what it holds for the approval
   const blockBack = signing && !isTSSWallet(wallet);
   useEffect(() => {
     navigation.setOptions({gestureEnabled: !blockBack});
     return navigation.addListener('beforeRemove', event => {
-      const {type} = event.data.action;
-      if (
-        !blockBack ||
-        !signInFlightRef.current ||
-        finishingRef.current ||
-        (type !== 'GO_BACK' && type !== 'POP')
-      ) {
+      if (finishedRef.current) {
         return;
       }
-      event.preventDefault();
+      if (signInFlightRef.current) {
+        const {type} = event.data.action;
+        if (blockBack && (type === 'GO_BACK' || type === 'POP')) {
+          event.preventDefault();
+          return;
+        }
+        // finish answers with the sign's outcome
+        leftWhileSigningRef.current = true;
+        return;
+      }
+      finishedRef.current = true;
+      onDismiss(undefined);
     });
-  }, [navigation, blockBack]);
+  }, [navigation, onDismiss, blockBack]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
