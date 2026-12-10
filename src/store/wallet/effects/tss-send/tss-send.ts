@@ -23,6 +23,8 @@ import {
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
 import {getErrorName} from '../../../../constants/BWCError';
+import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
+import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const TSS_SESSION_PREFIX = 'TSS_SIGN_SESSION_';
@@ -559,7 +561,7 @@ export const startTSSSigning =
     callbacks: TSSSigningCallbacks;
     password?: string | undefined;
   }): Effect<Promise<TransactionProposal>> =>
-  async (dispatch, getState): Promise<TransactionProposal> => {
+  async (): Promise<TransactionProposal> => {
     const {key, wallet, txp, callbacks, password} = opts;
 
     return new Promise(async (resolve, reject) => {
@@ -657,21 +659,10 @@ export const startTSSSigning =
         // and the actual signers (who are not the creator) must push.
         let signedTXP: TransactionProposal | null = null;
         try {
-          signedTXP = await new Promise<TransactionProposal>(
-            (resolvePush, rejectPush) => {
-              wallet.pushSignatures(
-                txp,
-                signatures,
-                (err: Error, result: TransactionProposal) => {
-                  if (err) {
-                    rejectPush(err);
-                  } else {
-                    resolvePush(result);
-                  }
-                },
-                null,
-              );
-            },
+          signedTXP = await pushSignaturesWithPayProFallback(
+            wallet,
+            txp,
+            signatures,
           );
         } catch (error) {
           const errMsg =
@@ -717,7 +708,7 @@ export const pollTxpUntilBroadcast = async (
       if (updatedTxp.status === 'broadcasted') {
         return updatedTxp;
       }
-    } catch (_) {}
+    } catch {}
   }
   throw new Error(
     'It seems there was a problem broadcasting the transaction. Please try creating a new one.',
@@ -733,6 +724,7 @@ export const joinTSSSigningSession =
     setShowTSSProgressModal: (show: boolean) => void;
   }): Effect<Promise<TransactionProposal>> =>
   async (dispatch, getState): Promise<TransactionProposal> => {
+    requestDklsWorkerMount();
     const {APP} = getState();
     const {key, wallet, txp, callbacks, setShowTSSProgressModal} = opts;
     let password: string | undefined;
@@ -792,7 +784,7 @@ export const joinTSSSigningSession =
         logManager.debug('[TSS Join] Broadcast complete');
         await callbacks.onStatusChange('complete');
         return broadcastedTx as TransactionProposal;
-      } catch (_) {
+      } catch {
         // Another participant may have broadcasted already — poll for it.
         logManager.debug(
           '[TSS Join] Broadcast failed, polling for broadcasted status',
