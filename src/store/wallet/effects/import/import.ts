@@ -1582,6 +1582,13 @@ export const startImportTSSFile =
           }
 
           tssKey = BWCProvider.createTssKey(data.key);
+          if (!tssKey.fingerPrintEDDSA && tssKey.toObj().mnemonic) {
+            try {
+              tssKey.addKeyByAlgorithm('EDDSA');
+            } catch {
+              logManager.warn('[ImportTSS] Could not add the EDDSA key');
+            }
+          }
           tssMetadata = tssKey.metadata;
 
           logManager.info('[ImportTSS] TssKey recreated successfully');
