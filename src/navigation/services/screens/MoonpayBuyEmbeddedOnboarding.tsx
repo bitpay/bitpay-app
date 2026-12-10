@@ -621,11 +621,25 @@ const MoonpayBuyEmbeddedOnboarding = ({
         const {
           code,
           message: errorPayloadMessage,
-        }: {code?: string; message?: string} = payload ?? {};
+          errors,
+        }: {
+          code?: string;
+          message?: string;
+          errors?: {code?: string; message?: string}[];
+        } = payload ?? {};
         const errMessage = `code=${code ?? 'unknown'}; message=${
           getErrorString(errorPayloadMessage) ?? 'no message'
         }`;
-        logger.error(`[MoonpayConnectFrame] status=error: ${errMessage}`);
+        const invalidParams = Array.isArray(errors)
+          ? errors
+              .map(e => `${e?.code ?? 'unknown'} (${e?.message ?? '-'})`)
+              .join(', ')
+          : '';
+        logger.error(
+          `[MoonpayConnectFrame] status=error: ${errMessage}${
+            invalidParams ? `; errors=${invalidParams}` : ''
+          }`,
+        );
 
         dispatch(
           Analytics.track('Moonpay Connect Frame: connection error', {

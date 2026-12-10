@@ -85,6 +85,15 @@ export const setMoonpayEmbeddedStatus = (
   _moonpayEmbeddedStatusListeners.forEach(listener => listener(status));
 };
 
+export const subscribeMoonpayEmbeddedStatus = (
+  listener: MoonpayEmbeddedStatusListener,
+): (() => void) => {
+  _moonpayEmbeddedStatusListeners.add(listener);
+  return () => {
+    _moonpayEmbeddedStatusListeners.delete(listener);
+  };
+};
+
 export const getMoonpayEmbeddedCheckReason = (): string | undefined =>
   _moonpayEmbeddedCheckReason;
 
@@ -231,6 +240,8 @@ export const registerMoonpayEmbeddedRecheckListener = (
 export const requestMoonpayEmbeddedRecheck = (): void => {
   _moonpayEmbeddedRecheckListener?.();
 };
+
+export const MOONPAY_EMBEDDED_CHECK_WAIT_MS = 12 * 1000;
 
 const isMoonpayEmbeddedStatusSettled = (
   status: MoonpayEmbeddedCheckStatus | undefined,
