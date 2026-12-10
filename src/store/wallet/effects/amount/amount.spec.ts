@@ -6,6 +6,7 @@ import {
   RoundAmountStrToTwoDecimals,
   ToBaseUnits,
   parseAmountToStringIfBN,
+  formatDisplayAmount,
 } from './amount';
 
 const mockDeviceLocale = (deviceLocale: string) => {
@@ -337,6 +338,31 @@ describe('FormatAmount', () => {
     expect(store.dispatch(FormatAmount('btc', 'btc', undefined, -10))).toBe(
       '0.00',
     );
+  });
+});
+
+describe('formatDisplayAmount', () => {
+  it('shows a saved swap amount the way wallet balances show it', () => {
+    expect(formatDisplayAmount(30.54193050940302)).toBe('30.54193');
+    expect(formatDisplayAmount(5.252533)).toBe('5.252533');
+    expect(formatDisplayAmount(0.00002807)).toBe('0.000028');
+    expect(formatDisplayAmount(0.0035201)).toBe('0.00352');
+    expect(formatDisplayAmount(1234.5)).toBe('1,234.50');
+    expect(formatDisplayAmount(2)).toBe('2.00');
+  });
+
+  it('cuts rather than rounds, as wallet balances do', () => {
+    expect(formatDisplayAmount(0.1234569)).toBe('0.123456');
+  });
+
+  it('writes out tiny numbers instead of passing exponent notation through', () => {
+    expect(formatDisplayAmount(1e-7)).toBe('0.00');
+    expect(formatDisplayAmount(0.0000012)).toBe('0.000001');
+  });
+
+  it('accepts a string amount and leaves anything that is not a number alone', () => {
+    expect(formatDisplayAmount('30.54193050940302')).toBe('30.54193');
+    expect(formatDisplayAmount('NaN')).toBe('NaN');
   });
 });
 

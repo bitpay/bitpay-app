@@ -19,6 +19,7 @@ import {
   dismissBottomNotificationModal,
 } from '../../../../../store/app/app.actions';
 import {openUrlWithInAppBrowser} from '../../../../../store/app/app.effects';
+import {formatDisplayAmount} from '../../../../../store/wallet/effects/amount/amount';
 import {SwapCryptoActions} from '../../../../../store/swap-crypto';
 import {Status} from '../../../../../navigation/services/swap-crypto/utils/thorswap-utils';
 import {
@@ -232,7 +233,7 @@ const MoonpaySwapDetails: React.FC = () => {
               <CryptoTitle>{t('Receiving amount')}</CryptoTitle>
               <CryptoContainer>
                 <CryptoAmount>
-                  {swapTx.amountTo.toFixed(8).replace(/\.?0+$/, '')}
+                  {formatDisplayAmount(swapTx.amountTo)}
                 </CryptoAmount>
                 <CryptoUnit>{swapTx.coinTo.toUpperCase()}</CryptoUnit>
               </CryptoContainer>
@@ -273,7 +274,8 @@ const MoonpaySwapDetails: React.FC = () => {
           <RowDataContainer style={!swapTx.chainTo ? {marginTop: 20} : {}}>
             <RowLabel>{t('Paying')}</RowLabel>
             <RowData>
-              {swapTx.amountFrom} {swapTx.coinFrom.toUpperCase()}
+              {formatDisplayAmount(swapTx.amountFrom)}{' '}
+              {swapTx.coinFrom.toUpperCase()}
             </RowData>
           </RowDataContainer>
 
