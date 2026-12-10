@@ -294,6 +294,27 @@ describe('deleteCloudBackupFiles', () => {
     ]);
   });
 
+  it('removes only the keyshare backups of the key when asked for keyshares', async () => {
+    const phrase = getCloudBackupFileName(100, 'aaaa1111');
+    const keyshareOld = getCloudKeyshareFileName(200, 'aaaa1111');
+    const keyshareNew = getCloudKeyshareFileName(300, 'aaaa1111');
+    const otherKey = getCloudKeyshareFileName(250, 'bbbb2222');
+    deleteStorageMock.readdir.mockResolvedValue([
+      phrase,
+      keyshareOld,
+      otherKey,
+      keyshareNew,
+    ]);
+
+    await expect(
+      deleteCloudBackupFiles('aaaa1111', keyshareNew, 'keyshare'),
+    ).resolves.toBe(1);
+
+    expect(deleteStorageMock.unlink.mock.calls.map(([path]) => path)).toEqual([
+      `BitPay Backups/${keyshareOld}`,
+    ]);
+  });
+
   it('keeps the backup it is told to keep', async () => {
     const keyOld = getCloudBackupFileName(100, 'aaaa1111');
     const keyNew = getCloudBackupFileName(300, 'aaaa1111');

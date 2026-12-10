@@ -8,9 +8,11 @@ import {
 } from '../../../../utils/cloud-backup/storage';
 import {startImportMnemonic} from '../import/import';
 import {
+  encryptKeyshareBackup,
   isKeyPassphrase,
   isMissingWalletsError,
   startCloudBackup,
+  startCloudKeyshareBackup,
   startRestoreRecoveryPhrase,
 } from './cloud-backup';
 
@@ -159,6 +161,145 @@ describe('startCloudBackup', () => {
     expect(store.getState().WALLET.keys[key.id].cloudBackupTimestamp).toBe(
       undefined,
     );
+  });
+});
+
+const tssKey = {
+  id: 'tss-key',
+  keyName: 'Shared',
+  backupComplete: false,
+  properties: {fingerPrint: 'abcd1234'},
+  methods: {isPrivKeyEncrypted: () => false, toObj: () => ({keychain: {}})},
+  wallets: [
+    {credentials: {toObj: () => ({keyId: 'tss-key', walletId: 'w-1'})}},
+  ],
+} as any;
+
+const spyOnKeyshareEncryption = () =>
+  jest
+    .spyOn(BwcProvider.getInstance().getEncryption(), 'encryptWithPassword')
+    .mockReturnValue({ct: 'cipher'} as any);
+
+const spendingPassword = 'spending-pw';
+
+const keyLockedWithSpendingPassword = () => {
+  const encryption = BwcProvider.getInstance().getEncryption();
+  const methods = BwcProvider.getInstance().createTssKey({
+    version: 1,
+    id: 'tss-key',
+    fingerPrint: 'abcd1234',
+    fingerPrintEDDSA: 'efgh5678',
+    xPrivKey: 'ecdsa-xpriv',
+    xPrivKeyEDDSAEncrypted: JSON.stringify(
+      encryption.encryptWithPassword('eddsa-xpriv', spendingPassword),
+    ),
+    keychain: {
+      privateKeyShare: Buffer.from('share'),
+      reducedPrivateKeyShare: Buffer.from('reduced-share'),
+      commonKeyChain: 'common-key-chain',
+    },
+    metadata: {id: 'tss-key', m: 2, n: 2, partyId: 0},
+  } as any);
+  methods.encrypt(spendingPassword);
+  return {...tssKey, methods} as any;
+};
+
+describe('startCloudKeyshareBackup', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSaveCloudBackupFile.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('saves the encrypted keyshare as a keyshare backup and marks the key backed up', async () => {
+    const encryptWithPassword = spyOnKeyshareEncryption();
+    const store = configureTestStore({WALLET: {keys: {[tssKey.id]: tssKey}}});
+
+    await store.dispatch(startCloudKeyshareBackup({key: tssKey, password}));
+
+    const [name, contents] = mockSaveCloudBackupFile.mock.calls[0];
+    const savedKey = store.getState().WALLET.keys[tssKey.id];
+    expect(name).toMatch(/^BitPay-Keyshare-\d+-[0-9a-f]{16}\.json$/);
+    expect(name).toContain(`-${savedKey.cloudBackupTimestamp}-`);
+    expect(savedKey.backupComplete).toBe(true);
+    expect(contents).toBe(JSON.stringify({ct: 'cipher'}));
+    const [plain, usedPassword, options] = encryptWithPassword.mock.calls[0];
+    expect(JSON.parse(plain as string)).toEqual({
+      isTSS: true,
+      version: 1,
+      key: {keychain: {}},
+      credentials: [{keyId: 'tss-key', walletId: 'w-1'}],
+    });
+    expect(usedPassword).toBe(password);
+    expect(options).toEqual({iter: 600_000});
+    expect(mockDeleteCloudBackupFiles).not.toHaveBeenCalled();
+  });
+
+  it('removes only the older keyshare backups of the key when changing the password', async () => {
+    spyOnKeyshareEncryption();
+    const store = configureTestStore({WALLET: {keys: {[tssKey.id]: tssKey}}});
+
+    await store.dispatch(
+      startCloudKeyshareBackup({key: tssKey, password, revokeOlder: true}),
+    );
+
+    const [name] = mockSaveCloudBackupFile.mock.calls[0];
+    expect(mockDeleteCloudBackupFiles.mock.calls).toEqual([
+      ['abcd1234', name, 'keyshare'],
+    ]);
+  });
+});
+
+describe('encryptKeyshareBackup', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('leaves the private key and its id out when asked', () => {
+    const encryptWithPassword = spyOnKeyshareEncryption();
+
+    encryptKeyshareBackup(tssKey, password, {withoutPrivateKey: true});
+
+    expect(JSON.parse(encryptWithPassword.mock.calls[0][0] as string)).toEqual({
+      isTSS: true,
+      version: 1,
+      credentials: [{walletId: 'w-1'}],
+    });
+  });
+
+  it('saves every secret of a key locked with a spending password decrypted, EDDSA included', () => {
+    const lockedKey = keyLockedWithSpendingPassword();
+    const encryptWithPassword = spyOnKeyshareEncryption();
+
+    encryptKeyshareBackup(lockedKey, password, {
+      decryptPassword: spendingPassword,
+    });
+
+    const saved = JSON.parse(
+      encryptWithPassword.mock.calls[0][0] as string,
+    ).key;
+    expect(saved).toMatchObject({
+      xPrivKey: 'ecdsa-xpriv',
+      xPrivKeyEncrypted: null,
+      xPrivKeyEDDSA: 'eddsa-xpriv',
+      xPrivKeyEDDSAEncrypted: null,
+      keychain: {
+        privateKeyShareEncrypted: null,
+        reducedPrivateKeyShareEncrypted: null,
+      },
+    });
+    expect(Buffer.from(saved.keychain.privateKeyShare.data).toString()).toBe(
+      'share',
+    );
+    expect(lockedKey.methods.isPrivKeyEncrypted()).toBe(true);
+  });
+
+  it('refuses to export a key encrypted with a spending password it was not given', () => {
+    const encryptWithPassword = spyOnKeyshareEncryption();
+
+    expect(() =>
+      encryptKeyshareBackup(keyLockedWithSpendingPassword(), password),
+    ).toThrow('Key is encrypted, decryptPassword is required');
+    expect(encryptWithPassword).not.toHaveBeenCalled();
   });
 });
 

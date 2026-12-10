@@ -26,7 +26,10 @@ import Button from '../../../components/button/Button';
 import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
 import {sleep} from '../../../utils/helper-methods';
 import {showBottomNotificationModal} from '../../../store/app/app.actions';
-import {startCloudBackup} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
+import {
+  startCloudBackup,
+  startCloudKeyshareBackup,
+} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
 import {
   CloudBackupError,
   CloudBackupErrorReason,
@@ -55,7 +58,8 @@ export type CloudBackupPasswordMode = 'create' | 'again' | 'change';
 
 export interface CloudBackupPasswordParamList {
   keyId: string;
-  words: string[];
+  words?: string[];
+  decryptPassword?: string;
   mode: CloudBackupPasswordMode;
   context?: string;
 }
@@ -83,7 +87,7 @@ const CloudBackupPassword = () => {
   const colors = useBackupColors();
   const headerHeight = useHeaderHeight();
   const {
-    params: {keyId, words, mode, context},
+    params: {keyId, words, decryptPassword, mode, context},
   } = useRoute<RouteProp<WalletGroupParamList, 'CloudBackupPassword'>>();
   const key = useAppSelector(({WALLET}) => WALLET.keys[keyId]);
   const walletTermsAccepted = useAppSelector(
@@ -153,24 +157,29 @@ const CloudBackupPassword = () => {
     navigation.setOptions({headerTitle});
   }, [navigation, headerTitle]);
 
-  const recoveryPhraseParams = {
+  const recoveryPhraseParams = (phrase: string[]) => ({
     keyId,
-    words,
+    words: phrase,
     walletTermsAccepted: true,
     context,
+  });
+
+  const finishBackup = () => {
+    if (!words) {
+      navigation.goBack();
+    } else if (KEY_CREATION_CONTEXTS.includes(context)) {
+      backupRedirect({
+        context,
+        navigation,
+        walletTermsAccepted,
+        key: {...key, backupComplete: true},
+      });
+    } else {
+      navigation.dispatch(StackActions.pop(2));
+    }
   };
 
-  const finishBackup = () =>
-    KEY_CREATION_CONTEXTS.includes(context)
-      ? backupRedirect({
-          context,
-          navigation,
-          walletTermsAccepted,
-          key: {...key, backupComplete: true},
-        })
-      : navigation.dispatch(StackActions.pop(2));
-
-  const offerWriteItDown = () =>
+  const offerWriteItDown = (phrase: string[]) =>
     dispatch(
       showBottomNotificationModal({
         type: 'success',
@@ -185,7 +194,10 @@ const CloudBackupPassword = () => {
           {
             text: t('Write It Down'),
             action: () =>
-              navigationRef.navigate('RecoveryPhrase', recoveryPhraseParams),
+              navigationRef.navigate(
+                'RecoveryPhrase',
+                recoveryPhraseParams(phrase),
+              ),
           },
         ],
       }),
@@ -212,7 +224,11 @@ const CloudBackupPassword = () => {
       if (!creating) {
         await connectToCloud();
         const check = await dispatch(
-          checkBackupPassword(password, key.properties?.fingerPrint || key.id),
+          checkBackupPassword(
+            password,
+            key.properties?.fingerPrint || key.id,
+            words ? 'phrase' : 'keyshare',
+          ),
         );
         if (check !== 'match') {
           setSaving(false);
@@ -224,14 +240,16 @@ const CloudBackupPassword = () => {
           return;
         }
       }
+      const backupOptions = {
+        key,
+        password,
+        revokeOlder: mode === 'change',
+        onConfirmingUpload: () => setConfirmingUpload(true),
+      };
       await dispatch(
-        startCloudBackup({
-          key,
-          words,
-          password,
-          revokeOlder: mode === 'change',
-          onConfirmingUpload: () => setConfirmingUpload(true),
-        }),
+        words
+          ? startCloudBackup({...backupOptions, words})
+          : startCloudKeyshareBackup({...backupOptions, decryptPassword}),
       );
       setSaving(false);
       dispatch(Analytics.track('Cloud Backup Completed', {mode}));
@@ -247,10 +265,10 @@ const CloudBackupPassword = () => {
         durationMs: TOAST_DURATION_MS,
       });
       await sleep(TOAST_DURATION_MS);
-      if (navigationRef.getCurrentRoute()?.key !== destination) {
+      if (!words || navigationRef.getCurrentRoute()?.key !== destination) {
         return;
       }
-      offerWriteItDown();
+      offerWriteItDown(words);
     } catch (err) {
       setSaving(false);
       const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
@@ -281,18 +299,28 @@ const CloudBackupPassword = () => {
     saveBackup();
   };
 
-  const writeItDownInstead = () => {
+  const backUpAnotherWay = () => {
+    if (!words) {
+      navigation.dispatch(
+        StackActions.replace('ExportTSSWallet', {keyId, decryptPassword}),
+      );
+      return;
+    }
     dispatch(
       Analytics.track('Clicked Write It Down Instead', {reason: failure}),
     );
     navigation.dispatch(
-      StackActions.replace('RecoveryPhrase', recoveryPhraseParams),
+      StackActions.replace('RecoveryPhrase', recoveryPhraseParams(words)),
     );
   };
 
   const busyText = confirmingUpload
     ? t('Checking that your backup reached {{cloudName}}…', {cloudName})
-    : t('Encrypting your recovery phrase and saving it to {{cloudName}}…', {
+    : words
+    ? t('Encrypting your recovery phrase and saving it to {{cloudName}}…', {
+        cloudName,
+      })
+    : t('Encrypting your keyshare and saving it to {{cloudName}}…', {
         cloudName,
       });
 
@@ -339,8 +367,13 @@ const CloudBackupPassword = () => {
                 ? t(
                     'Open the Settings app, tap your name, then iCloud, and turn on iCloud Drive. Make sure BitPay is allowed to use it, then come back and try again.',
                   )
-                : t(
+                : words
+                ? t(
                     'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again. You can also write down your recovery phrase instead.',
+                    {cloudName},
+                  )
+                : t(
+                    'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again.',
                     {cloudName},
                   )
               : t(
@@ -353,8 +386,12 @@ const CloudBackupPassword = () => {
             setFailure(null);
             onSubmit();
           }}
-          link={t('Use Manual Backup Instead')}
-          onLink={writeItDownInstead}
+          link={
+            words
+              ? t('Use Manual Backup Instead')
+              : t('Save Backup File Instead')
+          }
+          onLink={backUpAnotherWay}
         />
       ) : (
         <SafeAreaView edges={['bottom']} style={styles.container}>
@@ -431,7 +468,7 @@ const CloudBackupPassword = () => {
                   {cloudName},
                 )}
               </BaseText>
-              {creating ? (
+              {creating && words ? (
                 <BaseText
                   style={[styles.note, {color: colors.textDescription}]}>
                   {t('Forgot it later? Your 12 words still work.')}
