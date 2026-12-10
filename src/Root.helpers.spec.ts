@@ -1,7 +1,269 @@
+import type {AppStateStatus} from 'react-native';
 import {
+  createAppLockLifecycle,
   runPortfolioPopulateOnAppLaunch,
   runPostUnlockStartupWork,
 } from './Root.helpers';
+import * as AppActions from './store/app/app.actions';
+import type {AppState} from './store/app/app.reducer';
+
+describe('createAppLockLifecycle', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const setup = (
+    overrides: Partial<AppState> = {},
+    isIOS = true,
+    initialStatus: AppStateStatus = 'active',
+  ) => {
+    const state = {
+      onboardingCompleted: true,
+      pinLockActive: true,
+      lockAuthorizedUntil: 100,
+      ...overrides,
+    } as AppState;
+    const dispatch = jest.fn();
+    const getRelativeTime = jest.fn().mockResolvedValue('200');
+    const setInAppMessagesReady = jest.fn();
+    let appStatus = initialStatus;
+    const appLock = createAppLockLifecycle({
+      dispatch,
+      getAppState: () => state,
+      getRelativeTime,
+      getAppStatus: () => appStatus,
+      isIOS,
+      isNavigationReady: () => true,
+      setInAppMessagesReady,
+      shouldBlurCurrentScreen: () => true,
+    });
+    const lifecycle = {
+      ...appLock,
+      onAppStateChange: (status: AppStateStatus) => {
+        appStatus = status;
+        return appLock.onAppStateChange(status);
+      },
+    };
+    const setAppStatus = (status: AppStateStatus) => {
+      appStatus = status;
+    };
+    return {
+      lifecycle,
+      dispatch,
+      getRelativeTime,
+      setInAppMessagesReady,
+      state,
+      setAppStatus,
+    };
+  };
+
+  it('resumes an iOS interruption shorter than 20 seconds even if the background deadline expired', async () => {
+    const {lifecycle, dispatch, getRelativeTime, setInAppMessagesReady} =
+      setup();
+    await lifecycle.onAppStateChange('inactive');
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+
+    expect(openLink).not.toHaveBeenCalled();
+    expect(setInAppMessagesReady).toHaveBeenLastCalledWith(false);
+
+    jest.advanceTimersByTime(19999);
+    await lifecycle.onAppStateChange('active');
+
+    expect(dispatch.mock.calls).toEqual([
+      [AppActions.showBlur(true)],
+      [AppActions.showBlur(false)],
+    ]);
+    expect(getRelativeTime).not.toHaveBeenCalled();
+    expect(setInAppMessagesReady).toHaveBeenLastCalledWith(true);
+    expect(openLink).toHaveBeenCalledTimes(1);
+
+    lifecycle.runWhenUnlocked(openLink);
+    expect(openLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the first inactive event and asks for the PIN at 20 seconds', async () => {
+    const {lifecycle, dispatch, getRelativeTime, setInAppMessagesReady} = setup(
+      {
+        lockAuthorizedUntil: 250,
+      },
+    );
+    await lifecycle.onAppStateChange('inactive');
+    jest.advanceTimersByTime(19000);
+    await lifecycle.onAppStateChange('inactive');
+    jest.advanceTimersByTime(1000);
+
+    await lifecycle.onAppStateChange('active');
+
+    expect(getRelativeTime).not.toHaveBeenCalled();
+    expect(dispatch.mock.calls.slice(-2)).toEqual([
+      [AppActions.lockAuthorizedUntil(undefined)],
+      [AppActions.showPinModal({type: 'check'})],
+    ]);
+    expect(setInAppMessagesReady).not.toHaveBeenCalledWith(true);
+  });
+
+  it.each([
+    [199, false],
+    [200, true],
+  ])(
+    'preserves the background deadline of %s on iOS',
+    async (deadline, allowed) => {
+      const {lifecycle, dispatch, getRelativeTime} = setup({
+        lockAuthorizedUntil: deadline,
+      });
+      await lifecycle.onAppStateChange('inactive');
+      await lifecycle.onAppStateChange('background');
+      await lifecycle.onAppStateChange('inactive');
+      await lifecycle.onAppStateChange('active');
+
+      expect(getRelativeTime).toHaveBeenCalledTimes(1);
+      expect(dispatch).toHaveBeenLastCalledWith(
+        allowed
+          ? AppActions.showBlur(false)
+          : AppActions.showPinModal({type: 'check'}),
+      );
+      expect(dispatch).toHaveBeenCalledWith(
+        AppActions.lockAuthorizedUntil(allowed ? 220 : undefined),
+      );
+    },
+  );
+
+  it('keeps a background check pending across a newer interruption and ignores the older clock reply', async () => {
+    const {lifecycle, dispatch, getRelativeTime, setInAppMessagesReady} =
+      setup();
+    let replyToFirstCheck!: (time: string) => void;
+    let replyToSecondCheck!: (time: string) => void;
+    getRelativeTime
+      .mockReturnValueOnce(
+        new Promise<string>(resolve => {
+          replyToFirstCheck = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise<string>(resolve => {
+          replyToSecondCheck = resolve;
+        }),
+      );
+
+    await lifecycle.onAppStateChange('background');
+    const firstCheck = lifecycle.onAppStateChange('active');
+    await lifecycle.onAppStateChange('inactive');
+    const secondCheck = lifecycle.onAppStateChange('active');
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+
+    replyToFirstCheck('99');
+    await firstCheck;
+
+    expect(getRelativeTime).toHaveBeenCalledTimes(2);
+    expect(dispatch).not.toHaveBeenCalledWith(AppActions.showBlur(false));
+    expect(setInAppMessagesReady).not.toHaveBeenCalledWith(true);
+    expect(openLink).not.toHaveBeenCalled();
+
+    replyToSecondCheck('200');
+    await secondCheck;
+
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showPinModal({type: 'check'}),
+    );
+    expect(openLink).not.toHaveBeenCalled();
+
+    lifecycle.onUnlocked();
+
+    expect(setInAppMessagesReady).toHaveBeenLastCalledWith(true);
+    expect(openLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for onboarding before resuming Braze', async () => {
+    const {lifecycle, setInAppMessagesReady, state} = setup({
+      onboardingCompleted: false,
+    });
+    await lifecycle.onAppStateChange('inactive');
+    await lifecycle.onAppStateChange('active');
+
+    expect(setInAppMessagesReady).not.toHaveBeenCalledWith(true);
+
+    state.onboardingCompleted = true;
+    lifecycle.onOnboardingCompleted();
+
+    expect(setInAppMessagesReady).toHaveBeenLastCalledWith(true);
+  });
+
+  it('waits for the startup lock when the session has not been authenticated', async () => {
+    const {lifecycle, dispatch} = setup({lockAuthorizedUntil: undefined});
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+    await lifecycle.onAppStateChange('inactive');
+    await lifecycle.onAppStateChange('active');
+
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showPinModal({type: 'check'}),
+    );
+    expect(openLink).not.toHaveBeenCalled();
+
+    lifecycle.onUnlocked();
+
+    expect(openLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the live AppState when authentication succeeds', () => {
+    const {lifecycle, setAppStatus, setInAppMessagesReady} = setup(
+      {},
+      true,
+      'inactive',
+    );
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+
+    setAppStatus('active');
+    lifecycle.onUnlocked();
+
+    expect(setInAppMessagesReady).toHaveBeenLastCalledWith(true);
+    expect(openLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not relock when Face ID succeeds before its long system sheet returns to active', async () => {
+    const {lifecycle, dispatch, getRelativeTime, state} = setup({
+      pinLockActive: false,
+      biometricLockActive: true,
+      showBiometricModal: true,
+      lockAuthorizedUntil: undefined,
+    });
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+    await lifecycle.onAppStateChange('inactive');
+
+    jest.advanceTimersByTime(25000);
+    state.showBiometricModal = false;
+    state.lockAuthorizedUntil = 220;
+    lifecycle.onUnlocked();
+
+    expect(openLink).not.toHaveBeenCalled();
+    await lifecycle.onAppStateChange('active');
+
+    expect(getRelativeTime).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalledWith(
+      AppActions.showBiometricModal({}),
+    );
+    expect(openLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the stored deadline on Android even after a short interruption', async () => {
+    const {lifecycle, dispatch, getRelativeTime} = setup({}, false);
+    await lifecycle.onAppStateChange('inactive');
+    await lifecycle.onAppStateChange('active');
+
+    expect(getRelativeTime).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showPinModal({type: 'check'}),
+    );
+  });
+});
 
 describe('runPortfolioPopulateOnAppLaunch', () => {
   beforeEach(() => {
