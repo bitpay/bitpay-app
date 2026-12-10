@@ -77,7 +77,7 @@ export const PaymentMethodsAvailable: PaymentMethods = {
     ),
     supportedExchanges: {
       banxa: true,
-      moonpay: false,
+      moonpay: true,
       ramp: false,
       sardine: true,
       simplex: false,
