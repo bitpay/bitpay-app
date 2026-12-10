@@ -119,6 +119,8 @@ export interface WalletStatus {
   balance: CryptoBalance;
   pendingTxps: TransactionProposal[];
   singleAddress: boolean;
+  // True when getStatus failed and this is the wallet's stored status
+  fromCache?: boolean;
 }
 export interface WalletObj {
   id: string;

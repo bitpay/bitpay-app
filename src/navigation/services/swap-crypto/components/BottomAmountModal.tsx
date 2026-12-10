@@ -37,6 +37,8 @@ const StyledAmountModalContainer: React.FC<ViewProps> = ({style, ...rest}) => {
 type BottomAmountModalProps = BottomAmountProps & {
   isVisible: boolean;
   onBackdropPress: () => void;
+  /** Fires once the sheet has finished closing */
+  onModalHide?: () => void;
   modalTitle?: string;
   limitsOpts?: LimitsOpts;
   onSendMaxPressed?: () => any;
@@ -64,6 +66,7 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
 const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
   const {
     onBackdropPress,
+    onModalHide,
     onSendMaxPressed,
     isVisible,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured only to keep modalTitle out of amountProps
@@ -80,7 +83,8 @@ const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
       modalLibrary={'bottom-sheet'}
       isVisible={isVisible}
       backdropOpacity={0.2}
-      onBackdropPress={onBackdropPress}>
+      onBackdropPress={onBackdropPress}
+      onModalHide={onModalHide}>
       <AmountModalContainerHOC>
         <BottomAmount
           {...amountProps}

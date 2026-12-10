@@ -40,10 +40,23 @@ import {detectAndCreateTokensForEachEvmWallet} from '../create/create';
 import {partition, uniqBy} from '../../../../utils/array';
 import {logManager} from '../../../../managers/LogManager';
 import {type BulkClient} from '@bitpay-labs/bitcore-wallet-client/src/lib/bulkclient';
+/**
+ * Resolves true when the wallet's status was fetched from the server and
+ * stored, false when the update was skipped (balance cache still fresh) or
+ * getStatus failed and the stored status was kept.
+ */
 export const startUpdateWalletStatus =
-  ({key, wallet, force}: {key: Key; wallet: Wallet; force?: boolean}): Effect =>
+  ({
+    key,
+    wallet,
+    force,
+  }: {
+    key: Key;
+    wallet: Wallet;
+    force?: boolean;
+  }): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
-    return new Promise<WalletBalance | void>(async (resolve, reject) => {
+    return new Promise<boolean>(async (resolve, reject) => {
       if (!key || !wallet) {
         return reject();
       }
@@ -62,7 +75,7 @@ export const startUpdateWalletStatus =
           !force
         ) {
           logManager.debug(`Wallet: ${id} - skipping balance update`);
-          return resolve();
+          return resolve(false);
         }
 
         const status = await dispatch(
@@ -74,13 +87,17 @@ export const startUpdateWalletStatus =
           }),
         );
 
-        dispatch(
-          successUpdateWalletStatus({
-            keyId: key.id,
-            walletId: id,
-            status,
-          }),
-        );
+        // A cache fallback is built from the wallet passed in, which can be
+        // older than the store by now. Keep whatever the store holds instead
+        if (!status.fromCache) {
+          dispatch(
+            successUpdateWalletStatus({
+              keyId: key.id,
+              walletId: id,
+              status,
+            }),
+          );
+        }
 
         if (network === Network.mainnet) {
           const wallets: Wallet[] = getState().WALLET.keys[
@@ -149,7 +166,7 @@ export const startUpdateWalletStatus =
         }
 
         logManager.debug(`Updated balance: ${currencyAbbreviation} ${id}`);
-        resolve();
+        resolve(!status.fromCache);
       } catch (err) {
         reject(err);
       }
@@ -816,6 +833,7 @@ export const updateWalletStatus =
           },
           pendingTxps: cachedPendingTxps,
           singleAddress: !!cachedSingleAddress,
+          fromCache: true,
         });
 
         if (!receiveAddress) {

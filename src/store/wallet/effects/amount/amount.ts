@@ -212,6 +212,37 @@ export const FormatAmount =
     return formatAmountDecimals(amount, fullPrecision);
   };
 
+// Rounds (half up) an already formatted amount like "1,234.567891 USDC" to
+// two decimals ("1,234.57 USDC"). A non-zero amount that would round to
+// 0.00 keeps its original precision so it is never shown as zero.
+export const RoundAmountStrToTwoDecimals = (amountStr: string): string => {
+  if (!amountStr) {
+    return amountStr;
+  }
+  const [value, ...unitParts] = amountStr.split(' ');
+  const match = /^(-?)([\d,]+)(?:\.(\d*))?$/.exec(value);
+  if (!match) {
+    return amountStr;
+  }
+  const [, sign, wholeWithCommas, fraction = ''] = match;
+  if (fraction.length <= 2) {
+    return amountStr;
+  }
+  const whole = wholeWithCommas.replace(/,/g, '');
+  let cents = BigInt(`${whole}${fraction.slice(0, 2)}`);
+  if (fraction.charAt(2) >= '5') {
+    cents += 1n;
+  }
+  if (cents === 0n) {
+    return amountStr;
+  }
+  const centsStr = cents.toString().padStart(3, '0');
+  const rounded = `${sign}${ethers.utils.commify(
+    centsStr.slice(0, -2),
+  )}.${centsStr.slice(-2)}`;
+  return [rounded, ...unitParts].join(' ');
+};
+
 // How wallet balances show a decimal amount: at most six places, cut not rounded, trailing zeros
 // dropped, at least two shown, thousands grouped
 export const formatAmountDecimals = (
