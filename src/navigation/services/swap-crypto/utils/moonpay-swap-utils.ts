@@ -14,6 +14,11 @@ import {
 import {Key, Wallet} from '../../../../store/wallet/wallet.models';
 import {getErrorName} from '../../../../constants/BWCError';
 import {Status} from './thorswap-utils';
+import {
+  SwapErrorKind,
+  classifySwapError,
+  getSwapErrorUserMessage,
+} from './swap-error-recovery';
 
 export const moonpaySwapEnv: MoonpaySwapEnv = __DEV__
   ? 'sandbox'
@@ -315,10 +320,32 @@ export const getMoonpaySwapError = (err: any): MoonpaySwapError | undefined => {
   return {code: data.code, message: err.message, details};
 };
 
+// What a swaps.xyz error is about, for the recovery the swap screen offers
+export const getMoonpaySwapErrorKind = (
+  error: MoonpaySwapError,
+): SwapErrorKind => {
+  switch (error.code) {
+    case 'AMOUNT_TOO_LOW':
+    case 'AMOUNT_TOO_HIGH':
+      return 'amountOutOfRange';
+    case 'NO_AVAILABLE_ROUTE':
+    case 'UNSUPPORTED_NETWORK':
+    case 'UNSUPPORTED_NETWORK_PAIR':
+    case 'UNSUPPORTED_NETWORK_TOKEN_PAIR':
+      return 'pairUnavailable';
+    case 'INSUFFICIENT_LIQUIDITY':
+      return 'unknown';
+    default:
+      return classifySwapError(error.message);
+  }
+};
+
+// Translated text only: the swaps.xyz wording goes to the logs, never on screen
 export const getMoonpaySwapErrorMessage = (
   error: MoonpaySwapError,
   coinFrom?: string,
 ): string => {
+  const offerError = t('Could not get crypto offer. Please try again later.');
   switch (error.code) {
     case 'AMOUNT_TOO_LOW':
       return error.details?.minAmount && coinFrom
@@ -326,22 +353,26 @@ export const getMoonpaySwapErrorMessage = (
             min: error.details.minAmount,
             coin: coinFrom.toUpperCase(),
           })
-        : error.message;
+        : t(
+            "This amount is outside the partner's limits. Try a different amount.",
+          );
     case 'AMOUNT_TOO_HIGH':
       return error.details?.maxAmount && coinFrom
         ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
             max: error.details.maxAmount,
             coin: coinFrom.toUpperCase(),
           })
-        : error.message;
+        : t(
+            "This amount is outside the partner's limits. Try a different amount.",
+          );
     case 'NO_AVAILABLE_ROUTE':
     case 'INSUFFICIENT_LIQUIDITY':
     case 'UNSUPPORTED_NETWORK':
     case 'UNSUPPORTED_NETWORK_PAIR':
     case 'UNSUPPORTED_NETWORK_TOKEN_PAIR':
-      return t('Could not get crypto offer. Please try again later.');
+      return offerError;
     default:
-      return error.message || t('Unknown Error');
+      return getSwapErrorUserMessage(error.message, offerError);
   }
 };
 

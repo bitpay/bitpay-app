@@ -41,6 +41,10 @@ import {
 import ArrowDownSvg from '../../../../../assets/img/chevron-down.svg';
 import ArrowUpSvg from '../../../../../assets/img/chevron-up.svg';
 import {SwapCryptoExchangeKey} from '../utils/swap-crypto-utils';
+import {
+  formatSwapCryptoAmount,
+  getBestSwapOfferKey,
+} from '../utils/swap-crypto-format-utils';
 
 const styles = StyleSheet.create({
   safeAreaView: {
@@ -573,6 +577,12 @@ const SwapCryptoOfferSelectorModal: React.FC<
     }));
   };
 
+  // Offers are mutated in place, so derive this on every render. Only a
+  // successful quote gets the badge, never a failed or still-loading one.
+  const bestOfferKey = offers
+    ? getBestSwapOfferKey(Object.values(offers))
+    : undefined;
+
   return (
     <>
       <ModalHeader>
@@ -626,7 +636,7 @@ const SwapCryptoOfferSelectorModal: React.FC<
                     parseFloat(b.amountReceiving || '0') -
                     parseFloat(a.amountReceiving || '0'),
                 )
-                .map((offer: SwapCryptoOffer, index: number) => {
+                .map((offer: SwapCryptoOffer) => {
                   return offer.showOffer ? (
                     <SwapCryptoExpandibleCard
                       key={offer.key}
@@ -651,7 +661,7 @@ const SwapCryptoOfferSelectorModal: React.FC<
                             <OfferDataCryptoAmount>
                               {offer.name}
                             </OfferDataCryptoAmount>
-                            {index === 0 ? (
+                            {offer.key === bestOfferKey ? (
                               <BestOfferTagContainer>
                                 <BestOfferTagText>
                                   {t('Our Best Offer')}
@@ -669,16 +679,16 @@ const SwapCryptoOfferSelectorModal: React.FC<
                             }}>
                             <OfferDataCryptoAmount>
                               {'≈ '}
-                              {Number(offer.amountReceiving)
-                                .toFixed(8)
-                                .replace(/\.?0+$/, '')}{' '}
+                              {formatSwapCryptoAmount(
+                                offer.amountReceiving,
+                              )}{' '}
                               {selectedWalletTo.currencyAbbreviation.toUpperCase()}
                             </OfferDataCryptoAmount>
                             <FeesInfoTextContainer>
                               <FeesInfoText>
                                 {amountFrom ? (
                                   <>
-                                    {Number(amountFrom).toFixed(6)}{' '}
+                                    {formatSwapCryptoAmount(amountFrom)}{' '}
                                     {selectedWalletFrom.currencyAbbreviation.toUpperCase()}
                                   </>
                                 ) : null}

@@ -2,6 +2,8 @@ import React, {useEffect, useState, useMemo} from 'react';
 import {useAppSelector} from '../../../utils/hooks/useAppSelector';
 import {GetCoinAndNetwork} from '../../../store/wallet/effects/address/address';
 import {GetProtocolPrefixAddress} from '../../../store/wallet/utils/wallet';
+import {IsFiatStableCoin} from '../../../store/wallet/utils/currency';
+import {RoundAmountStrToTwoDecimals} from '../../../store/wallet/effects/amount/amount';
 import {GetContactName} from '../../../store/wallet/effects/transactions/transactions';
 import {StyleSheet} from 'react-native';
 import {useTheme} from '../../../contexts';
@@ -86,6 +88,7 @@ const MultipleOutputsTx = ({
   const {t} = useTranslation();
   const theme = useTheme();
   const {coin, network, chain} = tx;
+  const isFiatStableCoin = IsFiatStableCoin(coin, chain, tokenAddress);
   const contactList = useAppSelector(({CONTACT}) => CONTACT.list);
 
   const {tokenOptionsByAddress: _tokenOptionsByAddress} = useTokenContext();
@@ -364,7 +367,11 @@ const MultipleOutputsTx = ({
                   ) : null}
 
                   <DetailColumn>
-                    <H7 medium={true}>{output.amountStr}</H7>
+                    <H7 medium={true}>
+                      {isFiatStableCoin
+                        ? RoundAmountStrToTwoDecimals(output.amountStr)
+                        : output.amountStr}
+                    </H7>
                     {output.alternativeAmountStr ? (
                       <H7>{output.alternativeAmountStr}</H7>
                     ) : null}

@@ -137,7 +137,11 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {cloneDeep} from '../../../utils/object';
-import {prepareTransakHeadlessCheckout} from '../../../store/buy-crypto/effects/transak/transak-headless';
+import {
+  prepareTransakHeadlessCheckout,
+  refreshTransakHeadlessUserAuthIfNeeded,
+} from '../../../store/buy-crypto/effects/transak/transak-headless';
+import TransakHeadlessDisclaimers from '../components/TransakHeadlessDisclaimers';
 import {
   banxaEnv,
   getBanxaChainFormat,
@@ -189,6 +193,7 @@ import {
   getTransakCoinFormat,
   getTransakHeadlessFallbackReason,
   getTransakHeadlessPaymentMethod,
+  getTransakHeadlessQuoteScreenTermsIds,
   getTransakHeadlessUnavailableReason,
   getTransakPaymentMethodFormat,
   isTransakHeadlessKycEnabled,
@@ -706,7 +711,7 @@ const BuyAndSellRoot = ({
   );
   const locationData = useAppSelector(({LOCATION}) => LOCATION.locationData);
   const network = useAppSelector(({APP}) => APP.network);
-  const user: User | undefined = useAppSelector(
+  const user: User | null = useAppSelector(
     ({BITPAY_ID}) => BITPAY_ID.user[network],
   );
   const anonymousEid = useAppSelector(({APP}) => APP.brazeEid);
@@ -715,10 +720,6 @@ const BuyAndSellRoot = ({
   const accessTokenTransak: TransakAccessTokenData | undefined = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transak?.[transakEnv],
   );
-  const transakHeadlessUserAuth: TransakHeadlessUserAuthData | undefined =
-    useAppSelector(
-      ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv],
-    );
   const transakPaymentRequests = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.transak,
   );
@@ -2297,6 +2298,11 @@ const BuyAndSellRoot = ({
 
   useEffect(() => {
     KeyEvent.onKeyUpListener((keyEvent: any) => {
+      // The listener stays registered while a checkout or KYC screen is on
+      // top of this one: typing there must not change the amount behind it.
+      if (!navigation.isFocused()) {
+        return;
+      }
       if (keyEvent.pressedKey === '\b') {
         onCellPress('backspace');
       } else if (keyEvent.pressedKey === '\r' && continueEnabled) {
@@ -3872,8 +3878,11 @@ const BuyAndSellRoot = ({
       return {status: 'started'};
     };
 
-    if (isTransakHeadlessUserAuthValid(transakHeadlessUserAuth)) {
-      const start = await startCheckout(transakHeadlessUserAuth, true);
+    const storedUserAuth = await dispatch(
+      refreshTransakHeadlessUserAuthIfNeeded(wallet, transakEnv),
+    );
+    if (isTransakHeadlessUserAuthValid(storedUserAuth)) {
+      const start = await startCheckout(storedUserAuth, true);
       if (start.status === 'started') {
         return true;
       }
@@ -4937,6 +4946,27 @@ const BuyAndSellRoot = ({
               context={'buyCrypto'}
             />
           </VirtualKeyboardContainer>
+          {context === 'buyCrypto' &&
+          selectedOffer?.key === 'transak' &&
+          (selectedOffer as CryptoOffer).isHeadless ? (
+            <ButtonContainer>
+              {(['banner', 'aboveButton'] as const).map(placement => (
+                <TransakHeadlessDisclaimers
+                  key={placement}
+                  termsIds={getTransakHeadlessQuoteScreenTermsIds(
+                    (selectedOffer as CryptoOffer).termsIds,
+                  )}
+                  paymentMethod={
+                    getTransakHeadlessPaymentMethod(
+                      (selectedPaymentMethod as PaymentMethod | undefined)
+                        ?.method,
+                    ) ?? 'credit_debit_card'
+                  }
+                  placement={placement}
+                />
+              ))}
+            </ButtonContainer>
+          ) : null}
           <ButtonContainer>
             <Button
               state={buttonState}

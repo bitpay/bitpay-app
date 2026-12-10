@@ -5,6 +5,7 @@ import {
   getEstimatedTimeStrFromSeconds,
   getMoonpaySwapChainId,
   getMoonpaySwapError,
+  getMoonpaySwapErrorKind,
   getMoonpaySwapErrorMessage,
   getMoonpaySwapStatusWallet,
   getMoonpaySwapTokenAddress,
@@ -448,10 +449,47 @@ describe('moonpay-swap-utils', () => {
       );
     });
 
-    it('falls back to the swaps.xyz message without a minimum', () => {
+    it('falls back to the limits message without a minimum', () => {
+      // The swaps.xyz wording stays in the logs, never on screen
       expect(
         getMoonpaySwapErrorMessage({...tooLow.error, details: {}}, 'btc'),
-      ).toBe('The amount is below the minimum for this swap');
+      ).toBe(
+        "This amount is outside the partner's limits. Try a different amount.",
+      );
+    });
+
+    it('maps unknown codes through the swap classifier, not the raw text', () => {
+      expect(
+        getMoonpaySwapErrorMessage({
+          code: 'SOMETHING_NEW',
+          message: 'Internal error XYZ-123',
+        } as any),
+      ).toBe('Could not get crypto offer. Please try again later.');
+      expect(
+        getMoonpaySwapErrorMessage({
+          code: 'SOMETHING_NEW',
+          message: 'Insufficient balance',
+        } as any),
+      ).toBe('Insufficient funds');
+    });
+
+    it('gives each code a recovery kind', () => {
+      expect(getMoonpaySwapErrorKind(tooLow.error)).toBe('amountOutOfRange');
+      expect(
+        getMoonpaySwapErrorKind({code: 'NO_AVAILABLE_ROUTE', message: ''}),
+      ).toBe('pairUnavailable');
+      expect(
+        getMoonpaySwapErrorKind({
+          code: 'INSUFFICIENT_LIQUIDITY',
+          message: 'Insufficient funds',
+        } as any),
+      ).toBe('unknown');
+      expect(
+        getMoonpaySwapErrorKind({
+          code: 'SOMETHING_NEW',
+          message: 'Insufficient balance',
+        } as any),
+      ).toBe('insufficientFunds');
     });
 
     it('shows a generic message for missing routes', () => {
