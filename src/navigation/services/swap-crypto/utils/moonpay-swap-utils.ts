@@ -285,6 +285,23 @@ export const moonpayAllowanceCovers = (
   return Number(allowance) >= Number(required);
 };
 
+// An ERC-20 swap waiting on its token approval has no proposal yet, so no
+// txData. Until there is one, the screen shows what the parked quote knows,
+// as long as it is still the quote for the current pair, amount and offer
+export const getMoonpaySwapShownTxData = <T, Q>(
+  txData: T | undefined,
+  pendingApproval: {checkoutKey: string; quote: Q} | undefined,
+  offerKey: string | undefined,
+  checkoutKey: string,
+): T | Q | undefined => {
+  if (txData) {
+    return txData;
+  }
+  return offerKey === 'moonpay' && pendingApproval?.checkoutKey === checkoutKey
+    ? pendingApproval.quote
+    : undefined;
+};
+
 export const MOONPAY_SWAP_ERROR = 'MOONPAY_SWAP_ERROR';
 
 // BWS rejects every failed swaps.xyz request. The errors about the swap itself

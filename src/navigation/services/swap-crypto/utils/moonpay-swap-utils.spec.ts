@@ -1,6 +1,7 @@
 import {
   getChainFromMoonpaySwapChainId,
   getMoonpaySwapActionMismatch,
+  getMoonpaySwapShownTxData,
   getMoonpaySwapSourceTokenFee,
   getEstimatedTimeStrFromSeconds,
   getMoonpaySwapChainId,
@@ -272,6 +273,49 @@ describe('moonpay-swap-utils', () => {
           solSource,
         ),
       ).toBe('unreadable amounts');
+    });
+  });
+
+  describe('getMoonpaySwapShownTxData', () => {
+    const key = 'usdc-wallet|eth-wallet|5|moonpay';
+    const quote = {
+      totalExchangeFee: 0.07,
+      totalExchangeFeeFiat: '$0.07',
+      totalExchangeFeeCoin: 'usdc',
+    };
+    const pending = {checkoutKey: key, quote};
+
+    it('shows the parked quote while the approval is pending', () => {
+      expect(
+        getMoonpaySwapShownTxData(undefined, pending, 'moonpay', key),
+      ).toBe(quote);
+    });
+
+    it('drops the parked quote once the amount, wallets or offer change', () => {
+      expect(
+        getMoonpaySwapShownTxData(
+          undefined,
+          pending,
+          'moonpay',
+          'usdc-wallet|eth-wallet|6|moonpay',
+        ),
+      ).toBeUndefined();
+      expect(
+        getMoonpaySwapShownTxData(undefined, pending, 'changelly', key),
+      ).toBeUndefined();
+    });
+
+    it('shows nothing when no approval is parked', () => {
+      expect(
+        getMoonpaySwapShownTxData(undefined, undefined, 'moonpay', key),
+      ).toBeUndefined();
+    });
+
+    it('prefers the real txData once the proposal exists', () => {
+      const txData = {minerFee: 21000, totalExchangeFee: 0.07};
+      expect(getMoonpaySwapShownTxData(txData, pending, 'moonpay', key)).toBe(
+        txData,
+      );
     });
   });
 

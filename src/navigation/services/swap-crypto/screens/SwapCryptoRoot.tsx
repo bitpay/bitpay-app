@@ -211,6 +211,7 @@ import {
   getMoonpaySwapError,
   getMoonpaySwapActionMismatch,
   getMoonpaySwapReceiveFiat,
+  getMoonpaySwapShownTxData,
   getMoonpaySwapSourceTokenFee,
   getMoonpaySwapErrorMessage,
   getMoonpaySwapErrorKind,
@@ -757,6 +758,12 @@ const SwapCryptoRoot: React.FC = () => {
     ownerAddress: string;
     actionData: MoonpaySwapActionData;
     walletDecimals: number;
+    // What the quote already tells, shown while the swap proposal can't exist
+    quote: {
+      totalExchangeFee?: number;
+      totalExchangeFeeFiat?: string;
+      totalExchangeFeeCoin: string;
+    };
   }>();
   // A MoonPay checkout drops its results if a newer one started, or if the
   // pair, amount or offer changed while it waited on the network
@@ -1172,6 +1179,16 @@ const SwapCryptoRoot: React.FC = () => {
   moonpayCheckoutKeyRef.current = moonpayCheckoutKey;
   // eslint-disable-next-line react-hooks/refs -- latest-value ref: a late approval callback checks whether an offer is selected now
   selectedOfferRef.current = selectedOffer;
+
+  // An ERC-20 quote waiting on its approval has no proposal, so no txData.
+  // Its receive amount and exchange fee are known: show them before the slide
+  const txDataShown = getMoonpaySwapShownTxData(
+    txData,
+    moonpayPendingApproval,
+    selectedOffer?.key,
+    moonpayCheckoutKey,
+  );
+  const moonpayApprovalQuote = txData ? undefined : txDataShown;
 
   const canContinue = useMemo(() => {
     return (
@@ -3666,6 +3683,35 @@ const SwapCryptoRoot: React.FC = () => {
       );
     }
 
+    const totalExchangeFee = getMoonpaySwapSourceTokenFee(actionData);
+    let totalExchangeFeeFiat: string | undefined;
+    try {
+      if (totalExchangeFee === undefined) {
+        throw new Error('Moonpay Swap fee is not in the source token');
+      }
+      totalExchangeFeeFiat = formatFiatAmount(
+        dispatch(
+          toFiat(
+            totalExchangeFee * precisionFrom.unitToSatoshi,
+            defaultAltCurrency.isoCode,
+            fromWalletSelected.currencyAbbreviation,
+            fromWalletSelected.chain,
+            rates,
+            fromWalletSelected.tokenAddress,
+          ),
+        ),
+        defaultAltCurrency.isoCode,
+        {
+          currencyDisplay:
+            defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
+        },
+      );
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.error('toFiat Error for totalExchangeFeeFiat: ' + errMsg);
+      // continue anyways
+    }
+
     // ERC20 swaps pull the funds through the router, which needs an allowance
     // first. Show the quote now and ask for the approval when the user slides
     if (
@@ -3695,40 +3741,16 @@ const SwapCryptoRoot: React.FC = () => {
           ownerAddress: moonpayAddressFrom,
           actionData,
           walletDecimals: precisionFrom.unitDecimals,
+          quote: {
+            totalExchangeFee,
+            totalExchangeFeeFiat,
+            totalExchangeFeeCoin: fromWalletSelected.currencyAbbreviation,
+          },
         });
         hideOngoingProcess();
         setLoadingCreateTx(false);
         return;
       }
-    }
-
-    const totalExchangeFee = getMoonpaySwapSourceTokenFee(actionData);
-    let totalExchangeFeeFiat: string | undefined;
-    try {
-      if (totalExchangeFee === undefined) {
-        throw new Error('Moonpay Swap fee is not in the source token');
-      }
-      totalExchangeFeeFiat = formatFiatAmount(
-        dispatch(
-          toFiat(
-            totalExchangeFee * precisionFrom.unitToSatoshi,
-            defaultAltCurrency.isoCode,
-            fromWalletSelected.currencyAbbreviation,
-            fromWalletSelected.chain,
-            rates,
-            fromWalletSelected.tokenAddress,
-          ),
-        ),
-        defaultAltCurrency.isoCode,
-        {
-          currencyDisplay:
-            defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
-        },
-      );
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
-      logger.error('toFiat Error for totalExchangeFeeFiat: ' + errMsg);
-      // continue anyways
     }
 
     let moonpayPayinAddress: string;
@@ -5458,7 +5480,7 @@ const SwapCryptoRoot: React.FC = () => {
                 // The `getQuote` received amount from changelly is not exactly the same as the amount after `createFixTransaction`. This prevents an exchange of amounts between when the quote is obtained and when the transaction is successfully created.
                 (!!selectedOffer &&
                   ['changelly', 'moonpay'].includes(selectedOffer.key) &&
-                  (loadingCreateTx || !txData)) ? (
+                  (loadingCreateTx || !txDataShown)) ? (
                   <SpinnerContainer style={{height: 40}}>
                     <ActivityIndicator color={ProgressBlue} />
                   </SpinnerContainer>
@@ -5545,7 +5567,7 @@ const SwapCryptoRoot: React.FC = () => {
                     // Next line is a workaround
                     (!!selectedOffer &&
                       ['changelly', 'moonpay'].includes(selectedOffer.key) &&
-                      (loadingCreateTx || !txData)) ? (
+                      (loadingCreateTx || !txDataShown)) ? (
                       <SwapCryptoTxDataSkeleton />
                     ) : (
                       <>
@@ -5683,6 +5705,14 @@ const SwapCryptoRoot: React.FC = () => {
                               </>
                             )}
                           </OfferSelectorText>
+                        ) : moonpayApprovalQuote &&
+                          !loadingCreateTx &&
+                          !offersLoading ? (
+                          // The swap tx can't be estimated before the
+                          // allowance exists: its fee shows after the approval
+                          <OfferSelectorText style={{textAlign: 'right'}}>
+                            {t('Shown after approval')}
+                          </OfferSelectorText>
                         ) : (
                           <SwapCryptoTxDataSkeleton />
                         )}
@@ -5696,18 +5726,19 @@ const SwapCryptoRoot: React.FC = () => {
                         </OfferSelectorText>
                       </OfferSelectorContainerLeft>
                       <OfferSelectorContainerRight>
-                        {txData && !loadingCreateTx && !offersLoading ? (
+                        {txDataShown && !loadingCreateTx && !offersLoading ? (
                           <OfferSelectorText style={{textAlign: 'right'}}>
-                            {displayInFiat && txData.totalExchangeFeeFiat ? (
-                              <>{txData.totalExchangeFeeFiat}</>
+                            {displayInFiat &&
+                            txDataShown.totalExchangeFeeFiat ? (
+                              <>{txDataShown.totalExchangeFeeFiat}</>
                             ) : (
                               <>
-                                {txData.totalExchangeFee === undefined
+                                {txDataShown.totalExchangeFee === undefined
                                   ? '-'
                                   : `${formatSwapCryptoAmount(
-                                      txData.totalExchangeFee,
+                                      txDataShown.totalExchangeFee,
                                     )} ${(
-                                      txData.totalExchangeFeeCoin ??
+                                      txDataShown.totalExchangeFeeCoin ??
                                       toWalletSelected.currencyAbbreviation
                                     ).toUpperCase()}`}
                               </>
