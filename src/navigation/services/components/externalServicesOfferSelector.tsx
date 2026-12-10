@@ -51,6 +51,8 @@ import {
   SardineGetQuoteRequestData,
   SimplexGetQuoteRequestData,
   TransakGetQuoteRequestData,
+  TransakHeadlessQuoteData,
+  TransakHeadlessUserAuthData,
   TransakPaymentType,
   TransakQuoteData,
 } from '../../../store/buy-crypto/buy-crypto.models';
@@ -120,10 +122,15 @@ import {transakGetFiatCurrencies} from '../../../store/buy-crypto/effects/transa
 import {
   getTransakChainFormat,
   getTransakCoinFormat,
+  getTransakHeadlessPaymentMethod,
+  getTransakHeadlessUnavailableReason,
+  getTransakHeadlessUnsupportedTermsIds,
   getTransakPaymentMethodFormat,
   getTransakSelectedPaymentMethodData,
+  isTransakHeadlessUserAuthValid,
   transakEnv,
 } from '../buy-crypto/utils/transak-utils';
+import {transakHeadlessGetQuote} from '../../../store/buy-crypto/effects/transak/transak-headless';
 import {
   RampGetAssetsData,
   RampGetAssetsRequestData,
@@ -321,6 +328,8 @@ export type CryptoOffer = {
   paymentMethodKey?: TransakPaymentType; // Transak
   outOfLimitMsg?: string;
   isEmbedded?: boolean; // Moonpay embedded flow
+  isHeadless?: boolean; // Transak headless flow
+  termsIds?: string[]; // Transak headless: disclaimers the quote requires
 };
 
 const offersDefault: {
@@ -578,6 +587,10 @@ const ExternalServicesOfferSelector: React.FC<
   const sellCryptoOpts: SellCryptoStateOpts = useAppSelector(
     ({SELL_CRYPTO}) => SELL_CRYPTO.opts,
   );
+  const transakHeadlessUserAuth: TransakHeadlessUserAuthData | undefined =
+    useAppSelector(
+      ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv],
+    );
 
   const paymentMethodsConfig =
     context === 'buyCrypto'
@@ -2013,8 +2026,77 @@ const ExternalServicesOfferSelector: React.FC<
     setFinishedSimplex(true);
   };
 
+  // With a Transak session, the offer shows the quote the headless checkout
+  // will charge, as MoonPay embedded does, along with the disclaimers Transak
+  // requires for the customer's KYC country. Whenever headless cannot run this
+  // purchase, the standard quote is used instead.
+  const getTransakHeadlessOfferQuote = async (
+    quoteWallet: Wallet,
+  ): Promise<TransakHeadlessQuoteData | undefined> => {
+    const headlessPaymentMethod = getTransakHeadlessPaymentMethod(
+      paymentMethod?.method as PaymentMethodKey | undefined,
+    );
+    if (
+      context !== 'buyCrypto' ||
+      !headlessPaymentMethod ||
+      !isTransakHeadlessUserAuthValid(transakHeadlessUserAuth)
+    ) {
+      return undefined;
+    }
+    const unavailableReason = getTransakHeadlessUnavailableReason(
+      paymentMethod?.method as PaymentMethodKey | undefined,
+      buyCryptoConfig,
+      country,
+      {
+        applePaySupported:
+          Platform.OS === 'ios' && getMoonpayEmbeddedApplePaySupported(),
+        googlePaySupported: Platform.OS === 'android',
+      },
+    );
+    if (unavailableReason) {
+      return undefined;
+    }
+    try {
+      const TRANSAK_TIMEOUT = 8000;
+      const timeoutPromise = new Promise<never>((_resolve, reject) =>
+        setTimeout(
+          () => reject(new Error('Transak headless quote timed out')),
+          TRANSAK_TIMEOUT,
+        ),
+      );
+      const quote = await Promise.race([
+        transakHeadlessGetQuote(quoteWallet, {
+          env: transakEnv,
+          fiatCurrency: offers.transak.fiatCurrency.toUpperCase(),
+          cryptoCurrency: getTransakCoinFormat(coin),
+          network: getTransakChainFormat(quoteWallet.chain) ?? 'mainnet',
+          paymentMethod: headlessPaymentMethod,
+          fiatAmount: offers.transak.fiatAmount,
+          userAccessToken: transakHeadlessUserAuth.accessToken,
+        }),
+        timeoutPromise,
+      ]);
+      if (
+        !quote?.quoteId ||
+        !quote.cryptoAmount ||
+        getTransakHeadlessUnsupportedTermsIds(quote.termsIds).length
+      ) {
+        return undefined;
+      }
+      return quote;
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.warn(
+        `Transak headless quote failed, using the standard quote: ${errMsg}`,
+      );
+      return undefined;
+    }
+  };
+
   const getTransakQuote = async (quoteWallet: Wallet): Promise<void> => {
     logger.debug('Transak getting quote');
+    offers.transak.isHeadless = undefined;
+    offers.transak.termsIds = undefined;
 
     if (buyCryptoConfig?.transak?.disabled) {
       let err = buyCryptoConfig?.transak?.disabledMessage
@@ -2106,6 +2188,30 @@ const ExternalServicesOfferSelector: React.FC<
       setFinishedTransak(true);
       return;
     } else {
+      const headlessQuote = await getTransakHeadlessOfferQuote(quoteWallet);
+      if (headlessQuote) {
+        offers.transak.outOfLimitMsg = undefined;
+        offers.transak.errorMsg = undefined;
+        offers.transak.quoteData = headlessQuote;
+        offers.transak.isHeadless = true;
+        offers.transak.termsIds = headlessQuote.termsIds;
+        offers.transak.amountCost = headlessQuote.fiatAmount;
+        offers.transak.fee = headlessQuote.totalFee;
+        offers.transak.buyAmount =
+          headlessQuote.fiatAmount - headlessQuote.totalFee;
+        const precision = dispatch(
+          GetPrecision(coin, chain, quoteWallet.tokenAddress),
+        );
+        if (offers.transak.buyAmount && precision) {
+          offers.transak.fiatMoney = Number(
+            offers.transak.buyAmount / headlessQuote.cryptoAmount,
+          ).toFixed(precision.unitDecimals);
+        }
+        offers.transak.amountReceiving = headlessQuote.cryptoAmount.toString();
+        logger.debug('Transak getting headless quote: SUCCESS');
+        setFinishedTransak(true);
+        return;
+      }
       try {
         const requestData: TransakGetQuoteRequestData = {
           env: transakEnv,
