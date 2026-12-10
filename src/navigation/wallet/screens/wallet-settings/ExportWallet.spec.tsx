@@ -47,8 +47,9 @@ const exportWithPassword = async (
   screen: ReturnType<typeof render>,
   password: string,
 ) => {
-  const [passwordInput, confirmInput] =
-    screen.getAllByPlaceholderText('strongPassword123');
+  const [passwordInput, confirmInput] = screen.UNSAFE_getAllByType(
+    'TextInputMask' as any,
+  );
   fireEvent.changeText(passwordInput, password);
   fireEvent.changeText(confirmInput, password);
   await act(async () => {
