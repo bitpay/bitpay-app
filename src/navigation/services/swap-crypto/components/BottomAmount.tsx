@@ -20,6 +20,11 @@ import {useLogger} from '../../../../utils/hooks/useLogger';
 import KeyEvent from 'react-native-keyevent';
 import {AltCurrenciesRowProps} from '../../../../components/list/AltCurrenciesRow';
 import BottomAmountPills, {BottomAmountPillsProps} from './BottomAmountPills';
+import {formatSwapLimit, getSwapAmountError} from '../utils/swap-limits';
+import {
+  getPercentPillAmount,
+  getSheetWalletLimit,
+} from '../utils/swap-from-balance';
 
 const styles = StyleSheet.create({
   // The keypad sits in a sheet sized to its content, so these containers
@@ -69,6 +74,11 @@ const styles = StyleSheet.create({
   virtualKeyboardContainer: {
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  limitsHint: {
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingHorizontal: parseInt(ScreenGutter, 10),
   },
   warnMsgText: {
     marginTop: 10,
@@ -163,6 +173,13 @@ export interface Limits {
 
 export interface LimitsOpts {
   maxWalletAmount?: string;
+  // The wallet's balance refresh is still running, so maxWalletAmount is the
+  // stored figure. It is not a limit then, and in swap context the 50%/75%
+  // pills, like MAX, are worked out by the parent from the refreshed balance
+  maxWalletAmountPending?: boolean;
+  // The server confirmed maxWalletAmount. A 0 it never confirmed is not a
+  // limit (see getSpendableForFundsCheck). Treated as confirmed if left out
+  maxWalletAmountConfirmed?: boolean;
   limits: {
     minAmount?: number;
     maxAmount?: number;
@@ -211,9 +228,10 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
   onSendMaxPressed,
   onAmountChange,
   onSubmit,
+  initialAmount,
 }) => {
   const dispatch = useAppDispatch();
-  useTranslation();
+  const {t} = useTranslation();
   const logger = useLogger();
   const defaultAltCurrency: AltCurrenciesRowProps = useAppSelector(
     ({APP}) => APP.defaultAltCurrency,
@@ -230,7 +248,16 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     return defaultAltCurrency.isoCode;
   }, [defaultAltCurrency.isoCode, fiatCurrencyAbbreviation]);
 
-  const [continueEnabled, setContinueEnabled] = useState(false);
+  // In swap context the parent works out MAX, and 50%/75% while the balance
+  // refresh runs, from the refreshed balance: the sheet writes nothing for them
+  const parentComputesPills = context === 'swapCrypto';
+  const maxWalletAmountPending = !!limitsOpts?.maxWalletAmountPending;
+  // Undefined while the wallet's amount is unknown: no limit then
+  const walletLimit = getSheetWalletLimit({
+    maxWalletAmount: limitsOpts?.maxWalletAmount,
+    pending: maxWalletAmountPending,
+    confirmed: limitsOpts?.maxWalletAmountConfirmed ?? true,
+  });
 
   // flag for primary selector type
   const [rate, setRate] = useState(0);
@@ -244,11 +271,15 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       : '0',
   );
   const [amount, setAmount] = useState('0');
+  // The crypto amount last shown, read synchronously by the prefill below
+  const amountRef = useRef('0');
+  // The rate the shown amount was converted with: a From change brings a new
+  // rate, and a fiat amount shown with the old one no longer matches it
+  const shownRateRef = useRef(0);
   const [, setUseSendMax] = useState(false);
-  const [limits, setLimits] = useState<Limits>({
-    min: undefined,
-    max: undefined,
-  });
+  // Read live: the limits for the pair can arrive while the keypad is open
+  const minLimit = limitsOpts?.limits?.minAmount;
+  const maxLimit = limitsOpts?.limits?.maxAmount;
   const [, setIsAmountValid] = useState(false);
 
   const updateAmount = (
@@ -257,10 +288,12 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     skipOnAmountChange?: boolean,
   ) => {
     const val = Number(_val);
+    shownRateRef.current = rate;
 
     if (isNaN(val) || !cryptoCurrencyAbbreviation || !chain) {
       setDisplayAmount(_val);
       setAmount(_val);
+      amountRef.current = _val;
       return;
     }
 
@@ -285,6 +318,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     setDisplayAmount(_val);
     setDisplayEquivalentAmount(primaryIsFiat ? cryptoAmount : fiatAmount);
     setAmount(cryptoAmount);
+    amountRef.current = cryptoAmount;
 
     // Notify parent of amount change in real-time (for swapCrypto context)
     if (context === 'swapCrypto' && onAmountChange && !skipOnAmountChange) {
@@ -304,17 +338,10 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       if (!cryptoAmount || cryptoAmount <= 0) {
         return false;
       }
-      // Use limitsOpts directly for initial validation (limits state may not be set yet)
-      const minLimit = limits.min ?? limitsOpts?.limits?.minAmount;
-      const maxLimit = limits.max ?? limitsOpts?.limits?.maxAmount;
-
       if (minLimit && cryptoAmount < minLimit) {
         return false;
       }
-      if (
-        limitsOpts?.maxWalletAmount &&
-        cryptoAmount > Number(limitsOpts.maxWalletAmount)
-      ) {
+      if (walletLimit !== undefined && cryptoAmount > walletLimit) {
         return false;
       }
       if (maxLimit && cryptoAmount > maxLimit) {
@@ -322,13 +349,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       }
       return true;
     },
-    [
-      limits.min,
-      limits.max,
-      limitsOpts?.limits?.minAmount,
-      limitsOpts?.limits?.maxAmount,
-      limitsOpts?.maxWalletAmount,
-    ],
+    [minLimit, maxLimit, walletLimit],
   );
 
   const onCellPress = useCallback((val: string) => {
@@ -406,33 +427,17 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (limits.min && +amount > 0 && +amount < limits.min) {
-      setContinueEnabled(false);
-    } else if (
-      limitsOpts?.maxWalletAmount &&
-      +amount > 0 &&
-      +amount > Number(limitsOpts.maxWalletAmount)
-    ) {
-      setContinueEnabled(false);
-    } else if (limits.max && +amount > 0 && +amount > limits.max) {
-      setContinueEnabled(false);
-    } else if (!+amount && buttonState !== 'loading') {
-      setContinueEnabled(false); // Default case
-    } else {
-      setContinueEnabled(true);
-    }
-  }, [
-    amount,
-    limits.max,
-    limits.min,
-    buttonState,
-    limitsOpts?.maxWalletAmount,
-  ]);
+  // Derived from the amount and limits, so it is never a render behind them
+  const continueEnabled = !(
+    (minLimit && +amount > 0 && +amount < minLimit) ||
+    (walletLimit !== undefined && +amount > 0 && +amount > walletLimit) ||
+    (maxLimit && +amount > 0 && +amount > maxLimit) ||
+    (!+amount && buttonState !== 'loading')
+  );
 
-  const init = () => {
-    updateAmount('0', false, true);
-
+  // The fiat rate of the coin being swapped. The sheet stays mounted, so it
+  // is read again when the From coin changes
+  const updateRate = () => {
     if (
       (!primaryIsFiat || context === 'swapCrypto') &&
       cryptoCurrencyAbbreviation &&
@@ -463,19 +468,22 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
 
       const fiatRate = fiatRateData.rate;
       setRate(fiatRate);
+    } else {
+      // No rate for this coin: don't convert it with the previous coin's
+      setRate(0);
     }
+  };
+  const updateRateRef = useRef(updateRate);
+  // eslint-disable-next-line react-hooks/refs -- latest-callback ref, as updateAmountRef and initRef: the effect below reads the current coin through it
+  updateRateRef.current = updateRate;
+
+  const init = () => {
+    updateAmount('0', false, true);
+    updateRate();
   };
   const initRef = useRef(init);
+  // eslint-disable-next-line react-hooks/refs -- latest-callback ref, as updateRateRef: the mount effect below calls the current init
   initRef.current = init;
-
-  const initLimits = (): void => {
-    if (limitsOpts?.limits) {
-      setLimits({
-        min: limitsOpts.limits.minAmount,
-        max: limitsOpts.limits.maxAmount,
-      });
-    }
-  };
 
   useEffect(() => {
     try {
@@ -484,9 +492,63 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
       const errStr = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error(`[Amount] could not initialize view: ${errStr}`);
     }
-    initLimits();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, [logger]);
+
+  const rateKeyRef = useRef(
+    `${cryptoCurrencyAbbreviation}|${chain}|${tokenAddress}`,
+  );
+  useEffect(() => {
+    const key = `${cryptoCurrencyAbbreviation}|${chain}|${tokenAddress}`;
+    if (key === rateKeyRef.current) {
+      return; // init has read it
+    }
+    rateKeyRef.current = key;
+    try {
+      updateRateRef.current();
+    } catch (err: any) {
+      const errStr = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.error(`[Amount] could not update the rate: ${errStr}`);
+    }
+  }, [cryptoCurrencyAbbreviation, chain, tokenAddress, logger]);
+
+  // The sheet stays mounted, so init runs once: show the amount the swap
+  // screen holds (one kept across a From change, or set by the max pill)
+  // instead of the last thing typed, and 0 once the screen resets it
+  useEffect(() => {
+    if (context !== 'swapCrypto' || initialAmount === undefined) {
+      return;
+    }
+    const target = initialAmount > 0 ? initialAmount : 0;
+    if (
+      target === Number(amountRef.current) &&
+      (!primaryIsFiat || shownRateRef.current === rate)
+    ) {
+      return;
+    }
+    if (target === 0) {
+      curValRef.current = '';
+      updateAmountRef.current('0', false, true);
+      return;
+    }
+    if (primaryIsFiat && !rate) {
+      // Shown in fiat: wait for the rate init sets
+      return;
+    }
+    const cryptoStr = /e/i.test(String(target))
+      ? target.toFixed(18).replace(/\.?0+$/, '')
+      : String(target);
+    const displayStr = primaryIsFiat ? (target * rate).toFixed(2) : cryptoStr;
+    curValRef.current = displayStr;
+    updateAmountRef.current(displayStr, false, true);
+    if (primaryIsFiat) {
+      // The fiat shown is rounded to cents: converted back it can sit just
+      // over the balance or a bound. The hint and the Continue check judge
+      // the exact amount the swap screen holds
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- replaces, in the same pass, the amount updateAmount derived from the rounded fiat
+      setAmount(cryptoStr);
+      amountRef.current = cryptoStr;
+    }
+  }, [context, initialAmount, primaryIsFiat, rate]);
 
   useEffect(() => {
     KeyEvent.onKeyUpListener((keyEvent: any) => {
@@ -508,6 +570,47 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-subscribes only when continueEnabled changes; onCellPress is memoised once and onSubmit is read at subscription time
   }, [continueEnabled]);
 
+  // Shown while typing when the amount is out of range or over the balance.
+  // Nothing is wiped; the amount stays as typed
+  const getLimitsHint = (): string | undefined => {
+    if (context !== 'swapCrypto') {
+      return undefined;
+    }
+    const coin = cryptoCurrencyAbbreviation?.toUpperCase() ?? '';
+    const min = formatSwapLimit(minLimit, 'min');
+    const max = formatSwapLimit(maxLimit, 'max');
+    switch (
+      getSwapAmountError({
+        amount: Number(amount),
+        spendable: limitsOpts?.maxWalletAmount
+          ? Number(limitsOpts.maxWalletAmount)
+          : undefined,
+        limits: limitsOpts?.limits,
+      })
+    ) {
+      case 'insufficient':
+        return t('Insufficient funds');
+      case 'belowMin':
+        if (min) {
+          return t('The minimum amount for this swap is {{min}} {{coin}}.', {
+            min,
+            coin,
+          });
+        }
+        break;
+      case 'aboveMax':
+        if (max) {
+          return t('The maximum amount for this swap is {{max}} {{coin}}.', {
+            max,
+            coin,
+          });
+        }
+        break;
+    }
+    return undefined;
+  };
+  const limitsHint = getLimitsHint();
+
   return (
     <AmountContainer>
       <ViewContainer
@@ -521,7 +624,6 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
           <TestText>{`amount: ${amount}`}</TestText>
           <TestText>{`displayAmount: ${displayAmount}`}</TestText>
           <TestText>{`displayEquivalentAmount: ${displayEquivalentAmount}`}</TestText>
-          <TestText>{`limits: ${JSON.stringify(limits)}`}</TestText>
           <TestText>{`limitsOpts: ${JSON.stringify(limitsOpts)}`}</TestText>
         </TestContainer> */}
         <CtaContainer isSmallScreen={_isSmallScreen}>
@@ -530,59 +632,84 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
               selectedValue={pillsOpts.selectedValue}
               showMinPill={true}
               showMaxPill={true}
-              maxPillDisabled={!limitsOpts?.maxWalletAmount && !limits?.max}
+              minPillDisabled={!limitsOpts?.maxWalletAmount && !minLimit}
+              maxPillDisabled={!limitsOpts?.maxWalletAmount && !maxLimit}
+              loadingPillValue={pillsOpts.loadingPillValue}
               hideFiatPills={false}
               onPillPress={(pillValue: string | undefined) => {
                 try {
                   setUseSendMax(false);
                   const pillValueStr = pillValue?.toString();
                   pillsOpts.onPillPress?.(pillValueStr);
+                  // A share of what can be swapped: the balance, capped by
+                  // the range's max when there is one
+                  const setShareAmount = (decimalValue: number) => {
+                    const maxAmountToUse = getPercentPillAmount(
+                      walletLimit,
+                      limitsOpts?.limits?.maxAmount,
+                      decimalValue,
+                    );
+                    if (primaryIsFiat && rate) {
+                      const maxAmountFiat = (
+                        Number(maxAmountToUse) * rate
+                      ).toFixed(2);
+                      curValRef.current = maxAmountFiat;
+                      updateAmountRef.current(maxAmountFiat, true);
+                    } else {
+                      curValRef.current = maxAmountToUse;
+                      updateAmountRef.current(maxAmountToUse, true);
+                    }
+                  };
                   if (pillValueStr) {
                     switch (pillValueStr) {
-                      case 'min':
-                        if (limitsOpts?.limits?.minAmount) {
-                          // set min pill to +5% of actual min limit to avoid edge cases
-                          const _minAmount =
-                            Number(limitsOpts.limits.minAmount) * 1.05;
+                      case 'min': {
+                        // +5% over the pair's minimum to avoid edge cases
+                        const rangeMin = limitsOpts?.limits?.minAmount;
+                        const _minAmount = rangeMin
+                          ? Number(rangeMin) * 1.05
+                          : undefined;
+                        // No minimum for the pair (a partner sends none, or
+                        // a limits call failed), or one the balance can't
+                        // cover: MIN is the same as 50%
+                        if (
+                          _minAmount === undefined ||
+                          (walletLimit !== undefined &&
+                            _minAmount > walletLimit)
+                        ) {
+                          setShareAmount(0.5);
+                          return;
+                        }
+                        if (primaryIsFiat && rate) {
+                          // Up to the next cent: rounded to the nearest, a
+                          // small minimum converts back under itself
+                          const minAmountFiat = (
+                            Math.ceil(_minAmount * rate * 100) / 100
+                          ).toFixed(2);
+                          curValRef.current = minAmountFiat;
+                          updateAmountRef.current(minAmountFiat, true);
+                        } else {
                           const minAmount = _minAmount.toString();
-                          if (primaryIsFiat && rate) {
-                            const minAmountFiat = (_minAmount * rate).toFixed(
-                              2,
-                            );
-                            curValRef.current = minAmountFiat;
-                            updateAmountRef.current(minAmountFiat, true);
-                          } else {
-                            curValRef.current = minAmount;
-                            updateAmountRef.current(minAmount, true);
-                          }
+                          curValRef.current = minAmount;
+                          updateAmountRef.current(minAmount, true);
                         }
                         return;
+                      }
                       case '50':
                       case '75':
-                        const decimalValue = pillValueStr === '50' ? 0.5 : 0.75;
-                        const _maxAmountToUse =
-                          limitsOpts?.maxWalletAmount &&
-                          limitsOpts?.limits?.maxAmount &&
-                          Number(limitsOpts.maxWalletAmount) <=
-                            Number(limitsOpts.limits.maxAmount)
-                            ? Number(limitsOpts.maxWalletAmount)
-                            : limitsOpts?.limits?.maxAmount ?? 0;
-                        const maxAmountToUse = (
-                          _maxAmountToUse * decimalValue
-                        ).toFixed(8);
-                        if (primaryIsFiat && rate) {
-                          const maxAmountFiat = (
-                            Number(maxAmountToUse) * rate
-                          ).toFixed(2);
-                          curValRef.current = maxAmountFiat;
-                          updateAmountRef.current(maxAmountFiat, true);
-                        } else {
-                          curValRef.current = maxAmountToUse;
-                          updateAmountRef.current(maxAmountToUse, true);
+                        // While the From refresh runs, the parent waits for
+                        // the fresh balance and sets the amount itself
+                        if (parentComputesPills && maxWalletAmountPending) {
+                          return;
                         }
+                        setShareAmount(pillValueStr === '50' ? 0.5 : 0.75);
                         return;
                       case 'max':
-                        swapCryptoSendMax();
+                        // Writing the stored figure here settled on the
+                        // wrong amount if the sheet was closed before the
+                        // refreshed one arrived
+                        if (!parentComputesPills) {
+                          swapCryptoSendMax();
+                        }
                         onSendMaxPressed?.();
                         return;
                       default:
@@ -600,6 +727,14 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
             />
           ) : null}
         </CtaContainer>
+
+        {limitsHint ? (
+          <View style={styles.limitsHint}>
+            <WarnMsgText style={{marginTop: 0, paddingVertical: 0}}>
+              {limitsHint}
+            </WarnMsgText>
+          </View>
+        ) : null}
 
         <ActionContainer>
           <VirtualKeyboardContainer>
