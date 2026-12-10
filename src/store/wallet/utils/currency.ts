@@ -122,6 +122,27 @@ export const IsCustomERCToken = (
 };
 
 // Logic for checking token standards like ERC20 or SLP - Let's keep the name for simplicity
+// True only for stablecoins pegged to a fiat currency (USD, EUR), whose
+// amounts are displayed like fiat. Stablecoins pegged to BTC, gold, etc. or
+// without an explicit `fiatPeg` keep the crypto formatting.
+export const IsFiatStableCoin = (
+  currencyAbbreviation: string | undefined,
+  chain: string | undefined,
+  tokenAddress?: string | null,
+): boolean => {
+  if (!currencyAbbreviation || !chain) {
+    return false;
+  }
+  const currencyName = getCurrencyAbbreviation(
+    tokenAddress || currencyAbbreviation,
+    chain,
+  );
+  const properties =
+    BitpaySupportedCoins[currencyName]?.properties ||
+    BitpaySupportedTokens[currencyName]?.properties;
+  return !!(properties?.isStableCoin && properties?.fiatPeg);
+};
+
 export const IsERCToken = (
   currencyAbbreviation: string,
   chain: string,
