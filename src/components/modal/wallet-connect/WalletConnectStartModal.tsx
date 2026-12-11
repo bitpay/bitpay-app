@@ -16,7 +16,7 @@ import {
   White,
 } from '../../../styles/colors';
 import haptic from '../../haptic-feedback/haptic';
-import {useAppDispatch, useAppSelector, useLogger} from '../../../utils/hooks';
+import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
 import {ScrollView as RNScrollView, StyleSheet, View} from 'react-native';
 import {dismissWalletConnectStartModal} from '../../../store/app/app.actions';
 import {BottomNotificationConfig} from '../bottom-notification/BottomNotification';
@@ -43,6 +43,7 @@ import {
 import {
   formatAuthMessage,
   getPrivKey,
+  RETRYABLE_SIGNING_ERRORS,
   walletConnectV2approveSessionAuthenticateProposal,
   walletConnectV2ApproveSessionProposal,
   walletConnectV2RejectSessionProposal,
@@ -334,7 +335,6 @@ const WalletConnectStartModalContentComponent = ({
 }) => {
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const logger = useLogger();
   const navigation = useNavigation();
   const theme = useTheme();
   const showWalletConnectStartModal = useAppSelector(
@@ -450,63 +450,49 @@ const WalletConnectStartModalContentComponent = ({
       if (!params) return;
 
       if ('authPayload' in params) {
-        const authPromises: Promise<AuthTypes.Cacao | null>[] = [];
+        const authSigners: (() => Promise<AuthTypes.Cacao>)[] = [];
 
         for (const selectedWallet of selectedWallets) {
           for (const chain of selectedWallet.supportedChain) {
             const iss = `${chain}:${selectedWallet.address}`;
-            authPromises.push(
-              (async () => {
-                try {
-                  const wallet = findWalletByAddress(
-                    selectedWallet.address,
-                    selectedWallet.chain,
-                    selectedWallet.network,
-                    keys,
-                  );
-                  if (!wallet) {
-                    throw new Error(
-                      `Wallet not found for address ${selectedWallet.address} on chain ${chain} and network ${selectedWallet.network}`,
-                    );
-                  }
+            authSigners.push(async () => {
+              const wallet = findWalletByAddress(
+                selectedWallet.address,
+                selectedWallet.chain,
+                selectedWallet.network,
+                keys,
+              );
+              if (!wallet) {
+                throw new Error(
+                  `Wallet not found for address ${selectedWallet.address} on chain ${chain} and network ${selectedWallet.network}`,
+                );
+              }
 
-                  const message = formatAuthMessage({
-                    authPayload: authPayload!,
-                    iss,
-                  });
-                  const privKey = (await dispatch<any>(
-                    getPrivKey(wallet),
-                  )) as string;
-                  const signer = new ethers.Wallet(Buffer.from(privKey, 'hex'));
-                  const eth_signedMessage = await signer.signMessage(message);
+              const message = formatAuthMessage({
+                authPayload: authPayload!,
+                iss,
+              });
+              const privKey = (await dispatch<any>(
+                getPrivKey(wallet),
+              )) as string;
+              const signer = new ethers.Wallet(Buffer.from(privKey, 'hex'));
+              const eth_signedMessage = await signer.signMessage(message);
 
-                  return buildAuthObject(
-                    authPayload!,
-                    {t: 'eip191', s: eth_signedMessage},
-                    iss,
-                  );
-                } catch (err) {
-                  const errMsg =
-                    err instanceof Error ? err.message : JSON.stringify(err);
-                  logger.error(
-                    'Error during authentication approval: ' + errMsg,
-                  );
-                  return null;
-                }
-              })(),
-            );
+              return buildAuthObject(
+                authPayload!,
+                {t: 'eip191', s: eth_signedMessage},
+                iss,
+              );
+            });
           }
         }
 
-        const auths = (await Promise.all(authPromises)).filter(
-          (a): a is AuthTypes.Cacao => a !== null,
-        );
-        dispatch(
+        await dispatch(
           walletConnectV2approveSessionAuthenticateProposal(
             id,
             pairingTopic,
             params,
-            auths,
+            () => Promise.all(authSigners.map(signAuth => signAuth())),
             verifyContext,
           ),
         );
@@ -573,6 +559,10 @@ const WalletConnectStartModalContentComponent = ({
         }),
       );
     } catch (e) {
+      if (RETRYABLE_SIGNING_ERRORS.includes(e)) {
+        setButtonState(undefined);
+        return;
+      }
       setButtonState('failed');
       const transformedMessage = transformErrorMessage(BWCErrorMessage(e));
       setCustomErrorMessageData(
@@ -586,7 +576,7 @@ const WalletConnectStartModalContentComponent = ({
         }),
       );
     }
-  }, [proposalData, selectedWallets, dispatch, navigation, t, keys, logger]);
+  }, [proposalData, selectedWallets, dispatch, navigation, t, keys]);
 
   const _setSelectedWallets = useCallback((_allKeys: KeyWalletsRowProps[]) => {
     const nextSelectedWallets: {

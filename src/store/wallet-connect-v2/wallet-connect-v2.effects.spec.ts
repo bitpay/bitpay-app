@@ -1,4 +1,6 @@
 const mockUpdateSession = jest.fn(() => Promise.resolve());
+const mockApproveSessionAuthenticate = jest.fn(() => Promise.resolve({}));
+const mockRejectSessionAuthenticate = jest.fn(() => Promise.resolve());
 const mockSimplePrompt = jest.fn();
 const mockGetActiveSessions = jest.fn(() => ({}));
 const mockRespondSessionRequest = jest.fn(() => Promise.resolve());
@@ -15,6 +17,7 @@ jest.mock('@reown/walletkit', () => ({
   WalletKit: {
     init: jest.fn(() =>
       Promise.resolve({
+        approveSessionAuthenticate: mockApproveSessionAuthenticate,
         core: {pairing: {disconnect: mockPairingDisconnect}},
         disconnectSession: mockDisconnectSession,
         emitSessionEvent: mockEmitSessionEvent,
@@ -22,6 +25,7 @@ jest.mock('@reown/walletkit', () => ({
         on: jest.fn((event: string, handler: (event: any) => Promise<void>) => {
           eventHandlers[event] = handler;
         }),
+        rejectSessionAuthenticate: mockRejectSessionAuthenticate,
         respondSessionRequest: mockRespondSessionRequest,
         updateSession: mockUpdateSession,
       }),
@@ -65,6 +69,7 @@ import {
   getSignedTypedData,
   getSignedTypes,
   walletConnectV2ApproveCallRequest,
+  walletConnectV2approveSessionAuthenticateProposal,
   walletConnectV2Init,
   walletConnectV2OnDeleteSession,
   walletConnectV2OnUpdateSession,
@@ -735,6 +740,45 @@ describe('walletConnectV2ApproveCallRequest', () => {
         ({type}) => type === WalletConnectV2ActionTypes.UPDATE_REQUESTS,
       ),
     ).toBe(false);
+  });
+});
+
+describe('walletConnectV2approveSessionAuthenticateProposal', () => {
+  const approveAuth = (signAuths: () => Promise<any[]>) =>
+    walletConnectV2approveSessionAuthenticateProposal(
+      7,
+      'pairing-1',
+      {} as any,
+      signAuths,
+      undefined,
+    );
+
+  beforeEach(() => {
+    mockApproveSessionAuthenticate.mockClear();
+    mockRejectSessionAuthenticate.mockClear();
+  });
+
+  it('rejects the authentication request when an account cannot sign', async () => {
+    const {dispatch} = makeStore();
+
+    await expect(
+      dispatch(approveAuth(() => Promise.reject(new Error('cannot sign')))),
+    ).rejects.toThrow('cannot sign');
+    expect(mockApproveSessionAuthenticate).not.toHaveBeenCalled();
+    expect(mockRejectSessionAuthenticate).toHaveBeenCalledWith({
+      id: 7,
+      reason: {message: 'USER_REJECTED'},
+    });
+  });
+
+  it('keeps the authentication request open when the password prompt is canceled', async () => {
+    const {dispatch} = makeStore();
+
+    await expect(
+      dispatch(approveAuth(() => Promise.reject('password canceled'))),
+    ).rejects.toBe('password canceled');
+    expect(mockApproveSessionAuthenticate).not.toHaveBeenCalled();
+    expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
   });
 });
 
