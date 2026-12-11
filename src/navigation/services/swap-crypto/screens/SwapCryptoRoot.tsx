@@ -3451,6 +3451,9 @@ const SwapCryptoRoot: React.FC = () => {
       });
       return;
     }
+    if (isStale()) {
+      return;
+    }
 
     const srcChainId = getMoonpaySwapChainId(fromWalletSelected.chain);
     const dstChainId = getMoonpaySwapChainId(toWalletSelected.chain);
@@ -5977,11 +5980,14 @@ const SwapCryptoRoot: React.FC = () => {
         limitsOpts={{
           // Exact units from the satoshi balance: the display string is
           // rounded, which would turn away the last digits of a full balance
+          // The store copy: the background refresh lands there, never on
+          // fromWalletSelected
           maxWalletAmount:
-            (fromWalletSelected?.balance?.satSpendable != null &&
+            (fromWalletSelected &&
+              fromWalletBalance?.satSpendable != null &&
               dispatch(
                 SatToUnitString(
-                  fromWalletSelected.balance.satSpendable,
+                  fromWalletBalance.satSpendable,
                   fromWalletSelected.currencyAbbreviation,
                   fromWalletSelected.chain,
                   fromWalletSelected.tokenAddress,

@@ -226,3 +226,21 @@ export const getPercentPillAmount = (
       : walletAmount ?? swapMaxAmount ?? 0;
   return (base * fraction).toFixed(8);
 };
+
+/**
+ * The amount for the MIN pill: 5% over the pair's minimum, so rate movement
+ * between quote and checkout doesn't drop it under, but never over the swap
+ * maximum. Cut down to 8 decimals so the keypad gets a plain decimal string,
+ * as the percent pills do, never a float artefact or exponent form.
+ */
+export const getMinPillAmount = (
+  swapMinAmount: number,
+  swapMaxAmount: number | undefined,
+): number => {
+  const padded = swapMinAmount * 1.05;
+  const capped =
+    swapMaxAmount !== undefined && swapMaxAmount > 0
+      ? Math.min(padded, swapMaxAmount)
+      : padded;
+  return Math.floor(capped * 1e8) / 1e8;
+};
