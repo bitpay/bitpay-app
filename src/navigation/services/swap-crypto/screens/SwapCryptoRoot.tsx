@@ -774,9 +774,7 @@ const SwapCryptoRoot: React.FC = () => {
       showBottomNotificationModal({
         type: 'warning',
         title: t('No offers available'),
-        message: t(
-          'No offers are available for this swap right now. Try a different amount.',
-        ),
+        message: t('No offers are available for this swap right now.'),
         enableBackdropDismiss: true,
         onBackdropDismiss: resetAmount,
         actions: [
