@@ -1,6 +1,7 @@
 const mockUpdateSession = jest.fn(() => Promise.resolve());
 const mockApproveSessionAuthenticate = jest.fn(() => Promise.resolve({}));
 const mockRejectSessionAuthenticate = jest.fn(() => Promise.resolve());
+const mockRejectSession = jest.fn(() => Promise.resolve());
 const mockSimplePrompt = jest.fn();
 const mockGetActiveSessions = jest.fn(() => ({}));
 const mockRespondSessionRequest = jest.fn(() => Promise.resolve());
@@ -25,6 +26,7 @@ jest.mock('@reown/walletkit', () => ({
         on: jest.fn((event: string, handler: (event: any) => Promise<void>) => {
           eventHandlers[event] = handler;
         }),
+        rejectSession: mockRejectSession,
         rejectSessionAuthenticate: mockRejectSessionAuthenticate,
         respondSessionRequest: mockRespondSessionRequest,
         updateSession: mockUpdateSession,
@@ -73,6 +75,7 @@ import {
   walletConnectV2Init,
   walletConnectV2OnDeleteSession,
   walletConnectV2OnUpdateSession,
+  walletConnectV2RejectSessionProposal,
 } from './wallet-connect-v2.effects';
 import {WalletConnectV2ActionTypes} from './wallet-connect-v2.types';
 
@@ -778,6 +781,47 @@ describe('walletConnectV2approveSessionAuthenticateProposal', () => {
       dispatch(approveAuth(() => Promise.reject('password canceled'))),
     ).rejects.toBe('password canceled');
     expect(mockApproveSessionAuthenticate).not.toHaveBeenCalled();
+    expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
+  });
+});
+
+describe('walletConnectV2RejectSessionProposal', () => {
+  beforeEach(() => {
+    mockRejectSession.mockClear();
+    mockRejectSessionAuthenticate.mockClear();
+  });
+
+  it('rejects an authentication request through the authenticate API', async () => {
+    const {dispatch} = makeStore();
+
+    await dispatch(
+      walletConnectV2RejectSessionProposal({
+        id: 7,
+        params: {authPayload: {}},
+      } as any),
+    );
+
+    expect(mockRejectSessionAuthenticate).toHaveBeenCalledWith({
+      id: 7,
+      reason: {message: 'USER_REJECTED'},
+    });
+    expect(mockRejectSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects a session proposal as before', async () => {
+    const {dispatch} = makeStore();
+
+    await dispatch(
+      walletConnectV2RejectSessionProposal({
+        id: 8,
+        params: {pairingTopic: 'pairing-1'},
+      } as any),
+    );
+
+    expect(mockRejectSession).toHaveBeenCalledWith({
+      id: 8,
+      reason: {message: 'USER_REJECTED_METHODS'},
+    });
     expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
   });
 });

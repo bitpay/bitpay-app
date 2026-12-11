@@ -298,13 +298,24 @@ export const walletConnectV2ApproveSessionProposal =
   };
 
 export const walletConnectV2RejectSessionProposal =
-  (id: number): Effect =>
+  (
+    proposal:
+      | WalletKitTypes.EventArguments['session_proposal']
+      | WalletKitTypes.EventArguments['session_authenticate'],
+  ): Effect =>
   async dispatch => {
     try {
-      await web3wallet.rejectSession({
-        id,
-        reason: getSdkError('USER_REJECTED_METHODS'),
-      });
+      if ('authPayload' in proposal.params) {
+        await web3wallet.rejectSessionAuthenticate({
+          id: proposal.id,
+          reason: getSdkError('USER_REJECTED'),
+        });
+      } else {
+        await web3wallet.rejectSession({
+          id: proposal.id,
+          reason: getSdkError('USER_REJECTED_METHODS'),
+        });
+      }
       logManager.info(
         '[WC-V2/walletConnectV2RejectSessionProposal]: session proposal rejection',
       );
