@@ -11,6 +11,7 @@ import {useSelector} from 'react-redux';
 import {Link} from '../../../../../components/styled/Text';
 import {useAppDispatch, useLogger} from '../../../../../utils/hooks';
 import {
+  sardineHistoryInfo,
   sardineRefreshOrderDetails,
   refreshPendingOrders,
 } from '../utils/external-services-status';
@@ -18,7 +19,6 @@ import {RootState} from '../../../../../store';
 import {openUrlWithInAppBrowser} from '../../../../../store/app/app.effects';
 import {SettingsContainer, SettingsComponent} from '../../SettingsRoot';
 import haptic from '../../../../../components/haptic-feedback/haptic';
-import {SardinePaymentData} from '../../../../../store/buy-crypto/buy-crypto.models';
 import {
   NoPrMsg,
   PrTitle,
@@ -73,16 +73,21 @@ const SardineSettings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isFocused) {
-      // Copies, so the refresh does not modify the objects held by the store.
-      refreshPendingOrders(
-        Object.values(sardineHistory)
-          .filter(pr => pr.env === (__DEV__ ? 'dev' : 'prod') && !!pr.order_id)
-          .map(order => ({...order})),
-        order => dispatch(sardineRefreshOrderDetails(order)),
-      );
+    if (!isFocused) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the orders that are not final each time the screen gains focus
+    let cancelled = false;
+    refreshPendingOrders({
+      history: 'sardine',
+      orders: paymentRequests,
+      getInfo: sardineHistoryInfo,
+      refresh: order => dispatch(sardineRefreshOrderDetails(order)),
+      shouldStop: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the pending orders each time the screen gains focus, and stops when it loses it
   }, [isFocused]);
 
   return (

@@ -1,4 +1,6 @@
+import axios from 'axios';
 import {Effect} from '../../../../../store';
+import {BwcProvider} from '../../../../../lib/bwc';
 import {logManager} from '../../../../../managers/LogManager';
 import {Key, Wallet} from '../../../../../store/wallet/wallet.models';
 import {BuyCryptoActions} from '../../../../../store/buy-crypto';
@@ -60,8 +62,9 @@ import {cloneDeep} from '../../../../../utils/object';
  * Each one asks the provider for the latest state of a saved order, copies the
  * changes onto the object it receives and saves them to the store. The details
  * screens pass the order they show, so the screen sees the new values; the
- * history lists pass a copy of every order whose status can still change, so
- * the list shows the current status without opening each order.
+ * history lists go through refreshPendingOrders, which passes copies of the
+ * recent orders whose status can still change, so the list shows the current
+ * status without opening each order.
  *
  * Without `force`, orders that are already in a final state are skipped.
  */
@@ -78,35 +81,202 @@ const getAnySupportedWallet = (keys: {[key: string]: Key}) =>
 const errorToString = (err: unknown) =>
   err instanceof Error ? err.message : JSON.stringify(err);
 
+// ---------------------------------------------------------------------------
+// History lists
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Older orders keep their last saved status in the lists; their details screen still refreshes them. */
+const LIST_REFRESH_MAX_AGE_MS = 15 * DAY_MS;
+
+/** Most orders a list refreshes each time it gains focus, newest first. */
+const LIST_REFRESH_MAX_ORDERS = 15;
+
+/** An order refreshed by a list more recently than this is not asked for again. */
+const ORDER_REFRESH_MIN_INTERVAL_MS = 3 * 60 * 1000;
+
+/** No list refreshes anything for this long after a request is rate limited. */
+const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+
 /**
- * Refreshes the given orders one after the other. They go in sequence so that
- * a long history does not send a burst of requests to BWS at once.
+ * Statuses the app saves when it opens the provider's checkout, before the
+ * provider knows the order. An order still in one of them after the window of
+ * its payment method was abandoned: the provider never created it.
  */
-export const refreshPendingOrders = async <T>(
-  orders: T[],
-  refresh: (order: T) => Promise<unknown>,
-) => {
-  for (const order of orders) {
-    await refresh(order);
+const CHECKOUT_OPENED_STATUSES = ['paymentRequestSent', 'createdOrder'];
+const ABANDONED_AFTER_MS = 2 * DAY_MS;
+// Bank transfers take 1 to 3 business days, so a weekend can be in between.
+// Orders without a known payment method get the same margin.
+const ABANDONED_AFTER_SLOW_PAYMENT_MS = 5 * DAY_MS;
+const SLOW_PAYMENT_METHODS = [
+  'ach',
+  'sepaBankTransfer',
+  'gbpBankTransfer',
+  'pisp',
+  'other',
+];
+
+const BwcErrors = BwcProvider.getInstance().getErrors();
+
+let rateLimitedUntil = 0;
+const lastRefreshedAt: {[orderKey: string]: number} = {};
+const listPasses: {
+  [history: string]:
+    | {done: Promise<void>; shouldStop: () => boolean}
+    | undefined;
+} = {};
+
+/**
+ * Called from every refresher's catch, so the lists also stop when a details
+ * screen is the one that got rate limited.
+ */
+const noteRateLimit = (err: unknown) => {
+  if (
+    err instanceof BwcErrors.TOO_MANY_REQUESTS_ERROR ||
+    (axios.isAxiosError(err) && err.response?.status === 429)
+  ) {
+    rateLimitedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
   }
+};
+
+const isRateLimited = () => Date.now() < rateLimitedUntil;
+
+/** What a history list needs to know about an order to decide whether to refresh it. */
+export interface HistoryOrderInfo {
+  /** Unique within its history. */
+  id: string;
+  createdOn: number;
+  status?: string;
+  paymentMethod?: string;
+  /** False when the order is final or lacks the id its provider looks it up by. */
+  refreshable: boolean;
+}
+
+const shouldRefreshInList = (info: HistoryOrderInfo, now: number): boolean => {
+  if (!info.refreshable) {
+    return false;
+  }
+  const age = now - info.createdOn;
+  if (!Number.isFinite(age) || age > LIST_REFRESH_MAX_AGE_MS) {
+    return false;
+  }
+  if (info.status && CHECKOUT_OPENED_STATUSES.includes(info.status)) {
+    const abandonedAfter =
+      !info.paymentMethod || SLOW_PAYMENT_METHODS.includes(info.paymentMethod)
+        ? ABANDONED_AFTER_SLOW_PAYMENT_MS
+        : ABANDONED_AFTER_MS;
+    return age <= abandonedAfter;
+  }
+  return true;
+};
+
+interface RefreshPendingOrdersOptions<T extends object> {
+  /** Passes of the same history run one after the other. */
+  history: string;
+  orders: T[];
+  getInfo: (order: T) => HistoryOrderInfo;
+  /** Gets a copy of the order, so the store's objects are not modified. */
+  refresh: (order: T) => Promise<unknown>;
+  /** Checked before each request: true once the list loses focus. */
+  shouldStop: () => boolean;
+}
+
+const runListPass = async <T extends object>({
+  history,
+  orders,
+  getInfo,
+  refresh,
+  shouldStop,
+}: RefreshPendingOrdersOptions<T>) => {
+  if (shouldStop() || isRateLimited()) {
+    return;
+  }
+  const now = Date.now();
+  const pending = orders
+    .map(order => ({order, info: getInfo(order)}))
+    .filter(
+      ({info}) =>
+        shouldRefreshInList(info, now) &&
+        now - (lastRefreshedAt[`${history}:${info.id}`] ?? 0) >=
+          ORDER_REFRESH_MIN_INTERVAL_MS,
+    )
+    .sort((a, b) => b.info.createdOn - a.info.createdOn)
+    .slice(0, LIST_REFRESH_MAX_ORDERS);
+
+  for (const {order, info} of pending) {
+    if (shouldStop()) {
+      return;
+    }
+    if (isRateLimited()) {
+      logManager.warn(
+        `Stopped refreshing the ${history} history: too many requests`,
+      );
+      return;
+    }
+    lastRefreshedAt[`${history}:${info.id}`] = Date.now();
+    try {
+      await refresh({...order});
+    } catch (err) {
+      noteRateLimit(err);
+      logManager.error(
+        `Error refreshing ${history} order ${info.id}: ${errorToString(err)}`,
+      );
+    }
+  }
+};
+
+/**
+ * Refreshes the orders of a history list whose status can still change, one
+ * after the other: the newest LIST_REFRESH_MAX_ORDERS that are not older than
+ * LIST_REFRESH_MAX_AGE_MS, not abandoned at checkout and not refreshed in the
+ * last ORDER_REFRESH_MIN_INTERVAL_MS. A pass of the same history waits for the
+ * previous one while that one's list still has focus.
+ */
+export const refreshPendingOrders = <T extends object>(
+  options: RefreshPendingOrdersOptions<T>,
+): Promise<void> => {
+  const previous = listPasses[options.history];
+  // A pass whose list lost focus stops after its current request, which can
+  // take long to settle (some have no timeout): it is not waited for.
+  const waitFor =
+    previous && !previous.shouldStop() ? previous.done : Promise.resolve();
+  const done = waitFor
+    .then(() => runListPass(options))
+    .catch(err => {
+      logManager.error(
+        `Error refreshing the ${options.history} history: ${errorToString(
+          err,
+        )}`,
+      );
+    });
+  listPasses[options.history] = {done, shouldStop: options.shouldStop};
+  return done;
 };
 
 // ---------------------------------------------------------------------------
 // Changelly
 // ---------------------------------------------------------------------------
 
-export const CHANGELLY_FINAL_STATUSES = [
-  'finished',
-  'refunded',
-  'failed',
-  'expired',
-];
+const CHANGELLY_FINAL_STATUSES = ['finished', 'refunded', 'failed', 'expired'];
+
+export const isChangellyTxFinal = (swapTx: changellyTxData) =>
+  CHANGELLY_FINAL_STATUSES.includes(swapTx.status);
+
+export const changellyHistoryInfo = (
+  swapTx: changellyTxData,
+): HistoryOrderInfo => ({
+  id: swapTx.exchangeTxId,
+  createdOn: swapTx.date,
+  status: swapTx.status,
+  refreshable: !isChangellyTxFinal(swapTx) && !!swapTx.exchangeTxId,
+});
 
 /** Returns true when the swap was updated. */
 export const changellyRefreshTxStatus =
   (swapTx: changellyTxData, force?: boolean): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
-    if (CHANGELLY_FINAL_STATUSES.includes(swapTx.status) && !force) {
+    if (isChangellyTxFinal(swapTx) && !force) {
       return false;
     }
 
@@ -146,6 +316,7 @@ export const changellyRefreshTxStatus =
         return true;
       }
     } catch (err) {
+      noteRateLimit(err);
       logManager.error('Changelly getStatus Error: ' + errorToString(err));
     }
     return false;
@@ -186,19 +357,37 @@ export interface ThorswapRefreshResult {
   };
 }
 
+// `error` and `parsing_error` are left out: they may be transient.
+const THORSWAP_FINAL_STATUSES = [
+  ThorswapTrackingStatus.completed,
+  ThorswapTrackingStatus.success,
+  ThorswapTrackingStatus.refunded,
+  ThorswapTrackingStatus.partially_refunded,
+  ThorswapTrackingStatus.dropped,
+  ThorswapTrackingStatus.reverted,
+  ThorswapTrackingStatus.replaced,
+  ThorswapTrackingStatus.retries_exceeded,
+];
+
+export const isThorswapTxFinal = (swapTx: thorswapTxData) =>
+  THORSWAP_FINAL_STATUSES.includes(swapTx.status);
+
+export const thorswapHistoryInfo = (
+  swapTx: thorswapTxData,
+): HistoryOrderInfo => ({
+  id: swapTx.orderId,
+  createdOn: swapTx.date,
+  status: swapTx.status,
+  refreshable: !isThorswapTxFinal(swapTx) && !!swapTx.txHash,
+});
+
 export const thorswapRefreshTxStatus =
   (
     swapTx: thorswapTxData,
     force?: boolean,
   ): Effect<Promise<ThorswapRefreshResult>> =>
   async (dispatch, getState) => {
-    if (
-      [
-        ThorswapTrackingStatus.completed,
-        ThorswapTrackingStatus.success,
-      ].includes(swapTx.status) &&
-      !force
-    ) {
+    if (isThorswapTxFinal(swapTx) && !force) {
       return {updated: false};
     }
 
@@ -278,6 +467,7 @@ export const thorswapRefreshTxStatus =
         },
       };
     } catch (err) {
+      noteRateLimit(err);
       logManager.error('Thorswap getStatus Error: ' + errorToString(err));
       return {updated: false};
     }
@@ -287,6 +477,28 @@ export const thorswapRefreshTxStatus =
 // Banxa
 // ---------------------------------------------------------------------------
 
+const BANXA_FINAL_STATUSES = [
+  'cancelled',
+  'complete',
+  'declined',
+  'expired',
+  'failed',
+  'refunded',
+];
+
+export const isBanxaOrderFinal = (paymentRequest: BanxaPaymentData) =>
+  BANXA_FINAL_STATUSES.includes(paymentRequest.status);
+
+export const banxaHistoryInfo = (
+  paymentRequest: BanxaPaymentData,
+): HistoryOrderInfo => ({
+  id: paymentRequest.external_id,
+  createdOn: paymentRequest.created_on,
+  status: paymentRequest.status,
+  paymentMethod: paymentRequest.payment_method,
+  refreshable: !isBanxaOrderFinal(paymentRequest) && !!paymentRequest.order_id,
+});
+
 export const banxaRefreshOrderDetails =
   (
     paymentRequest: BanxaPaymentData,
@@ -294,10 +506,7 @@ export const banxaRefreshOrderDetails =
   ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
     if (
-      (['cancelled', 'complete', 'declined', 'expired', 'refunded'].includes(
-        paymentRequest.status,
-      ) ||
-        !paymentRequest.order_id) &&
+      (isBanxaOrderFinal(paymentRequest) || !paymentRequest.order_id) &&
       !force
     ) {
       return false;
@@ -467,6 +676,7 @@ export const banxaRefreshOrderDetails =
       }
       return shouldUpdate;
     } catch (err) {
+      noteRateLimit(err);
       logManager.error('Banxa getOrderDetails Error: ' + JSON.stringify(err));
       return false;
     }
@@ -476,6 +686,22 @@ export const banxaRefreshOrderDetails =
 // Sardine
 // ---------------------------------------------------------------------------
 
+const SARDINE_FINAL_STATUSES = ['Complete', 'Completed', 'Declined', 'Expired'];
+
+export const isSardineOrderFinal = (paymentRequest: SardinePaymentData) =>
+  SARDINE_FINAL_STATUSES.includes(paymentRequest.status);
+
+export const sardineHistoryInfo = (
+  paymentRequest: SardinePaymentData,
+): HistoryOrderInfo => ({
+  id: paymentRequest.external_id,
+  createdOn: paymentRequest.created_on,
+  status: paymentRequest.status,
+  paymentMethod: paymentRequest.payment_method,
+  refreshable:
+    !isSardineOrderFinal(paymentRequest) && !!paymentRequest.order_id,
+});
+
 export const sardineRefreshOrderDetails =
   (
     paymentRequest: SardinePaymentData,
@@ -483,8 +709,7 @@ export const sardineRefreshOrderDetails =
   ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
     if (
-      (['Complete', 'Declined', 'Expired'].includes(paymentRequest.status) ||
-        !paymentRequest.order_id) &&
+      (isSardineOrderFinal(paymentRequest) || !paymentRequest.order_id) &&
       !force
     ) {
       return false;
@@ -562,6 +787,7 @@ export const sardineRefreshOrderDetails =
       }
       return shouldUpdate;
     } catch (err) {
+      noteRateLimit(err);
       logManager.error('Sardine getOrderDetails Error: ' + JSON.stringify(err));
       return false;
     }
@@ -582,18 +808,35 @@ interface TransakOrderStatusData {
   transactionHash?: string;
 }
 
+const TRANSAK_FINAL_STATUSES = [
+  'COMPLETED',
+  'CANCELLED',
+  'FAILED',
+  'REFUNDED',
+  'EXPIRED',
+];
+
+export const isTransakOrderFinal = (paymentRequest: TransakPaymentData) =>
+  TRANSAK_FINAL_STATUSES.includes(paymentRequest.status);
+
+export const transakHistoryInfo = (
+  paymentRequest: TransakPaymentData,
+): HistoryOrderInfo => ({
+  id: paymentRequest.external_id,
+  createdOn: paymentRequest.created_on,
+  status: paymentRequest.status,
+  paymentMethod: paymentRequest.payment_method,
+  refreshable:
+    !isTransakOrderFinal(paymentRequest) && !!paymentRequest.order_id,
+});
+
 export const transakRefreshOrderDetails =
   (
     paymentRequest: TransakPaymentData,
     force?: boolean,
   ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
-    if (
-      ['COMPLETED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'].includes(
-        paymentRequest.status,
-      ) &&
-      !force
-    ) {
+    if (isTransakOrderFinal(paymentRequest) && !force) {
       return false;
     }
 
@@ -661,6 +904,7 @@ export const transakRefreshOrderDetails =
             // Continue anyway, as we can generate a new access token in the BWS if needed.
           }
         } catch (err: any) {
+          noteRateLimit(err);
           let msg: string =
             'Error fetching Transak access token in TransakDetails';
           if (typeof err === 'string') {
@@ -845,6 +1089,7 @@ export const transakRefreshOrderDetails =
       }
       return shouldUpdate;
     } catch (err) {
+      noteRateLimit(err);
       logManager.error('Transak getOrderDetails Error: ' + JSON.stringify(err));
       return false;
     }
@@ -868,13 +1113,30 @@ export interface MoonpayRefreshResult {
   stages?: MoonpayTransactionStage[];
 }
 
+const MOONPAY_FINAL_STATUSES = ['completed', 'failed'];
+
+export const isMoonpayOrderFinal = (paymentRequest: MoonpayPaymentData) =>
+  MOONPAY_FINAL_STATUSES.includes(paymentRequest.status);
+
+export const moonpayHistoryInfo = (
+  paymentRequest: MoonpayPaymentData,
+): HistoryOrderInfo => ({
+  id: paymentRequest.external_id,
+  createdOn: paymentRequest.created_on,
+  status: paymentRequest.status,
+  paymentMethod: paymentRequest.payment_method,
+  refreshable:
+    !isMoonpayOrderFinal(paymentRequest) &&
+    !!(paymentRequest.transaction_id || paymentRequest.external_id),
+});
+
 export const moonpayRefreshTransactionDetails =
   (
     paymentRequest: MoonpayPaymentData,
     force?: boolean,
   ): Effect<Promise<MoonpayRefreshResult>> =>
   async (dispatch, getState) => {
-    if (paymentRequest.status === 'completed' && !force) {
+    if (isMoonpayOrderFinal(paymentRequest) && !force) {
       return {skipped: true};
     }
 
@@ -1022,6 +1284,7 @@ export const moonpayRefreshTransactionDetails =
           stages: isEmbeddedSepa ? txDetails.stages : undefined,
         };
       } catch (err) {
+        noteRateLimit(err);
         logManager.error(
           'Moonpay getTransactionDetailsEmbedded Error: ' + errorToString(err),
         );
@@ -1085,6 +1348,7 @@ export const moonpayRefreshTransactionDetails =
         );
       }
     } catch (err) {
+      noteRateLimit(err);
       logManager.error(
         'Moonpay getTransactionDetails Error: ' + errorToString(err),
       );
@@ -1096,15 +1360,33 @@ export const moonpayRefreshTransactionDetails =
 // Moonpay (sell)
 // ---------------------------------------------------------------------------
 
+const MOONPAY_SELL_FINAL_STATUSES = ['completed', 'failed', 'bitpayCanceled'];
+
+export const isMoonpaySellOrderFinal = (sellOrder: MoonpaySellOrderData) =>
+  MOONPAY_SELL_FINAL_STATUSES.includes(sellOrder.status);
+
+export const moonpaySellHistoryInfo = (
+  sellOrder: MoonpaySellOrderData,
+): HistoryOrderInfo => ({
+  id: sellOrder.external_id,
+  createdOn: sellOrder.created_on,
+  status: sellOrder.status,
+  paymentMethod: sellOrder.payment_method,
+  refreshable:
+    !isMoonpaySellOrderFinal(sellOrder) &&
+    !!(sellOrder.transaction_id || sellOrder.external_id),
+});
+
 export const moonpayRefreshSellTransactionDetails =
   (
     sellOrder: MoonpaySellOrderData,
     force?: boolean,
   ): Effect<Promise<boolean>> =>
   async dispatch => {
+    // Canceled by the user from the app: that status is kept even when forced.
     if (
-      ['bitpayCanceled'].includes(sellOrder.status) ||
-      (['completed', 'failed'].includes(sellOrder.status) && !force)
+      sellOrder.status === 'bitpayCanceled' ||
+      (isMoonpaySellOrderFinal(sellOrder) && !force)
     ) {
       return false;
     }
@@ -1203,6 +1485,7 @@ export const moonpayRefreshSellTransactionDetails =
       }
       return shouldUpdate;
     } catch (err) {
+      noteRateLimit(err);
       logManager.error(
         'Moonpay getSellTransactionDetails Error: ' + JSON.stringify(err),
       );
