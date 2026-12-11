@@ -171,9 +171,11 @@ export const useBackupPasswordLockout = () => {
 
 export const useCloudBackupRestore = ({
   context,
+  targetKeyId,
   onUsePhrase,
 }: {
   context?: string;
+  targetKeyId?: string;
   onUsePhrase: () => void;
 }) => {
   const {t} = useTranslation();
@@ -372,10 +374,9 @@ export const useCloudBackupRestore = ({
     }
     dispatch(AppActions.backupPasswordFailedAttempts(0));
     const header = readCloudBackupHeader(text);
-    const existingKey = getMatchedKey(
-      {id: header.keyId, fingerPrint: header.fingerPrint},
-      Object.values(keys).filter(k => !k.id.includes('readonly')),
-    );
+    const existingKey = targetKeyId
+      ? undefined
+      : getMatchedKey({fingerPrint: header.fingerPrint}, Object.values(keys));
     if (existingKey) {
       return importAndOpen(
         backup.source,
@@ -436,10 +437,11 @@ export const useCloudBackupRestore = ({
           startRestoreRecoveryPhrase(
             restoredPayload.mnemonic,
             restoredPayload.mnemonicHasPassphrase ? passphrase : undefined,
+            targetKeyId,
           ),
         ),
       key => {
-        if (restoredPayload.keyName) {
+        if (!targetKeyId && restoredPayload.keyName) {
           dispatch(
             updateKeyName({keyId: key.id, name: restoredPayload.keyName}),
           );
