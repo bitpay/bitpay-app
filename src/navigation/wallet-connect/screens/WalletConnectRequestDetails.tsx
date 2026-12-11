@@ -174,6 +174,22 @@ const WalletConnectRequestDetails = () => {
       return;
     }
 
+    if (summary.kind === 'transactionMessage') {
+      setMethodNotSupportedMsg(
+        t('This message is a transaction and cannot be signed as a message.'),
+      );
+      return;
+    }
+
+    if (summary.kind === 'wrongChain') {
+      setMethodNotSupportedMsg(
+        t(
+          'This request is for a different network than the connected one and cannot be approved.',
+        ),
+      );
+      return;
+    }
+
     setMessage(summary.message);
   }, [
     _request,

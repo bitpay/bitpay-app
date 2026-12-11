@@ -1,3 +1,8 @@
+/**
+ * @jest-environment-options {"customExportConditions": ["node", "require"]}
+ */
+jest.unmock('@solana/kit');
+
 jest.mock('ethers', () => {
   // test/setup.js stubs isAddress as always true and BigNumber as a spy; these tests
   // need the real predicates and the real numeric parsing
@@ -6,6 +11,7 @@ jest.mock('ethers', () => {
   return {BigNumber, constants, ethers: {BigNumber, constants, utils}, utils};
 });
 
+import bs58 from 'bs58';
 import {getMessageView, getRequestSummary} from './walletConnectRequestSummary';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
@@ -31,6 +37,12 @@ const buildPermit = (message: any) =>
   });
 
 const PERMIT = buildPermit({owner: ACCOUNT_B, value: '1000'});
+
+const SOL_TRANSFER_MESSAGES = {
+  legacy:
+    '87PYuxpPTa1pqgZB1piG4yHXovcQpQgnXzyYwTALpSkczu4fG42ztJZEfZREpkNtxumAxhC4hv5gJRuWQB1ESSaqWDm46uZhEkwPBduW55FXfAwRgftnZddEkQqUyngW1GMQy9SQ4rVYJVCVVEKsiX5t9WWHzNkEA2pGfjx2D5uMDZakUsj1RiAQLWyEm38JTaS2dAoZyLaT',
+  v0: '6GhS2ZJmQzm8oPuNz9SKhjStuGcCkdSFMvoQVu1AQhUPapKJeYm9PGJRsaAqxnvX4kCWtVCPQyJghaE8eex8Kq3EsgBurz9sFdYWR7mb4QbZ56XJ3Lc11ZTbDrNyAL6pTxM8GZb2GW9r2SYan8Y3BK2k3mfcMSv1yicn9qp4Uy3BFYUyA6PEqzTVWanEbWVvebQhpsrfJpoo6rR5',
+};
 
 const buildRequest = (method: string, params: any) =>
   ({
@@ -110,6 +122,45 @@ describe('getRequestSummary', () => {
     expect(summary.message).toBe('base64-tx');
   });
 
+  it.each(Object.entries(SOL_TRANSFER_MESSAGES))(
+    'refuses a solana message that is a %s transaction',
+    (_version, message) => {
+      const summary = getRequestSummary(
+        buildRequest('solana_signMessage', {
+          message,
+          pubkey: 'sol-account',
+        }),
+      );
+
+      expect(summary).toEqual({
+        isMethodSupported: false,
+        kind: 'transactionMessage',
+      });
+    },
+  );
+
+  it('keeps a solana text message signable', () => {
+    const message = bs58.encode(Buffer.from('Sign in to example.com'));
+    const summary = getRequestSummary(
+      buildRequest('solana_signMessage', {message, pubkey: 'sol-account'}),
+    );
+
+    expect(summary).toEqual({
+      address: 'sol-account',
+      isMethodSupported: true,
+      kind: 'sign',
+      message,
+    });
+  });
+
+  it('refuses a solana message that is not base58', () => {
+    const summary = getRequestSummary(
+      buildRequest('solana_signMessage', {message: '0OIl', pubkey: 'sol'}),
+    );
+
+    expect(summary).toEqual({isMethodSupported: false, kind: 'undecodable'});
+  });
+
   it('keeps an empty message signable', () => {
     const summary = getRequestSummary(
       buildRequest('personal_sign', ['', ACCOUNT_A]),
@@ -148,6 +199,17 @@ describe('getRequestSummary', () => {
     );
 
     expect(summary).toEqual({isMethodSupported: false, kind: 'undecodable'});
+  });
+
+  it('refuses typed data whose domain names another chain than the session', () => {
+    const summary = getRequestSummary(
+      buildRequest('eth_signTypedData_v4', [
+        ACCOUNT_A,
+        JSON.stringify({...JSON.parse(PERMIT), domain: {chainId: 137}}),
+      ]),
+    );
+
+    expect(summary).toEqual({isMethodSupported: false, kind: 'wrongChain'});
   });
 
   it('refuses typed data whose primary type is ambiguous', () => {

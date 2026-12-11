@@ -450,9 +450,7 @@ const WalletConnectHome = () => {
       const {to: toAddress} = request?.params?.request?.params?.[0] ?? {};
 
       const recipient = {
-        address: isSvmRequest
-          ? request.recipientAddress
-          : toAddress || request.recipientAddress,
+        address: isSvmRequest ? request.recipientAddress : toAddress,
       };
 
       if (!recipient.address) {
