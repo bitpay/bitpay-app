@@ -35,6 +35,7 @@ import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
   buildTransactionProposal,
   createTxProposal,
+  handleCreateTxProposalError,
   handleSendError,
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
   publishAndSign,
@@ -47,6 +48,8 @@ import * as Root from '../../../../Root';
 import * as PayPro from '../paypro/paypro';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
+import {Request} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/request';
+import {Wallet} from '../../wallet.models';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
@@ -513,6 +516,61 @@ describe('verifyIdentity', () => {
 
     expect(store.getState().APP.pinModalConfig).toBe(pinModalConfig);
   });
+});
+
+describe('handleCreateTxProposalError', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each(['sol', 'base', 'arb', 'op'])(
+    'formats the required network fee on %s',
+    async chain => {
+      const code = `INSUFFICIENT_${chain.toUpperCase()}_FEE`;
+      const err = Request._parseError({
+        code,
+        message: 'Not enough funds in the linked wallet. RequiredFee: 5000',
+        messageData: {requiredFee: 5000},
+      });
+      const translate = jest.spyOn(jest.requireMock('i18next'), 't');
+      const wallet = {
+        chain,
+        currencyAbbreviation: 'usdc',
+        keyId: 'key-1',
+        credentials: {
+          token: {name: 'USDC', symbol: 'USDC', address: SOL_RECIPIENT},
+          walletId: 'usdc-wallet',
+        },
+      } as Wallet;
+      const linkedWallet = {
+        chain,
+        currencyAbbreviation: chain === 'sol' ? 'sol' : 'eth',
+        tokens: ['usdc-wallet'],
+        balance: {satSpendable: 0},
+      };
+      const store = configureTestStore({
+        WALLET: {keys: {'key-1': {wallets: [linkedWallet]}}},
+      });
+      const notification = await store.dispatch(
+        handleCreateTxProposalError({
+          err,
+          tx: {wallet, amount: 200, recipient: {address: SOL_RECIPIENT}},
+          txp: {},
+          getState: store.getState,
+        }),
+      );
+
+      expect(err.name).toBe(`bwc.Error${code}`);
+      expect(notification.code).toBe(code);
+      expect(translate).toHaveBeenCalledWith(
+        notification.message,
+        expect.objectContaining({
+          formatRequiredAmount:
+            chain === 'sol' ? '0.000005 SOL' : '0.000000000000005 ETH',
+        }),
+      );
+    },
+  );
 });
 
 describe('handleSendError', () => {
