@@ -90,6 +90,12 @@ const checkCredentials = () => {
   return WALLET_CONNECT_V2_PROJECT_ID && WALLETCONNECT_V2_METADATA;
 };
 
+const RETRYABLE_SIGNING_ERRORS: unknown[] = [
+  'biometric check failed',
+  'invalid password',
+  'password canceled',
+];
+
 export const formatAuthMessage = ({
   authPayload,
   iss,
@@ -665,15 +671,42 @@ export const walletConnectV2ApproveCallRequest =
         );
         return reject(err);
       }
-      try {
-        if (!approved) {
+      if (!approved) {
+        try {
           approved = await dispatch(approveWCRequest(request, wallet));
           logManager.info(
             `[WC-V2/walletConnectV2ApproveCallRequest]: approve response: ${JSON.stringify(
               approved,
             )}`,
           );
+        } catch (err) {
+          if (RETRYABLE_SIGNING_ERRORS.includes(err)) {
+            return reject(err);
+          }
+          dispatch(WalletConnectV2UpdateRequests({id}));
+          const errMsg =
+            err instanceof Error ? err.message : JSON.stringify(err);
+          logManager.error(
+            `[WC-V2/walletConnectV2ApproveCallRequest]: an error occurred while signing call request: ${errMsg}`,
+          );
+          try {
+            await web3wallet.respondSessionRequest({
+              topic,
+              response: formatJsonRpcError(id),
+            });
+          } catch (respondErr) {
+            const respondErrMsg =
+              respondErr instanceof Error
+                ? respondErr.message
+                : JSON.stringify(respondErr);
+            logManager.warn(
+              `[WC-V2/walletConnectV2ApproveCallRequest]: could not reject call request after signing failure: ${respondErrMsg}`,
+            );
+          }
+          return reject(err);
         }
+      }
+      try {
         await web3wallet.respondSessionRequest({
           topic,
           response: approved,
