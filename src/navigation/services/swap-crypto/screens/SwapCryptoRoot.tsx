@@ -149,6 +149,7 @@ import {
 import {startUpdateWalletStatus} from '../../../../store/wallet/effects/status/status';
 import ExternalServicesLoadingWalletSkeleton from '../../components/ExternalServicesLoadingWalletSkeleton';
 import SwapCryptoBalanceSkeleton from './SwapCryptoBalanceSkeleton';
+import SwapCryptoAmountSkeleton from './SwapCryptoAmountSkeleton';
 import BalanceDetailsModal from '../../../wallet/components/BalanceDetailsModal';
 import SelectorArrowRight from '../../../../../assets/img/selector-arrow-right.svg';
 import {
@@ -5458,7 +5459,7 @@ const SwapCryptoRoot: React.FC = () => {
                   ['changelly', 'moonpay'].includes(selectedOffer.key) &&
                   (loadingCreateTx || !txDataShown)) ? (
                   <SpinnerContainer style={{height: 40}}>
-                    <ActivityIndicator color={ProgressBlue} />
+                    <SwapCryptoAmountSkeleton />
                   </SpinnerContainer>
                 ) : displayInFiat ? (
                   <>
