@@ -90,6 +90,12 @@ const checkCredentials = () => {
   return WALLET_CONNECT_V2_PROJECT_ID && WALLETCONNECT_V2_METADATA;
 };
 
+export const RETRYABLE_SIGNING_ERRORS: unknown[] = [
+  'biometric check failed',
+  'invalid password',
+  'password canceled',
+];
+
 export const formatAuthMessage = ({
   authPayload,
   iss,
@@ -109,7 +115,7 @@ export const walletConnectV2approveSessionAuthenticateProposal =
     id: number,
     pairingTopic: string,
     proposalParams: AuthTypes.AuthRequestEventArgs,
-    auths: AuthTypes.Cacao[],
+    signAuths: () => Promise<AuthTypes.Cacao[]>,
     verifyContext: Verify.Context | undefined,
   ): Effect<Promise<void>> =>
   dispatch => {
@@ -120,7 +126,7 @@ export const walletConnectV2approveSessionAuthenticateProposal =
         );
         const {session} = await web3wallet.approveSessionAuthenticate({
           id,
-          auths,
+          auths: await signAuths(),
         });
         if (!session) {
           throw new Error('Session is undefined');
@@ -138,8 +144,11 @@ export const walletConnectV2approveSessionAuthenticateProposal =
         dispatch(sessionProposal());
         resolve();
       } catch (err) {
+        if (RETRYABLE_SIGNING_ERRORS.includes(err)) {
+          return reject(err);
+        }
         try {
-          await web3wallet.rejectSession({
+          await web3wallet.rejectSessionAuthenticate({
             id,
             reason: getSdkError('USER_REJECTED'),
           });
@@ -289,13 +298,24 @@ export const walletConnectV2ApproveSessionProposal =
   };
 
 export const walletConnectV2RejectSessionProposal =
-  (id: number): Effect =>
+  (
+    proposal:
+      | WalletKitTypes.EventArguments['session_proposal']
+      | WalletKitTypes.EventArguments['session_authenticate'],
+  ): Effect =>
   async dispatch => {
     try {
-      await web3wallet.rejectSession({
-        id,
-        reason: getSdkError('USER_REJECTED_METHODS'),
-      });
+      if ('authPayload' in proposal.params) {
+        await web3wallet.rejectSessionAuthenticate({
+          id: proposal.id,
+          reason: getSdkError('USER_REJECTED'),
+        });
+      } else {
+        await web3wallet.rejectSession({
+          id: proposal.id,
+          reason: getSdkError('USER_REJECTED_METHODS'),
+        });
+      }
       logManager.info(
         '[WC-V2/walletConnectV2RejectSessionProposal]: session proposal rejection',
       );
@@ -665,15 +685,42 @@ export const walletConnectV2ApproveCallRequest =
         );
         return reject(err);
       }
-      try {
-        if (!approved) {
+      if (!approved) {
+        try {
           approved = await dispatch(approveWCRequest(request, wallet));
           logManager.info(
             `[WC-V2/walletConnectV2ApproveCallRequest]: approve response: ${JSON.stringify(
               approved,
             )}`,
           );
+        } catch (err) {
+          if (RETRYABLE_SIGNING_ERRORS.includes(err)) {
+            return reject(err);
+          }
+          dispatch(WalletConnectV2UpdateRequests({id}));
+          const errMsg =
+            err instanceof Error ? err.message : JSON.stringify(err);
+          logManager.error(
+            `[WC-V2/walletConnectV2ApproveCallRequest]: an error occurred while signing call request: ${errMsg}`,
+          );
+          try {
+            await web3wallet.respondSessionRequest({
+              topic,
+              response: formatJsonRpcError(id),
+            });
+          } catch (respondErr) {
+            const respondErrMsg =
+              respondErr instanceof Error
+                ? respondErr.message
+                : JSON.stringify(respondErr);
+            logManager.warn(
+              `[WC-V2/walletConnectV2ApproveCallRequest]: could not reject call request after signing failure: ${respondErrMsg}`,
+            );
+          }
+          return reject(err);
         }
+      }
+      try {
         await web3wallet.respondSessionRequest({
           topic,
           response: approved,
