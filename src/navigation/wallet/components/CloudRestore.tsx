@@ -324,6 +324,34 @@ export const useCloudBackupRestore = ({
       if (err instanceof CloudBackupError) {
         logger.error(`[CloudRestore] read failed: ${err.reason}`);
         await fail(backup.source, err.reason);
+        if (
+          backup.source === 'cloud' &&
+          Platform.OS === 'android' &&
+          err.reason === 'unavailable'
+        ) {
+          showSheet(
+            'warning',
+            t('Sign in to {{cloudName}}', {cloudName}),
+            t(
+              'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again.',
+              {cloudName},
+            ),
+            [
+              {
+                text: t('Connect'),
+                action: () =>
+                  navigation.dispatch(
+                    StackActions.popTo('RestoreFromCloud', {
+                      context,
+                      reconnect: true,
+                    }),
+                  ),
+                primary: true,
+              },
+            ],
+          );
+          return 'failed';
+        }
         showSheet(
           'warning',
           t('Something went wrong'),

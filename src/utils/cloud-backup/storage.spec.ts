@@ -130,6 +130,31 @@ describe('saveCloudBackupFile', () => {
   });
 
   it.each([
+    [{errors: [null, {reason: 'insufficientPermissions'}]}, 'unavailable'],
+    [
+      {details: [{}, {reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'}]},
+      'unavailable',
+    ],
+    [{errors: [null, {reason: 'insufficientFilePermissions'}]}, 'unknown'],
+    [{errors: {0: {reason: 'insufficientPermissions'}}}, 'unknown'],
+  ])('maps Google Drive permission errors: %j', async (error, reason) => {
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      storageMock.exists.mockRejectedValueOnce(
+        Object.assign(
+          new CloudStorageError('', 'ERR_READ_ERROR' as CloudStorageErrorCode),
+          {details: {status: 403, body: {error}}},
+        ),
+      );
+
+      expect((await saveError()).reason).toBe(reason);
+    } finally {
+      Platform.OS = os;
+    }
+  });
+
+  it.each([
     ['ERR_QUOTA_EXCEEDED', 'storage_full'],
     ['ERR_NETWORK_ERROR', 'network'],
     ['ERR_AUTHENTICATION_FAILED', 'unavailable'],
@@ -365,16 +390,17 @@ describe('connectToCloud', () => {
     (GoogleSignin.hasPreviousSignIn as jest.Mock).mockReturnValue(false);
   });
 
-  it('signs out first when another Google account is requested', async () => {
-    (GoogleSignin as any).signOut = jest.fn(() => {
-      (GoogleSignin.hasPreviousSignIn as jest.Mock).mockReturnValue(false);
-      return Promise.resolve(null);
-    });
+  it('chooses an account even if Google still reports a previous sign-in', async () => {
+    const signOut = jest.fn().mockResolvedValue(null);
+    GoogleSignin.signOut = signOut;
 
     await connectToCloud({chooseAccount: true});
 
-    expect((GoogleSignin as any).signOut).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledTimes(1);
     expect(GoogleSignin.signInSilently).not.toHaveBeenCalled();
     expect(GoogleSignin.signIn).toHaveBeenCalledTimes(1);
+    expect(signOut.mock.invocationCallOrder[0]).toBeLessThan(
+      (GoogleSignin.signIn as jest.Mock).mock.invocationCallOrder[0],
+    );
   });
 });

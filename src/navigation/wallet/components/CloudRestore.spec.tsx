@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {NativeModules, Pressable, Text} from 'react-native';
+import {NativeModules, Platform, Pressable, Text} from 'react-native';
 import {StackActions} from '@react-navigation/native';
 import {HeaderHeightContext} from '@react-navigation/elements';
 import {Provider} from 'react-redux';
@@ -18,6 +18,7 @@ import {
   decryptCloudKeyshare,
   decryptNewestCloudBackup,
 } from '../../../utils/cloud-backup/password';
+import {CloudBackupError} from '../../../utils/cloud-backup/storage';
 import {useAppDispatch} from '../../../utils/hooks';
 import {startImportTSSFile} from '../../../store/wallet/effects/import/import';
 import {
@@ -420,6 +421,34 @@ describe('useCloudBackupRestore', () => {
     });
 
     expect(result).toBe('failed');
+  });
+
+  it('reopens Google sign-in from the backup list when read access is lost', async () => {
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      (decryptNewestCloudBackup as jest.Mock).mockRejectedValueOnce(
+        new CloudBackupError('unavailable'),
+      );
+      const store = configureTestStore({});
+
+      const result = await restoreWith(store, {
+        source: 'cloud',
+        files: [{name: 'backup.json', createdAt: 1}],
+      });
+
+      expect(result).toBe('failed');
+      pressSheetAction(store, 'Connect');
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+        StackActions.popTo('RestoreFromCloud', {
+          context: undefined,
+          reconnect: true,
+        }),
+      );
+      expect(startRestoreRecoveryPhrase).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = os;
+    }
   });
 
   it('shows progress in the Restore Key button until the cloud password check finishes', async () => {

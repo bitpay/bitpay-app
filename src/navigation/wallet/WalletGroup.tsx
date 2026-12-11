@@ -119,7 +119,7 @@ export type WalletGroupParamList = {
   BackupKey: BackupParamList;
   BackupOnboarding: BackupOnboardingParamList;
   CloudBackupPassword: CloudBackupPasswordParamList;
-  RestoreFromCloud: {context?: string};
+  RestoreFromCloud: {context?: string; reconnect?: boolean};
   RestoreFromCloudPassword: RestoreFromCloudPasswordParamList;
   BackupSharedKey: BackupSharedKeyParamList;
   RecoveryPhrase: RecoveryPhraseParamList;
