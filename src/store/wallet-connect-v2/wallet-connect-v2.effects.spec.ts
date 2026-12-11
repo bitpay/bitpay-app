@@ -1,4 +1,5 @@
 const mockUpdateSession = jest.fn(() => Promise.resolve());
+const mockSimplePrompt = jest.fn();
 const mockGetActiveSessions = jest.fn(() => ({}));
 const mockRespondSessionRequest = jest.fn(() => Promise.resolve());
 const mockEmitSessionEvent = jest.fn(() => Promise.resolve());
@@ -28,6 +29,11 @@ jest.mock('@reown/walletkit', () => ({
     WalletKitTypes: {},
   },
   WalletKitTypes: {},
+}));
+
+jest.mock('react-native-biometrics', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({simplePrompt: mockSimplePrompt})),
 }));
 
 jest.mock('ethers', () => {
@@ -676,6 +682,59 @@ describe('walletConnectV2ApproveCallRequest', () => {
         ),
       ),
     ).rejects.toThrow('cannot be signed with the selected account');
+  });
+
+  it('answers the dApp with an error when the request cannot be signed', async () => {
+    const {dispatch, dispatched} = makeStore([
+      buildSession([`eip155:1:${ACCOUNT_A}`]),
+    ]);
+    mockRespondSessionRequest.mockClear();
+
+    await expect(
+      dispatch(
+        walletConnectV2ApproveCallRequest(
+          buildRequest('personal_sign', ['0x6869', ACCOUNT_A]),
+          wallet(ACCOUNT_A),
+        ),
+      ),
+    ).rejects.toThrow();
+    expect(mockRespondSessionRequest).toHaveBeenCalledWith({
+      response: {
+        error: {code: -32603, message: 'Internal error'},
+        id: 1,
+        jsonrpc: '2.0',
+      },
+      topic: TOPIC,
+    });
+    expect(
+      dispatched.some(
+        ({type}) => type === WalletConnectV2ActionTypes.UPDATE_REQUESTS,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the request pending when the user cancels the biometric prompt', async () => {
+    const {dispatch, dispatched, state} = makeStore([
+      buildSession([`eip155:1:${ACCOUNT_A}`]),
+    ]);
+    (state.APP as any).biometricLockActive = true;
+    mockSimplePrompt.mockResolvedValueOnce({success: false});
+    mockRespondSessionRequest.mockClear();
+
+    await expect(
+      dispatch(
+        walletConnectV2ApproveCallRequest(
+          buildRequest('personal_sign', ['0x6869', ACCOUNT_A]),
+          wallet(ACCOUNT_A),
+        ),
+      ),
+    ).rejects.toBe('biometric check failed');
+    expect(mockRespondSessionRequest).not.toHaveBeenCalled();
+    expect(
+      dispatched.some(
+        ({type}) => type === WalletConnectV2ActionTypes.UPDATE_REQUESTS,
+      ),
+    ).toBe(false);
   });
 });
 
