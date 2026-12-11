@@ -1,5 +1,6 @@
 import React from 'react';
 import {CommonActions} from '@react-navigation/native';
+import {useAndroidBackHandler} from 'react-navigation-backhandler';
 import {act, fireEvent, render} from '@test/render';
 import BackupSharedKey, {BackupSharedKeyParamList} from './BackupSharedKey';
 
@@ -8,9 +9,12 @@ const mockNavigation = {
   navigate: jest.fn(),
   dispatch: jest.fn(),
   setOptions: jest.fn(),
+  isFocused: jest.fn(() => true),
+  addListener: jest.fn(() => jest.fn()),
 };
 const mockVerifyIdentityAction = {type: 'TEST/VERIFY_IDENTITY'};
 const mockDecryptPasswordAction = {type: 'TEST/DECRYPT_PASSWORD'};
+let mockCancelDecryptPassword = () => {};
 const keyId = 'tss-key';
 const mockState = {
   APP: {biometricLockActive: false, pinLockActive: true},
@@ -52,7 +56,10 @@ jest.mock('../../../store/wallet/effects/send/send', () => ({
 
 jest.mock('../../../store/wallet/effects', () => ({
   ...jest.requireActual('../../../store/wallet/effects'),
-  getDecryptPassword: () => mockDecryptPasswordAction,
+  getDecryptPassword: (_key: unknown, onCancel: () => void) => {
+    mockCancelDecryptPassword = onCancel;
+    return mockDecryptPasswordAction;
+  },
 }));
 
 jest.mock('../../../store/analytics/analytics.effects', () => ({
@@ -85,6 +92,11 @@ const renderScreen = (
 const verifyCalls = () =>
   mockDispatch.mock.calls.filter(
     ([action]) => action === mockVerifyIdentityAction,
+  );
+
+const decryptCalls = () =>
+  mockDispatch.mock.calls.filter(
+    ([action]) => action === mockDecryptPasswordAction,
   );
 
 describe('BackupSharedKey', () => {
@@ -127,6 +139,79 @@ describe('BackupSharedKey', () => {
       ],
     ]);
   });
+
+  it('opens one backup when a method is pressed again while the PIN is pending', async () => {
+    let unlock = () => {};
+    mockDispatch.mockImplementation(action =>
+      action === mockVerifyIdentityAction
+        ? new Promise<void>(resolve => {
+            unlock = resolve;
+          })
+        : action,
+    );
+    const {getByTestId} = renderScreen();
+
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-button'));
+      fireEvent.press(getByTestId('file-backup-button'));
+    });
+    await act(async () => {
+      unlock();
+    });
+
+    expect(verifyCalls()).toHaveLength(1);
+    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the spending password once while it is open, and again after it was cancelled', async () => {
+    mockDispatch.mockImplementation(action =>
+      action === mockVerifyIdentityAction
+        ? Promise.resolve()
+        : action === mockDecryptPasswordAction
+        ? new Promise<string>(() => {})
+        : action,
+    );
+    const {getByTestId} = renderScreen(
+      makeKey({methods: {isPrivKeyEncrypted: () => true}}),
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-button'));
+    });
+    await act(async () => {
+      fireEvent.press(getByTestId('file-backup-button'));
+    });
+    const promptsWhileOpen = decryptCalls().length;
+    mockDispatch.mockImplementation(action =>
+      action === mockDecryptPasswordAction
+        ? Promise.resolve('spending-pw')
+        : action,
+    );
+    await act(async () => {
+      mockCancelDecryptPassword();
+      fireEvent.press(getByTestId('cloud-backup-button'));
+    });
+
+    expect(promptsWhileOpen).toBe(1);
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      'CloudBackupPassword',
+      expect.objectContaining({decryptPassword: 'spending-pw'}),
+    );
+  });
+
+  it.each([
+    ['createNewTSSKey', true],
+    ['joinTSSKey', true],
+    ['backupExistingTSSKey', false],
+  ] as const)(
+    'for %s, blocks the Android back button: %s',
+    (context, blocked) => {
+      renderScreen(makeKey(), context);
+
+      const onBack = (useAndroidBackHandler as jest.Mock).mock.calls.at(-1)[0];
+      expect(onBack()).toBe(blocked);
+    },
+  );
 
   it('does not open a backup when the PIN check fails', async () => {
     mockDispatch.mockImplementation(action =>

@@ -58,6 +58,7 @@ const ExportTSSWallet = () => {
   const headerHeight = useHeaderHeight();
   const key = useAppSelector(({WALLET}) => WALLET.keys[keyId]);
   const confirmPasswordRef = useRef<TextInput>(null);
+  const sharingRef = useRef(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string>();
@@ -79,10 +80,16 @@ const ExportTSSWallet = () => {
     if (!withoutPrivateKey) {
       dispatch(WalletActions.setBackupComplete(keyId));
     }
-    navigation.goBack();
+    if (navigation.isFocused()) {
+      navigation.goBack();
+    }
   };
 
   const shareKeyshareFile = async () => {
+    if (sharingRef.current) {
+      return;
+    }
+    sharingRef.current = true;
     let filePath: string | undefined;
     try {
       setShareButtonState('loading');
@@ -146,6 +153,8 @@ const ExportTSSWallet = () => {
         await sleep(500);
         setShareButtonState(undefined);
       }
+    } finally {
+      sharingRef.current = false;
     }
   };
 

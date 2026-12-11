@@ -10,6 +10,7 @@ const mockDispatch: jest.Mock = jest.fn();
 const mockNavigation = {
   setOptions: jest.fn(),
   goBack: jest.fn(),
+  isFocused: jest.fn(() => true),
 };
 const keyId = 'tss-key';
 const backupPassword = 'Str0ng!Backup-Pw';
@@ -124,6 +125,46 @@ describe('ExportTSSWallet', () => {
     expect(mockDispatch).toHaveBeenCalledWith(
       WalletActions.setBackupComplete(keyId),
     );
+  });
+
+  it('shares one file when the keyboard submits while the save is running', async () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    let finishShare = () => {};
+    mockShare.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          finishShare = resolve;
+        }),
+    );
+    const screen = render(<ExportTSSWallet />);
+
+    saveBackup(screen);
+    await waitFor(() => expect(mockShare).toHaveBeenCalled());
+    fireEvent(
+      screen.getByTestId('keyshare-file-confirm-password-input'),
+      'submitEditing',
+    );
+    await act(async () => {
+      finishShare();
+    });
+
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not go back when the screen lost focus during the share', async () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockNavigation.isFocused.mockReturnValueOnce(false);
+    const screen = render(<ExportTSSWallet />);
+
+    saveBackup(screen);
+
+    await waitFor(() =>
+      expect(mockDispatch).toHaveBeenCalledWith(
+        WalletActions.setBackupComplete(keyId),
+      ),
+    );
+    expect(mockNavigation.goBack).not.toHaveBeenCalled();
   });
 
   it('leaves the private key out, says so in the file name and does not mark the key backed up when asked', async () => {

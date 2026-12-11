@@ -394,7 +394,6 @@ const ExportWallet = () => {
               render={({field: {onChange, onBlur, value}}) => (
                 <>
                   <BoxInput
-                    placeholder={'strongPassword123'}
                     label={t('EXPORT PASSWORD')}
                     type={'password'}
                     onBlur={onBlur}
@@ -415,7 +414,6 @@ const ExportWallet = () => {
               control={control}
               render={({field: {onChange, onBlur, value}}) => (
                 <BoxInput
-                  placeholder={'strongPassword123'}
                   label={t('CONFIRM EXPORT PASSWORD')}
                   type={'password'}
                   onBlur={onBlur}

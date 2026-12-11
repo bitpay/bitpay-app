@@ -93,7 +93,7 @@ describe('startCloudBackup', () => {
 
       const [name] = mockSaveCloudBackupFile.mock.calls[0];
       expect(mockDeleteCloudBackupFiles.mock.calls).toEqual(
-        revokeOlder ? [['abcd1234', name]] : [],
+        revokeOlder ? [['abcd1234', name, 'phrase']] : [],
       );
     },
   );
@@ -111,6 +111,24 @@ describe('startCloudBackup', () => {
       expect.any(String),
       expect.any(String),
       onConfirmingUpload,
+    );
+  });
+
+  it('keeps the new backup and reports it when older backups cannot be removed', async () => {
+    mockSaveCloudBackupFile.mockResolvedValue(undefined);
+    mockDeleteCloudBackupFiles.mockRejectedValueOnce(
+      new CloudBackupError('network'),
+    );
+    const store = configureTestStore({WALLET: {keys: {[key.id]: key}}});
+
+    await expect(
+      store.dispatch(
+        startCloudBackup({key, words, password, revokeOlder: true}),
+      ),
+    ).resolves.toBe(true);
+
+    expect(store.getState().WALLET.keys[key.id].cloudBackupTimestamp).toEqual(
+      expect.any(Number),
     );
   });
 
@@ -249,6 +267,20 @@ describe('startCloudKeyshareBackup', () => {
       ['abcd1234', name, 'keyshare'],
     ]);
   });
+
+  it('reports older keyshare backups it could not remove', async () => {
+    spyOnKeyshareEncryption();
+    mockDeleteCloudBackupFiles.mockRejectedValueOnce(
+      new CloudBackupError('network'),
+    );
+    const store = configureTestStore({WALLET: {keys: {[tssKey.id]: tssKey}}});
+
+    await expect(
+      store.dispatch(
+        startCloudKeyshareBackup({key: tssKey, password, revokeOlder: true}),
+      ),
+    ).resolves.toBe(true);
+  });
 });
 
 describe('encryptKeyshareBackup', () => {
@@ -323,6 +355,25 @@ describe('encryptKeyshareBackup', () => {
     expect(() => encryptKeyshareBackup(lockedKey, password)).toThrow(
       'Key is encrypted, decryptPassword is required',
     );
+    expect(encryptWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('refuses to export wallet credentials that still hold an encrypted key', () => {
+    const encryptWithPassword = spyOnKeyshareEncryption();
+    const keyWithEncryptedCredentials = {
+      ...tssKey,
+      wallets: [
+        {
+          credentials: {
+            toObj: () => ({walletId: 'w-1', xPrivKeyEncrypted: 'cipher'}),
+          },
+        },
+      ],
+    };
+
+    expect(() =>
+      encryptKeyshareBackup(keyWithEncryptedCredentials, password),
+    ).toThrow('Key is encrypted, decryptPassword is required');
     expect(encryptWithPassword).not.toHaveBeenCalled();
   });
 });
