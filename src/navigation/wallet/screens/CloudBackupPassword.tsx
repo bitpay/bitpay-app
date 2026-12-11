@@ -103,7 +103,10 @@ const CloudBackupPassword = () => {
   const [saving, setSaving] = useState(false);
   const [confirmingUpload, setConfirmingUpload] = useState(false);
   const savingRef = useRef(false);
-  const [failure, setFailure] = useState<CloudBackupErrorReason | null>(null);
+  const [failure, setFailure] = useState<{
+    reason: CloudBackupErrorReason;
+    reconnect?: boolean;
+  } | null>(null);
   const {locked: lockedOut, lockMessage: lockedOutMessage} =
     useBackupPasswordLockout();
   const locked = lockedOut && !creating;
@@ -203,6 +206,25 @@ const CloudBackupPassword = () => {
     }
   };
 
+  const reconnectToDrive = async () => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
+    try {
+      await connectToCloud({chooseAccount: true});
+      setFailure(null);
+    } catch (err) {
+      const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
+      if (reason !== 'cancelled') {
+        logManager.error(`[CloudBackup] reconnect failed: ${reason}`);
+        setFailure({reason, reconnect: true});
+      }
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
   const saveAndConfirmBackup = async () => {
     Keyboard.dismiss();
     dispatch(Analytics.track('Cloud Backup Started', {mode}));
@@ -257,7 +279,7 @@ const CloudBackupPassword = () => {
       dispatch(Analytics.track('Cloud Backup Failed', {mode, reason}));
       logManager.error(`[CloudBackup] backup failed: ${reason}`);
       if (reason !== 'cancelled') {
-        setFailure(reason);
+        setFailure({reason});
       }
     }
   };
@@ -283,7 +305,9 @@ const CloudBackupPassword = () => {
 
   const writeItDownInstead = () => {
     dispatch(
-      Analytics.track('Clicked Write It Down Instead', {reason: failure}),
+      Analytics.track('Clicked Write It Down Instead', {
+        reason: failure?.reason ?? null,
+      }),
     );
     navigation.dispatch(
       StackActions.replace('RecoveryPhrase', recoveryPhraseParams),
@@ -296,9 +320,10 @@ const CloudBackupPassword = () => {
         cloudName,
       });
 
-  const offline = failure === 'network';
-  const storageFull = failure === 'storage_full';
-  const unavailable = failure === 'unavailable';
+  const offline = failure?.reason === 'network';
+  const storageFull = failure?.reason === 'storage_full';
+  const unavailable = failure?.reason === 'unavailable';
+  const reconnectToGoogle = !isIOS && (unavailable || failure?.reconnect);
 
   return (
     <>
@@ -348,8 +373,14 @@ const CloudBackupPassword = () => {
                   {cloudName},
                 )
           }
-          primary={t('Try Again')}
+          primary={
+            reconnectToGoogle && !offline ? t('Connect') : t('Try Again')
+          }
           onPrimary={() => {
+            if (reconnectToGoogle) {
+              reconnectToDrive();
+              return;
+            }
             setFailure(null);
             onSubmit();
           }}

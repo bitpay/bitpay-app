@@ -1,4 +1,5 @@
 import React from 'react';
+import {Platform} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@test/render';
 import ExportTSSWallet from './ExportTSSWallet';
 import {BwcProvider} from '../../../../lib/bwc';
@@ -6,6 +7,7 @@ import RNFS from 'react-native-fs';
 import {WalletActions} from '../../../../store/wallet';
 import {
   CloudBackupError,
+  connectToCloud,
   saveCloudKeyshare,
 } from '../../../../utils/cloud-backup/storage';
 
@@ -86,6 +88,7 @@ const saveBackup = (
   fireEvent.press(screen.getByText(button));
 };
 
+const mockConnectToCloud = connectToCloud as jest.Mock;
 const mockSaveCloudKeyshare = saveCloudKeyshare as jest.Mock;
 
 const shownSheets = () =>
@@ -94,11 +97,17 @@ const shownSheets = () =>
   );
 
 describe('ExportTSSWallet', () => {
+  const os = Platform.OS;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest
       .spyOn(BwcProvider.getInstance().getEncryption(), 'encryptWithPassword')
       .mockReturnValue({ct: 'cipher'} as any);
+  });
+
+  afterEach(() => {
+    Platform.OS = os;
   });
 
   it('keeps path and URI characters of the wallet name out of the backup file path', async () => {
@@ -173,6 +182,32 @@ describe('ExportTSSWallet', () => {
     fireEvent.press(screen.getByText('Do not include private key'));
 
     expect(screen.queryByText('Save to {{cloudName}}')).toBeNull();
+  });
+
+  it('opens the Google account chooser without uploading the keyshare', async () => {
+    Platform.OS = 'android';
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockConnectToCloud.mockRejectedValueOnce(
+      new CloudBackupError('unavailable'),
+    );
+    const screen = render(<ExportTSSWallet />);
+
+    saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
+
+    await waitFor(() => expect(shownSheets()).toHaveLength(1));
+    const [connect] = shownSheets()[0][0].payload.actions;
+    expect(connect.text).toBe('Connect');
+
+    await act(async () => {
+      await connect.action();
+    });
+
+    expect(mockConnectToCloud).toHaveBeenCalledTimes(2);
+    expect(mockConnectToCloud).toHaveBeenLastCalledWith({chooseAccount: true});
+    expect(mockSaveCloudKeyshare).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalledWith(
+      WalletActions.setBackupComplete(keyId),
+    );
   });
 
   it.each([

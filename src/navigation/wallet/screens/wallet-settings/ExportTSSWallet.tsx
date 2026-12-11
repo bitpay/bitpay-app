@@ -1,4 +1,4 @@
-import React, {useLayoutEffect, useState} from 'react';
+import React, {useLayoutEffect, useRef, useState} from 'react';
 import {
   HeaderTitle,
   Paragraph,
@@ -321,6 +321,7 @@ const ExportTSSWallet = () => {
 
   const [shareButtonState, setShareButtonState] = useState<ButtonState>();
   const [cloudButtonState, setCloudButtonState] = useState<ButtonState>();
+  const cloudOperation = useRef(false);
   const isIOS = Platform.OS === 'ios';
   const cloudName = isIOS ? 'iCloud' : 'Google Drive';
   const [backupCompleted, setBackupCompleted] = useState(false);
@@ -507,8 +508,48 @@ const ExportTSSWallet = () => {
     }
   };
 
+  const reconnectToDrive = async () => {
+    if (cloudOperation.current) {
+      return;
+    }
+    cloudOperation.current = true;
+    setCloudButtonState('loading');
+    try {
+      await connectToCloud({chooseAccount: true});
+    } catch (err) {
+      showCloudFailure(err);
+    } finally {
+      setCloudButtonState(undefined);
+      cloudOperation.current = false;
+    }
+  };
+
+  const showCloudFailure = (err: unknown) => {
+    const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
+    if (reason === 'cancelled') {
+      return;
+    }
+    const needsGoogleSignIn = !isIOS && reason === 'unavailable';
+    logManager.error(`[ExportTSSWallet] cloud backup failed: ${reason}`);
+    dispatch(
+      showBottomNotificationModal({
+        type: 'warning',
+        title: t('Backup failed'),
+        message: cloudFailureMessage(reason),
+        enableBackdropDismiss: true,
+        actions: [
+          {
+            text: needsGoogleSignIn ? t('Connect') : t('OK'),
+            action: needsGoogleSignIn ? reconnectToDrive : () => {},
+            primary: true,
+          },
+        ],
+      }),
+    );
+  };
+
   const saveKeyshareToCloud = async ({password}: {password: string}) => {
-    if (!key) {
+    if (!key || cloudOperation.current) {
       return;
     }
     const {level, tooEasy} = getPasswordStrength(password);
@@ -522,6 +563,7 @@ const ExportTSSWallet = () => {
       });
       return;
     }
+    cloudOperation.current = true;
     try {
       setCloudButtonState('loading');
       const encryptedKeyshare = keyshareExport(password);
@@ -535,25 +577,13 @@ const ExportTSSWallet = () => {
       );
       setCloudButtonState('success');
       await sleep(500);
-      setCloudButtonState(undefined);
       setBackupCompleted(true);
       dispatch(WalletActions.setBackupComplete(keyId));
     } catch (err) {
+      showCloudFailure(err);
+    } finally {
       setCloudButtonState(undefined);
-      const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
-      if (reason === 'cancelled') {
-        return;
-      }
-      logManager.error(`[ExportTSSWallet] cloud backup failed: ${reason}`);
-      dispatch(
-        showBottomNotificationModal({
-          type: 'warning',
-          title: t('Backup failed'),
-          message: cloudFailureMessage(reason),
-          enableBackdropDismiss: true,
-          actions: [{text: t('OK'), action: () => {}, primary: true}],
-        }),
-      );
+      cloudOperation.current = false;
     }
   };
 
