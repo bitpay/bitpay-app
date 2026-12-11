@@ -2,23 +2,7 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../../contexts';
 import Info from '../icons/info/Info';
-import {
-  Caution,
-  NotificationPrimary,
-  Slate,
-  Warning,
-  LightBlack,
-  NeutralSlate,
-  Warning25,
-  Caution25,
-  Success25,
-  Black,
-  SlateDark,
-  White,
-  Slate30,
-  LinkBlue,
-  Action,
-} from '../../styles/colors';
+import {BitPayTheme} from '../../themes/bitpay';
 import {BaseText} from '../styled/Text';
 import {ActionContainer, ActiveOpacity} from '../styled/Containers';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
@@ -74,33 +58,48 @@ interface BannerProps {
   descriptionFontSize?: number;
 }
 
-const getBgColor = (type: string) => {
+// Circle color of the info icon (its "i" is cut out, showing the banner).
+const getIconColor = (type: string, colors: BitPayTheme['colors']) => {
   switch (type) {
-    case 'info':
-      return NotificationPrimary;
     case 'warning':
-      return Warning;
+      return colors.iconWarning;
     case 'error':
-      return Caution;
+      return colors.iconDanger;
     case 'success':
-      return '#0B754A';
+      return colors.iconSuccess;
     default:
-      return Slate;
+      return colors.iconInfo;
   }
 };
 
-const getContainerBgColor = (type: string) => {
+// Title color on a tinted banner.
+const getTitleOnTintColor = (type: string, colors: BitPayTheme['colors']) => {
   switch (type) {
     case 'info':
-      return NotificationPrimary;
+      return colors.textLink;
     case 'warning':
-      return Warning25;
+      return colors.textWarning;
     case 'error':
-      return Caution25;
+      return colors.textDanger;
     case 'success':
-      return Success25;
+      return colors.textSuccess;
     default:
-      return Slate;
+      return colors.textSecondary;
+  }
+};
+
+const getTintColor = (type: string, colors: BitPayTheme['colors']) => {
+  switch (type) {
+    case 'info':
+      return colors.bgHighlight;
+    case 'warning':
+      return colors.bgWarningTint;
+    case 'error':
+      return colors.bgDangerTint;
+    case 'success':
+      return colors.bgSuccessTint;
+    default:
+      return colors.bgSubtle;
   }
 };
 
@@ -117,9 +116,9 @@ const Banner = ({
   descriptionFontSize,
 }: BannerProps) => {
   const theme = useTheme();
-  const bgColor = getBgColor(type);
+  const titleOnTintColor = getTitleOnTintColor(type, theme.colors);
   const containerBgColor = hasBackgroundColor
-    ? getContainerBgColor(type)
+    ? getTintColor(type, theme.colors)
     : undefined;
 
   return (
@@ -127,16 +126,23 @@ const Banner = ({
       style={[
         styles.bannerContainer,
         {
-          backgroundColor: containerBgColor
-            ? containerBgColor
-            : theme.dark
-            ? LightBlack
-            : NeutralSlate,
+          backgroundColor: containerBgColor || theme.colors.bgSubtle,
           minHeight: height || BANNER_HEIGHT,
         },
       ]}>
       <View style={styles.bannerRow}>
-        {icon ? React.createElement(icon) : <Info bgColor={bgColor} />}
+        {icon ? (
+          // On a tint, a custom (outline) icon takes the title color so it
+          // stays readable on the dark tints; otherwise it takes the status
+          // color, like the default icon.
+          React.createElement(icon, {
+            color: containerBgColor
+              ? titleOnTintColor
+              : getIconColor(type, theme.colors),
+          })
+        ) : (
+          <Info bgColor={getIconColor(type, theme.colors)} />
+        )}
         <View style={styles.description}>
           {title ? (
             <BaseText
@@ -144,9 +150,9 @@ const Banner = ({
                 styles.titleText,
                 {
                   fontSize: titleFontSize || 16,
-                  color: theme.dark ? White : Black,
+                  color: theme.colors.textPrimary,
                 },
-                containerBgColor ? {color: getBgColor(type)} : {},
+                containerBgColor ? {color: titleOnTintColor} : {},
               ]}>
               {title}
             </BaseText>
@@ -157,9 +163,9 @@ const Banner = ({
                 styles.descriptionText,
                 {
                   fontSize: descriptionFontSize || 13,
-                  color: theme.dark ? Slate30 : SlateDark,
+                  color: theme.colors.textSecondary,
                 },
-                containerBgColor ? {color: Black} : {},
+                containerBgColor ? {color: theme.colors.textPrimary} : {},
               ]}>
               {description}
             </BaseText>
@@ -170,7 +176,7 @@ const Banner = ({
                 styles.descriptionText,
                 {
                   fontSize: descriptionFontSize || 13,
-                  color: theme.dark ? Slate30 : SlateDark,
+                  color: theme.colors.textSecondary,
                 },
               ]}>
               {transComponent}
@@ -182,10 +188,7 @@ const Banner = ({
                 activeOpacity={ActiveOpacity}
                 onPress={link.onPress}>
                 <BaseText
-                  style={[
-                    styles.linkText,
-                    {color: theme.dark ? LinkBlue : Action},
-                  ]}>
+                  style={[styles.linkText, {color: theme.colors.textLink}]}>
                   {link.text}
                 </BaseText>
               </TouchableOpacity>

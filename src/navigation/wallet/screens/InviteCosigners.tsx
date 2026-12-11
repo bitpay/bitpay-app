@@ -23,19 +23,7 @@ import {
   addCoSignerToTSS,
   cancelTSSCeremony,
 } from '../../../store/wallet/effects/create-multisig/create-multisig';
-import {
-  White,
-  SlateDark,
-  LightBlack,
-  LuckySevens,
-  Action,
-  Slate30,
-  Success25,
-  Black,
-  LightBlue,
-  BitPay,
-  Midnight,
-} from '../../../styles/colors';
+import {White} from '../../../styles/colors';
 import {BaseText} from '../../../components/styled/Text';
 import {
   HeaderRightContainer,
@@ -51,6 +39,7 @@ import {
   TSSStepContentWithButton as StepContentWithButton,
   TSSStepRail as StepRail,
   TSSStepIndicator as StepIndicator,
+  TSSStepDoneCheck as DoneCheck,
   TSSStepConnector as StepConnector,
   TSSStepContent as StepContent,
   TSSContinuePillButton as ContinuePillButton,
@@ -70,15 +59,9 @@ import TypewriterText from '../components/TypewriterText';
 import {useLogger} from '../../../utils/hooks/useLogger';
 import {showBottomNotificationModal} from '../../../store/app/app.actions';
 import {Key, TSSCopayerInfo} from '../../../store/wallet/wallet.models';
-import AddIconBlackSvg from '../../../../assets/img/add-black.svg';
-import AddIconGreySvg from '../../../../assets/img/add-grey.svg';
-import SuccessLightIcon from '../../../../assets/img/check-dark.svg';
-import SuccessDarkIcon from '../../../../assets/img/check.svg';
-import SuccessGreyIcon from '../../../../assets/img/check-grey.svg';
-import ClockLightIcon from '../../../../assets/img/clock-light-outline.svg';
-import ClockDarkIcon from '../../../../assets/img/clock-darkmode-outline.svg';
-import QrCodeSvgBlack from '../../../../assets/img/qr-code-black.svg';
-import QrCodeSvgGrey from '../../../../assets/img/qr-code-grey.svg';
+import AddIconSvg from '../../../../assets/img/add-black.svg';
+import ClockIcon from '../../../../assets/img/clock-light-outline.svg';
+import QrCodeSvg from '../../../../assets/img/qr-code-black.svg';
 import ShareIcon from '../../../../assets/img/share-icon.svg';
 import haptic from '../../../components/haptic-feedback/haptic';
 import {useTheme} from '../../../contexts';
@@ -147,7 +130,6 @@ const styles = StyleSheet.create({
   checkMark: {
     width: 40,
     height: 40,
-    padding: 12,
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
@@ -170,10 +152,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     flex: 1,
-  },
-  headerButton: {
-    padding: 8,
-    minWidth: 60,
   },
   placeholderView: {
     minWidth: 60,
@@ -208,12 +186,6 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     flex: 1,
     width: '100%',
-  },
-  qrCodeWrapper: {
-    backgroundColor: White,
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 16,
   },
   shareButton: {
     flexDirection: 'row',
@@ -256,7 +228,6 @@ const styles = StyleSheet.create({
   helpStepBubbleText: {
     fontSize: 11,
     fontWeight: '700',
-    color: White,
   },
   helpStepText: {
     flex: 1,
@@ -287,11 +258,7 @@ const Subtitle = ({style, ...rest}: React.ComponentProps<typeof BaseText>) => {
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.subtitle,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
+      style={[styles.subtitle, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -306,7 +273,7 @@ const CoSignerContainerTitle = ({
     <BaseText
       style={[
         styles.coSignerContainerTitle,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -323,7 +290,7 @@ const CoSignerContainer = ({
     <View
       style={[
         styles.coSignerContainer,
-        {borderColor: theme.dark ? SlateDark : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -353,11 +320,7 @@ const CoSignerName = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.coSignerName,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
+      style={[styles.coSignerName, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -372,7 +335,7 @@ const CoSignerStatus = ({
     <BaseText
       style={[
         styles.coSignerStatus,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -386,7 +349,7 @@ const AddButton = ({style, ...rest}: React.ComponentProps<typeof View>) => {
     <View
       style={[
         styles.addButton,
-        {backgroundColor: theme.dark ? LightBlack : '#F5F5F5'},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -400,7 +363,8 @@ const CheckMark = ({style, ...rest}: React.ComponentProps<typeof View>) => {
     <View
       style={[
         styles.checkMark,
-        {backgroundColor: theme.dark ? '#004D27' : Success25},
+        // Same done circle as the TSS step indicators.
+        {backgroundColor: theme.colors.iconSuccess},
         style,
       ]}
       {...rest}
@@ -424,7 +388,7 @@ const ModalContainer = ({
     <View
       style={[
         styles.modalContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -443,7 +407,7 @@ const ModalTitle = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.modalTitle, {color: theme.dark ? White : Black}, style]}
+      style={[styles.modalTitle, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -481,7 +445,7 @@ const TopSectionContainer = ({
     <View
       style={[
         styles.topSectionContainer,
-        {borderColor: theme.dark ? SlateDark : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -503,7 +467,7 @@ const InputLabel = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.inputLabel, {color: theme.dark ? White : Black}, style]}
+      style={[styles.inputLabel, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -543,7 +507,7 @@ const SessionIdHelpBanner = ({
     <View
       style={[
         styles.sessionIdHelpBanner,
-        {backgroundColor: theme.dark ? Midnight : LightBlue},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -558,11 +522,7 @@ const SessionIdHelpTitle = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.sessionIdHelpTitle,
-        {color: theme.dark ? White : BitPay},
-        style,
-      ]}
+      style={[styles.sessionIdHelpTitle, {color: theme.colors.textLink}, style]}
       {...rest}
     />
   );
@@ -581,7 +541,7 @@ const HelpStepBubble = ({
     <View
       style={[
         styles.helpStepBubble,
-        {backgroundColor: theme.dark ? SlateDark : BitPay},
+        {backgroundColor: theme.colors.bgAction},
         style,
       ]}
       {...rest}
@@ -592,9 +552,19 @@ const HelpStepBubble = ({
 const HelpStepBubbleText = ({
   style,
   ...rest
-}: React.ComponentProps<typeof BaseText>) => (
-  <BaseText style={[styles.helpStepBubbleText, style]} {...rest} />
-);
+}: React.ComponentProps<typeof BaseText>) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[
+        styles.helpStepBubbleText,
+        {color: theme.colors.textOnAction},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 const HelpStepText = ({
   style,
@@ -603,7 +573,7 @@ const HelpStepText = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.helpStepText, {color: theme.dark ? White : BitPay}, style]}
+      style={[styles.helpStepText, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -624,10 +594,6 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
   const {t} = useTranslation();
   const logger = useLogger();
   const theme = useTheme();
-  const AddIconSvg = theme.dark ? AddIconGreySvg : AddIconBlackSvg;
-  const ClockIconSvg = theme.dark ? ClockDarkIcon : ClockLightIcon;
-  const SuccessIcon = theme.dark ? SuccessDarkIcon : SuccessLightIcon;
-  const QrCodeSvg = theme.dark ? QrCodeSvgGrey : QrCodeSvgBlack;
 
   const {height: screenHeight} = useWindowDimensions();
   const isSmallScreen = screenHeight < 700;
@@ -872,12 +838,16 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                     }
                   }}
                   placeholder=""
-                  placeholderTextColor={LuckySevens}
+                  placeholderTextColor={theme.colors.textPlaceholder}
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
                 <ScanButton onPress={handleScanQR}>
-                  <QrCodeSvg width={24} height={24} />
+                  <QrCodeSvg
+                    width={24}
+                    height={24}
+                    color={theme.colors.iconDefault}
+                  />
                 </ScanButton>
               </InputWrapper>
               {addCoSignerError && <ErrorText>{addCoSignerError}</ErrorText>}
@@ -983,7 +953,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
             <TopSectionContainer>
               <StatusContainer>
                 <StepIndicator completed={true}>
-                  <SuccessIcon />
+                  <DoneCheck />
                 </StepIndicator>
                 <StatusText>{t('Session ID accepted')}</StatusText>
               </StatusContainer>
@@ -1000,14 +970,22 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
             <TopSectionContainer>
               <StatusContainer>
                 <StepIndicator active={true}>
-                  <ClockIconSvg width={28} height={28} />
+                  <ClockIcon
+                    width={28}
+                    height={28}
+                    color={theme.colors.iconAccent}
+                  />
                 </StepIndicator>
                 <StatusText>{t('Processing...')}</StatusText>
                 <StatusSubText>{t('Creating invite code')}</StatusSubText>
               </StatusContainer>
               <ShareContainer style={{opacity: 0, pointerEvents: 'none'}}>
                 <ShareButton>
-                  <ShareIcon width={20} height={20} fill={Action} />
+                  <ShareIcon
+                    width={20}
+                    height={20}
+                    color={theme.colors.textLink}
+                  />
                   <ShareButtonText>{t('Share Invite Code')}</ShareButtonText>
                 </ShareButton>
               </ShareContainer>
@@ -1031,7 +1009,11 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
               </QRContainer>
               <ShareContainer>
                 <ShareButton onPress={handleShare}>
-                  <ShareIcon width={20} height={20} fill={Action} />
+                  <ShareIcon
+                    width={20}
+                    height={20}
+                    color={theme.colors.textLink}
+                  />
                   <ShareButtonText>{t('Share Invite Code')}</ShareButtonText>
                 </ShareButton>
               </ShareContainer>
@@ -1050,7 +1032,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
             <TopSectionContainer>
               <StatusContainer>
                 <StepIndicator completed={true}>
-                  <SuccessIcon />
+                  <DoneCheck />
                 </StepIndicator>
                 <StatusText>
                   {t('{{name}} added', {name: selectedCopayer?.name || ''})}
@@ -1082,12 +1064,17 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
           <StepRow>
             <StepRail>
               <StepIndicator
+                onSheet
                 active={currentStep === 1}
                 completed={currentStep > 1}>
                 {currentStep === 1 ? (
-                  <ClockIconSvg width={28} height={28} />
+                  <ClockIcon
+                    width={28}
+                    height={28}
+                    color={theme.colors.iconAccent}
+                  />
                 ) : (
-                  <SuccessIcon />
+                  <DoneCheck />
                 )}
               </StepIndicator>
               <StepConnector completed={currentStep > 1} />
@@ -1102,12 +1089,17 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
           <StepRowWithButton>
             <StepRail>
               <StepIndicator
+                onSheet
                 active={currentStep === 2 && !isInviteShared}
                 completed={isInviteShared}>
                 {isInviteShared ? (
-                  <SuccessIcon />
+                  <DoneCheck />
                 ) : currentStep === 2 ? (
-                  <ClockIconSvg width={28} height={28} />
+                  <ClockIcon
+                    width={28}
+                    height={28}
+                    color={theme.colors.iconAccent}
+                  />
                 ) : (
                   <StepNumber>2</StepNumber>
                 )}
@@ -1170,7 +1162,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                 {isCeremonyComplete ? (
                   <>
                     <StepIndicator completed={true}>
-                      <SuccessIcon />
+                      <DoneCheck />
                     </StepIndicator>
                     <StatusText>
                       {t('Shared wallet has been created')}
@@ -1179,7 +1171,11 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                 ) : (
                   <>
                     <StepIndicator active={true}>
-                      <ClockIconSvg width={28} height={28} />
+                      <ClockIcon
+                        width={28}
+                        height={28}
+                        color={theme.colors.iconAccent}
+                      />
                     </StepIndicator>
                     <StatusText>{t('Creating the wallet')}</StatusText>
                     <StatusSubText>
@@ -1238,15 +1234,15 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                   <CoSignerName>{copayer.name}</CoSignerName>
                   {copayer.status === 'invited' ? (
                     <CheckMark>
-                      {theme.dark ? (
-                        <SuccessGreyIcon width={24} height={24} />
-                      ) : (
-                        <SuccessIcon width={24} height={24} />
-                      )}
+                      <DoneCheck />
                     </CheckMark>
                   ) : (
                     <AddButton>
-                      <AddIconSvg width={28} height={28} />
+                      <AddIconSvg
+                        width={28}
+                        height={28}
+                        color={theme.colors.iconAccent}
+                      />
                     </AddButton>
                   )}
                 </NameRow>
@@ -1283,7 +1279,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
             <PlaceholderView>
               {currentStep === 3 && isInviteShared && (
                 <TouchableOpacity onPress={handleShareAgain}>
-                  <Back />
+                  <Back opacity={1} background={theme.colors.bgSubtleOnSheet} />
                 </TouchableOpacity>
               )}
             </PlaceholderView>

@@ -17,19 +17,6 @@ import ArchiveDownloadIcon from '../../../../assets/img/icon-archive-download.sv
 import {ActiveOpacity, WIDTH} from '../../../components/styled/Containers';
 import {BaseText} from '../../../components/styled/Text';
 import BaseModal from '../../../components/modal/base/BaseModal';
-import {
-  Action,
-  LinkBlue,
-  GhostWhite,
-  CharcoalBlack,
-  NeutralSlate,
-  LightBlack,
-  SlateDark,
-  Slate30,
-  LightBlue,
-  Black,
-  White,
-} from '../../../styles/colors';
 import {useAppDispatch} from '../../../utils/hooks';
 import {Analytics} from '../../../store/analytics/analytics.effects';
 import {useTheme} from '../../../contexts';
@@ -182,13 +169,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Action,
   },
   nextButtonText: {
     fontSize: 16,
     lineHeight: 24,
     fontWeight: '500',
-    color: White,
     textAlign: 'center',
   },
 });
@@ -201,8 +186,7 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
   onDismiss,
 }) => {
   const {t} = useTranslation();
-  const theme = useTheme();
-  const ruleIconColor = theme.dark ? LinkBlue : Action;
+  const {colors} = useTheme();
   const dispatch = useAppDispatch();
   const ref = useRef<CarouselRef>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
@@ -221,14 +205,14 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
             style={[
               styles.infoBox,
               {
-                backgroundColor: theme.dark ? `${Action}40` : LightBlue,
+                backgroundColor: colors.bgHighlight,
               },
             ]}>
             <BaseText
               style={[
                 styles.infoBoxText,
                 styles.supportedNetworksLabel,
-                {color: theme.dark ? Slate30 : SlateDark},
+                {color: colors.textPrimary},
               ]}>
               {t('Supported networks:')}
             </BaseText>
@@ -237,15 +221,12 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
                 style={[
                   styles.infoBoxText,
                   styles.bulletDot,
-                  {color: theme.dark ? Slate30 : SlateDark},
+                  {color: colors.textPrimary},
                 ]}>
                 {'•'}
               </BaseText>
               <BaseText
-                style={[
-                  styles.infoBoxText,
-                  {color: theme.dark ? Slate30 : SlateDark},
-                ]}>
+                style={[styles.infoBoxText, {color: colors.textPrimary}]}>
                 {t('BTC, BCH, LTC, DOGE, XRP')}
               </BaseText>
             </View>
@@ -254,15 +235,12 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
                 style={[
                   styles.infoBoxText,
                   styles.bulletDot,
-                  {color: theme.dark ? Slate30 : SlateDark},
+                  {color: colors.textPrimary},
                 ]}>
                 {'•'}
               </BaseText>
               <BaseText
-                style={[
-                  styles.infoBoxText,
-                  {color: theme.dark ? Slate30 : SlateDark},
-                ]}>
+                style={[styles.infoBoxText, {color: colors.textPrimary}]}>
                 {t('ETH & ERC-20 tokens')}
               </BaseText>
             </View>
@@ -285,17 +263,15 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
         renderExtra: () => (
           <>
             <View style={styles.ruleRow}>
-              <ScheduleClockIcon width={24} height={24} color={ruleIconColor} />
+              <ScheduleClockIcon
+                width={24}
+                height={24}
+                color={colors.iconAccent}
+              />
               <BaseText
-                style={[
-                  styles.ruleText,
-                  {color: theme.dark ? Slate30 : SlateDark},
-                ]}>
+                style={[styles.ruleText, {color: colors.textSecondary}]}>
                 <BaseText
-                  style={[
-                    styles.ruleBoldSpan,
-                    {color: theme.dark ? Slate30 : SlateDark},
-                  ]}>
+                  style={[styles.ruleBoldSpan, {color: colors.textSecondary}]}>
                   {t('Stay In Sync: ')}
                 </BaseText>
                 {t(
@@ -307,18 +283,12 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
               <ArchiveDownloadIcon
                 width={24}
                 height={24}
-                color={ruleIconColor}
+                color={colors.iconAccent}
               />
               <BaseText
-                style={[
-                  styles.ruleText,
-                  {color: theme.dark ? Slate30 : SlateDark},
-                ]}>
+                style={[styles.ruleText, {color: colors.textSecondary}]}>
                 <BaseText
-                  style={[
-                    styles.ruleBoldSpan,
-                    {color: theme.dark ? Slate30 : SlateDark},
-                  ]}>
+                  style={[styles.ruleBoldSpan, {color: colors.textSecondary}]}>
                   {t('No External Imports: ')}
                 </BaseText>
                 {t(
@@ -341,19 +311,13 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
             style={[
               styles.infoBox,
               {
-                backgroundColor: theme.dark ? `${Action}40` : LightBlue,
+                backgroundColor: colors.bgHighlight,
               },
             ]}>
             <BaseText
-              style={[
-                styles.importantText,
-                {color: theme.dark ? Slate30 : SlateDark},
-              ]}>
+              style={[styles.importantText, {color: colors.textPrimary}]}>
               <BaseText
-                style={[
-                  styles.importantBoldSpan,
-                  {color: theme.dark ? Slate30 : SlateDark},
-                ]}>
+                style={[styles.importantBoldSpan, {color: colors.textPrimary}]}>
                 {t('Important: ')}
               </BaseText>
               {t(
@@ -375,19 +339,15 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
             style={[
               styles.infoBox,
               {
-                backgroundColor: theme.dark ? `${Action}40` : LightBlue,
+                backgroundColor: colors.bgHighlight,
               },
             ]}>
-            <BaseText
-              style={[
-                styles.infoBoxText,
-                {color: theme.dark ? Slate30 : SlateDark},
-              ]}>
+            <BaseText style={[styles.infoBoxText, {color: colors.textPrimary}]}>
               <BaseText
                 style={[
                   styles.infoBoxText,
                   styles.noteBoldSpan,
-                  {color: theme.dark ? Slate30 : SlateDark},
+                  {color: colors.textPrimary},
                 ]}>
                 {t('Note: ')}
               </BaseText>
@@ -398,7 +358,7 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
         buttonLabel: t('I understand & accept'),
       },
     ],
-    [t, ruleIconColor, theme.dark],
+    [t, colors],
   );
 
   useEffect(() => {
@@ -453,7 +413,6 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
     <BaseModal
       id={'inAppMessage'}
       isVisible={isVisible}
-      backdropOpacity={0.75}
       animationIn={'fadeIn'}
       animationOut={'fadeOut'}
       backdropTransitionOutTiming={0}
@@ -467,7 +426,7 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
           style={[
             styles.modalCard,
             {
-              backgroundColor: theme.dark ? CharcoalBlack : GhostWhite,
+              backgroundColor: colors.bgSheet,
             },
           ]}>
           <View style={styles.headerRow}>
@@ -475,15 +434,11 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
               style={[
                 styles.closeButton,
                 {
-                  backgroundColor: theme.dark ? LightBlack : NeutralSlate,
+                  backgroundColor: colors.bgSubtleOnSheet,
                 },
               ]}
               onPress={handleDismiss}>
-              <CloseModal
-                width={24}
-                height={24}
-                color={theme.dark ? 'white' : 'black'}
-              />
+              <CloseModal width={24} height={24} color={colors.iconDefault} />
             </TouchableOpacity>
           </View>
           <View style={styles.cardBody}>
@@ -500,33 +455,24 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
               renderItem={({item}) => (
                 <View style={styles.topSection}>
                   <BaseText
-                    style={[
-                      styles.titleText,
-                      {color: theme.dark ? White : Black},
-                    ]}>
+                    style={[styles.titleText, {color: colors.textPrimary}]}>
                     {item.titleLine1}
                     {'\n'}
                     {item.titleLine2Prefix}
                     <BaseText
-                      style={[
-                        styles.accentText,
-                        {color: theme.dark ? LinkBlue : Action},
-                      ]}>
+                      style={[styles.accentText, {color: colors.textLink}]}>
                       {item.titleAccent}
                     </BaseText>
                   </BaseText>
                   <BaseText
-                    style={[
-                      styles.subheading,
-                      {color: theme.dark ? White : Black},
-                    ]}>
+                    style={[styles.subheading, {color: colors.textPrimary}]}>
                     {item.subheading}
                   </BaseText>
                   {item.description ? (
                     <BaseText
                       style={[
                         styles.description,
-                        {color: theme.dark ? Slate30 : SlateDark},
+                        {color: colors.textSecondary},
                       ]}>
                       {item.description}
                     </BaseText>
@@ -537,14 +483,11 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
             />
             <View style={styles.footerRow}>
               <BaseText
-                style={[
-                  styles.paginationText,
-                  {color: theme.dark ? Slate30 : SlateDark},
-                ]}>
+                style={[styles.paginationText, {color: colors.textSecondary}]}>
                 {activeSlideIndex + 1}/{steps.length}
               </BaseText>
               <TouchableOpacity
-                style={styles.nextButton}
+                style={[styles.nextButton, {backgroundColor: colors.bgAction}]}
                 activeOpacity={ActiveOpacity}
                 onPress={() => {
                   if (isLastSlide) {
@@ -553,7 +496,8 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
                     ref.current?.next();
                   }
                 }}>
-                <BaseText style={styles.nextButtonText}>
+                <BaseText
+                  style={[styles.nextButtonText, {color: colors.textOnAction}]}>
                   {isLastSlide
                     ? currentStep.buttonLabel ?? t('I Understand')
                     : t('Next')}

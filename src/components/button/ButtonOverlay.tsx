@@ -8,18 +8,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import {
-  ButtonStyle,
-  ButtonType,
-  BUTTON_RADIUS,
-  DURATION,
-  PILL_RADIUS,
-} from './Button';
+import {ButtonType, BUTTON_RADIUS, DURATION, PILL_RADIUS} from './Button';
 
 interface ButtonOverlayProps {
   isVisible: boolean;
   animate?: boolean;
-  buttonStyle: ButtonStyle;
   buttonType: ButtonType;
   backgroundColor?: ColorValue;
   children?: React.ReactNode;
@@ -29,13 +22,10 @@ const ButtonOverlay: React.FC<ButtonOverlayProps> = props => {
   const {
     isVisible,
     backgroundColor,
-    buttonStyle = 'primary',
     buttonType = 'button',
     animate,
     children,
   } = props;
-
-  const isPrimary = buttonStyle === 'primary';
 
   const overlayOpacity = useSharedValue(0);
   overlayOpacity.set(
@@ -72,7 +62,9 @@ const ButtonOverlay: React.FC<ButtonOverlayProps> = props => {
     borderStyle: 'solid',
     borderRadius: buttonType === 'pill' ? PILL_RADIUS : BUTTON_RADIUS,
     borderColor: backgroundColor || 'transparent',
-    backgroundColor: (isPrimary && backgroundColor) || 'transparent',
+    // Result overlays (success, failed) always fill the button so their white
+    // icon reads on every button style; the loading overlay passes no color.
+    backgroundColor: backgroundColor || 'transparent',
   }));
 
   const iconStyle = [

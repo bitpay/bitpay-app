@@ -1,13 +1,7 @@
 import * as React from 'react';
 import {ReactElement, ReactNode} from 'react';
 import {useTheme} from '../../contexts';
-import {
-  CharcoalBlack,
-  LightBlack,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../styles/colors';
+import {Slate30} from '../../styles/colors';
 import Haptic from '../haptic-feedback/haptic';
 import {ActiveOpacity} from '../styled/Containers';
 import Card from '../card/Card';
@@ -22,7 +16,6 @@ import ThresholdBadge from '../threshold-badge/ThresholdBadge';
 import MultisigBadge from '../multisig-badge/MultisigBadge';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import {StatusTag} from '../backup/BackupCards';
-import {useBackupColors} from '../backup/colors';
 
 interface BodyProps {
   title?: string;
@@ -70,7 +63,6 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   cardPill: {
-    backgroundColor: '#cbf3e8',
     alignSelf: 'flex-start',
     borderRadius: 7,
     paddingVertical: 4,
@@ -80,7 +72,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontSize: 14,
     lineHeight: 19,
-    color: SlateDark,
   },
   cardContainer: {
     left: 12,
@@ -93,37 +84,7 @@ const styles = StyleSheet.create({
     padding: 15,
     justifyContent: 'space-between',
   },
-  needBackupText: {
-    fontSize: 12,
-    textAlign: 'center',
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-    borderWidth: 1,
-    borderRadius: 3,
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    marginTop: 5,
-  },
 });
-
-export const NeedBackupText: React.FC<
-  React.ComponentProps<typeof BaseText>
-> = ({style, ...rest}) => {
-  const theme = useTheme();
-  return (
-    <BaseText
-      style={[
-        styles.needBackupText,
-        {
-          color: theme.dark ? White : SlateDark,
-          borderColor: theme.dark ? SlateDark : Slate30,
-        },
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
 
 export const HOME_CARD_HEIGHT = 143;
 export const HOME_CARD_WIDTH = 170;
@@ -164,15 +125,12 @@ const HomeCard: React.FC<HomeCardProps> = ({
       ) : null}
       {title && (
         <BaseText
-          style={[
-            styles.cardBodyHeader,
-            {color: theme.dark ? Slate30 : SlateDark},
-          ]}>
+          style={[styles.cardBodyHeader, {color: theme.colors.textSecondary}]}>
           {title}
         </BaseText>
       )}
       {needsBackup && !pendingTssSession ? (
-        <StatusTag>{t('Backup Required')}</StatusTag>
+        <StatusTag tone="warning">{t('Backup Required')}</StatusTag>
       ) : !hideKeyBalance ? (
         <>
           {value && (
@@ -181,7 +139,7 @@ const HomeCard: React.FC<HomeCardProps> = ({
                 styles.cardPrice,
                 {
                   fontSize: shouldScale(value) ? 15 : 20,
-                  color: theme.colors.text,
+                  color: theme.colors.textPrimary,
                 },
               ]}>
               {value}
@@ -195,8 +153,18 @@ const HomeCard: React.FC<HomeCardProps> = ({
             />
           ) : null}
           {pillText && (
-            <View style={styles.cardPill}>
-              <BaseText style={styles.cardPillText}>{pillText}</BaseText>
+            <View
+              style={[
+                styles.cardPill,
+                {backgroundColor: theme.colors.bgSuccessTint},
+              ]}>
+              <BaseText
+                style={[
+                  styles.cardPillText,
+                  {color: theme.colors.textSuccess},
+                ]}>
+                {pillText}
+              </BaseText>
             </View>
           )}
         </>
@@ -205,10 +173,7 @@ const HomeCard: React.FC<HomeCardProps> = ({
       )}
       {description && (
         <BaseText
-          style={[
-            styles.cardBodyDesc,
-            {color: theme.dark ? White : SlateDark},
-          ]}>
+          style={[styles.cardBodyDesc, {color: theme.colors.textSecondary}]}>
           {description}
         </BaseText>
       )}
@@ -239,8 +204,8 @@ const HomeCard: React.FC<HomeCardProps> = ({
         body={BodyComp}
         footer={FooterComp}
         style={{
-          backgroundColor: theme.dark ? CharcoalBlack : White,
-          borderColor: theme.dark ? LightBlack : Slate30,
+          backgroundColor: theme.colors.bgCard,
+          borderColor: theme.colors.borderDefault,
           borderWidth: 1,
           minHeight: HOME_CARD_HEIGHT,
           width: HOME_CARD_WIDTH,
@@ -253,7 +218,6 @@ const HomeCard: React.FC<HomeCardProps> = ({
 export const HomeCardSkeleton = () => {
   const {t} = useTranslation();
   const theme = useTheme();
-  const colors = useBackupColors();
   const skeletonColors = {
     backgroundColor: theme.dark ? '#363636' : '#FAFAFB',
     highlightColor: theme.dark ? '#575757' : Slate30,
@@ -267,8 +231,8 @@ export const HomeCardSkeleton = () => {
         style={[
           styles.skeletonCard,
           {
-            backgroundColor: colors.keyCardBg,
-            borderColor: colors.borderCard,
+            backgroundColor: theme.colors.bgCard,
+            borderColor: theme.colors.borderDefault,
           },
         ]}>
         <SkeletonPlaceholder {...skeletonColors}>

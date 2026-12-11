@@ -13,25 +13,11 @@ import {
 import {SafeAreaView} from '../safe-area/SafeAreaView';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '../../contexts';
-import {
-  Feather,
-  LightBlack,
-  LightBlue,
-  NeutralSlate,
-  SlateDark,
-  White,
-  Slate,
-  NotificationPrimary,
-  Action,
-  LuckySevens,
-  Slate30,
-  Black,
-  Success25,
-  LinkBlue,
-  Caution,
-} from '../../styles/colors';
+// White stays fixed behind QR codes (scanners need a white background).
+import {White} from '../../styles/colors';
 import {BaseText} from './Text';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
+import DoneCheckSvg from '../../../assets/img/check-green.svg';
 export {ActiveOpacity} from '@components/base/TouchableOpacity';
 
 export const {height: HEIGHT, width: WIDTH} = Dimensions.get('window');
@@ -159,14 +145,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 0,
   },
-  rowContainerWithoutFeedback: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    marginVertical: 0,
-    marginHorizontal: 10,
-  },
   currencyColumn: {marginLeft: 8, gap: 2},
   currencyImageContainer: {
     height: 50,
@@ -241,7 +219,6 @@ const styles = StyleSheet.create({
   importTextInput: {
     minHeight: 80,
     borderWidth: 0.75,
-    borderColor: LuckySevens,
     borderTopRightRadius: 4,
     borderTopLeftRadius: 4,
     textAlignVertical: 'top',
@@ -277,7 +254,6 @@ const styles = StyleSheet.create({
   searchContainer: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderColor: LuckySevens,
     alignItems: 'center',
     borderTopRightRadius: 4,
     borderTopLeftRadius: 4,
@@ -314,7 +290,6 @@ const styles = StyleSheet.create({
   },
   copyToClipboardContainer: {
     borderWidth: 1,
-    borderColor: LuckySevens,
     borderRadius: 4,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -339,7 +314,6 @@ const styles = StyleSheet.create({
   noResultsImgContainer: {paddingBottom: 40},
   noResultsDescription: {fontSize: 16},
   proposalBadgeContainer: {
-    backgroundColor: Action,
     borderRadius: 10,
     minHeight: 30,
     minWidth: 30,
@@ -372,14 +346,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 50,
-  },
-  chevronContainerTouchable: {
-    borderRadius: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 2,
-    height: 20,
-    width: 20,
   },
   chevronContainer: {
     borderRadius: 50,
@@ -445,7 +411,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 50,
-    backgroundColor: Action,
     alignSelf: 'flex-start',
     marginTop: 2,
     gap: 8,
@@ -454,7 +419,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     lineHeight: 24,
-    color: White,
   },
   tssInputWrapper: {
     flexDirection: 'row',
@@ -465,7 +429,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   tssStyledInput: {flex: 1, fontSize: 16, padding: 0},
-  tssErrorText: {color: Caution, fontSize: 14, marginBottom: 12},
+  tssErrorText: {fontSize: 14, marginBottom: 12},
   tssStepsSectionTitle: {
     fontSize: 20,
     fontWeight: '600',
@@ -536,7 +500,7 @@ const CtaContainerAbsoluteBase = React.forwardRef<
       ref={ref}
       style={[
         styles.ctaContainerAbsoluteBase,
-        background ? {backgroundColor: theme.colors.background} : null,
+        background ? {backgroundColor: theme.colors.bgScreen} : null,
         style,
       ]}
       {...rest}
@@ -572,7 +536,7 @@ export const Hr = React.forwardRef<View, React.ComponentProps<typeof View>>(
         ref={ref}
         style={[
           styles.hr,
-          {borderBottomColor: theme.dark ? LightBlack : '#ebecee'},
+          {borderBottomColor: theme.colors.borderDefault},
           style,
         ]}
         {...rest}
@@ -623,7 +587,7 @@ export const RowContainer: React.FC<
         styles.rowContainer,
         stacked && styles.rowContainerStacked,
         {
-          borderBottomColor: theme.dark ? LightBlack : LightBlue,
+          borderBottomColor: theme.colors.borderDefault,
           borderBottomWidth: isLast || noBorder ? 0 : 1,
           opacity: isDisabled ? 0.5 : 1,
         },
@@ -648,33 +612,6 @@ export const RowContainerWithoutBorders: React.FC<
     {...rest}
   />
 );
-
-export const RowContainerWithoutFeedback = React.forwardRef<
-  View,
-  RowContainerProps & React.ComponentProps<typeof View>
->(
-  (
-    {isLast, noBorder: _noBorder, isDisabled: _isDisabled, style, ...rest},
-    ref,
-  ) => {
-    const theme = useTheme();
-    return (
-      <View
-        ref={ref}
-        style={[
-          styles.rowContainerWithoutFeedback,
-          {
-            borderBottomColor: theme.dark ? LightBlack : LightBlue,
-            borderBottomWidth: isLast ? 0 : 1,
-          },
-          style,
-        ]}
-        {...rest}
-      />
-    );
-  },
-);
-RowContainerWithoutFeedback.displayName = 'RowContainerWithoutFeedback';
 
 export const CurrencyColumn = React.forwardRef<
   View,
@@ -709,7 +646,7 @@ export const CardContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.cardContainer,
-        {backgroundColor: theme.dark ? LightBlack : White},
+        {backgroundColor: theme.colors.bgCard},
         style,
       ]}
       {...rest}
@@ -736,7 +673,7 @@ export const SheetContainer = React.forwardRef<
         styles.sheetContainer,
         {
           paddingHorizontal: paddingHorizontal === 0 ? 0 : 30,
-          backgroundColor: theme.dark ? LightBlack : White,
+          backgroundColor: theme.colors.bgSheet,
           borderTopLeftRadius: topPlacement ? 0 : 17,
           borderTopRightRadius: topPlacement ? 0 : 17,
           borderBottomLeftRadius: topPlacement ? 17 : 0,
@@ -765,12 +702,30 @@ export const SettingTitle = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[styles.settingTitle, {color: theme.colors.text}, style]}
+      style={[styles.settingTitle, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
 });
 SettingTitle.displayName = 'SettingTitle';
+
+// Label in a settings-style info table (Wallet Information, Storage Usage):
+// SettingTitle size in the secondary text color, so the value stands out.
+// Menu rows keep SettingTitle. Small detail tables use DetailLabel (Text.tsx).
+export const SettingLabel = React.forwardRef<
+  Text,
+  React.ComponentProps<typeof BaseText>
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <SettingTitle
+      ref={ref}
+      style={[{color: theme.colors.textSecondary}, style]}
+      {...rest}
+    />
+  );
+});
+SettingLabel.displayName = 'SettingLabel';
 
 export const SettingDescription = React.forwardRef<
   Text,
@@ -782,7 +737,7 @@ export const SettingDescription = React.forwardRef<
       ref={ref}
       style={[
         styles.settingDescription,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -821,15 +776,24 @@ export const SettingView = React.forwardRef<
 SettingView.displayName = 'SettingView';
 
 // Info
+// Inside the gray Advanced Options box, an info box (and its pointer) uses the
+// screen color, like the text fields there; its own gray would vanish.
+const InsideAdvancedOptions = React.createContext(false);
+
 export const Info = React.forwardRef<View, React.ComponentProps<typeof View>>(
   ({style, ...rest}, ref) => {
     const theme = useTheme();
+    const insideAdvancedOptions = React.useContext(InsideAdvancedOptions);
     return (
       <View
         ref={ref}
         style={[
           styles.info,
-          {backgroundColor: theme.dark ? SlateDark : '#f8f9fe'},
+          {
+            backgroundColor: insideAdvancedOptions
+              ? theme.colors.bgScreen
+              : theme.colors.bgSubtle,
+          },
           style,
         ]}
         {...rest}
@@ -844,12 +808,17 @@ export const InfoTriangle = React.forwardRef<
   React.ComponentProps<typeof View>
 >(({style, ...rest}, ref) => {
   const theme = useTheme();
+  const insideAdvancedOptions = React.useContext(InsideAdvancedOptions);
   return (
     <View
       ref={ref}
       style={[
         styles.infoTriangle,
-        {borderBottomColor: theme.dark ? SlateDark : '#f8f9fe'},
+        {
+          borderBottomColor: insideAdvancedOptions
+            ? theme.colors.bgScreen
+            : theme.colors.bgSubtle,
+        },
         style,
       ]}
       {...rest}
@@ -864,15 +833,17 @@ export const AdvancedOptionsContainer = React.forwardRef<
 >(({style, ...rest}, ref) => {
   const theme = useTheme();
   return (
-    <View
-      ref={ref}
-      style={[
-        styles.advancedOptionsContainer,
-        {backgroundColor: theme.dark ? LightBlack : Feather},
-        style,
-      ]}
-      {...rest}
-    />
+    <InsideAdvancedOptions.Provider value={true}>
+      <View
+        ref={ref}
+        style={[
+          styles.advancedOptionsContainer,
+          {backgroundColor: theme.colors.bgSubtle},
+          style,
+        ]}
+        {...rest}
+      />
+    </InsideAdvancedOptions.Provider>
   );
 });
 AdvancedOptionsContainer.displayName = 'AdvancedOptionsContainer';
@@ -885,7 +856,7 @@ export const AdvancedOptionsButton: React.FC<
     <TouchableOpacity
       style={[
         styles.advancedOptionsButton,
-        {backgroundColor: theme.dark ? LightBlack : Feather},
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}
@@ -903,7 +874,7 @@ export const AdvancedOptionsButtonText = React.forwardRef<
       ref={ref}
       style={[
         styles.advancedOptionsButtonText,
-        {color: theme.dark ? White : NotificationPrimary},
+        {color: theme.colors.textLink},
         style,
       ]}
       {...rest}
@@ -922,7 +893,7 @@ export const AdvancedOptions = React.forwardRef<
       ref={ref}
       style={[
         styles.advancedOptions,
-        {borderTopColor: theme.dark ? SlateDark : Slate30},
+        {borderTopColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -949,7 +920,11 @@ export const ImportTextInput = React.forwardRef<
       ref={ref}
       style={[
         styles.importTextInput,
-        {color: theme.colors.text, backgroundColor: theme.colors.background},
+        {
+          color: theme.colors.textPrimary,
+          backgroundColor: theme.colors.bgScreen,
+          borderColor: theme.colors.borderInput,
+        },
         style,
       ]}
       {...rest}
@@ -1014,7 +989,7 @@ export const OptionList: React.FC<
     <TouchableOpacity
       style={[
         styles.optionList,
-        {backgroundColor: theme.dark ? LightBlack : Feather},
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}
@@ -1033,9 +1008,20 @@ OptionInfoContainer.displayName = 'OptionInfoContainer';
 export const SearchContainer = React.forwardRef<
   View,
   React.ComponentProps<typeof View>
->(({style, ...rest}, ref) => (
-  <View ref={ref} style={[styles.searchContainer, style]} {...rest} />
-));
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <View
+      ref={ref}
+      style={[
+        styles.searchContainer,
+        {borderColor: theme.colors.borderInput},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+});
 SearchContainer.displayName = 'SearchContainer';
 
 export const SearchInput = React.forwardRef<
@@ -1049,8 +1035,8 @@ export const SearchInput = React.forwardRef<
       style={[
         styles.searchInput,
         {
-          borderRightColor: theme.dark ? '#45484E' : LightBlue,
-          color: theme.colors.text,
+          borderRightColor: theme.colors.borderDefault,
+          color: theme.colors.textPrimary,
         },
         style,
       ]}
@@ -1065,10 +1051,15 @@ export const SearchRoundContainer = React.forwardRef<
   View,
   React.ComponentProps<typeof View>
 >(({style, ...rest}, ref) => {
+  const theme = useTheme();
   return (
     <View
       ref={ref}
-      style={[styles.searchRoundContainer, {borderColor: LuckySevens}, style]}
+      style={[
+        styles.searchRoundContainer,
+        {borderColor: theme.colors.borderInput},
+        style,
+      ]}
       {...rest}
     />
   );
@@ -1085,7 +1076,7 @@ export const SearchRoundInput = React.forwardRef<
       ref={ref}
       style={[
         styles.searchRoundInput,
-        {color: theme.dark ? Slate : SlateDark},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -1104,7 +1095,7 @@ export const HiddenContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.hiddenContainer,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}
@@ -1115,12 +1106,19 @@ HiddenContainer.displayName = 'HiddenContainer';
 
 export const CopyToClipboardContainer: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => (
-  <TouchableOpacity
-    style={[styles.copyToClipboardContainer, style]}
-    {...rest}
-  />
-);
+> = ({style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.copyToClipboardContainer,
+        {borderColor: theme.colors.borderInput},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 CopyToClipboardContainer.displayName = 'CopyToClipboardContainer';
 
 export const CopyImgContainer = React.forwardRef<
@@ -1133,7 +1131,7 @@ export const CopyImgContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.copyImgContainer,
-        {borderRightColor: theme.dark ? '#46494E' : LightBlue},
+        {borderRightColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -1169,9 +1167,19 @@ NoResultsDescription.displayName = 'NoResultsDescription';
 
 export const ProposalBadgeContainer: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => (
-  <TouchableOpacity style={[styles.proposalBadgeContainer, style]} {...rest} />
-);
+> = ({style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.proposalBadgeContainer,
+        {backgroundColor: theme.colors.bgAction},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 export const BadgeContainer = React.forwardRef<
   View,
@@ -1183,7 +1191,7 @@ export const BadgeContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.badgeContainer,
-        {borderColor: theme.dark ? LuckySevens : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -1200,7 +1208,7 @@ export const BadgeContainerTouchable: React.FC<
     <TouchableOpacity
       style={[
         styles.badgeContainerTouchable,
-        {borderColor: theme.dark ? LuckySevens : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -1216,22 +1224,6 @@ export const EmptyListContainer = React.forwardRef<
 ));
 EmptyListContainer.displayName = 'EmptyListContainer';
 
-export const ChevronContainerTouchable: React.FC<
-  React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => {
-  const theme = useTheme();
-  return (
-    <TouchableOpacity
-      style={[
-        styles.chevronContainerTouchable,
-        {backgroundColor: theme.dark ? SlateDark : NeutralSlate},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
-
 export const ChevronContainer = React.forwardRef<
   View,
   React.ComponentProps<typeof View>
@@ -1242,7 +1234,7 @@ export const ChevronContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.chevronContainer,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}
@@ -1292,7 +1284,7 @@ export const AccountChainsContainer: React.FC<
         parseCssPadding(padding ?? '5px 10px'),
         {
           maxWidth: maxWidth ? parseCssNumber(maxWidth) : 250,
-          backgroundColor: theme.dark ? LightBlack : NeutralSlate,
+          backgroundColor: theme.colors.bgSubtle,
         },
         style,
       ]}
@@ -1380,7 +1372,7 @@ export const TSSQRSectionContainer = React.forwardRef<
         styles.tssqrSectionContainer,
         {
           borderWidth: hideBorder ? 0 : 1,
-          borderColor: theme.dark ? SlateDark : Slate30,
+          borderColor: theme.colors.borderDefault,
           alignItems: fullWidth ? 'stretch' : 'center',
         },
         style,
@@ -1409,7 +1401,7 @@ export const TSSShareContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.tssShareContainer,
-        {borderTopColor: theme.dark ? SlateDark : Slate30},
+        {borderTopColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -1426,11 +1418,7 @@ export const TSSShareButtonText = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[
-        styles.tssShareButtonText,
-        {color: theme.dark ? LinkBlue : Action},
-        style,
-      ]}
+      style={[styles.tssShareButtonText, {color: theme.colors.textLink}, style]}
       {...rest}
     />
   );
@@ -1455,7 +1443,7 @@ export const TSSStepsContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.tssStepsContainer,
-        {borderColor: theme.dark ? SlateDark : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -1499,25 +1487,27 @@ TSSStepRail.displayName = 'TSSStepRail';
 interface TSSStepIndicatorProps {
   active?: boolean;
   completed?: boolean;
+  // Inside a sheet the gray circle uses the sheet's subtle fill (bgSubtle
+  // matches the dark-mode sheet itself). The number inside carries the state.
+  onSheet?: boolean;
 }
 
+// Same circle + content pairs as elsewhere in the app: done = solid success
+// circle with a white check (TSSStepDoneCheck, as on status icons),
+// in progress = highlight tint (like "create" buttons), waiting = subtle gray
+// (like header buttons).
 export const TSSStepIndicator = React.forwardRef<
   View,
   TSSStepIndicatorProps & React.ComponentProps<typeof View>
->(({active, completed, style, ...rest}, ref) => {
-  const theme = useTheme();
-  const dark = theme.dark;
+>(({active, completed, onSheet, style, ...rest}, ref) => {
+  const {colors} = useTheme();
   const backgroundColor = active
-    ? dark
-      ? '#2240C440'
-      : LightBlue
+    ? colors.bgHighlight
     : completed
-    ? dark
-      ? '#004D27'
-      : Success25
-    : dark
-    ? '#2A2A2A'
-    : '#F5F5F5';
+    ? colors.iconSuccess
+    : onSheet
+    ? colors.bgSubtleOnSheet
+    : colors.bgSubtle;
   return (
     <View
       ref={ref}
@@ -1528,6 +1518,20 @@ export const TSSStepIndicator = React.forwardRef<
 });
 TSSStepIndicator.displayName = 'TSSStepIndicator';
 
+// The one check used inside every done circle (step circles and the smaller
+// co-signer dots), so size, placement and color always match.
+export const TSSStepDoneCheck = ({small}: {small?: boolean}) => {
+  const {colors} = useTheme();
+  return (
+    <DoneCheckSvg
+      width={small ? 15 : 20}
+      height={small ? 12 : 16}
+      color={colors.iconOnFill}
+    />
+  );
+};
+TSSStepDoneCheck.displayName = 'TSSStepDoneCheck';
+
 interface TSSStepConnectorProps {
   completed?: boolean;
 }
@@ -1536,15 +1540,8 @@ export const TSSStepConnector = React.forwardRef<
   View,
   TSSStepConnectorProps & React.ComponentProps<typeof View>
 >(({completed, style, ...rest}, ref) => {
-  const theme = useTheme();
-  const dark = theme.dark;
-  const backgroundColor = completed
-    ? dark
-      ? '#004D27'
-      : Success25
-    : dark
-    ? '#2A2A2A'
-    : '#F5F5F5';
+  const {colors} = useTheme();
+  const backgroundColor = completed ? colors.iconSuccess : colors.borderDefault;
   return (
     <View
       ref={ref}
@@ -1566,21 +1563,39 @@ TSSStepContent.displayName = 'TSSStepContent';
 export const TSSContinuePillButton = React.forwardRef<
   React.ElementRef<typeof RNTouchableOpacity>,
   React.ComponentProps<typeof RNTouchableOpacity>
->(({style, ...rest}, ref) => (
-  <RNTouchableOpacity
-    ref={ref}
-    style={[styles.tssContinuePillButton, style]}
-    {...rest}
-  />
-));
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <RNTouchableOpacity
+      ref={ref}
+      style={[
+        styles.tssContinuePillButton,
+        {backgroundColor: theme.colors.bgAction},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+});
 TSSContinuePillButton.displayName = 'TSSContinuePillButton';
 
 export const TSSContinuePillText = React.forwardRef<
   Text,
   React.ComponentProps<typeof BaseText>
->(({style, ...rest}, ref) => (
-  <BaseText ref={ref} style={[styles.tssContinuePillText, style]} {...rest} />
-));
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      ref={ref}
+      style={[
+        styles.tssContinuePillText,
+        {color: theme.colors.textOnAction},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+});
 TSSContinuePillText.displayName = 'TSSContinuePillText';
 
 export const TSSInputWrapper = React.forwardRef<
@@ -1593,7 +1608,7 @@ export const TSSInputWrapper = React.forwardRef<
       ref={ref}
       style={[
         styles.tssInputWrapper,
-        {borderColor: theme.dark ? NeutralSlate : Black},
+        {borderColor: theme.colors.borderInput},
         style,
       ]}
       {...rest}
@@ -1610,11 +1625,7 @@ export const TSSStyledInput = React.forwardRef<
   return (
     <TextInput
       ref={ref}
-      style={[
-        styles.tssStyledInput,
-        {color: theme.dark ? White : Black},
-        style,
-      ]}
+      style={[styles.tssStyledInput, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -1624,9 +1635,16 @@ TSSStyledInput.displayName = 'TSSStyledInput';
 export const TSSErrorText = React.forwardRef<
   Text,
   React.ComponentProps<typeof BaseText>
->(({style, ...rest}, ref) => (
-  <BaseText ref={ref} style={[styles.tssErrorText, style]} {...rest} />
-));
+>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      ref={ref}
+      style={[styles.tssErrorText, {color: theme.colors.textDanger}, style]}
+      {...rest}
+    />
+  );
+});
 TSSErrorText.displayName = 'TSSErrorText';
 
 export const TSSStepsSectionTitle = React.forwardRef<
@@ -1639,7 +1657,7 @@ export const TSSStepsSectionTitle = React.forwardRef<
       ref={ref}
       style={[
         styles.tssStepsSectionTitle,
-        {color: theme.dark ? White : Black},
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -1656,7 +1674,7 @@ export const TSSStepNumber = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[styles.tssStepNumber, {color: theme.dark ? White : Black}, style]}
+      style={[styles.tssStepNumber, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -1671,7 +1689,7 @@ export const TSSStepTitle = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[styles.tssStepTitle, {color: theme.dark ? White : Black}, style]}
+      style={[styles.tssStepTitle, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -1688,7 +1706,7 @@ export const TSSStepSubtitle = React.forwardRef<
       ref={ref}
       style={[
         styles.tssStepSubtitle,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -1705,7 +1723,7 @@ export const TSSStatusText = React.forwardRef<
   return (
     <BaseText
       ref={ref}
-      style={[styles.tssStatusText, {color: theme.dark ? White : Black}, style]}
+      style={[styles.tssStatusText, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -1722,7 +1740,7 @@ export const TSSStatusSubText = React.forwardRef<
       ref={ref}
       style={[
         styles.tssStatusSubText,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}

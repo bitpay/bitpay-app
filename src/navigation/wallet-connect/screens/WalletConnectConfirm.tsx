@@ -41,7 +41,7 @@ import {ALL_EDGES} from '../../../components/safe-area/SafeAreaView';
 import {GetFeeOptions} from '../../../store/wallet/effects/fee/fee';
 import {Trans, useTranslation} from 'react-i18next';
 import Banner from '../../../components/banner/Banner';
-import {BaseText, H7} from '../../../components/styled/Text';
+import {BaseText, DetailLabel} from '../../../components/styled/Text';
 import {Hr} from '../../../components/styled/Containers';
 import {Analytics} from '../../../store/analytics/analytics.effects';
 import {
@@ -498,7 +498,7 @@ const WalletConnectConfirm = () => {
         />
         <Hr />
         <ItemContainer>
-          <H7>{t('Connected to')}</H7>
+          <DetailLabel>{t('Connected to')}</DetailLabel>
           {peerUrl ? (
             <ClipboardContainer>
               {clipboardObj.copied && clipboardObj.type === 'dappUri' ? (
@@ -540,7 +540,7 @@ const WalletConnectConfirm = () => {
         <Hr />
         {request?.params?.request?.method ? (
           <ItemContainer>
-            <H7>{t('Method')}</H7>
+            <DetailLabel>{t('Method')}</DetailLabel>
             <NoteLabel numberOfLines={1} ellipsizeMode={'tail'}>
               {request?.params?.request?.method}
             </NoteLabel>
@@ -786,7 +786,7 @@ const WalletConnectConfirm = () => {
         {txDetails?.data ? (
           <>
             <ItemContainer>
-              <H7>{t('Encoded Data')}</H7>
+              <DetailLabel>{t('Encoded Data')}</DetailLabel>
               <ClipboardContainer>
                 {clipboardObj.copied && clipboardObj.type === 'contractData' ? (
                   <CopiedSvg width={17} />

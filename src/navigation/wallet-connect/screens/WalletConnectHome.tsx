@@ -6,6 +6,7 @@ import {
 } from '@react-navigation/native';
 import React, {useCallback, useEffect, useLayoutEffect, useState} from 'react';
 import {
+  DetailLabel,
   H5,
   H7,
   InfoDescription,
@@ -705,7 +706,7 @@ const WalletConnectHome = () => {
           <HeaderTitle>{t('Summary')}</HeaderTitle>
           <Hr />
           <ItemContainer>
-            <H7>{t('Connected to')}</H7>
+            <DetailLabel>{t('Connected to')}</DetailLabel>
             {peerUrl ? (
               <ClipboardContainer>
                 {clipboardObj.copied && clipboardObj.type === 'dappUri' ? (
@@ -747,7 +748,7 @@ const WalletConnectHome = () => {
           </ItemContainer>
           <Hr />
           <ItemContainer>
-            <H7>{t('Linked Wallet')}</H7>
+            <DetailLabel>{t('Linked Wallet')}</DetailLabel>
             {selectedAccountAddress ? (
               <ClipboardContainer>
                 {clipboardObj.copied && clipboardObj.type === 'address' ? (

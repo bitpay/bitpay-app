@@ -2,13 +2,7 @@ import React from 'react';
 import Modal from 'react-native-modal';
 import {useTheme} from '../../../contexts';
 import {WIDTH} from '../../../components/styled/Containers';
-import {
-  Black,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import {useTranslation} from 'react-i18next';
 import {H4, Paragraph, TextAlign} from '../../../components/styled/Text';
 import Button from '../../../components/button/Button';
@@ -41,7 +35,7 @@ const ModalContainer = ({style, ...rest}: ViewProps) => {
     <View
       style={[
         styles.modalContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -57,11 +51,7 @@ const Description = React.forwardRef<
   return (
     <Paragraph
       ref={ref}
-      style={[
-        styles.description,
-        {color: theme.dark ? NeutralSlate : SlateDark},
-        style,
-      ]}
+      style={[styles.description, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -90,8 +80,8 @@ const TwoFactorRequiredModal = ({
     <View>
       <Modal
         isVisible={isVisible}
-        backdropOpacity={theme.dark ? 0.8 : 0.6}
-        backdropColor={theme.dark ? LightBlack : Black}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         animationIn={'fadeInUp'}
         animationOut={'fadeOutDown'}
         backdropTransitionOutTiming={0}

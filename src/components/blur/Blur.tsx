@@ -22,7 +22,7 @@ export const Blur = React.memo(() => {
       style={blurViewStyle}
       blurType={blurType}
       blurAmount={10}
-      reducedTransparencyFallbackColor={theme.colors.background}
+      reducedTransparencyFallbackColor={theme.colors.bgScreen}
     />
   );
 });

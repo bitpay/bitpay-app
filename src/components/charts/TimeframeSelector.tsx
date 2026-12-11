@@ -4,14 +4,7 @@ import {useTheme} from '../../contexts';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {ActiveOpacity} from '../styled/Containers';
 import {BaseText} from '../styled/Text';
-import {
-  Action,
-  LightBlue,
-  LinkBlue,
-  Midnight,
-  Slate30,
-  SlateDark,
-} from '../../styles/colors';
+import {LightBlue, Midnight, Slate30, SlateDark} from '../../styles/colors';
 
 export type TimeframeSelectorOption<T extends string> = {
   value: T;
@@ -102,9 +95,7 @@ export const TimeframeSelector = <T extends string>({
                   styles.timeframeText,
                   {
                     color: active
-                      ? theme.dark
-                        ? LinkBlue
-                        : Action
+                      ? theme.colors.textLink
                       : theme.dark
                       ? Slate30
                       : SlateDark,

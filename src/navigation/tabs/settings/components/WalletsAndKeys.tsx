@@ -10,6 +10,8 @@ import {
   SettingTitle,
 } from '../../../../components/styled/Containers';
 import {Link} from '../../../../components/styled/Text';
+import {TouchableOpacity} from '@components/base/TouchableOpacity';
+import {StatusTag} from '../../../../components/backup/BackupCards';
 import {showBottomNotificationModal} from '../../../../store/app/app.actions';
 import {Key} from '../../../../store/wallet/wallet.models';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
@@ -105,11 +107,17 @@ const WalletsAndKeys = () => {
                     })}
                   </KeyStatusButton>
                 ) : (
-                  <KeyStatusButton
-                    buttonType={'pill'}
+                  // Same "Backup Required" tag as Home and Key Settings; tapping
+                  // it starts the backup. hitSlop grows the 22pt tag to 44pt.
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Backup Required')}
+                    activeOpacity={ActiveOpacity}
+                    hitSlop={{top: 11, bottom: 11, left: 8, right: 8}}
+                    style={styles.keyStatusButton}
                     onPress={() => onPressBackup(key)}>
-                    {t('Backup Required')}
-                  </KeyStatusButton>
+                    <StatusTag tone="warning">{t('Backup Required')}</StatusTag>
+                  </TouchableOpacity>
                 )}
               </Setting>
               <Hr />

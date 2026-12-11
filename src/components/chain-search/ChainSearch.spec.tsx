@@ -18,7 +18,10 @@ jest.mock('../../utils/hooks', () => ({
 }));
 
 jest.mock('../../contexts', () => ({
-  useTheme: () => ({dark: false}),
+  useTheme: () => ({
+    dark: false,
+    colors: require('../../themes/colorRoles').LightColorRoles,
+  }),
 }));
 
 jest.mock('react-i18next', () => ({

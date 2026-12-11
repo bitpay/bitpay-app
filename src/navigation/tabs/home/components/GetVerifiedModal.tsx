@@ -15,12 +15,6 @@ import {BaseText} from '../../../../components/styled/Text';
 import {WIDTH} from '../../../../components/styled/Containers';
 import Button from '../../../../components/button/Button';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
-import {
-  LightBlack,
-  LightBlue,
-  SlateDark,
-  White,
-} from '../../../../styles/colors';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {setShowKycGetVerifiedModal} from '../../../../store/app/app.actions';
 import {SumSubActions, SumSubSelectors} from '../../../../store/sumsub';
@@ -97,11 +91,7 @@ const ModalCard = ({style, ...rest}: ViewProps) => {
   const theme = useTheme();
   return (
     <View
-      style={[
-        styles.modalCard,
-        {backgroundColor: theme.dark ? LightBlack : White},
-        style,
-      ]}
+      style={[styles.modalCard, {backgroundColor: theme.colors.bgSheet}, style]}
       {...rest}
     />
   );
@@ -113,7 +103,7 @@ const IllustrationContainer = ({style, ...rest}: ViewProps) => {
     <View
       style={[
         styles.illustrationContainer,
-        {backgroundColor: theme.dark ? 'rgba(34, 64, 196, 0.25)' : LightBlue},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -137,7 +127,7 @@ const Title = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
   return (
     <BaseText
       ref={ref}
-      style={[styles.title, {color: theme.dark ? White : '#000000'}, style]}
+      style={[styles.title, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -148,7 +138,7 @@ const Body = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
   return (
     <BaseText
       ref={ref}
-      style={[styles.body, {color: theme.dark ? White : SlateDark}, style]}
+      style={[styles.body, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -156,6 +146,7 @@ const Body = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
 
 const GetVerifiedModal: React.FC = () => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const dispatch = useAppDispatch();
   const isVisible = useAppSelector(({APP}) => APP.showKycGetVerifiedModal);
   const canStartKyc = useAppSelector(SumSubSelectors.selectCanStartKyc);
@@ -198,7 +189,7 @@ const GetVerifiedModal: React.FC = () => {
       isVisible={isVisible}
       fullscreen={true}
       paddingTop={0}
-      backgroundColor={'rgba(0, 0, 0, 0.4)'}
+      backgroundColor="transparent"
       onBackdropPress={dismiss}
       onModalHide={handleModalHide}>
       <BackdropScroll>
@@ -210,8 +201,15 @@ const GetVerifiedModal: React.FC = () => {
               <IconKycGetVerified width={200} height={203} />
               <CloseButton
                 onPress={dismiss}
+                // 32pt icon + 6pt on each side = 44pt tap area.
+                hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+                accessibilityRole="button"
                 accessibilityLabel={t('Dismiss identity verification')}>
-                <IconClose width={32} height={32} />
+                <IconClose
+                  width={32}
+                  height={32}
+                  color={theme.colors.iconDefault}
+                />
               </CloseButton>
             </IllustrationContainer>
             <Content>

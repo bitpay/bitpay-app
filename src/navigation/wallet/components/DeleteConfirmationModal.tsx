@@ -5,7 +5,6 @@ import {SheetContainer} from '../../../components/styled/Containers';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
 import CautionSvg from '../../../../assets/img/error.svg';
 import {H4, Link, Paragraph} from '../../../components/styled/Text';
-import {SlateDark, White} from '../../../styles/colors';
 import haptic from '../../../components/haptic-feedback/haptic';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useTranslation} from 'react-i18next';
@@ -32,7 +31,6 @@ const styles = StyleSheet.create({
   actionsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderTopColor: '#ebebeb',
     borderTopWidth: 1,
     paddingTop: 20,
   },
@@ -45,7 +43,7 @@ const DeleteConfirmationModal = ({
   onPressCancel,
 }: ConfirmationModalProps) => {
   const {t} = useTranslation();
-  const theme = useTheme();
+  const {colors} = useTheme();
   return (
     <SheetModal
       modalLibrary={'bottom-sheet'}
@@ -53,34 +51,33 @@ const DeleteConfirmationModal = ({
       onBackdropPress={onPressCancel}>
       <SheetContainer>
         <View style={styles.header}>
-          <CautionSvg />
+          <CautionSvg color={colors.iconDanger} />
           <H4 style={styles.title}>{t('Warning!')}</H4>
         </View>
 
         <Paragraph
-          style={[
-            styles.deleteModalParagraph,
-            {color: theme.dark ? White : SlateDark},
-          ]}>
+          style={[styles.deleteModalParagraph, {color: colors.textSecondary}]}>
           {description}
         </Paragraph>
 
-        <View style={styles.actionsContainer}>
+        <View
+          style={[
+            styles.actionsContainer,
+            {borderTopColor: colors.borderDefault},
+          ]}>
           <TouchableOpacity
             onPress={() => {
               haptic('impactLight');
               onPressOk();
             }}>
-            <Link>{t('DELETE')}</Link>
+            <Link style={{color: colors.textDanger}}>{t('DELETE')}</Link>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => {
               haptic('impactLight');
               onPressCancel();
             }}>
-            <Link style={{color: theme.dark ? White : SlateDark}}>
-              {t('NEVERMIND')}
-            </Link>
+            <Link style={{color: colors.textSecondary}}>{t('NEVERMIND')}</Link>
           </TouchableOpacity>
         </View>
       </SheetContainer>

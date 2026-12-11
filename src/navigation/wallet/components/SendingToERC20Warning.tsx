@@ -8,15 +8,6 @@ import {
   SheetContainer,
 } from '../../../components/styled/Containers';
 import {
-  Action,
-  Black,
-  LightBlack,
-  LightBlue,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
-import {
   getProtocolName,
   getBadgeImg,
   titleCasing,
@@ -108,10 +99,7 @@ const styles = StyleSheet.create({
 const CloseButtonText = ({style, ...rest}: TextProps) => {
   const theme = useTheme();
   return (
-    <Paragraph
-      style={[{color: theme.dark ? White : Action}, style]}
-      {...rest}
-    />
+    <Paragraph style={[{color: theme.colors.textLink}, style]} {...rest} />
   );
 };
 
@@ -139,19 +127,22 @@ export const ContractHeaderContainer = ({
 interface TitleContainerProps {
   size?: number;
   marginLeft?: number;
+  // Label above a value (Network, Contract Address): table label color.
+  label?: boolean;
 }
 
 export const TitleContainer = React.forwardRef<
   Text,
   TitleContainerProps & TextProps
->(({size = 14, marginLeft = 0, style, ...rest}, ref) => {
+>(({size = 14, marginLeft = 0, label = false, style, ...rest}, ref) => {
   const theme = useTheme();
+  const color = label ? theme.colors.textSecondary : theme.colors.textPrimary;
   return (
     <BaseText
       ref={ref}
       style={[
         styles.titleContainer,
-        {fontSize: size, color: theme.colors.text, marginLeft},
+        {fontSize: size, color, marginLeft},
         style,
       ]}
       {...rest}
@@ -166,7 +157,7 @@ export const ContractLink = React.forwardRef<Text, TextProps>(
     return (
       <BaseText
         ref={ref}
-        style={[styles.contractLink, {color: theme.colors.link}, style]}
+        style={[styles.contractLink, {color: theme.colors.textLink}, style]}
         {...rest}
       />
     );
@@ -183,8 +174,9 @@ export const ContractAddressText = React.forwardRef<Text, TextProps>(
         style={[
           styles.contractAddressText,
           {
-            color: theme.dark ? White : SlateDark,
-            borderColor: theme.dark ? SlateDark : Slate30,
+            // The contract address is a value: primary text.
+            color: theme.colors.textPrimary,
+            borderColor: theme.colors.borderDefault,
           },
           style,
         ]}
@@ -211,7 +203,7 @@ const SendingToNetworkBadge = ({
     <View
       style={[
         styles.sendingToNetworkBadge,
-        {borderColor: theme.dark ? SlateDark : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -225,7 +217,8 @@ const SendingToNetwork = ({style, ...rest}: TextProps) => {
     <BaseText
       style={[
         styles.sendingToNetwork,
-        {color: theme.dark ? White : SlateDark},
+        // The network name is a value: primary text.
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -240,8 +233,8 @@ const SendingToDescription = ({style, ...rest}: TextProps) => {
       style={[
         styles.sendingToDescription,
         {
-          color: theme.dark ? White : Black,
-          borderBottomColor: theme.dark ? LightBlack : LightBlue,
+          color: theme.colors.textPrimary,
+          borderBottomColor: theme.colors.borderDefault,
         },
         style,
       ]}
@@ -302,7 +295,7 @@ const SendingToERC20Warning = ({isVisible, closeModal, wallet}: Props) => {
               },
             )}
           </SendingToDescription>
-          <TitleContainer>{t('Network')}</TitleContainer>
+          <TitleContainer label>{t('Network')}</TitleContainer>
           <SendingToNetworkBadgeContainer>
             <SendingToNetworkBadge>
               <CurrencyImage
@@ -315,7 +308,7 @@ const SendingToERC20Warning = ({isVisible, closeModal, wallet}: Props) => {
             </SendingToNetworkBadge>
           </SendingToNetworkBadgeContainer>
           <ContractHeaderContainer>
-            <TitleContainer>{t('Contract Address')}</TitleContainer>
+            <TitleContainer label>{t('Contract Address')}</TitleContainer>
             <LinkContainer>
               <LinkIcon />
               <ContractLink onPress={() => dispatch(viewOnBlockchain(wallet))}>

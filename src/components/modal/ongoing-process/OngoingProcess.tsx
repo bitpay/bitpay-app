@@ -7,7 +7,6 @@ import {
   View,
 } from 'react-native';
 import {useTheme} from '../../../contexts';
-import {LightBlack, White} from '../../../styles/colors';
 import {useAppSelector} from '../../../utils/hooks';
 import {BlurContainer} from '../../blur/Blur';
 import {BaseText} from '../../styled/Text';
@@ -55,19 +54,15 @@ const OnGoingProcessModalContent: React.FC = React.memo(() => {
 
   const modalContent = useMemo(
     () => (
-      <View
-        style={[
-          styles.row,
-          {backgroundColor: theme.dark ? LightBlack : White},
-        ]}>
+      <View style={[styles.row, {backgroundColor: theme.colors.bgSheet}]}>
         <View style={styles.activityIndicatorContainer}>
-          <ActivityIndicator color={theme.colors.description} />
+          <ActivityIndicator color={theme.colors.spinner} />
         </View>
         <BaseText style={styles.message}>{message}</BaseText>
         <BlurContainer />
       </View>
     ),
-    [message, theme.dark, theme.colors.description],
+    [message, theme.colors.bgSheet, theme.colors.spinner],
   );
 
   return (
@@ -77,7 +72,6 @@ const OnGoingProcessModalContent: React.FC = React.memo(() => {
       deviceWidth={SCREEN_WIDTH}
       presentationStyle="overFullScreen"
       isVisible={appWasInit && isVisible}
-      backdropOpacity={0.4}
       coverScreen={true}
       statusBarTranslucent={true}
       animationIn={'fadeInRight'}

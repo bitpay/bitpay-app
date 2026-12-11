@@ -8,6 +8,7 @@ import {
 } from '../../../components/styled/Containers';
 import {
   BaseText,
+  DetailLabel,
   H7,
   InfoDescription,
   InfoHeader,
@@ -346,7 +347,7 @@ const WalletConnectRequestDetails = () => {
                 <>
                   <ItemContainer>
                     <ItemTitleContainer>
-                      <H7>{t('Address')}</H7>
+                      <DetailLabel>{t('Address')}</DetailLabel>
                     </ItemTitleContainer>
                     <View style={styles.addressContainer}>
                       {clipboardObj.copied &&
@@ -385,9 +386,9 @@ const WalletConnectRequestDetails = () => {
               ) : null}
               <View style={styles.messageTitleContainer}>
                 <ItemTitleContainer>
-                  <H7>
+                  <DetailLabel>
                     {decodedInstructions ? t('Instructions') : t('Message')}
-                  </H7>
+                  </DetailLabel>
                   <View style={{paddingLeft: 10}}>
                     {clipboardObj.copied && clipboardObj.type === 'message' ? (
                       <CopiedSvg width={17} />
@@ -412,7 +413,7 @@ const WalletConnectRequestDetails = () => {
             <>
               <ItemContainer>
                 <ItemTitleContainer>
-                  <H7>{t('Date')}</H7>
+                  <DetailLabel>{t('Date')}</DetailLabel>
                 </ItemTitleContainer>
                 <View style={styles.messageNoteContainer}>
                   <H7 numberOfLines={1} ellipsizeMode={'middle'}>

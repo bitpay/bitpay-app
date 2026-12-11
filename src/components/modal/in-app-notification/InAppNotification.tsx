@@ -1,6 +1,5 @@
 import React, {useCallback, useMemo, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {Action, LightBlack, White} from '../../../styles/colors';
 import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
 import {BlurContainer} from '../../blur/Blur';
 import {BaseText} from '../../styled/Text';
@@ -41,7 +40,6 @@ const styles = StyleSheet.create({
   message: {
     fontWeight: '700',
     flexWrap: 'wrap',
-    color: 'white',
     marginRight: 15,
   },
   closeModalContainer: {
@@ -110,9 +108,9 @@ const InAppNotificationContent: React.FC = React.memo(() => {
     () => ({
       width: 20,
       height: 20,
-      color: White,
+      color: theme.colors.iconOnFill,
     }),
-    [],
+    [theme.colors.iconOnFill],
   );
 
   const walletConnectIcon = useMemo(
@@ -129,7 +127,6 @@ const InAppNotificationContent: React.FC = React.memo(() => {
     <BaseModal
       id={'inAppNotification'}
       isVisible={appWasInit && isVisible}
-      backdropOpacity={0.4}
       animationIn={'fadeInDown'}
       animationOut={'fadeOutUp'}
       backdropTransitionOutTiming={0}
@@ -145,11 +142,15 @@ const InAppNotificationContent: React.FC = React.memo(() => {
         <View
           style={[
             styles.row,
-            {backgroundColor: theme.dark ? LightBlack : Action},
+            // Blue with white text in both modes, like a white-text button.
+            {backgroundColor: theme.colors.bgAction},
           ]}>
           <View style={styles.messageContainer}>
             {walletConnectIcon}
-            <BaseText style={styles.message}>{message}</BaseText>
+            <BaseText
+              style={[styles.message, {color: theme.colors.textOnAction}]}>
+              {message}
+            </BaseText>
           </View>
           <View style={styles.closeModalContainer}>
             <TouchableOpacity onPress={onBackdropPress}>

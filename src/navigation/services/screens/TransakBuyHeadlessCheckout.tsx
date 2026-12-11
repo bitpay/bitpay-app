@@ -12,6 +12,7 @@ import {
   ViewProps,
 } from 'react-native';
 import Modal from 'react-native-modal';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import WebView from 'react-native-webview';
 import {
   CommonActions,
@@ -1301,7 +1302,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         deviceHeight={HEIGHT}
         deviceWidth={WIDTH}
         backdropTransitionOutTiming={0}
-        backdropOpacity={0.85}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         useNativeDriverForBackdrop={true}
         useNativeDriver={true}
         animationIn={'fadeInUp'}
@@ -1424,7 +1426,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
         deviceHeight={HEIGHT}
         deviceWidth={WIDTH}
         backdropTransitionOutTiming={0}
-        backdropOpacity={0.85}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         useNativeDriverForBackdrop={true}
         useNativeDriver={true}
         animationIn={'fadeInUp'}

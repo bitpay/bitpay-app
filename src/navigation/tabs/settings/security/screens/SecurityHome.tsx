@@ -9,7 +9,6 @@ import SheetModal from '@components/modal/base/sheet/SheetModal';
 import {NativeModules, Platform, StyleSheet, View} from 'react-native';
 import React, {useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {useThemeType} from '../../../../../utils/hooks/useThemeType';
 import {RootState} from '../../../../../store';
 import {AppActions} from '../../../../../store/app';
 import ReactNativeBiometrics, {BiometryTypes} from 'react-native-biometrics';
@@ -18,18 +17,9 @@ import {LOCK_AUTHORIZED_TIME} from '../../../../../constants/Lock';
 import {showBottomNotificationModal} from '../../../../../store/app/app.actions';
 import {checkFaceIdPermissions} from '../../../../../store/app/app.effects';
 import FingerprintImg from '../../../../../../assets/img/fingerprint.svg';
-import FingerprintDarkModeImg from '../../../../../../assets/img/fingerprint-darkmode.svg';
 import FaceImg from '../../../../../../assets/img/face.svg';
-import FaceDarkModeImg from '../../../../../../assets/img/face-darkmode.svg';
 import PinImg from '../../../../../../assets/img/pin.svg';
-import PinDarkModeImg from '../../../../../../assets/img/pin-darkmode.svg';
 import {useTheme} from '../../../../../contexts';
-import {
-  LightBlue,
-  Midnight,
-  SlateDark,
-  White,
-} from '../../../../../styles/colors';
 import {H4, Paragraph} from '../../../../../components/styled/Text';
 import {useTranslation} from 'react-i18next';
 import {sleep} from '../../../../../utils/helper-methods';
@@ -46,19 +36,21 @@ export type SecurityHomeProps = {
   navigation: NavigationProp<any>;
 };
 
-const FingerprintSvg = {
-  light: <FingerprintImg />,
-  dark: <FingerprintDarkModeImg />,
+// Lock method icons: blue on the blue tint circle (bgHighlight + iconAccent),
+// the same pair as the app's other "create / enable" icons.
+const FingerprintSvg = () => {
+  const theme = useTheme();
+  return <FingerprintImg color={theme.colors.iconAccent} />;
 };
 
-const FaceSvg = {
-  light: <FaceImg />,
-  dark: <FaceDarkModeImg />,
+const FaceSvg = () => {
+  const theme = useTheme();
+  return <FaceImg color={theme.colors.iconAccent} />;
 };
 
-const PinSvg = {
-  light: <PinImg />,
-  dark: <PinDarkModeImg />,
+const PinSvg = () => {
+  const theme = useTheme();
+  return <PinImg color={theme.colors.iconAccent} />;
 };
 
 const styles = StyleSheet.create({
@@ -98,7 +90,7 @@ const ImgContainer = ({
     <TouchableOpacity
       style={[
         styles.imgContainer,
-        {backgroundColor: theme.dark ? Midnight : LightBlue},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -123,7 +115,7 @@ const EnableLockModalParagraph = ({
     <Paragraph
       style={[
         styles.enableLockModalParagraph,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -138,7 +130,6 @@ const SecurityHome: React.FC<SecurityHomeProps> = ({navigation}) => {
   const {t} = useTranslation();
   const navigator = useNavigation();
   const dispatch = useDispatch();
-  const themeType = useThemeType();
   const logger = useLogger();
   const [lockWarningModalVisible, setLockWarningModalVisible] = useState(false);
   const [lockOptionsModalVisible, setLockOptionsModalVisible] = useState(false);
@@ -339,16 +330,16 @@ const SecurityHome: React.FC<SecurityHomeProps> = ({navigation}) => {
                 onPress={() => {
                   setLockOption('fingerprint');
                 }}>
-                {FingerprintSvg[themeType]}
+                <FingerprintSvg />
               </ImgContainer>
             )}
             {Platform.OS === 'ios' && (
               <ImgContainer onPress={() => setLockOption('face')}>
-                {FaceSvg[themeType]}
+                <FaceSvg />
               </ImgContainer>
             )}
             <ImgContainer onPress={() => setLockOption('pin')}>
-              {PinSvg[themeType]}
+              <PinSvg />
             </ImgContainer>
           </ImgRow>
         </SheetContainer>

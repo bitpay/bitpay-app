@@ -1,7 +1,6 @@
 import React from 'react';
 import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
 import {useTheme} from '../../../../contexts';
-import {Black, White} from '../../../../styles/colors';
 import BottomAmount, {BottomAmountProps, LimitsOpts} from './BottomAmount';
 import {Platform, StyleSheet, ViewProps} from 'react-native';
 import {
@@ -9,6 +8,7 @@ import {
   SafeAreaView,
 } from '../../../../components/safe-area/SafeAreaView';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
+import {KEYPAD_BACKDROP_OPACITY} from '../../../../components/modal/base/backdrop';
 import {BottomAmountPillsProps} from './BottomAmountPills';
 
 const styles = StyleSheet.create({
@@ -16,6 +16,9 @@ const styles = StyleSheet.create({
   // root has no height of its own, so the sheet would measure as 0 tall.
   amountModalContainer: {
     marginBottom: Platform.OS === 'ios' ? 25 : 10,
+    // Top edge of the keypad: with no dim behind it, this line separates it
+    // from the swap form (same as Hr).
+    borderTopWidth: 1,
   },
 });
 
@@ -26,7 +29,10 @@ const StyledAmountModalContainer: React.FC<ViewProps> = ({style, ...rest}) => {
       edges={ALL_EDGES}
       style={[
         styles.amountModalContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {
+          backgroundColor: theme.colors.bgScreen,
+          borderTopColor: theme.colors.borderDefault,
+        },
         style,
       ]}
       {...rest}
@@ -62,6 +68,7 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
 );
 
 const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
+  const theme = useTheme();
   const {
     onBackdropPress,
     onSendMaxPressed,
@@ -79,7 +86,11 @@ const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
     <SheetModal
       modalLibrary={'bottom-sheet'}
       isVisible={isVisible}
-      backdropOpacity={0.2}
+      // No dim: the amount you type shows on the swap form behind it.
+      backdropOpacity={KEYPAD_BACKDROP_OPACITY}
+      // Same color as its content (screen color), so no lighter band shows
+      // around it now that default sheets use bgSheet.
+      backgroundColor={theme.colors.bgScreen}
       onBackdropPress={onBackdropPress}>
       <AmountModalContainerHOC>
         <BottomAmount

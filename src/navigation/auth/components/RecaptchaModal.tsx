@@ -110,8 +110,7 @@ export const RecaptchaModal = React.forwardRef<CaptchaRef, RecaptchaModalProps>(
         modalLibrary="bottom-sheet"
         isVisible={isVisible}
         fullscreen={true}
-        backdropOpacity={0.85}
-        backgroundColor="rgba(0,0,0,.3)"
+        backgroundColor="transparent"
         enableBackdropDismiss={false}
         onBackdropPress={onCancel ?? (() => {})}
         paddingTop={0}>

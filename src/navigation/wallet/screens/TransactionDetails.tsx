@@ -1,4 +1,5 @@
 import {
+  DetailLabel,
   BaseText,
   H7,
   H6,
@@ -80,7 +81,12 @@ import CopiedSvg from '../../../../assets/img/copied-success.svg';
 import {useTranslation} from 'react-i18next';
 import {TxDescription} from './send/confirm/TxDescription';
 import {SUPPORTED_VM_TOKENS} from '../../../constants/currencies';
-import {DetailColumn, DetailContainer, DetailRow} from './send/confirm/Shared';
+import {
+  ConfirmSubText,
+  DetailColumn,
+  DetailContainer,
+  DetailRow,
+} from './send/confirm/Shared';
 import {RootState} from '../../../store';
 import {getDecodedTransactionsByHash} from '../../../store/moralis/moralis.effects';
 import {
@@ -335,6 +341,7 @@ const TransactionDetailsContent = ({
   // `transaction` prop in place (note/uiDescription) so the shared history
   // object reflects the edit; the compiler assumes props are immutable.
   'use no memo';
+  const theme = useTheme();
   const logger = useLogger();
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
   const contacts = useAppSelector(({CONTACT}: RootState) => CONTACT.list);
@@ -701,11 +708,12 @@ const TransactionDetailsContent = ({
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Miner fee')}</H7>
+                  <DetailLabel>{t('Miner fee')}</DetailLabel>
                   <DetailColumn>
                     <H6>{txs.feeStr}</H6>
+                    {/* Lines under the fee value: supporting text, as on the confirm screen. */}
                     {!isTestnet ? (
-                      <H7>
+                      <ConfirmSubText>
                         {txs.feeFiatStr}{' '}
                         {txs.feeRateStr
                           ? '(' +
@@ -714,12 +722,16 @@ const TransactionDetailsContent = ({
                             t('of total amount') +
                             ')'
                           : null}
-                      </H7>
+                      </ConfirmSubText>
                     ) : (
-                      <SubTitle>{t('Test Only - No Value')}</SubTitle>
+                      <SubTitle style={{color: theme.colors.textSecondary}}>
+                        {t('Test Only - No Value')}
+                      </SubTitle>
                     )}
                     {txs.feeRate ? (
-                      <SubTitle>{t('Fee rate: ') + txs.feeRate}</SubTitle>
+                      <SubTitle style={{color: theme.colors.textSecondary}}>
+                        {t('Fee rate: ') + txs.feeRate}
+                      </SubTitle>
                     ) : null}
                   </DetailColumn>
                 </DetailRow>
@@ -736,7 +748,7 @@ const TransactionDetailsContent = ({
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Created by')}</H7>
+                  <DetailLabel>{t('Created by')}</DetailLabel>
 
                   <H7>{txs.creatorName}</H7>
                 </DetailRow>
@@ -748,7 +760,7 @@ const TransactionDetailsContent = ({
           {txs.ts || txs.createdOn || txs.time ? (
             <DetailContainer>
               <DetailRow>
-                <H7>{t('Date')}</H7>
+                <DetailLabel>{t('Date')}</DetailLabel>
                 <H7>
                   {GetAmFormatDate(
                     (txs.ts || txs.createdOn || txs.time)! * 1000,
@@ -764,7 +776,7 @@ const TransactionDetailsContent = ({
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Nonce')}</H7>
+                  <DetailLabel>{t('Nonce')}</DetailLabel>
                   <H7>{txs.nonce}</H7>
                 </DetailRow>
               </DetailContainer>
@@ -774,7 +786,7 @@ const TransactionDetailsContent = ({
 
           <DetailContainer>
             <DetailRow>
-              <H7>{t('Confirmations')}</H7>
+              <DetailLabel>{t('Confirmations')}</DetailLabel>
               <DetailColumn>
                 {!txs.confirmations ? (
                   <TouchableOpacity
@@ -805,7 +817,7 @@ const TransactionDetailsContent = ({
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Status')}</H7>
+                  <DetailLabel>{t('Status')}</DetailLabel>
                   <DetailColumn>
                     <H7 style={{color: Caution}}>{t('Fail')}</H7>
                   </DetailColumn>
@@ -822,7 +834,7 @@ const TransactionDetailsContent = ({
 
           <DetailContainer>
             <DetailRow>
-              <H7>{t('Transaction ID')}</H7>
+              <DetailLabel>{t('Transaction ID')}</DetailLabel>
 
               <CopyTransactionId
                 testID="transaction-details-copy-txid-button"

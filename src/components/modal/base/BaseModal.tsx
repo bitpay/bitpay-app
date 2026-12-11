@@ -6,6 +6,7 @@ import {ModalId} from '../../../store/app/app.reducer';
 import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
 import {ThemeContext as NavigationThemeContext} from '@react-navigation/native';
 import {useTheme as useStyledTheme} from '../../../contexts';
+import {BACKDROP_OPACITY} from './backdrop';
 
 type ModalPropsEx = {
   id: ModalId;
@@ -24,8 +25,11 @@ const BaseModal: React.FC<BaseModalProps> = props => {
       ({
         ...ReactNativeModal.defaultProps,
         ...props,
+        // `??` so an explicit `undefined` still gets the shared dim.
+        backdropColor: props.backdropColor ?? navTheme.colors.bgOverlay,
+        backdropOpacity: props.backdropOpacity ?? BACKDROP_OPACITY,
       } as ModalProps & ModalPropsEx),
-    [props],
+    [props, navTheme.colors.bgOverlay],
   );
 
   const {

@@ -3,18 +3,8 @@ import Button, {ButtonState} from '../../button/Button';
 import {H6, H3, BaseText, Paragraph, Link, H7} from '../../styled/Text';
 import VerifiedIcon from '../../../../assets/img/wallet-connect/verified-icon.svg';
 import WalletIcon from '../../../../assets/img/wallet-connect/wallet-icon.svg';
-import {CommonActions, useNavigation, useTheme} from '@react-navigation/native';
-import {
-  Caution,
-  Caution25,
-  LightBlack,
-  NeutralSlate,
-  Slate,
-  SlateDark,
-  Success25,
-  Warning25,
-  White,
-} from '../../../styles/colors';
+import {CommonActions, useNavigation} from '@react-navigation/native';
+import {useTheme} from '../../../contexts';
 import haptic from '../../haptic-feedback/haptic';
 import {useAppDispatch, useAppSelector, useLogger} from '../../../utils/hooks';
 import {ScrollView as RNScrollView, StyleSheet, View} from 'react-native';
@@ -196,7 +186,7 @@ export const UriContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.uriContainer,
-        {backgroundColor: theme.dark ? 'transparent' : '#E9ECF9'},
+        {backgroundColor: theme.colors.bgSubtleOnSheet},
         style,
       ]}
       {...rest}
@@ -236,7 +226,8 @@ const DescriptionContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.descriptionContainer,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+        // Sheet-safe subtle fill: in dark mode bgSubtle matches the sheet.
+        {backgroundColor: theme.colors.bgSubtleOnSheet},
         style,
       ]}
       {...rest}
@@ -256,7 +247,7 @@ const DescriptionItem: React.FC<React.ComponentProps<typeof Paragraph>> = ({
   const theme = useTheme();
   return (
     <Paragraph
-      style={[styles.descriptionItem, {color: theme.colors.text}, style]}
+      style={[styles.descriptionItem, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -821,28 +812,30 @@ const WalletConnectStartModalContentComponent = ({
     let text = '';
     let Icon = null;
 
+    // Status pill: tint background with matching text and icon (dark mode
+    // uses the dark tints, like the banners).
     if (proposalData.verifyContext?.verified?.isScam) {
-      bgColor = Caution25;
-      textColor = Caution;
+      bgColor = theme.colors.bgDangerTint;
+      textColor = theme.colors.textDanger;
       text = t('Scam Domain');
       Icon = InvalidDomainSvg;
     } else {
       switch (proposalData.verifyContext.verified.validation) {
         case 'UNKNOWN':
-          bgColor = Warning25;
-          textColor = '#AC6304';
+          bgColor = theme.colors.bgWarningTint;
+          textColor = theme.colors.textWarning;
           text = t('Cannot Verify');
           Icon = WarningOutlineSvg;
           break;
         case 'INVALID':
-          bgColor = Caution25;
-          textColor = Caution;
+          bgColor = theme.colors.bgDangerTint;
+          textColor = theme.colors.textDanger;
           text = t('Security Risk');
           Icon = InvalidDomainSvg;
           break;
         case 'VALID':
-          bgColor = Success25;
-          textColor = '#0B754A';
+          bgColor = theme.colors.bgSuccessTint;
+          textColor = theme.colors.textSuccess;
           text = t('Trusted Domain');
           Icon = TrustedDomainSvg;
           break;
@@ -852,7 +845,7 @@ const WalletConnectStartModalContentComponent = ({
     }
 
     return {bgColor, textColor, text, Icon};
-  }, [proposalData.verifyContext, t]);
+  }, [proposalData.verifyContext, t, theme.colors]);
 
   const bannerInfo = useMemo(() => {
     if (!proposalData.verifyContext) return null;
@@ -926,10 +919,19 @@ const WalletConnectStartModalContentComponent = ({
                   <Row style={staticStyles.row}>
                     <UriContainerTouchable onPress={handleOpenUrl}>
                       <UriContainer>
-                        <Link style={staticStyles.link}>
+                        {/* Link text and arrow share the link role (readable
+                            on the subtle fill in dark mode). */}
+                        <Link
+                          style={[
+                            staticStyles.link,
+                            {color: theme.colors.textLink},
+                          ]}>
                           {proposalData.peerUrl}
                         </Link>
-                        <ExternalLinkSvg width={12} />
+                        <ExternalLinkSvg
+                          width={12}
+                          color={theme.colors.textLink}
+                        />
                       </UriContainer>
                     </UriContainerTouchable>
                     {validationInfo && (
@@ -937,7 +939,7 @@ const WalletConnectStartModalContentComponent = ({
                         <ValidationText textColor={validationInfo.textColor}>
                           {validationInfo.text}
                         </ValidationText>
-                        <validationInfo.Icon />
+                        <validationInfo.Icon color={validationInfo.textColor} />
                       </ValidationContainer>
                     )}
                   </Row>
@@ -953,26 +955,22 @@ const WalletConnectStartModalContentComponent = ({
                   )}
                 </View>
                 <DescriptionContainer>
-                  <H7
-                    medium={true}
-                    style={{color: theme.dark ? White : SlateDark}}>
+                  <H7 medium={true} style={{color: theme.colors.textSecondary}}>
                     {t('App Permissions')}
                   </H7>
                   <DescriptionItemContainer>
-                    <WalletIcon color={'red'} />
+                    <WalletIcon color={theme.colors.iconAccent} />
                     <DescriptionItem>
                       {t('View your wallet balance and activity.')}
                     </DescriptionItem>
                   </DescriptionItemContainer>
                   <DescriptionItemContainer>
-                    <VerifiedIcon />
+                    <VerifiedIcon color={theme.colors.iconAccent} />
                     <DescriptionItem>
                       {t('Request approval for transactions.')}
                     </DescriptionItem>
                   </DescriptionItemContainer>
-                  <H7
-                    medium={true}
-                    style={{color: theme.dark ? White : SlateDark}}>
+                  <H7 medium={true} style={{color: theme.colors.textSecondary}}>
                     {t('Networks')}
                   </H7>
                   <DescriptionItemContainer>
@@ -987,9 +985,7 @@ const WalletConnectStartModalContentComponent = ({
                       </View>
                     ))}
                   </DescriptionItemContainer>
-                  <H7
-                    medium={true}
-                    style={{color: theme.dark ? White : SlateDark}}>
+                  <H7 medium={true} style={{color: theme.colors.textSecondary}}>
                     {t('Account')}
                   </H7>
                   <DescriptionItemContainer>
@@ -1017,7 +1013,7 @@ const WalletConnectStartModalContentComponent = ({
                             <BaseText
                               style={{
                                 fontSize: 16,
-                                color: theme.dark ? White : SlateDark,
+                                color: theme.colors.textSecondary,
                               }}>
                               (+{availableAccountLength - 1})
                             </BaseText>
@@ -1025,7 +1021,7 @@ const WalletConnectStartModalContentComponent = ({
                               {...{
                                 width: 13,
                                 height: 13,
-                                color: theme.dark ? White : Slate,
+                                color: theme.colors.iconDefault,
                               }}
                             />
                           </AccountSettingsArrowContainer>
@@ -1035,7 +1031,7 @@ const WalletConnectStartModalContentComponent = ({
                               {...{
                                 width: 13,
                                 height: 13,
-                                color: theme.dark ? White : Slate,
+                                color: theme.colors.iconDefault,
                               }}
                             />
                           </View>

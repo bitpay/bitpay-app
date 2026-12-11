@@ -35,12 +35,6 @@ import {Pressable, StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {DetailsList} from './confirm/Shared';
 import Button from '../../../../components/button/Button';
-import {
-  Caution,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from '../../../../styles/colors';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
 import {useTranslation} from 'react-i18next';
 import BoxInput from '../../../../components/form/BoxInput';
@@ -87,7 +81,6 @@ const styles = StyleSheet.create({
     width: WIDTH - 110,
   },
   errorText: {
-    color: Caution,
     fontSize: 12,
     fontWeight: '500',
     marginTop: 4,
@@ -103,7 +96,6 @@ const styles = StyleSheet.create({
     minHeight: 40,
   },
   feeLevelStepCircleBase: {
-    borderColor: White,
     borderRadius: 50,
     zIndex: 1,
   },
@@ -172,7 +164,15 @@ const TitleContainer: React.FC<React.ComponentProps<typeof View>> = ({
 const ErrorText: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
-}) => <BaseText style={[styles.errorText, style]} {...rest} />;
+}) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[styles.errorText, {color: theme.colors.textDanger}, style]}
+      {...rest}
+    />
+  );
+};
 
 const StepsContainer: React.FC<React.ComponentProps<typeof View>> = ({
   style,
@@ -201,22 +201,27 @@ export const FeeLevelStepCircle: React.FC<
     backgroundColor: string;
     isDisabled?: boolean;
   }
-> = ({isActive, backgroundColor, isDisabled, style, ...rest}) => (
-  <Pressable
-    style={[
-      styles.feeLevelStepCircleBase,
-      {
-        backgroundColor,
-        width: isActive ? CIRCLE_ACTIVE_SIZE : CIRCLE_SIZE,
-        height: isActive ? CIRCLE_ACTIVE_SIZE : CIRCLE_SIZE,
-        borderWidth: isActive ? 3 : 0,
-        opacity: isDisabled ? 0.7 : 1,
-      },
-      style,
-    ]}
-    {...rest}
-  />
-);
+> = ({isActive, backgroundColor, isDisabled, style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <Pressable
+      style={[
+        styles.feeLevelStepCircleBase,
+        {
+          // White ring around the selected step (on the coin color).
+          borderColor: theme.colors.iconOnFill,
+          backgroundColor,
+          width: isActive ? CIRCLE_ACTIVE_SIZE : CIRCLE_SIZE,
+          height: isActive ? CIRCLE_ACTIVE_SIZE : CIRCLE_SIZE,
+          borderWidth: isActive ? 3 : 0,
+          opacity: isDisabled ? 0.7 : 1,
+        },
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 export const FeeLevelStepLine: React.FC<
   React.ComponentProps<typeof View> & {backgroundColor: string}
@@ -238,9 +243,7 @@ export const FeeLevelStepBottomLabel: React.FC<
   React.ComponentProps<typeof H7>
 > = ({style, ...rest}) => {
   const theme = useTheme();
-  return (
-    <H7 style={[{color: theme.dark ? White : SlateDark}, style]} {...rest} />
-  );
+  return <H7 style={[{color: theme.colors.textSecondary}, style]} {...rest} />;
 };
 
 export const FeeLevelStepTopLabel: React.FC<
@@ -265,7 +268,7 @@ const TxSpeedParagraph: React.FC<React.ComponentProps<typeof Paragraph>> = ({
     <Paragraph
       style={[
         styles.txSpeedParagraph,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -297,7 +300,7 @@ export const FeeLevelStepsHeaderSubTitle: React.FC<
     <Paragraph
       style={[
         styles.feeLevelStepsHeaderSubTitle,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -344,7 +347,8 @@ const TransactionLevel = ({
   const [maxFeeAllowed, setMaxFeeAllowed] = useState<number>();
 
   const {coinColor: backgroundColor} = GetTheme(chain)!;
-  const themedBackground = theme.dark ? '#464646' : NeutralSlate;
+  // Back button circle inside a sheet.
+  const themedBackground = theme.colors.bgSubtleOnSheet;
 
   const setSpeedUpMinFee = (_feeLevels: Fee[]): number | undefined => {
     const minFeeLevel = currencyAbbreviation === 'btc' ? 'custom' : 'priority';
@@ -586,7 +590,9 @@ const TransactionLevel = ({
       }
     }
 
-    return '#E1E7E4';
+    // Steps not reached yet: tappable and mostly unlabeled, so they need
+    // 3:1 against the sheet (control gray, like an "off" toggle).
+    return theme.colors.controlOff;
   };
 
   return (

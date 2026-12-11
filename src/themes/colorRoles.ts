@@ -9,6 +9,7 @@ import {
   Blue400,
   Blue500,
   Blue700,
+  Blue800,
   Blue900,
   CharcoalBlack,
   Disabled,
@@ -24,7 +25,6 @@ import {
   LightBlack,
   LuckySevens,
   NeutralSlate,
-  Overlay,
   Pewter,
   Placeholder,
   Red100,
@@ -79,7 +79,13 @@ export type ColorRoles = {
   bgHighlight: string;
   bgQuickAction: string;
   bgAction: string;
+  // Darker blue on top of bgAction: the swipe-to-send thumb and its fill.
+  // Blue800 in both modes, with a white logo (iconOnFill).
+  bgActionStrong: string;
   bgDanger: string;
+  // Success fill behind white text (Payment Sent): 700 in both modes, as for
+  // any fill with white text.
+  bgSuccess: string;
   bgDangerTint: string;
   bgSuccessTint: string;
   bgWarningTint: string;
@@ -87,6 +93,7 @@ export type ColorRoles = {
   bgSkeleton: string;
   // A row or card while it is being pressed (shows on screen, card and sheet).
   bgPressed: string;
+  // The dim behind dialogs and sheets, used at BACKDROP_OPACITY (60%).
   bgOverlay: string;
   // Text
   textPrimary: string;
@@ -139,14 +146,16 @@ export const LightColorRoles: ColorRoles = {
   bgHighlight: Blue100,
   bgQuickAction: Blue700,
   bgAction: Blue700,
+  bgActionStrong: Blue800,
   bgDanger: Red700,
+  bgSuccess: Green700,
   bgDangerTint: Red100,
   bgSuccessTint: Green100,
   bgWarningTint: Amber100,
   bgDisabled: Disabled,
   bgSkeleton: Slate30,
   bgPressed: NeutralSlate,
-  bgOverlay: Overlay,
+  bgOverlay: Black,
   textPrimary: Black,
   textSecondary: SlateDark,
   textPlaceholder: Placeholder,
@@ -188,14 +197,16 @@ export const DarkColorRoles: ColorRoles = {
   bgHighlight: Blue900,
   bgQuickAction: Blue900,
   bgAction: Blue700,
+  bgActionStrong: Blue800,
   bgDanger: Red300,
+  bgSuccess: Green700,
   bgDangerTint: Red900,
   bgSuccessTint: Green900,
   bgWarningTint: Amber900,
   bgDisabled: DisabledDark,
   bgSkeleton: Graphite,
   bgPressed: Graphite,
-  bgOverlay: Overlay,
+  bgOverlay: Black,
   textPrimary: White,
   textSecondary: Slate30,
   textPlaceholder: Slate,

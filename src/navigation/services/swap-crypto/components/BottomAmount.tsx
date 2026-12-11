@@ -9,7 +9,6 @@ import {ScreenGutter} from '../../../../components/styled/Containers';
 import {BaseText} from '../../../../components/styled/Text';
 import VirtualKeyboard from '../../../../components/virtual-keyboard/VirtualKeyboard';
 import {ParseAmount} from '../../../../store/wallet/effects/amount/amount';
-import {Caution, NeutralSlate, White} from '../../../../styles/colors';
 import {
   formatFiatAmount,
   getRateByCurrencyName,
@@ -70,14 +69,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  warnMsgText: {
-    marginTop: 10,
-    fontSize: 12,
-    fontWeight: '700',
-    color: Caution,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
 });
 
 const AmountContainer: React.FC<ViewProps> = ({style, ...rest}) => (
@@ -90,11 +81,7 @@ const TestText = React.forwardRef<Text, React.ComponentProps<typeof BaseText>>(
     return (
       <BaseText
         ref={ref}
-        style={[
-          styles.testText,
-          {color: theme.dark ? White : '#000000'},
-          style,
-        ]}
+        style={[styles.testText, {color: theme.colors.textPrimary}, style]}
         {...rest}
       />
     );
@@ -114,7 +101,7 @@ const CtaContainer: React.FC<ViewProps & {isSmallScreen?: boolean}> = ({
         styles.ctaContainer,
         {
           marginTop: isSmallScreen ? 0 : 20,
-          backgroundColor: theme.dark ? '#121212' : NeutralSlate,
+          backgroundColor: theme.colors.bgSubtle,
         },
         style,
       ]}
@@ -147,14 +134,6 @@ const ViewContainer: React.FC<ViewProps> = ({style, ...rest}) => (
 const VirtualKeyboardContainer: React.FC<ViewProps> = ({style, ...rest}) => (
   <View style={[styles.virtualKeyboardContainer, style]} {...rest} />
 );
-
-const WarnMsgText = React.forwardRef<
-  Text,
-  React.ComponentProps<typeof BaseText>
->(({style, ...rest}, ref) => (
-  <BaseText ref={ref} style={[styles.warnMsgText, style]} {...rest} />
-));
-WarnMsgText.displayName = 'WarnMsgText';
 
 export interface Limits {
   min?: number;
