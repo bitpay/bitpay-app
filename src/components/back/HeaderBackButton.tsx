@@ -6,7 +6,6 @@ import Svg, {Path} from 'react-native-svg';
 import {useNavigation} from '@react-navigation/native';
 import {useTheme} from '../../contexts';
 import {ActiveOpacity} from '../base/TouchableOpacity';
-import {LightBlack, NeutralSlate, Slate, SlateDark} from '../../styles/colors';
 
 const styles = StyleSheet.create({
   circle: {
@@ -38,7 +37,7 @@ const HeaderBackButton: React.FC<HeaderBackButtonProps> = ({onPress}) => {
   };
 
   const {t} = useTranslation();
-  const arrowFill = theme.dark ? Slate : SlateDark;
+  const arrowFill = theme.colors.iconDefault;
   return (
     <TouchableOpacity
       style={styles.backTouchable}
@@ -46,11 +45,7 @@ const HeaderBackButton: React.FC<HeaderBackButtonProps> = ({onPress}) => {
       accessibilityLabel={t('Back')}
       onPress={handlePress}
       activeOpacity={ActiveOpacity}>
-      <View
-        style={[
-          styles.circle,
-          {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
-        ]}>
+      <View style={[styles.circle, {backgroundColor: theme.colors.bgSubtle}]}>
         <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
           <Path
             d="M2.873 8.25L8.56925 13.9462L7.5 15L0 7.5L7.5 0L8.56925 1.05375L2.873 6.75H15V8.25H2.873Z"

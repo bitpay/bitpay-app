@@ -2,22 +2,12 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import BaseModal from '../../../../../components/modal/base/BaseModal';
 import Button from '../../../../../components/button/Button';
-import {useTheme} from '@react-navigation/native';
+import {useTheme} from '../../../../../contexts';
 import {
   ActiveOpacity,
   WIDTH,
 } from '../../../../../components/styled/Containers';
 import {BaseText, Paragraph} from '../../../../../components/styled/Text';
-import {
-  Action,
-  CharcoalBlack,
-  GhostWhite,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  Black,
-  White,
-} from '../../../../../styles/colors';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {Trans, useTranslation} from 'react-i18next';
 import CloseModal from '../../../../../../assets/img/close-modal-icon.svg';
@@ -93,7 +83,7 @@ const EnableLockWarningModal: React.FC<EnableLockWarningModalProps> = ({
   onConfirm,
 }) => {
   const {t} = useTranslation();
-  const {dark} = useTheme();
+  const {colors} = useTheme();
 
   return (
     <BaseModal
@@ -109,46 +99,37 @@ const EnableLockWarningModal: React.FC<EnableLockWarningModalProps> = ({
       style={{margin: 0, alignItems: 'center', justifyContent: 'center'}}
       onBackdropPress={onBackdropPress}>
       <View style={styles.modalBackdropContainer}>
-        <View
-          style={[
-            styles.modalCard,
-            {backgroundColor: dark ? CharcoalBlack : GhostWhite},
-          ]}>
+        <View style={[styles.modalCard, {backgroundColor: colors.bgSheet}]}>
           <View style={styles.headerRow}>
             <TouchableOpacity
               style={[
                 styles.closeButton,
-                {backgroundColor: dark ? LightBlack : NeutralSlate},
+                {backgroundColor: colors.bgSubtleOnSheet},
               ]}
               activeOpacity={ActiveOpacity}
               onPress={onBackdropPress}>
-              <CloseModal width={24} height={24} color={dark ? White : Black} />
+              <CloseModal width={24} height={24} color={colors.iconDefault} />
             </TouchableOpacity>
           </View>
           <View style={styles.cardBody}>
             <View style={styles.topSection}>
-              <BaseText
-                style={[styles.title, {color: dark ? White : CharcoalBlack}]}>
+              <BaseText style={[styles.title, {color: colors.textPrimary}]}>
                 <Trans
                   i18nKey="EnableBiometricsTitle"
                   components={[
-                    <BaseText style={[styles.title, {color: Action}]} />,
+                    <BaseText
+                      style={[styles.title, {color: colors.textLink}]}
+                    />,
                   ]}
                 />
               </BaseText>
               <View style={styles.contentSection}>
                 <BaseText
-                  style={[
-                    styles.subheading,
-                    {color: dark ? White : CharcoalBlack},
-                  ]}>
+                  style={[styles.subheading, {color: colors.textPrimary}]}>
                   {t('Use with care.')}
                 </BaseText>
                 <Paragraph
-                  style={[
-                    styles.description,
-                    {color: dark ? White : SlateDark},
-                  ]}>
+                  style={[styles.description, {color: colors.textSecondary}]}>
                   {t(
                     'Device passcode may also unlock the app, depending on your device settings. Anyone with biometric credentials enrolled on your device can also access the app. If your device passcode is known, that person can access it as well.',
                   )}
@@ -158,7 +139,6 @@ const EnableLockWarningModal: React.FC<EnableLockWarningModalProps> = ({
             <View style={styles.footerRow}>
               <Button
                 onPress={onConfirm}
-                backgroundColor={Action}
                 borderRadius={8}
                 height={50}
                 style={{minWidth: 154}}

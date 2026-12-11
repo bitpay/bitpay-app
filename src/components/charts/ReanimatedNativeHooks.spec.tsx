@@ -123,7 +123,10 @@ jest.mock('react-native-graph/src/hooks/usePanGesture', () => ({
   usePanGesture: () => mockPan,
 }));
 jest.mock('../../contexts', () => ({
-  useTheme: () => ({dark: false}),
+  useTheme: () => ({
+    dark: false,
+    colors: require('../../themes/colorRoles').LightColorRoles,
+  }),
 }));
 jest.mock('../../utils/hooks', () => ({
   useAppSelector: (selector: (state: any) => any) =>

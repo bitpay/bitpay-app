@@ -604,7 +604,7 @@ const KeySettings = () => {
             <Setting onPress={onBackupPress}>
               <WalletSettingsTitle>{t('Backup')}</WalletSettingsTitle>
               {!_key.backupComplete ? (
-                <StatusTag>{t('Backup Required')}</StatusTag>
+                <StatusTag tone="warning">{t('Backup Required')}</StatusTag>
               ) : _key.cloudBackupTimestamp ? (
                 <SettingDescription>
                   {t('{{cloudName}} · {{date}}', {

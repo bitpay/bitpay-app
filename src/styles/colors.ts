@@ -22,14 +22,12 @@
  * - Components use the roles in src/themes/colorRoles.ts, not these directly.
  *
  * Each family keeps one hue, measured from its 700 shade (Action, SuccessDark,
- * Caution; Amber700 shares WarningDark's hue). Existing colors that sit on a
+ * Caution; Amber700 shares Amber600's hue). Existing colors that sit on a
  * step keep their exact value there, and their older names further down are
  * aliases (Action = Blue700). Older colors that don't fit the ladder keep
  * their values for now: BitPay, NotificationPrimary, ProgressBlue, Caution60,
- * Caution70, CautionBright, Warning, LightBlue and Midnight (more saturated
- * than the shared tint chroma), and Success, Success25/50, Caution25/50 and
- * Warning25/75 (a different hue). Both kinds will be retired as screens move
- * to the roles.
+ * CautionBright and Warning. Both kinds will be retired as screens move to
+ * the roles.
  */
 
 /* Blue */
@@ -81,7 +79,7 @@ export const Red800 = '#810103';
 export const Red900 = '#441A16';
 
 /* Primary */
-export const Midnight = '#0C204E';
+export const Midnight = Blue900;
 export const BitPay = '#1A3B8B';
 export const Action = Blue700;
 
@@ -122,34 +120,25 @@ export const Slate30 = '#E1E4E7';
 
 /* Interface */
 export const Caution = Red700;
-export const Caution50 = '#FDAFBB';
-export const Caution25 = '#FFD8DE';
+export const Caution50 = Red300;
+export const Caution25 = Red100;
 export const Caution60 = '#ad1313';
-/**
- * Readable danger text on Caution50 fills (4.73:1).
- */
-export const Caution70 = '#9E1111';
 /**
  * Readable danger text in dark mode (7.4:1 on Black, 5.4:1 on LightBlack).
  * Being retired: the ladder's dark-mode danger text is Red400.
  */
 export const CautionBright = '#FF647C';
 
-export const Success = '#2fcfa4';
-export const Success50 = '#97E7D1';
-export const Success25 = '#CBF3E8';
+export const Success50 = Green200;
+export const Success25 = Green100;
 /**
- * Readable success text on light and Success25 fills (4.79:1 on Success25).
+ * Readable success text on light and Success25 fills (4.74:1 on Success25).
  */
 export const SuccessDark = Green700;
 
 export const Warning = '#AC6304';
-export const Warning75 = '#FDC67F';
-export const Warning25 = '#FEECD4';
-/**
- * Readable warning text on Warning25 fills (4.70:1). Same value Bill status already used.
- */
-export const WarningDark = Amber600;
+export const Warning75 = Amber200;
+export const Warning25 = Amber100;
 
 export const Disabled = '#edeef0';
 export const DisabledDark = '#3c3c3c';
@@ -159,6 +148,6 @@ export const DisabledTextDark = '#656565';
 export const NotificationPrimary = '#1F3AB3';
 export const ProgressBlue = '#4F6EF7';
 export const LinkBlue = Blue500;
-export const LightBlue = '#ECEFFD';
+export const LightBlue = Blue100;
 
 export const Overlay = '#111111';

@@ -17,6 +17,7 @@ import {
   White,
   Black,
   LightBlack,
+  LightBlue,
   NeutralSlate,
   SlateDark,
   ProgressBlue,
@@ -316,7 +317,7 @@ const SwapCryptoExpandibleCard: React.FC<
               ? '#2240C440'
               : 'transparent'
             : selected
-            ? '#ECEFFD'
+            ? LightBlue
             : 'transparent',
         },
         style,

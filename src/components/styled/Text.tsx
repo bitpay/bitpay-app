@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Dimensions,
   Platform,
-  StatusBar,
   StyleSheet,
   Text,
   TextProps,
@@ -11,15 +10,6 @@ import {
   ViewProps,
 } from 'react-native';
 import {useTheme} from '../../contexts';
-import {
-  NeutralSlate,
-  SlateDark,
-  White,
-  LightBlack,
-  LuckySevens,
-  Black,
-  Slate30,
-} from '../../styles/colors';
 
 export const fontFamily = 'Archivo';
 
@@ -56,10 +46,8 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     letterSpacing: 0,
   },
-  zeroHeightHeader: {height: StatusBar.currentHeight || 0},
   headerTitle: {maxWidth: Dimensions.get('window').width - 150},
   headerSubtitle: {fontSize: 16, lineHeight: 25},
-  underlineLink: {textDecorationLine: 'underline', fontWeight: 'bold'},
   balance: {
     fontStyle: 'normal',
     fontWeight: '700',
@@ -75,7 +63,6 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'ios' ? {marginTop: -1} : null),
   },
   proposalBadge: {
-    color: 'white',
     fontSize: 14,
     fontStyle: 'normal',
     fontWeight: '400',
@@ -99,13 +86,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 3,
   },
-  copyToClipboardText: {
-    fontSize: 16,
-    paddingTop: 0,
-    paddingRight: 20,
-    paddingBottom: 0,
-    paddingLeft: 10,
-  },
 });
 
 interface HeadingProps {
@@ -119,7 +99,7 @@ export const BaseText = React.forwardRef<Text, TextProps>(
     return (
       <Text
         ref={ref}
-        style={[styles.base, {color: theme.colors.text}, style]}
+        style={[styles.base, {color: theme.colors.textPrimary}, style]}
         {...rest}
       />
     );
@@ -137,7 +117,7 @@ export const H1 = React.forwardRef<Text, HeadingProps & TextProps>(
         style={[
           styles.base,
           styles.h1,
-          {color: theme.colors.text, fontWeight},
+          {color: theme.colors.textPrimary, fontWeight},
           style,
         ]}
         {...rest}
@@ -157,7 +137,7 @@ export const H2 = React.forwardRef<Text, HeadingProps & TextProps>(
         style={[
           styles.base,
           styles.h2,
-          {color: theme.colors.text, fontWeight},
+          {color: theme.colors.textPrimary, fontWeight},
           style,
         ]}
         {...rest}
@@ -173,7 +153,12 @@ export const H3 = React.forwardRef<Text, HeadingProps & TextProps>(
     return (
       <Text
         ref={ref}
-        style={[styles.base, styles.h3, {color: theme.colors.text}, style]}
+        style={[
+          styles.base,
+          styles.h3,
+          {color: theme.colors.textPrimary},
+          style,
+        ]}
         {...rest}
       />
     );
@@ -187,7 +172,12 @@ export const H4 = React.forwardRef<Text, HeadingProps & TextProps>(
     return (
       <Text
         ref={ref}
-        style={[styles.base, styles.h4, {color: theme.colors.text}, style]}
+        style={[
+          styles.base,
+          styles.h4,
+          {color: theme.colors.textPrimary},
+          style,
+        ]}
         {...rest}
       />
     );
@@ -205,7 +195,7 @@ export const H5 = React.forwardRef<Text, HeadingProps & TextProps>(
         style={[
           styles.base,
           styles.h5,
-          {color: theme.colors.text, fontWeight},
+          {color: theme.colors.textPrimary, fontWeight},
           style,
         ]}
         {...rest}
@@ -225,7 +215,7 @@ export const H6 = React.forwardRef<Text, HeadingProps & TextProps>(
         style={[
           styles.base,
           styles.h6,
-          {color: theme.colors.text, fontWeight},
+          {color: theme.colors.textPrimary, fontWeight},
           style,
         ]}
         {...rest}
@@ -245,7 +235,7 @@ export const H7 = React.forwardRef<Text, HeadingProps & TextProps>(
         style={[
           styles.base,
           styles.h7,
-          {color: theme.colors.text, fontWeight},
+          {color: theme.colors.textPrimary, fontWeight},
           style,
         ]}
         {...rest}
@@ -264,7 +254,7 @@ export const SubText = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.h7,
-          {color: theme.colors.description, fontWeight: '400'},
+          {color: theme.colors.textSecondary, fontWeight: '400'},
           style,
         ]}
         {...rest}
@@ -291,7 +281,7 @@ export const ListItemSubText = React.forwardRef<
         styles.h7,
         styles.listItemSubText,
         {
-          color: theme.dark ? LuckySevens : SlateDark,
+          color: theme.colors.textSecondary,
           fontWeight: '400',
           textAlign,
         },
@@ -309,7 +299,12 @@ export const Small = React.forwardRef<Text, TextProps>(
     return (
       <Text
         ref={ref}
-        style={[styles.base, styles.small, {color: theme.colors.text}, style]}
+        style={[
+          styles.base,
+          styles.small,
+          {color: theme.colors.textPrimary},
+          style,
+        ]}
         {...rest}
       />
     );
@@ -326,7 +321,7 @@ export const Smallest = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.smallest,
-          {color: theme.dark ? LuckySevens : Black},
+          {color: theme.colors.textSecondary},
           style,
         ]}
         {...rest}
@@ -345,7 +340,7 @@ export const Paragraph = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.paragraph,
-          {color: theme.dark ? Slate30 : SlateDark},
+          {color: theme.colors.textSecondary},
           style,
         ]}
         {...rest}
@@ -364,7 +359,7 @@ export const Disclaimer = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.disclaimer,
-          {color: theme.colors.text},
+          {color: theme.colors.textPrimary},
           style,
         ]}
         {...rest}
@@ -402,27 +397,6 @@ export const Exp = (props: ExponentProps) => {
 };
 
 // Nav
-/**
- * Intended to be used with translucent StatusBar (Android) when no header is desired but still want to clear the StatusBar height.
- */
-export const ZeroHeightHeader = React.forwardRef<View, ViewProps>(
-  ({style, ...rest}, ref) => {
-    const theme = useTheme();
-    return (
-      <View
-        ref={ref}
-        style={[
-          styles.zeroHeightHeader,
-          {backgroundColor: theme.colors.background},
-          style,
-        ]}
-        {...rest}
-      />
-    );
-  },
-);
-ZeroHeightHeader.displayName = 'ZeroHeightHeader';
-
 export const HeaderTitle = React.forwardRef<Text, HeadingProps & TextProps>(
   ({bold = true, numberOfLines = 1, style, ...rest}, ref) => {
     const theme = useTheme();
@@ -436,7 +410,7 @@ export const HeaderTitle = React.forwardRef<Text, HeadingProps & TextProps>(
           styles.base,
           styles.h5,
           styles.headerTitle,
-          {color: theme.colors.text, fontWeight},
+          {color: theme.colors.textPrimary, fontWeight},
           style,
         ]}
         {...rest}
@@ -455,7 +429,7 @@ export const HeaderSubtitle = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.headerSubtitle,
-          {color: theme.colors.text},
+          {color: theme.colors.textPrimary},
           style,
         ]}
         {...rest}
@@ -477,7 +451,7 @@ export const TextAlign = React.forwardRef<Text, TextAlignProps & TextProps>(
         ref={ref}
         style={[
           styles.base,
-          {color: theme.colors.text, textAlign: align},
+          {color: theme.colors.textPrimary, textAlign: align},
           style,
         ]}
         {...rest}
@@ -493,35 +467,13 @@ export const Link = React.forwardRef<Text, TextProps>(
     return (
       <Text
         ref={ref}
-        style={[styles.base, {color: theme.colors.link}, style]}
+        style={[styles.base, {color: theme.colors.textLink}, style]}
         {...rest}
       />
     );
   },
 );
 Link.displayName = 'Link';
-
-export const UnderlineLink = React.forwardRef<Text, TextProps>(
-  ({style, ...rest}, ref) => {
-    const theme = useTheme();
-    return (
-      <Text
-        ref={ref}
-        style={[
-          styles.base,
-          styles.underlineLink,
-          {
-            color: theme.colors.text,
-            textDecorationColor: theme.colors.text,
-          },
-          style,
-        ]}
-        {...rest}
-      />
-    );
-  },
-);
-UnderlineLink.displayName = 'UnderlineLink';
 
 // WALLET
 interface BalanceProps {
@@ -538,7 +490,7 @@ export const Balance = React.forwardRef<Text, BalanceProps & TextProps>(
         style={[
           styles.base,
           styles.balance,
-          {color: theme.colors.text, fontSize: scale ? 26 : 36},
+          {color: theme.colors.textPrimary, fontSize: scale ? 26 : 36},
           style,
         ]}
         {...rest}
@@ -557,7 +509,7 @@ export const Badge = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.badge,
-          {color: theme.dark ? Slate30 : SlateDark},
+          {color: theme.colors.textSecondary},
           style,
         ]}
         {...rest}
@@ -568,13 +520,21 @@ export const Badge = React.forwardRef<Text, TextProps>(
 Badge.displayName = 'Badge';
 
 export const ProposalBadge = React.forwardRef<Text, TextProps>(
-  ({style, ...rest}, ref) => (
-    <Text
-      ref={ref}
-      style={[styles.base, styles.proposalBadge, style]}
-      {...rest}
-    />
-  ),
+  ({style, ...rest}, ref) => {
+    const theme = useTheme();
+    return (
+      <Text
+        ref={ref}
+        style={[
+          styles.base,
+          styles.proposalBadge,
+          {color: theme.colors.textOnAction},
+          style,
+        ]}
+        {...rest}
+      />
+    );
+  },
 );
 ProposalBadge.displayName = 'ProposalBadge';
 
@@ -587,7 +547,7 @@ export const ImportTitle = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.importTitle,
-          {color: theme.colors.text},
+          {color: theme.colors.textPrimary},
           style,
         ]}
         {...rest}
@@ -606,7 +566,7 @@ export const InfoTitle = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.infoTitle,
-          {color: theme.colors.text},
+          {color: theme.colors.textPrimary},
           style,
         ]}
         {...rest}
@@ -632,7 +592,7 @@ export const InfoDescription = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.infoDescription,
-          {color: theme.dark ? White : SlateDark},
+          {color: theme.colors.textSecondary},
           style,
         ]}
         {...rest}
@@ -653,7 +613,7 @@ export const OptionTitle = React.forwardRef<Text, TextProps>(
           styles.base,
           styles.h6,
           styles.optionTitle,
-          {color: theme.colors.text},
+          {color: theme.colors.textPrimary},
           style,
         ]}
         {...rest}
@@ -672,7 +632,7 @@ export const OptionDescription = React.forwardRef<Text, TextProps>(
         style={[
           styles.base,
           styles.optionDescription,
-          {color: theme.dark ? White : SlateDark},
+          {color: theme.colors.textSecondary},
           style,
         ]}
         {...rest}
@@ -696,8 +656,8 @@ export const Type = React.forwardRef<Text, TypeProps & TextProps>(
           styles.base,
           styles.type,
           {
-            color: theme.dark ? LuckySevens : SlateDark,
-            borderColor: theme.dark ? LightBlack : Slate30,
+            color: theme.colors.textSecondary,
+            borderColor: theme.colors.borderDefault,
             marginLeft: noAutoMarginLeft ? 0 : 'auto',
           },
           style,
@@ -708,25 +668,6 @@ export const Type = React.forwardRef<Text, TypeProps & TextProps>(
   },
 );
 Type.displayName = 'Type';
-
-export const CopyToClipboardText = React.forwardRef<Text, TextProps>(
-  ({style, ...rest}, ref) => {
-    const theme = useTheme();
-    return (
-      <Text
-        ref={ref}
-        style={[
-          styles.base,
-          styles.copyToClipboardText,
-          {color: theme.dark ? NeutralSlate : '#6F7782'},
-          style,
-        ]}
-        {...rest}
-      />
-    );
-  },
-);
-CopyToClipboardText.displayName = 'CopyToClipboardText';
 
 interface ArchaxBannerTextProps {
   isSmallScreen?: boolean;

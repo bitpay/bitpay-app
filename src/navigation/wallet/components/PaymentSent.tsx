@@ -1,6 +1,6 @@
 import React, {useCallback, useMemo} from 'react';
 import {StyleSheet} from 'react-native';
-import {Success, White} from '../../../styles/colors';
+import {White} from '../../../styles/colors';
 import {
   CloseButtonContainer,
   WIDTH,
@@ -12,13 +12,16 @@ import {useTranslation} from 'react-i18next';
 import {View, ViewStyle} from 'react-native';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
 import useModalContentLifecycle from '../../../components/modal/base/useModalContentLifecycle';
-import {usePaymentSentActions, usePaymentSentState} from '../../../contexts';
+import {
+  usePaymentSentActions,
+  usePaymentSentState,
+  useTheme,
+} from '../../../contexts';
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: WIDTH,
-    backgroundColor: Success,
   },
   paymentSentHero: {
     flex: 1,
@@ -61,6 +64,7 @@ const PaymentSentContentComponent = ({
   onModalHide: () => void;
 }) => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const {isVisible, title, onCloseModal} = usePaymentSentState();
   const {hidePaymentSent} = usePaymentSentActions();
 
@@ -80,7 +84,10 @@ const PaymentSentContentComponent = ({
       isVisible={isVisible}
       onModalHide={onModalHide}
       onBackdropPress={handleClose}>
-      <View style={styles.container}>
+      {/* Success fill behind white text (Green700 in both modes, 5.7:1);
+          white on the bright Success green was 2.0:1. */}
+      <View
+        style={[styles.container, {backgroundColor: theme.colors.bgSuccess}]}>
         <View style={centerViewStyle}>
           <View style={styles.paymentSentHero}>
             <PaymentCompleteSvg />

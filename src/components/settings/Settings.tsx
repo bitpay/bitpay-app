@@ -2,7 +2,6 @@ import React from 'react';
 import {useTranslation} from 'react-i18next';
 import {Rect, Svg, Path} from 'react-native-svg';
 import {useTheme} from '../../contexts';
-import {LightBlack, NeutralSlate, Slate, SlateDark} from '../../styles/colors';
 import {ActiveOpacity, HeaderRightContainer} from '../styled/Containers';
 import {TouchableOpacity} from 'react-native-gesture-handler';
 
@@ -27,8 +26,8 @@ const SettingsSvg: React.FC<SettingsSvgProps> = ({color, background}) => {
 const Settings = ({onPress}: {onPress: () => void}) => {
   const {t} = useTranslation();
   const theme = useTheme();
-  const color = theme.dark ? Slate : SlateDark;
-  const background = theme.dark ? LightBlack : NeutralSlate;
+  const color = theme.colors.iconDefault;
+  const background = theme.colors.bgSubtle;
 
   return (
     <HeaderRightContainer>

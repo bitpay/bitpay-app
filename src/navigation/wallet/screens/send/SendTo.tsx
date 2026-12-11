@@ -196,7 +196,7 @@ export const SendToEmailRow = ({
         <View
           style={[
             styles.emailIconContainer,
-            {backgroundColor: theme.dark ? Midnight : '#EDF0FE'},
+            {backgroundColor: theme.dark ? Midnight : LightBlue},
           ]}>
           <SendLightSvg />
         </View>

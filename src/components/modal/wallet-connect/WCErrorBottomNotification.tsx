@@ -5,7 +5,6 @@ import {StyleSheet, View} from 'react-native';
 import SheetModal from '../base/sheet/SheetModal';
 import {useTheme} from '../../../contexts';
 import {Platform} from 'react-native';
-import {LightBlack, White} from '../../../styles/colors';
 import {RootState} from '../../../store';
 import SuccessSvg from '../../../../assets/img/success.svg';
 import InfoSvg from '../../../../assets/img/info.svg';
@@ -108,7 +107,7 @@ const WCErrorBottomNotification = ({
       <View
         style={[
           styles.bottomNotificationContainer,
-          {backgroundColor: theme.dark ? LightBlack : White},
+          {backgroundColor: theme.colors.bgSheet},
         ]}>
         <View style={styles.row}>
           <View style={styles.imageContainer}>
@@ -121,7 +120,7 @@ const WCErrorBottomNotification = ({
             <Markdown
               style={{
                 body: {
-                  color: theme.colors.text,
+                  color: theme.colors.textPrimary,
                   fontFamily,
                   fontSize: 16,
                   lineHeight: 24,

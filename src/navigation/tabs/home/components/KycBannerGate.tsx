@@ -12,12 +12,6 @@ import {useNavigation} from '@react-navigation/native';
 import {useTheme} from '../../../../contexts';
 import {BaseText} from '../../../../components/styled/Text';
 import {ScreenGutter} from '../../../../components/styled/Containers';
-import {
-  CharcoalBlack,
-  LightBlue,
-  SlateDark,
-  White,
-} from '../../../../styles/colors';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {SumSubActions, SumSubSelectors} from '../../../../store/sumsub';
 import {KycUiState} from '../../../../store/sumsub/sumsub.types';
@@ -47,7 +41,6 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 100,
-    backgroundColor: '#b42727',
   },
   bannerText: {
     flex: 1,
@@ -69,7 +62,7 @@ const BannerContainer = ({
     <TouchableOpacity
       style={[
         styles.bannerContainer,
-        {backgroundColor: theme.dark ? CharcoalBlack : LightBlue},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -77,9 +70,19 @@ const BannerContainer = ({
   );
 };
 
-const BannerDot = ({style, ...rest}: ViewProps) => (
-  <View style={[styles.bannerDot, style]} {...rest} />
-);
+const BannerDot = ({style, ...rest}: ViewProps) => {
+  const theme = useTheme();
+  return (
+    <View
+      style={[
+        styles.bannerDot,
+        {backgroundColor: theme.colors.iconDanger},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 const BannerText = React.forwardRef<Text, TextProps>(
   ({style, ...rest}, ref) => {
@@ -87,11 +90,7 @@ const BannerText = React.forwardRef<Text, TextProps>(
     return (
       <BaseText
         ref={ref}
-        style={[
-          styles.bannerText,
-          {color: theme.dark ? White : SlateDark},
-          style,
-        ]}
+        style={[styles.bannerText, {color: theme.colors.textSecondary}, style]}
         {...rest}
       />
     );
@@ -110,6 +109,9 @@ type BannerConfig = {
   showDot: boolean;
   dismissible: boolean;
   icon: React.FC<SvgProps>;
+  // The verified badge is a filled shape with a white check (status circle
+  // color); the person icon is a plain accent icon.
+  iconColor: 'iconInfo' | 'iconAccent';
 };
 
 function getHomeBannerConfig(
@@ -125,6 +127,7 @@ function getHomeBannerConfig(
       showDot: false,
       dismissible: true,
       icon: IconHomeIdentityVerified,
+      iconColor: 'iconInfo',
     };
   }
   if (kycUiState === 'denied') {
@@ -133,6 +136,7 @@ function getHomeBannerConfig(
       showDot: false,
       dismissible: true,
       icon: IconPersonIdentifyVerification,
+      iconColor: 'iconAccent',
     };
   }
   if (kycUiState === 'inProgress') {
@@ -141,6 +145,7 @@ function getHomeBannerConfig(
       showDot: true,
       dismissible: false,
       icon: IconPersonIdentifyVerification,
+      iconColor: 'iconAccent',
     };
   }
   if (kycUiState === 'actionRequired') {
@@ -149,6 +154,7 @@ function getHomeBannerConfig(
       showDot: true,
       dismissible: false,
       icon: IconPersonIdentifyVerification,
+      iconColor: 'iconAccent',
     };
   }
   // inReview
@@ -157,10 +163,12 @@ function getHomeBannerConfig(
     showDot: true,
     dismissible: false,
     icon: IconPersonIdentifyVerification,
+    iconColor: 'iconAccent',
   };
 }
 
 const KycBannerGate: React.FC = () => {
+  const theme = useTheme();
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
   const network = useAppSelector(({APP}) => APP.network);
@@ -209,14 +217,25 @@ const KycBannerGate: React.FC = () => {
     <HomeSection>
       <BannerContainer
         onPress={config.dismissible ? undefined : navigateToVerify}>
-        {config.icon && <config.icon width={16} height={16} />}
+        {config.icon && (
+          <config.icon
+            width={16}
+            height={16}
+            color={theme.colors[config.iconColor]}
+          />
+        )}
         <BannerText>{config.message}</BannerText>
         {config.dismissible ? (
           <DismissButton
             hitSlop={{top: 14, bottom: 14, left: 14, right: 14}}
             onPress={() => setDismissed(displayState)}
+            accessibilityRole="button"
             accessibilityLabel={t('Dismiss KYC notification')}>
-            <IconClose width={16} height={16} />
+            <IconClose
+              width={16}
+              height={16}
+              color={theme.colors.iconDefault}
+            />
           </DismissButton>
         ) : (
           <IconAngleRight width={16} height={16} />

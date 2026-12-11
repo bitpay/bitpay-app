@@ -4,6 +4,7 @@ import {BaseText} from '../styled/Text';
 import {Hr} from '../styled/Containers';
 import {useBackupColors} from './colors';
 import {Action} from '../../styles/colors';
+import {useTheme} from '../../contexts';
 import ChevronUpLight from '../../../assets/img/chevron-up-lightmode.svg';
 import ChevronUpDark from '../../../assets/img/chevron-up-darkmode.svg';
 import ChevronDownLight from '../../../assets/img/chevron-down-lightmode.svg';
@@ -91,27 +92,39 @@ const IconCircle = ({children}: {children: React.ReactNode}) => {
   );
 };
 
-export type StatusTagTone = 'on' | 'rec';
+// 'warning' is the "needs attention" tag (Backup Required): the warning tint
+// with warning text, from the color roles. 'rec' is the Recommended tag: link
+// text on the blue tint (the link role stays readable on it in dark mode).
+export type StatusTagTone = 'on' | 'rec' | 'warning';
 
 export const StatusTag = ({
   children,
   tone,
+  numberOfLines = 1,
 }: {
   children: string;
   tone?: StatusTagTone;
+  // Where space is tight (e.g. half a row), allow 2 lines so long
+  // translations and large text wrap instead of being cut off.
+  numberOfLines?: number;
 }) => {
   const colors = useBackupColors();
+  const theme = useTheme();
   const backgroundColor =
-    tone === 'on'
+    tone === 'warning'
+      ? theme.colors.bgWarningTint
+      : tone === 'on'
       ? colors.surfaceSuccess
       : tone === 'rec'
       ? colors.surfaceAccent
       : 'transparent';
   const color =
-    tone === 'on'
+    tone === 'warning'
+      ? theme.colors.textWarning
+      : tone === 'on'
       ? colors.gain
       : tone === 'rec'
-      ? colors.textLink
+      ? theme.colors.textLink
       : colors.tagText;
   return (
     <View
@@ -122,7 +135,7 @@ export const StatusTag = ({
           borderColor: tone ? 'transparent' : colors.tagBorder,
         },
       ]}>
-      <BaseText style={[styles.tagText, {color}]} numberOfLines={1}>
+      <BaseText style={[styles.tagText, {color}]} numberOfLines={numberOfLines}>
         {children}
       </BaseText>
     </View>
