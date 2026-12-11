@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import RNSwipeButton from 'rn-swipe-button';
 import {useTheme} from '../../contexts';
@@ -45,6 +45,15 @@ const styles = StyleSheet.create({
     top: 31,
     zIndex: -1,
   },
+  swipeButtonRoot: {
+    borderRadius: 50,
+    margin: 0,
+    borderWidth: 0,
+    height: buttonHeight,
+  },
+  rail: {borderWidth: 2, borderRadius: 50},
+  thumbIcon: {borderRadius: 50},
+  title: {fontWeight: '500'},
   overlayContainer: {
     position: 'absolute',
     top: 0,
@@ -58,7 +67,7 @@ const styles = StyleSheet.create({
   },
 });
 
-const SwipeBitpayLogo = (disabled?: boolean) => {
+const SwipeBitpayLogo = ({disabled}: {disabled?: boolean}) => {
   const theme = useTheme();
 
   return (
@@ -149,56 +158,78 @@ const SwipeButton = ({
 
   const isLoading = state === 'loading';
 
+  // rn-swipe-button is memoized, but only skips a render when every prop is
+  // the same. New styles or callbacks on each render made it rebuild its
+  // PanResponder (a rebuild mid-drag counts the drag from zero, so the thumb
+  // jumps back) and remount the thumb logo. Keep every prop stable, and read
+  // the latest callbacks through refs.
+  const onSwipeCompleteRef = useRef(onSwipeComplete);
+  const onSwipeFailRef = useRef(onSwipeFail);
+  useEffect(() => {
+    onSwipeCompleteRef.current = onSwipeComplete;
+    onSwipeFailRef.current = onSwipeFail;
+  });
+
+  const handleSwipeStart = useCallback(() => haptic('longPress'), []);
+  const handleSwipeFail = useCallback(() => onSwipeFailRef.current?.(), []);
+  const handleSwipeSuccess = useCallback(async () => {
+    setState('loading');
+    try {
+      await onSwipeCompleteRef.current();
+    } catch {
+    } finally {
+      setState(null);
+    }
+  }, []);
+
+  const thumbIcon = useCallback(
+    () => <SwipeBitpayLogo disabled={disabled} />,
+    [disabled],
+  );
+
+  // The library calls this whenever its identity changes, so it changes only
+  // when forceReset does
+  const handleForceReset = useCallback(
+    (reset: () => void) => {
+      if (forceReset) {
+        reset(); // Calling "reset" will reset the swipe thumb.
+      }
+    },
+    [forceReset],
+  );
+
   return (
     <View style={styles.swipeButtonContainer}>
       <View style={styles.swipeButtonBackground}>
         <RNSwipeButton
-          containerStyles={{
-            borderRadius: 50,
-            margin: 0,
-            borderWidth: 0,
-            height: buttonHeight,
-          }}
+          containerStyles={styles.swipeButtonRoot}
           height={buttonHeight}
-          onSwipeFail={onSwipeFail}
-          onSwipeStart={() => haptic('longPress')}
-          onSwipeSuccess={async () => {
-            setState('loading');
-            try {
-              await onSwipeComplete();
-            } catch {
-            } finally {
-              setState(null);
-            }
-          }}
+          onSwipeFail={handleSwipeFail}
+          onSwipeStart={handleSwipeStart}
+          onSwipeSuccess={handleSwipeSuccess}
           swipeSuccessThreshold={75}
           railBackgroundColor={'transparent'}
           railFillBorderColor={'#0E258D'}
-          railStyles={{borderWidth: 2, borderRadius: 50}}
+          railStyles={styles.rail}
           railFillBackgroundColor={'#0E258D'}
-          thumbIconStyles={{borderRadius: 50}}
+          thumbIconStyles={styles.thumbIcon}
           thumbIconBackgroundColor={'#0E258D'}
           thumbIconBorderColor={'#0E258D'}
           disabledRailBackgroundColor={theme.dark ? '#3B3B3B' : '#C5C5C5'}
           disabledThumbIconBackgroundColor={theme.dark ? '#656565' : '#868686'}
           disabledThumbIconBorderColor={theme.dark ? '#656565' : '#868686'}
-          // @ts-ignore
-          thumbIconComponent={() => SwipeBitpayLogo(disabled)}
+          thumbIconComponent={thumbIcon}
           thumbIconWidth={buttonHeight}
           title={title}
           titleColor={theme.dark ? (disabled ? '#656565' : White) : White}
-          titleStyles={{fontWeight: '500'}}
+          titleStyles={styles.title}
           // Fixed-height rail with a full-height thumb: the label is capped so
           // it stays inside the track instead of running under the thumb.
           titleMaxFontScale={1.3}
           titleMaxLines={2}
           shouldResetAfterSuccess={true} // Button resets automatically after swipe success
           resetAfterSuccessAnimDelay={1000} // Reset after 1s
-          forceReset={(reset: any) => {
-            if (forceReset) {
-              reset(); // Calling "reset" will reset the swipe thumb.
-            }
-          }}
+          forceReset={handleForceReset}
           disabled={disabled}
         />
         <SlideArrowSVG style={styles.slideArrow} />
