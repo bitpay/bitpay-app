@@ -232,13 +232,12 @@ export const keyBackupRequired = (
       ],
     };
   }
-  return backUpKeyPrompt(key, navigation, dispatch);
+  return backUpKeyPrompt(key, navigation);
 };
 
 const backUpKeyPrompt = (
   key: Key,
   navigation: NavigationProp<any>,
-  dispatch: AppDispatch,
   context?: string,
 ): BottomNotificationConfig => {
   return {
@@ -424,7 +423,7 @@ export const createHomeCardList = ({
                     } else {
                       dispatch(
                         showBottomNotificationModal(
-                          backUpKeyPrompt(key, navigation, dispatch, 'home'),
+                          backUpKeyPrompt(key, navigation, 'home'),
                         ),
                       );
                     }

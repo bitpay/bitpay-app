@@ -246,7 +246,7 @@ const CloudBackupPassword = () => {
         revokeOlder: mode === 'change',
         onConfirmingUpload: () => setConfirmingUpload(true),
       };
-      await dispatch(
+      const olderBackupsLeft = await dispatch(
         words
           ? startCloudBackup({...backupOptions, words})
           : startCloudKeyshareBackup({...backupOptions, decryptPassword}),
@@ -254,10 +254,27 @@ const CloudBackupPassword = () => {
       setSaving(false);
       dispatch(Analytics.track('Cloud Backup Completed', {mode}));
       await sleep(500);
-      if (!navigation.isFocused()) {
+      const focused = navigation.isFocused();
+      if (focused) {
+        finishBackup();
+      }
+      if (olderBackupsLeft) {
+        dispatch(
+          showBottomNotificationModal({
+            type: 'warning',
+            title: t('Some older backups weren’t deleted'),
+            message: t(
+              'Your new backup is saved. Older backups that couldn’t be deleted still open with your old password.',
+            ),
+            enableBackdropDismiss: true,
+            actions: [{text: t('OK'), action: () => {}, primary: true}],
+          }),
+        );
         return;
       }
-      finishBackup();
+      if (!focused) {
+        return;
+      }
       const destination = navigationRef.getCurrentRoute()?.key;
       showTopToast({
         text: t('Cloud backup completed.'),

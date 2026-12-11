@@ -549,6 +549,41 @@ describe('CloudBackupPassword', () => {
     expect(mockStartCloudKeyshareBackup).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])(
+    'warns that older backups still open with the old password when they could not be deleted (screen focused: %s)',
+    async focused => {
+      mockNavigation.isFocused.mockReturnValueOnce(focused);
+      mockDispatch.mockImplementation(action =>
+        action?.type === 'TEST/CLOUD_KEYSHARE_BACKUP'
+          ? Promise.resolve(true)
+          : undefined,
+      );
+      mockRoute.params = {keyId, mode: 'change'};
+      mockState.WALLET.keys = {[keyId]: {id: keyId}};
+      const {getByTestId} = render(<CloudBackupPassword />);
+
+      fireEvent.changeText(
+        getByTestId('cloud-backup-password-input'),
+        password,
+      );
+      fireEvent.changeText(
+        getByTestId('cloud-backup-confirm-password-input'),
+        password,
+      );
+      await act(async () => {
+        fireEvent.press(getByTestId('cloud-backup-save-button'));
+      });
+
+      expect(mockDispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            title: 'Some older backups weren’t deleted',
+          }),
+        }),
+      );
+    },
+  );
+
   it('offers the backup file, keeping the spending password, when the keyshare cannot be saved to the cloud', async () => {
     mockDispatch.mockImplementation(action =>
       action?.type === 'TEST/CLOUD_KEYSHARE_BACKUP'

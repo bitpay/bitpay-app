@@ -114,6 +114,22 @@ describe('KeySettings', () => {
     expect(getByText('Manual')).toBeTruthy();
   });
 
+  it('says a TSS key backed up to the cloud can be restored after deleting it', () => {
+    mockState.WALLET.keys = {
+      'key-1': {...fileBackedUpTssKey, cloudBackupTimestamp: 1700000000000},
+    };
+    const {getByText} = render(<KeySettings />);
+
+    fireEvent.press(getByText('Delete Key'));
+    const sheet = mockDispatch.mock.calls
+      .map(([action]) => action?.payload)
+      .find(payload => payload?.actions);
+
+    expect(sheet.message).toBe(
+      'This removes it from this phone. You can restore it from your backup.',
+    );
+  });
+
   it('does not promise that a TSS key backed up only to a file can be restored after deleting it', () => {
     mockState.WALLET.keys = {'key-1': fileBackedUpTssKey};
     const {getByText} = render(<KeySettings />);

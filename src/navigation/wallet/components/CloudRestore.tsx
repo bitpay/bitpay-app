@@ -341,6 +341,7 @@ export const useCloudBackupRestore = ({
       const {keyshare, createdAt} = restoredKeyshare;
       dispatch(AppActions.backupPasswordFailedAttempts(0));
       const {key: keyshareKey} = JSON.parse(keyshare);
+      const hasPrivateKeyShare = !!keyshareKey?.keychain?.privateKeyShare;
       const existingTssKey = keyshareKey
         ? getMatchedKey(
             keyshareKey,
@@ -356,9 +357,11 @@ export const useCloudBackupRestore = ({
             ? existingTssKey
             : ((await dispatch<any>(startImportTSSFile(keyshare, {}))) as Key),
         key => {
-          dispatch(
-            setCloudBackupComplete({keyId: key.id, timestamp: createdAt}),
-          );
+          if (hasPrivateKeyShare) {
+            dispatch(
+              setCloudBackupComplete({keyId: key.id, timestamp: createdAt}),
+            );
+          }
         },
       );
     }
@@ -378,7 +381,7 @@ export const useCloudBackupRestore = ({
         backup.source,
         async () => existingKey,
         key => {
-          if (backup.source === 'cloud') {
+          if (backup.source === 'cloud' && !isTSSKey(key)) {
             dispatch(
               setCloudBackupComplete({
                 keyId: key.id,

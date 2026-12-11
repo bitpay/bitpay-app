@@ -989,7 +989,7 @@ export const createWalletWithOpts =
   };
 
 export const getDecryptPassword =
-  (key: Key): Effect<Promise<string>> =>
+  (key: Key, onCancel?: () => void): Effect<Promise<string>> =>
   async dispatch => {
     return new Promise<string>((resolve, reject) => {
       dispatch(
@@ -1003,6 +1003,7 @@ export const getDecryptPassword =
               return reject({message: 'invalid password'});
             }
           },
+          onCancelHandler: onCancel,
         }),
       );
     });

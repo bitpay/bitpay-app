@@ -5,6 +5,7 @@ import {
   decryptCloudBackup,
 } from './codec';
 import {BwcProvider} from '../../lib/bwc';
+import {decodeCanonicalBase64} from '../../store/transforms/encrypt';
 import {
   CloudBackupError,
   CloudBackupFileEntry,
@@ -37,9 +38,6 @@ export const checkCloudBackupPassword = async (
     (await listCloudBackups()).find(
       group => group.kind === kind && group.groupId === groupId,
     )?.files || [];
-  if (kind === 'keyshare') {
-    return checkCloudKeysharePassword(files, password);
-  }
   let unreadable = false;
   for (const {name} of files) {
     const text = await readBackupCopy(name);
@@ -48,8 +46,13 @@ export const checkCloudBackupPassword = async (
       continue;
     }
     try {
-      await decryptCloudBackup(text, password);
-      return 'match';
+      if (
+        kind === 'keyshare'
+          ? openCloudKeyshare(text, password)
+          : await decryptCloudBackup(text, password)
+      ) {
+        return 'match';
+      }
     } catch (err) {
       if (err instanceof WrongCloudBackupPasswordError) {
         return 'wrong';
@@ -106,6 +109,20 @@ const parseJson = (text: string): unknown => {
   }
 };
 
+const KEYSHARE_SALT_BYTES = 16;
+const KEYSHARE_IV_BYTES = 12;
+const KEYSHARE_TAG_BYTES = 16;
+
+const decodedLength = (value: unknown) => {
+  try {
+    return typeof value === 'string'
+      ? decodeCanonicalBase64(value, 'keyshare backup').length
+      : 0;
+  } catch {
+    return 0;
+  }
+};
+
 const isKeyshareEnvelope = (value: unknown) => {
   const envelope = (value || {}) as Record<string, unknown>;
   return (
@@ -114,17 +131,34 @@ const isKeyshareEnvelope = (value: unknown) => {
     envelope.ks === 256 &&
     envelope.ts === 128 &&
     envelope.iter === KEYSHARE_PBKDF2_ITERATIONS &&
-    ['salt', 'iv', 'ct'].every(
-      field => typeof envelope[field] === 'string' && envelope[field] !== '',
-    )
+    decodedLength(envelope.salt) === KEYSHARE_SALT_BYTES &&
+    decodedLength(envelope.iv) === KEYSHARE_IV_BYTES &&
+    decodedLength(envelope.ct) > KEYSHARE_TAG_BYTES
   );
+};
+
+const openCloudKeyshare = (text: string, password: string) => {
+  if (!isKeyshareEnvelope(parseJson(text))) {
+    return undefined;
+  }
+  let decrypted: string;
+  try {
+    decrypted = BwcProvider.getInstance()
+      .getEncryption()
+      .decryptWithPassword(text, password)
+      .toString();
+  } catch {
+    throw new WrongCloudBackupPasswordError();
+  }
+  return (parseJson(decrypted) as {isTSS?: unknown} | undefined)?.isTSS === true
+    ? decrypted
+    : undefined;
 };
 
 export const decryptCloudKeyshare = async (
   files: CloudBackupFileEntry[],
   password: string,
 ): Promise<{keyshare: string; createdAt: number}> => {
-  const encryption = BwcProvider.getInstance().getEncryption();
   let wrongPassword = false;
   let unreadable = false;
   for (const {name, createdAt} of files) {
@@ -133,20 +167,15 @@ export const decryptCloudKeyshare = async (
       unreadable = true;
       continue;
     }
-    if (!isKeyshareEnvelope(parseJson(text))) {
-      continue;
-    }
-    let decrypted: string;
+    let keyshare: string | undefined;
     try {
-      decrypted = encryption.decryptWithPassword(text, password).toString();
+      keyshare = openCloudKeyshare(text, password);
     } catch {
       wrongPassword = true;
       continue;
     }
-    if (
-      (parseJson(decrypted) as {isTSS?: unknown} | undefined)?.isTSS === true
-    ) {
-      return {keyshare: decrypted, createdAt};
+    if (keyshare) {
+      return {keyshare, createdAt};
     }
   }
   if (wrongPassword) {
@@ -155,25 +184,4 @@ export const decryptCloudKeyshare = async (
   throw unreadable
     ? new CloudBackupError('unknown')
     : new InvalidCloudBackupError('damaged');
-};
-
-const checkCloudKeysharePassword = async (
-  files: CloudBackupFileEntry[],
-  password: string,
-): Promise<CloudBackupPasswordCheck> => {
-  if (!files.length) {
-    return 'none';
-  }
-  try {
-    await decryptCloudKeyshare(files, password);
-    return 'match';
-  } catch (err) {
-    if (err instanceof WrongCloudBackupPasswordError) {
-      return 'wrong';
-    }
-    if (err instanceof InvalidCloudBackupError) {
-      return 'none';
-    }
-    throw err;
-  }
 };

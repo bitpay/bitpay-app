@@ -180,6 +180,42 @@ describe('checkCloudBackupPassword for keyshare backups', () => {
     expect(mockReadCloudBackupFile).not.toHaveBeenCalledWith(otherKey);
   });
 
+  it('checks the password against the newest keyshare backup of the key', async () => {
+    mockFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        'old-pw',
+      ),
+      [getCloudKeyshareFileName(200, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        password,
+      ),
+    });
+
+    expect(
+      await checkCloudBackupPassword('old-pw', 'aaaa1111', 'keyshare'),
+    ).toBe('wrong');
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+  });
+
+  it('skips a damaged keyshare backup and checks the older one', async () => {
+    const damaged = JSON.parse(keyshareBackup({isTSS: true}, 'other-pw'));
+    damaged.ct = Buffer.alloc(1).toString('base64');
+    mockFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        password,
+      ),
+      [getCloudKeyshareFileName(200, 'aaaa1111')]: JSON.stringify(damaged),
+    });
+
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+  });
+
   it('reports none when the key has no keyshare backup', async () => {
     mockFiles({
       [getCloudBackupFileName(100, 'aaaa1111')]: await backup(

@@ -706,23 +706,51 @@ describe('useCloudBackupRestore', () => {
     );
   });
 
-  it('remembers the time of the cloud keyshare backup a TSS key on this phone is restored from', async () => {
-    const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
-    (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
-      keyshare: JSON.stringify({isTSS: true, key: {id: 'tss-1'}}),
+  it.each([
+    ['has the private keyshare', {privateKeyShare: 'share'}, 1],
+    ['has no private keyshare', {}, undefined],
+  ])(
+    'remembers the time of a cloud keyshare backup that %s only if it can restore the TSS key on this phone',
+    async (_case, keychain, cloudBackupTimestamp) => {
+      const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
+      (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+        keyshare: JSON.stringify({isTSS: true, key: {id: 'tss-1', keychain}}),
+        createdAt: 1,
+      });
+
+      const result = await restoreWith(store, {
+        source: 'cloud',
+        kind: 'keyshare',
+        files: [{name: 'BitPay-Keyshare-1.json', createdAt: 1}],
+      });
+
+      expect(result).toBe('unlocked');
+      expect(store.getState().WALLET.keys['tss-1'].cloudBackupTimestamp).toBe(
+        cloudBackupTimestamp,
+      );
+    },
+  );
+
+  it('does not take a recovery phrase backup as the cloud backup of a TSS key', async () => {
+    (decryptNewestCloudBackup as jest.Mock).mockResolvedValue({
+      text: 'backup',
+      payload: {mnemonic: 'abandon', keyName: 'Shared'},
+    });
+    (readCloudBackupHeader as jest.Mock).mockReturnValue({
+      keyId: 'tss-1',
       createdAt: 1,
     });
+    const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
 
     const result = await restoreWith(store, {
       source: 'cloud',
-      kind: 'keyshare',
-      files: [{name: 'BitPay-Keyshare-1.json', createdAt: 1}],
+      files: [{name: 'BitPay-Backup-1.json', createdAt: 1}],
     });
 
     expect(result).toBe('unlocked');
-    expect(store.getState().WALLET.keys['tss-1']).toMatchObject({
-      cloudBackupTimestamp: 1,
-    });
+    expect(
+      store.getState().WALLET.keys['tss-1'].cloudBackupTimestamp,
+    ).toBeUndefined();
   });
 
   it.each([

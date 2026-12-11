@@ -6,12 +6,15 @@ import {BwcProvider} from '../../../../lib/bwc';
 import {encryptCloudBackup} from '../../../../utils/cloud-backup/codec';
 import {KEYSHARE_PBKDF2_ITERATIONS} from '../../../../utils/cloud-backup/password';
 import {
+  CloudBackupError,
+  CloudBackupKind,
   connectToCloud,
   deleteCloudBackupFiles,
   getCloudBackupFileName,
   getCloudKeyshareFileName,
   saveCloudBackupFile,
 } from '../../../../utils/cloud-backup/storage';
+import {logManager} from '../../../../managers/LogManager';
 
 const BWC = BwcProvider.getInstance();
 const Errors = BWC.getErrors();
@@ -20,6 +23,21 @@ const TssKey = BWC.getTssKey();
 export const isMissingWalletsError = (err: unknown): boolean =>
   err instanceof Errors.WALLET_DOES_NOT_EXIST ||
   (err instanceof Error && err.message === 'WALLET_DOES_NOT_EXIST');
+
+const removeOlderCloudBackups = async (
+  keyRef: string,
+  keepName: string,
+  kind: CloudBackupKind,
+) => {
+  try {
+    await deleteCloudBackupFiles(keyRef, keepName, kind);
+    return true;
+  } catch (err) {
+    const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
+    logManager.warn(`[CloudBackup] older backups not removed: ${reason}`);
+    return false;
+  }
+};
 
 export const startCloudBackup =
   ({
@@ -34,7 +52,7 @@ export const startCloudBackup =
     password: string;
     revokeOlder?: boolean;
     onConfirmingUpload?: () => void;
-  }): Effect<Promise<void>> =>
+  }): Effect<Promise<boolean>> =>
   async dispatch => {
     await connectToCloud();
     const createdAt = Date.now();
@@ -54,9 +72,9 @@ export const startCloudBackup =
     );
     await saveCloudBackupFile(name, contents, onConfirmingUpload);
     dispatch(setCloudBackupComplete({keyId: key.id, timestamp: createdAt}));
-    if (revokeOlder) {
-      await deleteCloudBackupFiles(keyRef, name);
-    }
+    return (
+      !!revokeOlder && !(await removeOlderCloudBackups(keyRef, name, 'phrase'))
+    );
   };
 
 const hasEncryptedSecrets = (keyData: any): boolean =>
@@ -84,7 +102,14 @@ export const encryptKeyshareBackup = (
   delete keyData.xPrivKeyEDDSA;
   delete keyData.xPrivKeyEDDSAEncrypted;
   delete keyData.fingerPrintEDDSA;
-  if (hasEncryptedSecrets(keyData)) {
+  const credentials = key.wallets.map((wallet: Wallet) => {
+    const credObj = wallet.credentials.toObj();
+    if (withoutPrivateKey) {
+      delete credObj.keyId;
+    }
+    return credObj;
+  });
+  if ([keyData, ...credentials].some(hasEncryptedSecrets)) {
     throw new Error('Key is encrypted, decryptPassword is required');
   }
   const backup: {
@@ -95,13 +120,7 @@ export const encryptKeyshareBackup = (
   } = {
     isTSS: true,
     version: 1,
-    credentials: key.wallets.map((wallet: Wallet) => {
-      const credObj = wallet.credentials.toObj();
-      if (withoutPrivateKey) {
-        delete credObj.keyId;
-      }
-      return credObj;
-    }),
+    credentials,
   };
   if (!withoutPrivateKey) {
     backup.key = keyData;
@@ -126,7 +145,7 @@ export const startCloudKeyshareBackup =
     decryptPassword?: string;
     revokeOlder?: boolean;
     onConfirmingUpload?: () => void;
-  }): Effect<Promise<void>> =>
+  }): Effect<Promise<boolean>> =>
   async dispatch => {
     await connectToCloud();
     const createdAt = Date.now();
@@ -138,9 +157,10 @@ export const startCloudKeyshareBackup =
       onConfirmingUpload,
     );
     dispatch(setCloudBackupComplete({keyId: key.id, timestamp: createdAt}));
-    if (revokeOlder) {
-      await deleteCloudBackupFiles(keyRef, name, 'keyshare');
-    }
+    return (
+      !!revokeOlder &&
+      !(await removeOlderCloudBackups(keyRef, name, 'keyshare'))
+    );
   };
 
 export const isKeyPassphrase = (

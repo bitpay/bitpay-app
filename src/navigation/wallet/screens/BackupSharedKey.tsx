@@ -1,7 +1,16 @@
-import React, {useLayoutEffect, useMemo, useState} from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Modal, Platform, ScrollView, StyleSheet, View} from 'react-native';
 import moment from 'moment';
-import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../components/safe-area/SafeAreaView';
 import {
   BaseText,
   H3,
@@ -102,6 +111,7 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
   const [identityVerified, setIdentityVerified] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const pendingBackup = useRef<symbol | undefined>(undefined);
   const creatingKey = context !== 'backupExistingTSSKey';
   const cloudName = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
   const cloudBackedUp = !!key.cloudBackupTimestamp;
@@ -144,27 +154,63 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
     );
   };
 
+  useEffect(() => {
+    const cancelPendingBackup = () => {
+      pendingBackup.current = undefined;
+    };
+    const unsubscribe = navigation.addListener('blur', cancelPendingBackup);
+    return () => {
+      unsubscribe();
+      cancelPendingBackup();
+    };
+  }, [navigation]);
+
   const startBackup = async (open: (decryptPassword?: string) => void) => {
-    haptic('impactLight');
-    if (!identityVerified) {
-      try {
-        await dispatch(verifyIdentity());
-      } catch {
-        dispatch(Analytics.track('Failed Backup Authentication', {context}));
-        return;
-      }
-      dispatch(Analytics.track('Passed Backup Authentication', {context}));
-      setIdentityVerified(true);
-    }
-    if (!checkPrivateKeyEncrypted(key)) {
-      open();
+    if (pendingBackup.current || !navigation.isFocused()) {
       return;
     }
+    const operation = Symbol();
+    pendingBackup.current = operation;
+    const isCurrentBackup = () =>
+      pendingBackup.current === operation && navigation.isFocused();
+    haptic('impactLight');
     try {
-      open(await dispatch(getDecryptPassword(key)));
-    } catch (err: any) {
-      if (err.message === 'invalid password') {
-        dispatch(showBottomNotificationModal(WrongPasswordError()));
+      if (!identityVerified) {
+        try {
+          await dispatch(verifyIdentity());
+        } catch {
+          dispatch(Analytics.track('Failed Backup Authentication', {context}));
+          return;
+        }
+        dispatch(Analytics.track('Passed Backup Authentication', {context}));
+        setIdentityVerified(true);
+      }
+      if (!isCurrentBackup()) {
+        return;
+      }
+      if (!checkPrivateKeyEncrypted(key)) {
+        open();
+        return;
+      }
+      try {
+        const decryptPassword = await dispatch(
+          getDecryptPassword(key, () => {
+            if (pendingBackup.current === operation) {
+              pendingBackup.current = undefined;
+            }
+          }),
+        );
+        if (isCurrentBackup()) {
+          open(decryptPassword);
+        }
+      } catch (err: any) {
+        if (err.message === 'invalid password') {
+          dispatch(showBottomNotificationModal(WrongPasswordError()));
+        }
+      }
+    } finally {
+      if (pendingBackup.current === operation) {
+        pendingBackup.current = undefined;
       }
     }
   };
@@ -233,10 +279,10 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
           </HeaderRightContainer>
         ) : null,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- header is set when navigation, t, context or the backup state change; navigateToKeyOverview is read at that time
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigation, headerTitle, t, creatingKey, key.backupComplete, dispatch]);
 
-  useAndroidBackHandler(() => true);
+  useAndroidBackHandler(() => creatingKey);
 
   if (!hasAppLock) {
     return (
@@ -264,7 +310,7 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={ALL_EDGES}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
