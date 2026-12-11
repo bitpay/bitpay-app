@@ -38,7 +38,6 @@ import {
   TSSSigningProgress,
 } from '../../../../store/wallet/wallet.models';
 import {
-  GetName,
   GetPrecision,
   IsERCToken,
   IsEVMChain,
@@ -48,7 +47,6 @@ import {
   FormatAmountStr,
   GetExcludedUtxosMessage,
   parseAmountToStringIfBN,
-  SatToUnit,
   ToBaseUnits,
 } from '../../../../store/wallet/effects/amount/amount';
 import {
@@ -672,29 +670,19 @@ const SimplexSellCheckout: React.FC = () => {
       return;
     }
 
-    let warningMsg = dispatch(
+    const warningMsg = dispatch(
       GetExcludedUtxosMessage(coin, chain, tokenAddress, sendMaxInfo),
     );
-    const sendMaxFee = dispatch(
-      SatToUnit(sendMaxInfo.fee, coin, chain, tokenAddress),
-    );
-
-    const msg =
-      t(
-        'Because you are sending the maximum amount contained in this wallet, the {{chain}} miner fee ({{fee}} {{coin}}) will be deducted from the total.',
-        {
-          chain: dispatch(GetName(chain, chain)) || chain.toUpperCase(),
-          fee: sendMaxFee,
-          coin: coin.toUpperCase(),
-        },
-      ) + `\n${warningMsg}`;
+    if (!warningMsg) {
+      return;
+    }
 
     await sleep(400);
     dispatch(
       showBottomNotificationModal({
         type: 'warning',
-        title: t('Miner Fee Notice'),
-        message: msg,
+        title: t('Warning'),
+        message: warningMsg,
         enableBackdropDismiss: true,
         actions: [
           {
