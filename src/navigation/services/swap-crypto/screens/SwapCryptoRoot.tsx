@@ -750,6 +750,48 @@ const SwapCryptoRoot: React.FC = () => {
   // MoonPay
   const [moonpayActionData, setMoonpayActionData] =
     useState<MoonpaySwapActionData>();
+
+  // No partner can quote this amount: say so in a sheet, and clear the amount
+  // on OK so the user starts again. Clearing it also unmounts the offer
+  // selector, so the sheet can't show twice for one quote
+  const onNoOffers = useCallback(() => {
+    if (checkoutLock.isLocked()) {
+      return;
+    }
+    const resetAmount = () => {
+      setUseSendMax(false);
+      setSendMaxInfo(undefined);
+      setSelectedPillValue(undefined);
+      setAmountFrom(0);
+      setConfirmedAmountFrom(undefined);
+      setDisplayAmount(undefined);
+      setSelectedOffer(undefined);
+      setCtxp(undefined);
+      setTxData(undefined);
+      setMoonpayActionData(undefined);
+    };
+    dispatch(
+      showBottomNotificationModal({
+        type: 'warning',
+        title: t('No offers available'),
+        message: t(
+          'No offers are available for this swap right now. Try a different amount.',
+        ),
+        enableBackdropDismiss: true,
+        onBackdropDismiss: resetAmount,
+        actions: [
+          {
+            text: t('OK'),
+            action: async () => {
+              dispatch(dismissBottomNotificationModal());
+              resetAmount();
+            },
+            primary: true,
+          },
+        ],
+      }),
+    );
+  }, [checkoutLock, dispatch, t]);
   // An ERC-20 quote whose router still needs an allowance. The approval is
   // asked for when the user slides, not as soon as the offer is picked
   const [moonpayPendingApproval, setMoonpayPendingApproval] = useState<{
@@ -5671,6 +5713,7 @@ const SwapCryptoRoot: React.FC = () => {
                   useSendMax={useSendMax}
                   sendMaxInfo={sendMaxInfo}
                   onSelectOffer={onSelectOffer}
+                  onNoOffers={onNoOffers}
                   locked={checkoutLocked}
                   selectedWalletFromBalanceConfirmed={isFromBalanceConfirmed(
                     fromBalanceRefreshState,
