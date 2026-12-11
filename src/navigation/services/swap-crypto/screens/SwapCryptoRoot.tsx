@@ -4201,144 +4201,113 @@ const SwapCryptoRoot: React.FC = () => {
     // starts a new one, which the poll below must not complete
     const approvalCheckoutGen = moonpayCheckoutGenRef.current;
     hideOngoingProcess();
-    const coin = fromWalletSelected.currencyAbbreviation.toUpperCase();
     // Exact decimal string: a float here can approve a few wei too little.
     // The approve screen parses it with the wallet's decimals, so format with those
     const amountToApprove = ethers.utils.formatUnits(
       actionData.amountInMax.amount,
       walletDecimals,
     );
-    dispatch(
-      showBottomNotificationModal({
-        type: 'info',
-        title: t('Approve Swap'),
-        message: t(
-          'To complete the swap, you will need to allow the exchange ({{exchange}}) to spend your {{coin}}.',
-          {exchange: 'MoonPay', coin},
-        ),
-        enableBackdropDismiss: true,
-        actions: [
-          {
-            text: t('Approve'),
-            action: () => {
-              dispatch(dismissBottomNotificationModal());
-              navigation.navigate(SwapCryptoScreens.SWAP_CRYPTO_APPROVE, {
-                context: 'swapCrypto',
-                // From the approve swipe on, an approve may be signed or out:
-                // the swap screen is locked as for a swap sign. It comes off
-                // only if the approve stopped before signing, or once the
-                // allowance is confirmed. Anything else leaves the swap
-                onSignStart: () => checkoutLock.setApproveAttempted(true),
-                onSignStopped: () => checkoutLock.setApproveAttempted(false),
-                onDismiss: async (approveTxSent, err) => {
-                  if (err) {
-                    paymentGate.release(paymentHolder);
-                    await sleep(1000);
-                    showError({
-                      title: t('Approve method Error'),
-                      msg: err,
-                      reason: 'Moonpay Swap approve Error',
-                      stage: 'approval',
-                      fireAnalytics: true,
-                    });
-                    return;
-                  }
-                  if (!approveTxSent?.txid) {
-                    paymentGate.release(paymentHolder);
-                    if (!checkoutLock.isApproveAttempted()) {
-                      // Closed before the approve swipe, or the sign stopped
-                      // before signing. Stay on the swap so the user can
-                      // slide again or pick another offer
-                      return;
-                    }
-                    // Signed, but no tx came back: it may still be out
-                    await sleep(1000);
-                    showError({
-                      title: t('Approve method Error'),
-                      msg: t('Could not send transaction'),
-                      reason: 'Moonpay Swap approve sent no tx',
-                      stage: 'approval',
-                      fireAnalytics: true,
-                    });
-                    return;
-                  }
-                  setLoadingCreateTx(true);
-                  const isStale = () =>
-                    !isMountedRef.current ||
-                    approvalCheckoutGen !== moonpayCheckoutGenRef.current ||
-                    moonpayCheckoutKey !== moonpayCheckoutKeyRef.current;
-                  const approved = await waitForMoonpayApproval(
-                    ownerAddress,
-                    spenderAddress,
-                    BigInt(actionData.amountInMax.amount),
-                    isStale,
-                  );
-                  paymentGate.release(paymentHolder);
-                  if (!isMountedRef.current) {
-                    return;
-                  }
-                  if (isStale()) {
-                    // The swap is locked from the approve swipe on, so its
-                    // checkout should not have changed. If it did, the lock
-                    // stays and the swap is left as for any approval error
-                    setLoadingCreateTx(false);
-                    showError({
-                      title: t('Approve method Error'),
-                      msg: t(
-                        'Could not get crypto offer. Please try again later.',
-                      ),
-                      reason: 'Moonpay Swap approve checkout changed',
-                      stage: 'approval',
-                      fireAnalytics: true,
-                    });
-                    return;
-                  }
-                  if (!approved) {
-                    setLoadingCreateTx(false);
-                    showError({
-                      title: t('Approve method Error'),
-                      msg: t(
-                        'Could not get crypto offer. Please try again later.',
-                      ),
-                      reason: 'Moonpay Swap approve tx not confirmed in time',
-                      stage: 'approval',
-                      fireAnalytics: true,
-                    });
-                    return;
-                  }
-                  setMoonpayPendingApproval(undefined);
-                  // The allowance is confirmed: the user may slide for the
-                  // swap itself. The approve tx is out, so errors from here
-                  // on are terminal
-                  checkoutLock.setApproveAttempted(false);
-                  createMoonpayTransaction({afterApproval: true});
-                },
-                // The store copy, as makePayment uses: the held object keeps
-                // the balance from when it was picked, and publishAndSign's
-                // post-broadcast balance wait counts from this one
-                wallet: getStoreWallet(fromWalletSelected),
-                spenderData: {
-                  offerKey: 'moonpay',
-                  offerName: 'MoonPay',
-                  spenderKey: 'MoonPay',
-                  address: spenderAddress,
-                  amount: amountToApprove,
-                },
-              });
-            },
-            primary: true,
-          },
-          {
-            text: t('Cancel'),
-            action: () => {
-              dispatch(dismissBottomNotificationModal());
-              paymentGate.release(paymentHolder);
-            },
-          },
-        ],
-        onBackdropDismiss: () => paymentGate.release(paymentHolder),
-      }),
-    );
+    // The slide goes straight to the approve screen, which explains the
+    // approval itself. Backing out of it releases the offer via onDismiss
+    navigation.navigate(SwapCryptoScreens.SWAP_CRYPTO_APPROVE, {
+      context: 'swapCrypto',
+      // From the approve swipe on, an approve may be signed or out:
+      // the swap screen is locked as for a swap sign. It comes off
+      // only if the approve stopped before signing, or once the
+      // allowance is confirmed. Anything else leaves the swap
+      onSignStart: () => checkoutLock.setApproveAttempted(true),
+      onSignStopped: () => checkoutLock.setApproveAttempted(false),
+      onDismiss: async (approveTxSent, err) => {
+        if (err) {
+          paymentGate.release(paymentHolder);
+          await sleep(1000);
+          showError({
+            title: t('Approve method Error'),
+            msg: err,
+            reason: 'Moonpay Swap approve Error',
+            stage: 'approval',
+            fireAnalytics: true,
+          });
+          return;
+        }
+        if (!approveTxSent?.txid) {
+          paymentGate.release(paymentHolder);
+          if (!checkoutLock.isApproveAttempted()) {
+            // Closed before the approve swipe, or the sign stopped
+            // before signing. Stay on the swap so the user can
+            // slide again or pick another offer
+            return;
+          }
+          // Signed, but no tx came back: it may still be out
+          await sleep(1000);
+          showError({
+            title: t('Approve method Error'),
+            msg: t('Could not send transaction'),
+            reason: 'Moonpay Swap approve sent no tx',
+            stage: 'approval',
+            fireAnalytics: true,
+          });
+          return;
+        }
+        setLoadingCreateTx(true);
+        const isStale = () =>
+          !isMountedRef.current ||
+          approvalCheckoutGen !== moonpayCheckoutGenRef.current ||
+          moonpayCheckoutKey !== moonpayCheckoutKeyRef.current;
+        const approved = await waitForMoonpayApproval(
+          ownerAddress,
+          spenderAddress,
+          BigInt(actionData.amountInMax.amount),
+          isStale,
+        );
+        paymentGate.release(paymentHolder);
+        if (!isMountedRef.current) {
+          return;
+        }
+        if (isStale()) {
+          // The swap is locked from the approve swipe on, so its
+          // checkout should not have changed. If it did, the lock
+          // stays and the swap is left as for any approval error
+          setLoadingCreateTx(false);
+          showError({
+            title: t('Approve method Error'),
+            msg: t('Could not get crypto offer. Please try again later.'),
+            reason: 'Moonpay Swap approve checkout changed',
+            stage: 'approval',
+            fireAnalytics: true,
+          });
+          return;
+        }
+        if (!approved) {
+          setLoadingCreateTx(false);
+          showError({
+            title: t('Approve method Error'),
+            msg: t('Could not get crypto offer. Please try again later.'),
+            reason: 'Moonpay Swap approve tx not confirmed in time',
+            stage: 'approval',
+            fireAnalytics: true,
+          });
+          return;
+        }
+        setMoonpayPendingApproval(undefined);
+        // The allowance is confirmed: the user may slide for the
+        // swap itself. The approve tx is out, so errors from here
+        // on are terminal
+        checkoutLock.setApproveAttempted(false);
+        createMoonpayTransaction({afterApproval: true});
+      },
+      // The store copy, as makePayment uses: the held object keeps
+      // the balance from when it was picked, and publishAndSign's
+      // post-broadcast balance wait counts from this one
+      wallet: getStoreWallet(fromWalletSelected),
+      spenderData: {
+        offerKey: 'moonpay',
+        offerName: 'MoonPay',
+        spenderKey: 'MoonPay',
+        address: spenderAddress,
+        amount: amountToApprove,
+      },
+    });
   };
 
   const registerMoonpayTx = async (txHash: string) => {
