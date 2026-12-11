@@ -754,7 +754,7 @@ const WalletConnectStartModalContentComponent = ({
   const onBackdropPress = useCallback(() => {
     dispatch(dismissWalletConnectStartModal());
     if (proposalData.proposal) {
-      dispatch(walletConnectV2RejectSessionProposal(proposalData.proposal.id));
+      dispatch(walletConnectV2RejectSessionProposal(proposalData.proposal));
     }
   }, [dispatch, proposalData.proposal]);
 
@@ -771,7 +771,7 @@ const WalletConnectStartModalContentComponent = ({
     haptic('impactLight');
     if (proposalData.proposal) {
       dispatch(dismissWalletConnectStartModal());
-      dispatch(walletConnectV2RejectSessionProposal(proposalData.proposal.id));
+      dispatch(walletConnectV2RejectSessionProposal(proposalData.proposal));
     }
   }, [dispatch, proposalData.proposal]);
 
