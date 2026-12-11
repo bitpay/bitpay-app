@@ -277,6 +277,7 @@ const FileOrText = () => {
   const usePhrase = () => navigation.navigate(t('Phrase') as never);
   const {restoreBackup} = useCloudBackupRestore({
     context: route.params?.context,
+    targetKeyId: route.params?.keyId,
     onUsePhrase: usePhrase,
   });
 

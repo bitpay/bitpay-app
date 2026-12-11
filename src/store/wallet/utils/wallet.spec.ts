@@ -72,8 +72,10 @@ import {
   GetEstimatedTxSize,
   isMatch,
   getMatchedKey,
+  getKeyToReplace,
   getReadOnlyKey,
   isMatchedWallet,
+  getWalletsToKeep,
   getEVMAccountName,
   generateKeyExportCode,
   checkEncryptPassword,
@@ -87,6 +89,7 @@ import {
   GetProtocolPrefixAddress,
   toFiat,
   findMatchedKeyAndUpdate,
+  getKeyForImport,
   findKeyByKeyId,
   getAllWalletClients,
   findWalletByIdHashed,
@@ -654,10 +657,62 @@ describe('isMatch', () => {
     expect(isMatch(key1, key2)).toBe(false);
   });
 
-  it('falls back to id comparison when no fingerPrint', () => {
-    const key1 = {id: 'key-abc'};
-    const key2 = makeKey({id: 'key-abc', properties: {}});
-    expect(isMatch(key1, key2)).toBe(true);
+  it.each([{}, {fingerPrint: ''}, undefined])(
+    'does not match by id alone when key properties are %j',
+    properties => {
+      const key1 = {id: 'key-abc', fingerPrint: 'fp-123'};
+      const key2 = makeKey({id: 'key-abc', properties});
+      expect(isMatch(key1, key2)).toBe(false);
+    },
+  );
+
+  it.each([
+    {isReadOnly: true},
+    {tssSession: {}},
+    {wallets: [{pendingTssSession: true}]},
+  ])(
+    'excludes local keys that cannot be replaced by a seed backup (%j)',
+    overrides => {
+      const key = makeKey(overrides);
+      expect(isMatch({fingerPrint: key.properties.fingerPrint}, key)).toBe(
+        false,
+      );
+    },
+  );
+
+  describe('TSS keyshares', () => {
+    const keyshare = {
+      fingerPrint: 'fp-123',
+      metadata: {id: 'session-1', partyId: 0},
+      keychain: {commonKeyChain: 'common-1'},
+    };
+    const localKey = makeKey({
+      properties: keyshare,
+      methods: keyshare,
+      tssSession: {status: 'complete'},
+      wallets: [makeWallet({tssKeyId: keyshare.metadata.id})],
+    });
+
+    it('matches the same session, participant and common keychain', () => {
+      expect(isMatch({...keyshare, id: 'backup-key-id'}, localKey)).toBe(true);
+    });
+
+    it.each([
+      ['session', {metadata: {id: 'session-2', partyId: 0}}],
+      ['participant', {metadata: {id: 'session-1', partyId: 1}}],
+      ['common keychain', {keychain: {commonKeyChain: 'common-2'}}],
+    ])(
+      'does not match a different %s with the same fingerprint',
+      (_, overrides) => {
+        expect(isMatch({...keyshare, ...overrides}, localKey)).toBe(false);
+      },
+    );
+
+    it('does not match ordinary keys with the same fingerprint', () => {
+      const ordinaryKey = makeKey({properties: {fingerPrint: 'fp-123'}});
+      expect(isMatch(keyshare, ordinaryKey)).toBe(false);
+      expect(isMatch(ordinaryKey.properties, localKey)).toBe(false);
+    });
   });
 
   it('id mismatch returns false', () => {
@@ -686,16 +741,44 @@ describe('getMatchedKey', () => {
   });
 });
 
+describe('getKeyToReplace', () => {
+  it('returns the selected key when the backup belongs to it', () => {
+    const key = makeKey({id: 'k1', properties: {fingerPrint: 'fp-1'}});
+    expect(getKeyToReplace({fingerPrint: 'fp-1'}, {k1: key}, 'k1')).toBe(key);
+  });
+
+  it('returns undefined when the backup belongs to another key', () => {
+    const selected = makeKey({id: 'k1', properties: {fingerPrint: 'fp-1'}});
+    const other = makeKey({id: 'k2', properties: {fingerPrint: 'fp-2'}});
+    expect(
+      getKeyToReplace({fingerPrint: 'fp-2'}, {k1: selected, k2: other}, 'k1'),
+    ).toBeUndefined();
+  });
+
+  it('returns undefined without a selected key', () => {
+    const key = makeKey({id: 'k1', properties: {fingerPrint: 'fp-1'}});
+    expect(getKeyToReplace({fingerPrint: 'fp-1'}, {k1: key})).toBeUndefined();
+  });
+
+  it('returns undefined when the selected key no longer exists', () => {
+    const key = makeKey({id: 'k1', properties: {fingerPrint: 'fp-1'}});
+    expect(
+      getKeyToReplace({fingerPrint: 'fp-1'}, {k1: key}, 'k2'),
+    ).toBeUndefined();
+  });
+});
+
 // ─── getReadOnlyKey ───────────────────────────────────────────────────────────
 
 describe('getReadOnlyKey', () => {
-  it('returns key with id containing "readonly"', () => {
-    const key = makeKey({id: 'readonly/ledger'});
-    expect(getReadOnlyKey([key])).toBe(key);
+  it('returns the plain read-only key when a hardware key comes first', () => {
+    const hardware = makeKey({id: 'readonly/ledger', isReadOnly: true});
+    const key = makeKey({id: 'readonly', isReadOnly: true});
+    expect(getReadOnlyKey([hardware, key])).toBe(key);
   });
 
-  it('returns undefined when no readonly key', () => {
-    const key = makeKey({id: 'some-regular-key'});
+  it.each(['some-regular-key', 'readonly/ledger'])('excludes %s', id => {
+    const key = makeKey({id});
     expect(getReadOnlyKey([key])).toBeUndefined();
   });
 
@@ -707,24 +790,64 @@ describe('getReadOnlyKey', () => {
 // ─── isMatchedWallet ──────────────────────────────────────────────────────────
 
 describe('isMatchedWallet', () => {
-  it('returns matching wallet when walletId matches', () => {
+  it('returns the wallet with the same walletId and copayerId', () => {
     const existing = makeWallet({
-      credentials: makeCredentials({walletId: 'w-match'}),
+      credentials: makeCredentials({walletId: 'w-match', copayerId: 'c-1'}),
     });
     const newWallet = makeWallet({
-      credentials: makeCredentials({walletId: 'w-match'}),
+      credentials: makeCredentials({walletId: 'w-match', copayerId: 'c-1'}),
     });
     expect(isMatchedWallet(newWallet, [existing])).toBe(existing);
   });
 
-  it('returns undefined when no match', () => {
+  it.each([
+    {walletId: 'w-2', copayerId: 'c-1'},
+    {walletId: 'w-1', copayerId: 'c-2'},
+  ])('returns undefined when wallet identity differs (%j)', credentials => {
     const existing = makeWallet({
-      credentials: makeCredentials({walletId: 'w-1'}),
+      credentials: makeCredentials({walletId: 'w-1', copayerId: 'c-1'}),
     });
-    const newWallet = makeWallet({
-      credentials: makeCredentials({walletId: 'w-2'}),
-    });
+    const newWallet = makeWallet({credentials: makeCredentials(credentials)});
     expect(isMatchedWallet(newWallet, [existing])).toBeUndefined();
+  });
+});
+
+describe('getWalletsToKeep', () => {
+  const localWallet = makeWallet({
+    credentials: makeCredentials({walletId: 'w-1', copayerId: 'c-1'}),
+  });
+  const otherCopayer = makeWallet({
+    credentials: makeCredentials({walletId: 'w-1', copayerId: 'c-2'}),
+  });
+
+  it('retains the local wallets missing from the backup', () => {
+    const missingWallet = makeWallet({
+      credentials: makeCredentials({walletId: 'w-2', copayerId: 'c-1'}),
+    });
+    expect(
+      getWalletsToKeep([localWallet, missingWallet], [localWallet]),
+    ).toEqual([missingWallet]);
+  });
+
+  it('rejects an import that would conflict with an existing copayer', () => {
+    expect(() => getWalletsToKeep([localWallet], [otherCopayer])).toThrow(
+      'Copayer data mismatch',
+    );
+  });
+
+  it('rejects multiple imported copayers for the same wallet', () => {
+    expect(() => getWalletsToKeep([], [localWallet, otherCopayer])).toThrow(
+      'Copayer data mismatch',
+    );
+  });
+
+  it('rejects an import if two retained copayers would share a secret slot', () => {
+    const importedWallet = makeWallet({
+      credentials: makeCredentials({walletId: 'w-2', copayerId: 'c-1'}),
+    });
+    expect(() =>
+      getWalletsToKeep([localWallet, otherCopayer], [importedWallet]),
+    ).toThrow('Copayer data mismatch');
   });
 });
 
@@ -1162,33 +1285,112 @@ describe('toFiat', () => {
   });
 });
 
+describe('getKeyForImport', () => {
+  it('gives the imported key the id of the key it replaces', () => {
+    const key = {id: 'backup-id'};
+    const keyToReplace = makeKey({id: 'key-a'});
+    const matchedKey = makeKey({id: 'key-b'});
+    const result = getKeyForImport(key, [], keyToReplace, matchedKey);
+    expect(result).toBe(key);
+    expect(key.id).toBe('key-a');
+  });
+
+  it('uses the matched key', () => {
+    const matchedKey = makeKey({id: 'key-b', methods: {id: 'key-b'}});
+    expect(getKeyForImport({id: 'backup-id'}, [], undefined, matchedKey)).toBe(
+      matchedKey.methods,
+    );
+  });
+
+  it.each([undefined, {id: 'another-key'}])(
+    'rejects a merge when the local methods cannot build the matched key (%j)',
+    methods => {
+      const matchedKey = makeKey({id: 'key-b', methods});
+      expect(() =>
+        getKeyForImport({id: 'backup-id'}, [], undefined, matchedKey),
+      ).toThrow('Could not update wallet');
+    },
+  );
+
+  it.each([
+    ['taken by another key', 'key-b'],
+    ['missing', undefined],
+    ['invalid', 7],
+    ['reserved for read-only wallets', 'readonly'],
+  ])('gives a new key a fresh id when its id is %s', (_case, id) => {
+    const key: any = {id};
+    getKeyForImport(key, [makeKey({id: 'key-b'})]);
+    expect(key.id).toEqual(expect.any(String));
+    expect(key.id).not.toBe(id);
+    expect(key.id).not.toBe('key-b');
+  });
+
+  it('keeps the id of a new key when it is free', () => {
+    const key = {id: 'backup-id'};
+    getKeyForImport(key, [makeKey({id: 'key-b'})]);
+    expect(key.id).toBe('backup-id');
+  });
+});
+
 // ─── findMatchedKeyAndUpdate ──────────────────────────────────────────────────
 
 describe('findMatchedKeyAndUpdate', () => {
-  it('returns original key and wallets when opts.keyId is set', () => {
-    const key = {fingerPrint: 'fp-1'};
-    const wallets: any[] = [];
-    const keys: any[] = [];
-    const result = findMatchedKeyAndUpdate(wallets, key, keys, {
-      keyId: 'some-key-id',
+  it('keeps the imported key under the id of the key it replaces, with the wallets the import did not bring back', () => {
+    const kept: any = {id: 'wa', credentials: {walletId: 'wa'}};
+    const keyToReplace = makeKey({
+      id: 'key-a',
+      properties: {fingerPrint: 'fp-1'},
+      wallets: [{id: 'w1', credentials: {walletId: 'w1'}}, kept],
+      keyName: 'Savings',
     });
+    const otherKey = makeKey({id: 'key-b', properties: {fingerPrint: 'fp-1'}});
+    const wallet: any = {
+      credentials: {walletId: 'w1', keyId: 'new-key'},
+      keyId: 'new-key',
+    };
+    const key = {id: 'new-key', fingerPrint: 'fp-1'};
+    const result = findMatchedKeyAndUpdate(
+      [wallet],
+      key,
+      [otherKey, keyToReplace],
+      keyToReplace,
+    );
     expect(result.key).toBe(key);
-    expect(result.wallets).toBe(wallets);
-    expect(result.keyName).toBeUndefined();
+    expect(result.key.id).toBe('key-a');
+    expect(wallet.keyId).toBe('key-a');
+    expect(wallet.credentials.keyId).toBe('key-a');
+    expect(result.localWallets).toEqual([kept]);
+    expect(result.keyName).toBe('Savings');
   });
 
   it('returns original key when no matched key found', () => {
     const key = {fingerPrint: 'fp-unknown'};
     const wallets: any[] = [];
     const existingKey = makeKey({properties: {fingerPrint: 'fp-other'}});
-    const result = findMatchedKeyAndUpdate(wallets, key, [existingKey], {});
+    const result = findMatchedKeyAndUpdate(wallets, key, [existingKey]);
     expect(result.key).toBe(key);
+    expect(result.localWallets).toEqual([]);
     expect(result.keyName).toBeUndefined();
+  });
+
+  it('assigns a fresh id to the key and both wallet fields if a hardware key has that id', () => {
+    const hardware = makeKey({id: 'readonly/ledger', isReadOnly: true});
+    const key = {id: hardware.id, fingerPrint: 'fp-unknown'};
+    const wallet = makeWallet({
+      keyId: hardware.id,
+      credentials: makeCredentials({keyId: hardware.id}),
+    });
+    const result = findMatchedKeyAndUpdate([wallet], key, [hardware]);
+    expect(result.key).toBe(key);
+    expect(key.id).not.toBe(hardware.id);
+    expect(wallet.keyId).toBe(key.id);
+    expect(wallet.credentials.keyId).toBe(key.id);
   });
 
   it('updates wallets keyId when matched key is found', () => {
     const matchedKey = makeKey({
       id: 'matched-key-id',
+      methods: {id: 'matched-key-id'},
       properties: {fingerPrint: 'fp-match'},
       wallets: [],
       keyName: 'Matched Key',
@@ -1198,24 +1400,43 @@ describe('findMatchedKeyAndUpdate', () => {
       keyId: 'old-key',
     };
     const key = {fingerPrint: 'fp-match'};
-    const result = findMatchedKeyAndUpdate([wallet], key, [matchedKey], {});
+    const result = findMatchedKeyAndUpdate([wallet], key, [matchedKey]);
+    expect(result.key).toBe(matchedKey.methods);
     expect(result.keyName).toBe('Matched Key');
     expect(wallet.keyId).toBe('matched-key-id');
     expect(wallet.credentials.keyId).toBe('matched-key-id');
   });
 
+  it('returns the wallets of the matched key that the import did not bring back', () => {
+    const missing: any = {id: 'w2', credentials: {walletId: 'w2'}};
+    const matchedKey = makeKey({
+      id: 'mk-1',
+      methods: {id: 'mk-1'},
+      properties: {fingerPrint: 'fp-x'},
+      wallets: [{id: 'w1', credentials: {walletId: 'w1'}}, missing],
+    });
+    const wallet: any = {credentials: {walletId: 'w1'}};
+    const result = findMatchedKeyAndUpdate([wallet], {fingerPrint: 'fp-x'}, [
+      matchedKey,
+    ]);
+    expect(result.localWallets).toEqual([missing]);
+  });
+
   it('preserves existing walletName when found in matchedKey.wallets', () => {
     const matchedKey = makeKey({
       id: 'mk-1',
+      methods: {id: 'mk-1'},
       properties: {fingerPrint: 'fp-x'},
-      wallets: [{id: 'w1', walletName: 'Preserved Name'}],
+      wallets: [
+        {id: 'w1', walletName: 'Preserved Name', credentials: {walletId: 'w1'}},
+      ],
       keyName: 'Key',
     });
     const wallet: any = {
       credentials: {walletId: 'w1', keyId: 'old', walletName: 'Old Name'},
       keyId: 'old',
     };
-    findMatchedKeyAndUpdate([wallet], {fingerPrint: 'fp-x'}, [matchedKey], {});
+    findMatchedKeyAndUpdate([wallet], {fingerPrint: 'fp-x'}, [matchedKey]);
     expect(wallet.credentials.walletName).toBe('Preserved Name');
   });
 });

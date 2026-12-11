@@ -156,7 +156,12 @@ function createFakeKeyGen(overrides: any = {}) {
     joinKey: jest.fn(() => Promise.resolve()),
     restoreSession: jest.fn(() => Promise.resolve()),
     exportSession: jest.fn(() => 'exported-session-string'),
-    checkJoinCode: jest.fn(() => ({chain: 'btc', network: 'livenet'})),
+    checkJoinCode: jest.fn(() => ({
+      chain: 'btc',
+      network: 'livenet',
+      m: 2,
+      n: 3,
+    })),
     createJoinCode: jest.fn(() => Promise.resolve('join-code-abc')),
     getTssKey: jest.fn(() => createFakeTssKey()),
   };
@@ -896,6 +901,45 @@ describe('validateJoinCode', () => {
     expect(() =>
       store.dispatch(validateJoinCode('bad', {__fakePartyKeyObj: true})),
     ).toThrow('bad code');
+  });
+
+  it('returns the chain, network and approval threshold of the join code', () => {
+    const store = configureTestStore();
+    lastKeyGen.checkJoinCode.mockReturnValue({
+      id: 'session',
+      partyId: 1,
+      chain: 'ETH',
+      network: 'testnet',
+      m: 2,
+      n: 3,
+    });
+
+    expect(
+      store.dispatch(validateJoinCode('the-code', {__fakePartyKeyObj: true})),
+    ).toEqual({chain: 'eth', network: 'testnet', m: 2, n: 3});
+  });
+
+  it.each([
+    [
+      'an unsupported chain',
+      {chain: 'constructor', network: 'livenet', m: 2, n: 3},
+    ],
+    ['an unknown network', {chain: 'btc', network: 'mainnet', m: 2, n: 3}],
+    [
+      'a threshold above the number of parties',
+      {chain: 'btc', network: 'livenet', m: 4, n: 3},
+    ],
+    ['a chain without ECDSA', {chain: 'sol', network: 'livenet', m: 2, n: 3}],
+    ['a single party', {chain: 'btc', network: 'livenet', m: 1, n: 1}],
+    ['no threshold', {chain: 'btc', network: 'livenet', m: NaN, n: 3}],
+    ['no number of parties', {chain: 'btc', network: 'livenet', m: 2, n: NaN}],
+  ])('rejects a join code with %s', (_case, decoded) => {
+    const store = configureTestStore();
+    lastKeyGen.checkJoinCode.mockReturnValue(decoded);
+
+    expect(() =>
+      store.dispatch(validateJoinCode('the-code', {__fakePartyKeyObj: true})),
+    ).toThrow('Unsupported join code');
   });
 });
 
@@ -2204,6 +2248,21 @@ describe('joinTSSWithCode — fresh join', () => {
     ).rejects.toThrow(
       'joinCode, partyKey, and myName are required for initial join',
     );
+  });
+
+  it('does not join with a code that fails validation', async () => {
+    const store = configureTestStore();
+    lastKeyGen.checkJoinCode.mockReturnValue({
+      chain: 'btc',
+      network: 'livenet',
+      m: 1,
+      n: 1,
+    });
+
+    await expect(
+      store.dispatch(joinTSSWithCode(freshJoinOpts())),
+    ).rejects.toThrow('Unsupported join code');
+    expect(lastKeyGen.joinKey).not.toHaveBeenCalled();
   });
 
   it('decodes the join code, creates a placeholder key and marks it ceremony_in_progress', async () => {

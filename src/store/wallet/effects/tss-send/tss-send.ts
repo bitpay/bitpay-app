@@ -27,20 +27,52 @@ import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import crypto from 'crypto';
 import {t} from 'i18next';
 
 const TSS_SESSION_PREFIX = 'TSS_SIGN_SESSION_';
+const SESSION_KEY_ITERATIONS = 600_000;
+const SESSION_KEY_BYTES = 32;
+const SESSION_SALT_BYTES = 16;
+
+type SessionKey = {salt: string; key: Buffer};
+
+const deriveSessionKey = (password: string, salt: string): SessionKey => ({
+  salt,
+  key: crypto.pbkdf2Sync(
+    password,
+    Buffer.from(salt, 'base64'),
+    SESSION_KEY_ITERATIONS,
+    SESSION_KEY_BYTES,
+    'sha256',
+  ),
+});
+
+const newSessionKey = (password: string): SessionKey =>
+  deriveSessionKey(
+    password,
+    crypto.randomBytes(SESSION_SALT_BYTES).toString('base64'),
+  );
 
 const saveSigningSession = async (
   sessionId: string,
   exported: string,
   round: number,
+  sessionKey?: SessionKey,
 ): Promise<void> => {
   try {
     const key = TSS_SESSION_PREFIX + sessionId;
+    const stored = sessionKey
+      ? {
+          exported: JSON.stringify(
+            BWC.getEncryption().encryptWithKey(exported, sessionKey.key),
+          ),
+          salt: sessionKey.salt,
+        }
+      : {exported};
     await AsyncStorage.setItem(
       key,
-      JSON.stringify({exported, round, savedAt: Date.now()}),
+      JSON.stringify({...stored, round, savedAt: Date.now()}),
     );
     logManager.debug(
       `[TSS Persist] Session saved — sessionId: ${sessionId}, round: ${round}`,
@@ -52,7 +84,12 @@ const saveSigningSession = async (
 
 const loadSigningSession = async (
   sessionId: string,
-): Promise<{exported: string; round: number} | null> => {
+  password?: string,
+): Promise<{
+  exported: string;
+  round: number;
+  sessionKey?: SessionKey;
+} | null> => {
   try {
     const key = TSS_SESSION_PREFIX + sessionId;
     const raw = await AsyncStorage.getItem(key);
@@ -65,10 +102,27 @@ const loadSigningSession = async (
         parsed.round
       }, savedAt: ${new Date(parsed.savedAt).toISOString()}`,
     );
-    return {
-      exported: parsed.exported,
-      round: parsed.round,
-    };
+    if (!parsed.salt) {
+      return {exported: parsed.exported, round: parsed.round};
+    }
+    let exported: string | undefined;
+    let sessionKey: SessionKey | undefined;
+    if (password) {
+      sessionKey = deriveSessionKey(password, parsed.salt);
+      try {
+        exported = BWC.getEncryption()
+          .decryptWithKey(parsed.exported, sessionKey.key)
+          .toString();
+      } catch {}
+    }
+    if (!exported) {
+      logManager.warn(
+        '[TSS Persist] Saved session does not open with the current password',
+      );
+      await clearSigningSession(sessionId);
+      return null;
+    }
+    return {exported, round: parsed.round, sessionKey};
   } catch (e: any) {
     logManager.warn(`[TSS Persist] Failed to load session: ${e?.message}`);
     return null;
@@ -208,7 +262,10 @@ const signInput = async (params: {
   );
 
   // Check for a previously saved session (e.g. app was closed mid-signing)
-  const savedSession = await loadSigningSession(sessionId);
+  const savedSession = await loadSigningSession(sessionId, password);
+  let sessionKey =
+    savedSession?.sessionKey ??
+    (password ? newSessionKey(password) : undefined);
 
   const signature = await new Promise<string>(
     async (resolveSign, rejectSign) => {
@@ -290,7 +347,9 @@ const signInput = async (params: {
               errorMsg.startsWith('TSS_ROUND_ALREADY_DONE') ||
               errorMsg.startsWith('TSS_ROUND_MESSAGE_EXISTS')
             ) {
-              const sig = await tssSign.getSignatureFromServer();
+              const sig = await tssSign
+                .getSignatureFromServer()
+                .catch(() => null);
               if (sig) {
                 resolveSign(toBwsSignatureFormat(sig, txp.chain));
                 return;
@@ -314,7 +373,7 @@ const signInput = async (params: {
           });
           try {
             const exported = tssSign.exportSession();
-            await saveSigningSession(sessionId, exported, 0);
+            await saveSigningSession(sessionId, exported, 0, sessionKey);
           } catch (exportErr: any) {
             logManager.warn(
               `[TSS Persist] Could not export after start(): ${exportErr?.message}`,
@@ -331,7 +390,9 @@ const signInput = async (params: {
             errorMsg.startsWith('TSS_ROUND_MESSAGE_EXISTS')
           ) {
             // 1) Try to get the completed signature from server
-            const sig = await tssSign.getSignatureFromServer();
+            const sig = await tssSign
+              .getSignatureFromServer()
+              .catch(() => null);
             if (sig) {
               logManager.debug(
                 `[TSS Sign] Input ${inputIndex + 1} recovered from server`,
@@ -340,13 +401,14 @@ const signInput = async (params: {
               return;
             }
             // 2) Signature not complete — try to restore saved session and re-subscribe
-            const savedForRetry = await loadSigningSession(sessionId);
+            const savedForRetry = await loadSigningSession(sessionId, password);
             if (savedForRetry) {
               try {
                 await tssSign.restoreSession({
                   session: savedForRetry.exported,
                   password,
                 });
+                sessionKey = savedForRetry.sessionKey ?? sessionKey;
                 logManager.debug(
                   `[TSS Sign] Session restored, re-registering listeners and subscribing`,
                 );
@@ -461,7 +523,7 @@ const signInput = async (params: {
           // This gives the best chance of restoring from the correct round on next open.
           try {
             const exported = tssSign.exportSession();
-            saveSigningSession(sessionId, exported, round);
+            saveSigningSession(sessionId, exported, round, sessionKey);
           } catch (exportErr: any) {
             logManager.debug(
               `[TSS Sign] exportSession skipped at roundprocessed: ${exportErr?.message}`,
@@ -480,6 +542,7 @@ const signInput = async (params: {
             stallTimeoutId = null;
           }
           logManager.debug(`[TSS Sign] Input ${inputIndex + 1} complete`);
+          clearSigningSession(sessionId);
           try {
             const sig = tssSign.getSignature();
             logManager.debug(
@@ -489,7 +552,6 @@ const signInput = async (params: {
               sig ? JSON.stringify(sig) : null,
             );
 
-            clearSigningSession(sessionId);
             const bwsSig = toBwsSignatureFormat(sig, txp.chain);
             resolveSign(bwsSig);
           } catch (err: any) {
@@ -511,7 +573,9 @@ const signInput = async (params: {
             // The server already has this round (duplicate submission or race condition).
             // The local DKLS computation may still be running and could complete — do NOT
             // reject here. Try to recover from server; if not ready, let the flow continue.
-            const sig = await tssSign.getSignatureFromServer();
+            const sig = await tssSign
+              .getSignatureFromServer()
+              .catch(() => null);
             if (sig) {
               logManager.debug(
                 `[TSS Sign] Recovered signature from server after error event`,
@@ -573,6 +637,12 @@ export const startTSSSigning =
 
         if (!isTSSKey(key)) {
           throw new Error('Key is not a TSS key');
+        }
+
+        if (
+          !BwcProvider.API.Verifier.checkTxProposal(wallet.credentials, txp, {})
+        ) {
+          throw new Error(BWCErrorName.SERVER_COMPROMISED);
         }
 
         const tssKey = restoreKeychain(key.methods);

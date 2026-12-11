@@ -80,6 +80,8 @@ import {removePendingJoinerSession} from '../../../store/wallet/wallet.actions';
 import {Controller, useForm} from 'react-hook-form';
 import BoxInput from '../../../components/form/BoxInput';
 import {sleep} from '../../../utils/helper-methods';
+import {BitpaySupportedCoins} from '../../../constants/currencies';
+import {IsEVMChain} from '../../../store/wallet/utils/currency';
 import HeaderBackButton from '../../../components/back/HeaderBackButton';
 import Settings from '../../../components/settings/Settings';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
@@ -474,21 +476,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
     });
   };
 
-  const handleJoin = async () => {
-    setJoinError(null);
-    if (!inviteCode.trim()) {
-      setJoinError(t('Please enter the Invite Code'));
-      return;
-    }
-
-    try {
-      dispatch(validateJoinCode(inviteCode.trim(), partyKey));
-    } catch (err: any) {
-      logger.error(`[TSS Join - validateJoinCode] Error: ${err.message}`);
-      setJoinError(t('Invalid Invite Code. Please verify and try again.'));
-      return;
-    }
-
+  const joinWallet = async () => {
     setCurrentStep(3);
 
     try {
@@ -534,6 +522,46 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
       setJoinError(joinErrMsg);
     }
   };
+
+  const handleJoin = () => {
+    setJoinError(null);
+    if (!inviteCode.trim()) {
+      setJoinError(t('Please enter the Invite Code'));
+      return;
+    }
+
+    let joinCode: {chain: string; network: string; m: number; n: number};
+    try {
+      joinCode = dispatch(validateJoinCode(inviteCode.trim(), partyKey));
+    } catch (err: any) {
+      logger.error(`[TSS Join - validateJoinCode] Error: ${err.message}`);
+      setJoinError(t('Invalid Invite Code. Please verify and try again.'));
+      return;
+    }
+
+    const {chain, network, m, n} = joinCode;
+    dispatch(
+      showBottomNotificationModal({
+        type: 'question',
+        title: t('Join Threshold Wallet'),
+        message: [
+          `- ${t('Blockchain')}: ${
+            IsEVMChain(chain)
+              ? t('EVM-Compatible Wallet')
+              : BitpaySupportedCoins[chain].name
+          }`,
+          `- ${t('Network')}: ${network}`,
+          `- ${t('Any {{m}} of {{n}} can approve', {m, n})}`,
+        ].join('\n'),
+        enableBackdropDismiss: true,
+        actions: [
+          {text: t('Join'), action: joinWallet, primary: true},
+          {text: t('Cancel'), action: () => {}},
+        ],
+      }),
+    );
+  };
+
   const onSubmitStart = async (values: JoinFormValues) => {
     const trimmedCopayerName = values.myName.trim();
 

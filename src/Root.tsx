@@ -426,6 +426,7 @@ export default () => {
     WalletScreens.INVITE_COSIGNERS,
     WalletScreens.EXPORT_KEY,
     WalletScreens.EXPORT_WALLET,
+    WalletScreens.EXPORT_TSS_WALLET,
     WalletScreens.JOIN_MULTISIG,
     WalletScreens.KEY_OVERVIEW,
     WalletScreens.ACCOUNT_DETAILS,

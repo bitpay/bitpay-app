@@ -1,5 +1,6 @@
 import API from '@bitpay-labs/bitcore-wallet-client';
 import type {Status as BwcStatus} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/api';
+import type {ITssKey} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/tsskey';
 import {ReactElement} from 'react';
 import {Credentials} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/credentials';
 import {RootState} from '../index';
@@ -49,12 +50,7 @@ export interface KeyProperties {
   xPrivKeyEncrypted?: string;
   xPrivKeyEDDSAEncrypted?: string;
   mnemonicEncrypted?: string;
-  metadata?: {
-    chain: string;
-    network: string;
-    m: string;
-    n: string;
-  };
+  metadata?: ITssKey['metadata'];
   keychain?: {
     privateKeyShare: Buffer | {data: number[]};
     reducedPrivateKeyShare: Buffer | {data: number[]};

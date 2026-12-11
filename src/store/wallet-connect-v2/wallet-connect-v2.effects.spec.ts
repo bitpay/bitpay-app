@@ -580,6 +580,21 @@ describe('walletConnectV2ApproveCallRequest', () => {
     ).toBe(false);
   });
 
+  it('does not sign a message with the device key of a shared wallet', async () => {
+    const {dispatch} = makeStore([buildSession([`eip155:1:${ACCOUNT_A}`])], {
+      'key-1': {id: 'key-1', wallets: [{tssKeyId: 'tss-1'}]},
+    });
+
+    await expect(
+      dispatch(
+        walletConnectV2ApproveCallRequest(
+          buildRequest('personal_sign', ['0x6869', ACCOUNT_A]),
+          wallet(ACCOUNT_A),
+        ),
+      ),
+    ).rejects.toThrow('Shared wallets can’t sign this request.');
+  });
+
   it('refuses to sign a transaction declaring another chain', async () => {
     const {dispatch} = makeStore([buildSession([`eip155:1:${ACCOUNT_A}`])]);
     const request = buildRequest('eth_signTransaction', [

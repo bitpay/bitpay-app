@@ -337,6 +337,35 @@ describe('RecoveryPhrase', () => {
     });
   });
 
+  it('shows an error without creating a key when a targeted recovery finds no wallets', async () => {
+    mockRouteParams = {keyId: 'key-a'};
+    mockDispatch.mockImplementation(action => {
+      if (action?.type === 'TEST/IMPORT_MNEMONIC') {
+        return Promise.reject(new Error('WALLET_DOES_NOT_EXIST'));
+      }
+      return action;
+    });
+    const {getByTestId, queryByTestId} = render(<RecoveryPhrase />);
+    enableTextMode(getByTestId);
+    expect(queryByTestId('specify-derivation-path-checkbox')).toBeNull();
+
+    fireEvent.changeText(getByTestId('import-text-input'), 'one two three');
+    await pressImport(getByTestId);
+
+    await waitFor(() => {
+      expect(mockDispatch).toHaveBeenCalledWith(
+        showBottomNotificationModal(
+          expect.objectContaining({message: 'No wallets found'}),
+        ),
+      );
+    });
+    expect(mockStartImportMnemonic).toHaveBeenCalledWith(
+      {words: 'one two three'},
+      expect.objectContaining({keyId: 'key-a'}),
+    );
+    expect(mockStartCreateKeyWithOpts).not.toHaveBeenCalled();
+  });
+
   it('shows the translated invalid phrase message when the import rejects the phrase', async () => {
     mockDispatch.mockImplementation(action => {
       if (action?.type === 'TEST/IMPORT_MNEMONIC') {

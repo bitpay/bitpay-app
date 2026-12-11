@@ -1,404 +1,95 @@
-import React, {useLayoutEffect, useState} from 'react';
+import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
-  HeaderTitle,
-  Paragraph,
-  BaseText,
-  H3,
-} from '../../../../components/styled/Text';
-import {useNavigation, useRoute, CommonActions} from '@react-navigation/native';
-import {useTheme} from '../../../../contexts';
-import {
-  ActiveOpacity,
-  AdvancedOptions,
-  AdvancedOptionsButton,
-  AdvancedOptionsContainer,
-  Column,
-  AdvancedOptionsButtonText,
-  ScreenGutter,
-} from '../../../../components/styled/Containers';
-import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
-import {SlateDark, White, Black, Slate30} from '../../../../styles/colors';
-import yup from '../../../../lib/yup';
-import {Controller, useForm} from 'react-hook-form';
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useNavigation, useRoute} from '@react-navigation/native';
+import {RouteProp} from '@react-navigation/core';
+import {useHeaderHeight} from '@react-navigation/elements';
+import {useTranslation} from 'react-i18next';
+import {ShareOptions} from 'react-native-share';
+import RNFS from 'react-native-fs';
+import {BaseText, HeaderTitle} from '../../../../components/styled/Text';
 import BoxInput from '../../../../components/form/BoxInput';
 import Button, {ButtonState} from '../../../../components/button/Button';
-import {yupResolver} from '@hookform/resolvers/yup';
+import {
+  PasswordStrength,
+  getPasswordStrength,
+} from '../../../../components/backup/PasswordStrength';
+import {useBackupColors} from '../../../../components/backup/colors';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
-import {RouteProp} from '@react-navigation/core';
-import {WalletGroupParamList, WalletScreens} from '../../WalletGroup';
-import {BwcProvider} from '../../../../lib/bwc';
 import {
   isAndroidStoragePermissionGranted,
   sleep,
 } from '../../../../utils/helper-methods';
-import {useTranslation} from 'react-i18next';
-import {Platform, Modal, StyleSheet, View} from 'react-native';
-import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
-import Haptic from '../../../../components/haptic-feedback/haptic';
-import ChevronUpSvg from '../../../../../assets/img/chevron-up.svg';
-import ChevronDownSvg from '../../../../../assets/img/chevron-down.svg';
-import Checkbox from '../../../../components/checkbox/Checkbox';
-import {TouchableOpacity} from '@components/base/TouchableOpacity';
-import {ShareOptions} from 'react-native-share';
 import {shareFile} from '../../../../utils/share';
-import RNFS from 'react-native-fs';
 import {APP_NAME_UPPERCASE} from '../../../../constants/config';
 import {logManager} from '../../../../managers/LogManager';
-import {RootStacks} from '../../../../Root';
-import {TabsScreens} from '../../../tabs/TabsStack';
-import WalletCreatedSvg from '../../../../../assets/img/shared-success.svg';
-import {Wallet} from '../../../../store/wallet/wallet.models';
-import {checkPrivateKeyEncrypted} from '../../../../store/wallet/utils/wallet';
-import {IsVMChain} from '../../../../store/wallet/utils/currency';
 import {WalletActions} from '../../../../store/wallet';
-import {showBottomNotificationModal} from '../../../../store/app/app.actions';
-import {
-  CloudBackupError,
-  connectToCloud,
-  saveCloudKeyshare,
-} from '../../../../utils/cloud-backup/storage';
-import {KEYSHARE_PBKDF2_ITERATIONS} from '../../../../utils/cloud-backup/password';
-import {getPasswordStrength} from '../../../../components/backup/PasswordStrength';
-
-const BWC = BwcProvider.getInstance();
-const TssKey = BWC.getTssKey();
-
-const gutter = parseInt(ScreenGutter, 10);
-
-const styles = StyleSheet.create({
-  exportContainer: {
-    flex: 1,
-  },
-  scrollView: {
-    marginTop: 20,
-    paddingHorizontal: gutter,
-  },
-  passwordFormContainer: {
-    marginVertical: 15,
-  },
-  exportParagraph: {
-    marginBottom: 15,
-  },
-  passwordActionContainer: {
-    marginTop: 20,
-  },
-  cloudButton: {
-    marginTop: 10,
-  },
-  rowContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 18,
-  },
-  ctaContainer: {
-    alignSelf: 'stretch',
-    flexDirection: 'column',
-    marginTop: 20,
-  },
-  checkBoxContainer: {
-    flexDirection: 'column',
-    justifyContent: 'center',
-  },
-  passwordInputContainer: {
-    marginVertical: 15,
-  },
-  bottomButtonContainer: {
-    paddingTop: 16,
-    paddingHorizontal: gutter,
-    paddingBottom: 32,
-  },
-  modalWrapper: {
-    flex: 1,
-  },
-  modalContainer: {
-    flex: 1,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: gutter,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  modalContent: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: gutter,
-  },
-  successImageContainer: {
-    marginBottom: 32,
-  },
-  successTitle: {
-    marginBottom: 16,
-    textAlign: 'center',
-    lineHeight: 47,
-  },
-  successDescription: {
-    textAlign: 'center',
-  },
-  modalButtonContainer: {
-    width: '100%',
-    paddingTop: 16,
-    paddingHorizontal: gutter,
-    paddingBottom: 32,
-  },
-});
-
-const ExportContainer: React.FC<React.ComponentProps<typeof SafeAreaView>> = ({
-  style,
-  ...rest
-}) => <SafeAreaView style={[styles.exportContainer, style]} {...rest} />;
-
-const ScrollView: React.FC<
-  React.ComponentProps<typeof KeyboardAwareScrollView>
-> = ({style, ...rest}) => (
-  <KeyboardAwareScrollView style={[styles.scrollView, style]} {...rest} />
-);
-
-const PasswordFormContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.passwordFormContainer, style]} {...rest} />;
-
-const ExportParagraph: React.FC<React.ComponentProps<typeof Paragraph>> = ({
-  style,
-  ...rest
-}) => {
-  const theme = useTheme();
-  return (
-    <Paragraph
-      style={[
-        styles.exportParagraph,
-        {color: theme.dark ? White : SlateDark},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
-
-const PasswordActionContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.passwordActionContainer, style]} {...rest} />;
-
-const AdvancedOptionsText: React.FC<React.ComponentProps<typeof Paragraph>> = ({
-  style,
-  ...rest
-}) => {
-  const theme = useTheme();
-  return <Paragraph style={[{color: theme.colors.text}, style]} {...rest} />;
-};
-
-const RowContainer: React.FC<React.ComponentProps<typeof TouchableOpacity>> = ({
-  style,
-  ...rest
-}) => <TouchableOpacity style={[styles.rowContainer, style]} {...rest} />;
-
-const CtaContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.ctaContainer, style]} {...rest} />;
-
-const CheckBoxContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.checkBoxContainer, style]} {...rest} />;
-
-const PasswordInputContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.passwordInputContainer, style]} {...rest} />;
-
-const BottomButtonContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.bottomButtonContainer, style]} {...rest} />;
-
-const ModalWrapper: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => {
-  const theme = useTheme();
-  return (
-    <View
-      style={[
-        styles.modalWrapper,
-        {backgroundColor: theme.dark ? Black : White},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
-
-const ModalContainer: React.FC<React.ComponentProps<typeof SafeAreaView>> = ({
-  style,
-  ...rest
-}) => <SafeAreaView style={[styles.modalContainer, style]} {...rest} />;
-
-const ModalHeader: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.modalHeader, style]} {...rest} />;
-
-const ModalTitle: React.FC<React.ComponentProps<typeof BaseText>> = ({
-  style,
-  ...rest
-}) => {
-  const theme = useTheme();
-  return (
-    <BaseText
-      style={[styles.modalTitle, {color: theme.dark ? White : Black}, style]}
-      {...rest}
-    />
-  );
-};
-
-const ModalContent: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.modalContent, style]} {...rest} />;
-
-const SuccessImageContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.successImageContainer, style]} {...rest} />;
-
-const SuccessTitle: React.FC<React.ComponentProps<typeof H3>> = ({
-  style,
-  ...rest
-}) => <H3 style={[styles.successTitle, style]} {...rest} />;
-
-const SuccessDescription: React.FC<React.ComponentProps<typeof Paragraph>> = ({
-  style,
-  ...rest
-}) => {
-  const theme = useTheme();
-  return (
-    <Paragraph
-      style={[
-        styles.successDescription,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
-
-const ModalButtonContainer: React.FC<React.ComponentProps<typeof View>> = ({
-  style,
-  ...rest
-}) => <View style={[styles.modalButtonContainer, style]} {...rest} />;
-
-interface ExportPasswordFieldValues {
-  password: string;
-  confirmPassword: string;
-}
+import {encryptKeyshareBackup} from '../../../../store/wallet/effects/cloud-backup/cloud-backup';
+import {WalletGroupParamList} from '../../WalletGroup';
 
 export type ExportTSSWalletParamList = {
   keyId: string;
-  context: 'createNewTSSKey' | 'joinTSSKey' | 'backupExistingTSSKey';
   decryptPassword?: string;
+  withoutPrivateKey?: boolean;
 };
+
+const styles = StyleSheet.create({
+  container: {flex: 1},
+  content: {gap: 18, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 20},
+  paragraph: {fontSize: 16, lineHeight: 25},
+  footer: {paddingHorizontal: 12, paddingTop: 12},
+});
 
 const ExportTSSWallet = () => {
   const {t} = useTranslation();
   const {
-    params: {keyId, context, decryptPassword},
+    params: {keyId, decryptPassword, withoutPrivateKey},
   } = useRoute<RouteProp<WalletGroupParamList, 'ExportTSSWallet'>>();
-
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
-  const key = useAppSelector(({WALLET}) => (keyId ? WALLET.keys[keyId] : null));
-
+  const colors = useBackupColors();
+  const headerHeight = useHeaderHeight();
+  const key = useAppSelector(({WALLET}) => WALLET.keys[keyId]);
+  const confirmPasswordRef = useRef<TextInput>(null);
+  const sharingRef = useRef(false);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string>();
+  const [confirmError, setConfirmError] = useState<string>();
   const [shareButtonState, setShareButtonState] = useState<ButtonState>();
-  const [cloudButtonState, setCloudButtonState] = useState<ButtonState>();
-  const isIOS = Platform.OS === 'ios';
-  const cloudName = isIOS ? 'iCloud' : 'Google Drive';
-  const [backupCompleted, setBackupCompleted] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [showOptions, setShowOptions] = useState(false);
-  const [dontIncludePrivateKey, setDontIncludePrivateKey] = useState(false);
 
-  const showContinueButton =
-    context === 'createNewTSSKey' || context === 'joinTSSKey';
+  const headerTitle = useMemo(() => {
+    return () => <HeaderTitle>{t('Create Backup Password')}</HeaderTitle>;
+  }, [t]);
 
   useLayoutEffect(() => {
-    navigation.setOptions({
-      headerTitle: () => <HeaderTitle>{t('Backup Keyshare')}</HeaderTitle>,
-    });
-  }, [navigation, t]);
+    navigation.setOptions({headerTitle});
+  }, [navigation, headerTitle]);
 
-  const schema = yup.object().shape({
-    password: yup.string().required(),
-    confirmPassword: yup
-      .string()
-      .required()
-      .oneOf([yup.ref('password')], t('Passwords must match')),
-  });
-
-  const {
-    control,
-    handleSubmit,
-    setError,
-    formState: {errors},
-  } = useForm<ExportPasswordFieldValues>({
-    resolver: yupResolver(schema),
-  });
-
-  const keyshareExport = (password: string) => {
-    if (!password || !key) {
-      return null;
+  const finishBackup = async () => {
+    setShareButtonState('success');
+    await sleep(500);
+    setShareButtonState(undefined);
+    if (!withoutPrivateKey) {
+      dispatch(WalletActions.setBackupComplete(keyId));
     }
-    let keyData;
-    if (!decryptPassword && checkPrivateKeyEncrypted(key)) {
-      throw new Error('Key is encrypted, decryptPassword is required');
-    } else if (decryptPassword && checkPrivateKeyEncrypted(key)) {
-      const tempKey = new TssKey(key.methods!.toObj());
-      tempKey.decrypt(decryptPassword);
-      keyData = tempKey.toObj();
-    } else {
-      keyData = key.methods!.toObj();
+    if (navigation.isFocused()) {
+      navigation.goBack();
     }
-    const backup: {
-      isTSS: boolean;
-      version: number;
-      key?: any;
-      credentials: any[];
-    } = {
-      isTSS: true,
-      version: 1,
-      credentials: key.wallets.map((wallet: Wallet) => {
-        const credObj = wallet.credentials.toObj();
-        if (dontIncludePrivateKey) {
-          delete credObj.keyId;
-        }
-        return credObj;
-      }),
-    };
-
-    if (!dontIncludePrivateKey) {
-      backup.key = keyData;
-    }
-
-    const encrypted = BWC.getEncryption().encryptWithPassword(
-      JSON.stringify(backup),
-      password,
-      {iter: KEYSHARE_PBKDF2_ITERATIONS},
-    );
-
-    return JSON.stringify(encrypted);
   };
 
-  const shareKeyshareFile = async ({password}: {password: string}) => {
+  const shareKeyshareFile = async () => {
+    if (sharingRef.current) {
+      return;
+    }
+    sharingRef.current = true;
     let filePath: string | undefined;
     try {
       setShareButtonState('loading');
@@ -408,14 +99,13 @@ const ExportTSSWallet = () => {
         await isAndroidStoragePermissionGranted(dispatch);
       }
 
-      const encryptedKeyshare = keyshareExport(password);
-
-      if (!encryptedKeyshare) {
-        throw new Error('Failed to export keyshare');
-      }
+      const encryptedKeyshare = encryptKeyshareBackup(key, password, {
+        decryptPassword,
+        withoutPrivateKey,
+      });
 
       const walletName = key?.wallets?.[0]?.walletName || 'SharedWallet';
-      const displayName = dontIncludePrivateKey
+      const displayName = withoutPrivateKey
         ? `${walletName} ${t('(No Private Key)')}`
         : walletName;
       const filename = `${APP_NAME_UPPERCASE}-Keyshare-${displayName}.txt`;
@@ -442,12 +132,7 @@ const ExportTSSWallet = () => {
 
       RNFS.unlink(filePath).catch(() => {});
 
-      setShareButtonState('success');
-      await sleep(500);
-      setShareButtonState(undefined);
-
-      setBackupCompleted(true);
-      dispatch(WalletActions.setBackupComplete(keyId));
+      await finishBackup();
     } catch (err: any) {
       logManager.debug(`[shareKeyshareFile]: ${err.message}`);
       if (filePath) {
@@ -460,309 +145,86 @@ const ExportTSSWallet = () => {
         err.message === 'User did not share' &&
         Platform.OS === 'android'
       ) {
-        setShareButtonState('success');
-        await sleep(500);
-        setShareButtonState(undefined);
-        setBackupCompleted(true);
-        dispatch(WalletActions.setBackupComplete(keyId));
+        await finishBackup();
       } else if (err && err.message === 'User did not share') {
         setShareButtonState(undefined);
-        return;
       } else {
         setShareButtonState('failed');
         await sleep(500);
         setShareButtonState(undefined);
       }
+    } finally {
+      sharingRef.current = false;
     }
   };
 
-  const cloudFailureMessage = (reason: string) => {
-    switch (reason) {
-      case 'network':
-        return t(
-          'Connect to the internet and try again. Your key is still safe on this phone.',
-        );
-      case 'storage_full':
-        return isIOS
-          ? t(
-              'Free up space in iCloud, then try again. The backup is very small.',
-            )
-          : t(
-              'Free up space in your Google account, then try again. The backup is very small.',
-            );
-      case 'unavailable':
-        return isIOS
-          ? t(
-              'Open the Settings app, tap your name, then iCloud, and turn on iCloud Drive. Make sure BitPay is allowed to use it, then come back and try again.',
-            )
-          : t(
-              'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again.',
-              {cloudName},
-            );
-      default:
-        return t(
-          "We couldn't confirm your backup in {{cloudName}}. Check your internet connection and try again.",
-          {cloudName},
-        );
-    }
-  };
-
-  const saveKeyshareToCloud = async ({password}: {password: string}) => {
-    if (!key) {
+  const onSubmit = () => {
+    if (!password) {
+      setPasswordError(t('Required'));
       return;
     }
-    const {level, tooEasy} = getPasswordStrength(password);
-    if (level !== 3) {
-      setError('password', {
-        message: tooEasy
-          ? t('Too easy to guess.')
-          : t(
-              'Must contain at least 8 characters, one uppercase, one lowercase, one number and one special character',
-            ),
-      });
+    if (getPasswordStrength(password).level !== 3) {
+      setPasswordError(t('Choose a stronger password'));
       return;
     }
-    try {
-      setCloudButtonState('loading');
-      const encryptedKeyshare = keyshareExport(password);
-      if (!encryptedKeyshare) {
-        throw new Error('Failed to export keyshare');
-      }
-      await connectToCloud();
-      await saveCloudKeyshare(
-        key.properties?.fingerPrint || key.id,
-        encryptedKeyshare,
-      );
-      setCloudButtonState('success');
-      await sleep(500);
-      setCloudButtonState(undefined);
-      setBackupCompleted(true);
-      dispatch(WalletActions.setBackupComplete(keyId));
-    } catch (err) {
-      setCloudButtonState(undefined);
-      const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
-      if (reason === 'cancelled') {
-        return;
-      }
-      logManager.error(`[ExportTSSWallet] cloud backup failed: ${reason}`);
-      dispatch(
-        showBottomNotificationModal({
-          type: 'warning',
-          title: t('Backup failed'),
-          message: cloudFailureMessage(reason),
-          enableBackdropDismiss: true,
-          actions: [{text: t('OK'), action: () => {}, primary: true}],
-        }),
-      );
+    if (password !== confirmPassword) {
+      setConfirmError(t('Passwords don’t match'));
+      return;
     }
-  };
-
-  const handleContinue = () => {
-    setShowSuccessModal(true);
-  };
-
-  const handleViewWallet = () => {
-    setShowSuccessModal(false);
-
-    const baseRoutes = [
-      {
-        name: RootStacks.TABS,
-        params: {screen: TabsScreens.HOME},
-      },
-    ];
-
-    const AccountDetailsRoute = {
-      name: WalletScreens.ACCOUNT_DETAILS,
-      params: {
-        keyId: key.id,
-        selectedAccountAddress: key.wallets[0]?.receiveAddress,
-      },
-    };
-
-    const walletDetailsRoute = {
-      name: WalletScreens.WALLET_DETAILS,
-      params: {
-        walletId: key.wallets[0].id,
-      },
-    };
-
-    const routes = !key.backupComplete
-      ? [...baseRoutes]
-      : IsVMChain(key.wallets[0].chain)
-      ? [...baseRoutes, AccountDetailsRoute]
-      : [...baseRoutes, walletDetailsRoute];
-
-    navigation.dispatch(
-      CommonActions.reset({
-        index: routes.length - 1,
-        routes,
-      }),
-    );
+    shareKeyshareFile();
   };
 
   return (
-    <ExportContainer>
-      <ScrollView>
-        <ExportParagraph>
-          {t('Create a password to encrypt your keyshare backup file.')}
-        </ExportParagraph>
-
-        <PasswordFormContainer>
-          <PasswordInputContainer>
-            <Controller
-              control={control}
-              render={({field: {onChange, onBlur, value}}) => (
-                <BoxInput
-                  placeholder={'strongPassword123'}
-                  label={t('BACKUP PASSWORD')}
-                  type={'password'}
-                  onBlur={onBlur}
-                  onChangeText={(text: string) => onChange(text)}
-                  error={errors.password?.message}
-                  value={value}
-                />
-              )}
-              name="password"
-              defaultValue=""
-            />
-          </PasswordInputContainer>
-
-          <PasswordInputContainer>
-            <Controller
-              control={control}
-              render={({field: {onChange, onBlur, value}}) => (
-                <BoxInput
-                  placeholder={'strongPassword123'}
-                  label={t('CONFIRM BACKUP PASSWORD')}
-                  type={'password'}
-                  onBlur={onBlur}
-                  onChangeText={(text: string) => onChange(text)}
-                  error={errors.confirmPassword?.message}
-                  value={value}
-                />
-              )}
-              name="confirmPassword"
-              defaultValue=""
-            />
-          </PasswordInputContainer>
-
-          <CtaContainer>
-            <AdvancedOptionsContainer>
-              <AdvancedOptionsButton
-                activeOpacity={ActiveOpacity}
-                onPress={() => {
-                  Haptic('impactLight');
-                  setShowOptions(!showOptions);
-                }}>
-                {showOptions ? (
-                  <>
-                    <AdvancedOptionsButtonText>
-                      {t('Hide Advanced Options')}
-                    </AdvancedOptionsButtonText>
-                    <ChevronUpSvg />
-                  </>
-                ) : (
-                  <>
-                    <AdvancedOptionsButtonText>
-                      {t('Show Advanced Options')}
-                    </AdvancedOptionsButtonText>
-                    <ChevronDownSvg />
-                  </>
-                )}
-              </AdvancedOptionsButton>
-
-              {showOptions && (
-                <AdvancedOptions>
-                  <RowContainer
-                    activeOpacity={1}
-                    onPress={() => {
-                      setDontIncludePrivateKey(!dontIncludePrivateKey);
-                    }}>
-                    <Column>
-                      <AdvancedOptionsText>
-                        {t('Do not include private key')}
-                      </AdvancedOptionsText>
-                    </Column>
-                    <CheckBoxContainer>
-                      <Checkbox
-                        checked={dontIncludePrivateKey}
-                        onPress={() => {
-                          setDontIncludePrivateKey(!dontIncludePrivateKey);
-                        }}
-                      />
-                    </CheckBoxContainer>
-                  </RowContainer>
-                </AdvancedOptions>
-              )}
-            </AdvancedOptionsContainer>
-          </CtaContainer>
-
-          <PasswordActionContainer>
-            <Button
-              onPress={handleSubmit(shareKeyshareFile)}
-              state={shareButtonState}
-              buttonStyle={'primary'}>
-              {t('Save Backup File')}
-            </Button>
-            {dontIncludePrivateKey ? null : (
-              <View style={styles.cloudButton}>
-                <Button
-                  testID="save-keyshare-to-cloud-button"
-                  onPress={handleSubmit(saveKeyshareToCloud)}
-                  state={cloudButtonState}
-                  buttonStyle={'secondary'}>
-                  {t('Save to {{cloudName}}', {cloudName})}
-                </Button>
-              </View>
-            )}
-          </PasswordActionContainer>
-        </PasswordFormContainer>
-      </ScrollView>
-
-      {showContinueButton && backupCompleted && (
-        <BottomButtonContainer>
-          <Button onPress={handleContinue} buttonStyle={'primary'}>
-            {t('Continue')}
+    <SafeAreaView edges={['bottom']} style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={headerHeight}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}>
+          <BaseText style={[styles.paragraph, {color: colors.textDescription}]}>
+            {t('Create a password to encrypt your keyshare backup file.')}
+          </BaseText>
+          <BoxInput
+            testID="keyshare-file-password-input"
+            label={t('BACKUP PASSWORD')}
+            type={'password'}
+            value={password}
+            onChangeText={(text: string) => {
+              setPassword(text);
+              setPasswordError(undefined);
+            }}
+            error={passwordError}
+            returnKeyType={'next'}
+            onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+            blurOnSubmit={false}
+          />
+          {password ? <PasswordStrength value={password} /> : null}
+          <BoxInput
+            testID="keyshare-file-confirm-password-input"
+            ref={confirmPasswordRef}
+            label={t('CONFIRM BACKUP PASSWORD')}
+            type={'password'}
+            value={confirmPassword}
+            onChangeText={(text: string) => {
+              setConfirmPassword(text);
+              setConfirmError(undefined);
+            }}
+            error={confirmError}
+            onSubmitEditing={onSubmit}
+          />
+        </ScrollView>
+        <View style={styles.footer}>
+          <Button
+            testID="save-keyshare-file-button"
+            state={shareButtonState}
+            onPress={onSubmit}>
+            {t('Save Backup File')}
           </Button>
-        </BottomButtonContainer>
-      )}
-
-      <Modal
-        visible={showSuccessModal}
-        animationType="slide"
-        presentationStyle="fullScreen">
-        <ModalWrapper>
-          <ModalContainer>
-            <ModalHeader>
-              <ModalTitle>{t('Wallet Created')}</ModalTitle>
-            </ModalHeader>
-
-            <ModalContent>
-              <SuccessImageContainer>
-                <WalletCreatedSvg width={300} height={300} />
-              </SuccessImageContainer>
-
-              <SuccessTitle>{t('Success!')}</SuccessTitle>
-
-              <SuccessDescription>
-                {t(
-                  'Your shared wallet has successfully been created. Go check it out!',
-                )}
-              </SuccessDescription>
-            </ModalContent>
-
-            <ModalButtonContainer>
-              <Button
-                buttonStyle={'primary'}
-                onPress={handleViewWallet}
-                touchableLibrary={'react-native'}>
-                {t('View Shared Wallet')}
-              </Button>
-            </ModalButtonContainer>
-          </ModalContainer>
-        </ModalWrapper>
-      </Modal>
-    </ExportContainer>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 

@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import {t} from 'i18next';
+import uuid from 'react-native-uuid';
 import {
   Key,
   KeyMethods,
@@ -676,55 +678,137 @@ export const GetEstimatedTxSize = (
 };
 
 export const isMatch = (key1: any, key2: Key) => {
-  // return this.Key.match(key1, key2); TODO needs to be fixed on bwc
-  if (key1.fingerPrint && key2.properties!.fingerPrint) {
-    return key1.fingerPrint === key2.properties!.fingerPrint;
-  } else {
-    return key1.id === key2.id;
+  const properties = key2.properties;
+  if (
+    !key1 ||
+    !properties ||
+    key2.isReadOnly ||
+    (key2.tssSession && key2.tssSession.status !== 'complete')
+  ) {
+    return false;
   }
+  if (key1.metadata || properties.metadata) {
+    const metadata = properties.metadata;
+    const commonKeyChain = properties.keychain?.commonKeyChain;
+    return (
+      !!metadata?.id &&
+      metadata.id === key1.metadata?.id &&
+      Number.isInteger(metadata.partyId) &&
+      metadata.partyId === key1.metadata?.partyId &&
+      !!commonKeyChain &&
+      commonKeyChain === key1.keychain?.commonKeyChain
+    );
+  }
+  return (
+    !!key1.fingerPrint &&
+    key1.fingerPrint === properties.fingerPrint &&
+    !key2.wallets.some(wallet => wallet.tssKeyId || wallet.pendingTssSession)
+  );
 };
 
 export const getMatchedKey = (key: any, keys: Key[]) => {
   return keys.find(k => isMatch(key, k));
 };
 
+export const getKeyToReplace = (
+  key: any,
+  keys: {[keyId: string]: Key},
+  keyId?: string | null,
+) => {
+  const keyToReplace = keyId ? keys[keyId] : undefined;
+  return key && keyToReplace && isMatch(key, keyToReplace)
+    ? keyToReplace
+    : undefined;
+};
+
 export const getReadOnlyKey = (keys: Key[]) => {
-  return keys.find(k => k.id.includes('readonly'));
+  return keys.find(k => k.id === 'readonly');
+};
+
+export const getKeyForImport = (
+  key: any,
+  keys: Key[],
+  keyToReplace?: Key,
+  matchedKey?: Key,
+) => {
+  if (keyToReplace) {
+    key.id = keyToReplace.id;
+    return key;
+  }
+  if (matchedKey) {
+    if (key && matchedKey.methods?.id !== matchedKey.id) {
+      throw new Error(t('Could not update wallet'));
+    }
+    return matchedKey.methods;
+  }
+  if (
+    key &&
+    (typeof key.id !== 'string' ||
+      !key.id ||
+      key.id.includes('readonly') ||
+      keys.some(k => k.id === key.id))
+  ) {
+    key.id = uuid.v4().toString();
+  }
+  return key;
 };
 
 export const findMatchedKeyAndUpdate = (
   wallets: Wallet[],
   key: any,
   keys: Key[],
-  opts: any,
-): {key: KeyMethods; wallets: Wallet[]; keyName?: string | undefined} => {
-  let _keyName: string | undefined;
-  if (!opts.keyId) {
-    const matchedKey = getMatchedKey(key, keys);
+  keyToReplace?: Key,
+): {
+  key: KeyMethods;
+  wallets: Wallet[];
+  localWallets: Wallet[];
+  keyName?: string | undefined;
+} => {
+  const localKey = keyToReplace ?? getMatchedKey(key, keys);
+  key = getKeyForImport(key, keys, keyToReplace, localKey);
+  const localWallets = localKey?.wallets ?? [];
+  wallets.forEach(wallet => {
+    wallet.credentials.keyId = wallet.keyId = key.id;
 
-    if (matchedKey) {
-      key = matchedKey.methods;
-      _keyName = matchedKey.keyName;
-      wallets.forEach(wallet => {
-        wallet.credentials.keyId = wallet.keyId = matchedKey.id;
+    const walletToKeepName = isMatchedWallet(wallet, localWallets);
+    wallet.credentials.walletName = walletToKeepName?.walletName
+      ? walletToKeepName.walletName
+      : wallet.credentials.walletName;
+  });
 
-        const walletToKeepName = matchedKey.wallets.find(
-          w => w.id === wallet.credentials.walletId,
-        );
-        wallet.credentials.walletName = walletToKeepName?.walletName
-          ? walletToKeepName.walletName
-          : wallet.credentials.walletName;
-      });
-    }
-  }
-
-  return {key, wallets, keyName: _keyName};
+  return {
+    key,
+    wallets,
+    localWallets: getWalletsToKeep(localWallets, wallets),
+    keyName: localKey?.keyName,
+  };
 };
 
 export const isMatchedWallet = (newWallet: Wallet, wallets: Wallet[]) => {
   return wallets.find(
-    wallet => wallet.credentials.walletId === newWallet.credentials.walletId,
+    wallet =>
+      wallet.credentials.walletId === newWallet.credentials.walletId &&
+      wallet.credentials.copayerId === newWallet.credentials.copayerId,
   );
+};
+
+export const getWalletsToKeep = (
+  localWallets: Wallet[],
+  importedWallets: Wallet[],
+) => {
+  const copayers = new Map<string, string>();
+  const register = ({credentials: {walletId, copayerId}}: Wallet) => {
+    if (!copayers.has(walletId)) {
+      copayers.set(walletId, copayerId);
+      return true;
+    }
+    if (copayers.get(walletId) !== copayerId) {
+      throw new Error(t('Copayer data mismatch'));
+    }
+    return false;
+  };
+  importedWallets.forEach(register);
+  return localWallets.filter(register);
 };
 
 export const getEVMAccountName = (

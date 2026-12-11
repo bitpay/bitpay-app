@@ -1,8 +1,12 @@
 import React from 'react';
 import {AppState} from 'react-native';
+import {StackActions} from '@react-navigation/native';
 import {act, fireEvent, render} from '@test/render';
 import CloudBackupPassword from './CloudBackupPassword';
-import {startCloudBackup} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
+import {
+  startCloudBackup,
+  startCloudKeyshareBackup,
+} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
 import {CloudBackupError} from '../../../utils/cloud-backup/storage';
 
 const mockDispatch = jest.fn();
@@ -15,6 +19,7 @@ const mockNavigation = {
   setOptions: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
   dispatch: jest.fn(),
+  goBack: jest.fn(),
   isFocused: jest.fn(() => true),
 };
 const mockTranslate = (key: string) => key;
@@ -63,6 +68,9 @@ jest.mock('../../../utils/helper-methods', () => ({
 
 jest.mock('../../../store/wallet/effects/cloud-backup/cloud-backup', () => ({
   startCloudBackup: jest.fn(() => ({type: 'TEST/CLOUD_BACKUP'})),
+  startCloudKeyshareBackup: jest.fn(() => ({
+    type: 'TEST/CLOUD_KEYSHARE_BACKUP',
+  })),
 }));
 
 jest.mock('../../../store/analytics/analytics.effects', () => ({
@@ -106,6 +114,7 @@ const mockAppStateChanges = () => {
 const keyId = 'key-1';
 const password = 'Str0ng!Backup-Pw';
 const mockStartCloudBackup = startCloudBackup as jest.Mock;
+const mockStartCloudKeyshareBackup = startCloudKeyshareBackup as jest.Mock;
 
 describe('CloudBackupPassword', () => {
   beforeEach(() => {
@@ -237,7 +246,11 @@ describe('CloudBackupPassword', () => {
           lockedOut ? 0 : 1,
         );
         if (!lockedOut) {
-          expect(mockCheckBackupPassword).toHaveBeenCalledWith(password, keyId);
+          expect(mockCheckBackupPassword).toHaveBeenCalledWith(
+            password,
+            keyId,
+            'phrase',
+          );
         }
       }
     },
@@ -475,4 +488,127 @@ describe('CloudBackupPassword', () => {
       );
     },
   );
+
+  it.each([
+    ['create', false],
+    ['change', true],
+  ])(
+    'in %s mode, saves the keyshare of a shared key, revoking older backups: %s, and goes back to the methods',
+    async (mode, revokeOlder) => {
+      mockRoute.params = {keyId, mode, decryptPassword: 'spending-pw'};
+      mockState.WALLET.keys = {[keyId]: {id: keyId}};
+      const {getByTestId} = render(<CloudBackupPassword />);
+
+      fireEvent.changeText(
+        getByTestId('cloud-backup-password-input'),
+        password,
+      );
+      fireEvent.changeText(
+        getByTestId('cloud-backup-confirm-password-input'),
+        password,
+      );
+      await act(async () => {
+        fireEvent.press(getByTestId('cloud-backup-save-button'));
+      });
+
+      expect(mockStartCloudKeyshareBackup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: {id: keyId},
+          password,
+          decryptPassword: 'spending-pw',
+          revokeOlder,
+        }),
+      );
+      expect(mockStartCloudBackup).not.toHaveBeenCalled();
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(
+        mockDispatch.mock.calls.some(
+          ([action]) => action?.payload?.title === 'Backup complete',
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('checks the password against the keyshare backups when backing up a shared key again', async () => {
+    mockCheckBackupPassword.mockResolvedValue('match');
+    mockRoute.params = {keyId, mode: 'again'};
+    mockState.WALLET.keys = {[keyId]: {id: keyId}};
+    const {getByTestId} = render(<CloudBackupPassword />);
+
+    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-save-button'));
+    });
+
+    expect(mockCheckBackupPassword).toHaveBeenCalledWith(
+      password,
+      keyId,
+      'keyshare',
+    );
+    expect(mockStartCloudKeyshareBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])(
+    'warns that older backups still open with the old password when they could not be deleted (screen focused: %s)',
+    async focused => {
+      mockNavigation.isFocused.mockReturnValueOnce(focused);
+      mockDispatch.mockImplementation(action =>
+        action?.type === 'TEST/CLOUD_KEYSHARE_BACKUP'
+          ? Promise.resolve(true)
+          : undefined,
+      );
+      mockRoute.params = {keyId, mode: 'change'};
+      mockState.WALLET.keys = {[keyId]: {id: keyId}};
+      const {getByTestId} = render(<CloudBackupPassword />);
+
+      fireEvent.changeText(
+        getByTestId('cloud-backup-password-input'),
+        password,
+      );
+      fireEvent.changeText(
+        getByTestId('cloud-backup-confirm-password-input'),
+        password,
+      );
+      await act(async () => {
+        fireEvent.press(getByTestId('cloud-backup-save-button'));
+      });
+
+      expect(mockDispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            title: 'Some older backups weren’t deleted',
+          }),
+        }),
+      );
+    },
+  );
+
+  it('offers the backup file, keeping the spending password, when the keyshare cannot be saved to the cloud', async () => {
+    mockDispatch.mockImplementation(action =>
+      action?.type === 'TEST/CLOUD_KEYSHARE_BACKUP'
+        ? Promise.reject(new CloudBackupError('unavailable'))
+        : undefined,
+    );
+    mockRoute.params = {keyId, mode: 'create', decryptPassword: 'spending-pw'};
+    mockState.WALLET.keys = {[keyId]: {id: keyId}};
+    const {getByTestId, getByText} = render(<CloudBackupPassword />);
+
+    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
+    fireEvent.changeText(
+      getByTestId('cloud-backup-confirm-password-input'),
+      password,
+    );
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-save-button'));
+    });
+    fireEvent.press(getByText('Save Backup File Instead'));
+
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+      StackActions.replace('ExportTSSWallet', {
+        keyId,
+        decryptPassword: 'spending-pw',
+      }),
+    );
+  });
 });

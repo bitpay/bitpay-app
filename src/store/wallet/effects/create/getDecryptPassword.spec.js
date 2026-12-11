@@ -52,6 +52,14 @@ describe('getDecryptPassword', () => {
     expect(typeof argument.onSubmitHandler).toEqual('function');
   });
 
+  it('passes the cancel callback to the modal', () => {
+    const store = configureTestStore({});
+    const onCancel = jest.fn();
+    store.dispatch(getDecryptPassword('test', onCancel));
+    const argument = showDecryptPasswordModal.mock.calls[0][0];
+    expect(argument.onCancelHandler).toBe(onCancel);
+  });
+
   it('calls dismissDecryptPasswordModal when submit handler is called', async () => {
     const store = configureTestStore({});
     const promiseResult = store.dispatch(getDecryptPassword('test'));
