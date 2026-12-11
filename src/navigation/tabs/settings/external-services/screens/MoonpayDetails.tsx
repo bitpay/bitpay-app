@@ -17,7 +17,10 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import moment from 'moment';
 import {Link} from '../../../../../components/styled/Text';
 import {SettingsComponent, SettingsContainer} from '../../SettingsRoot';
-import {moonpayRefreshTransactionDetails} from '../utils/external-services-status';
+import {
+  isMoonpayOrderFinal,
+  moonpayRefreshTransactionDetails,
+} from '../utils/external-services-status';
 import haptic from '../../../../../components/haptic-feedback/haptic';
 import MoonpayLogo from '../../../../../components/icons/external-services/moonpay/moonpay-logo';
 import {
@@ -255,7 +258,7 @@ const MoonpayDetails: React.FC = () => {
   };
 
   const getTransactionDetails = async (force?: boolean) => {
-    if (paymentRequest.status === 'completed' && !force) {
+    if (isMoonpayOrderFinal(paymentRequest) && !force) {
       setStatusLoading(false);
       return;
     }

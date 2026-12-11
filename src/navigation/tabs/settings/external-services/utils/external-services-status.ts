@@ -95,18 +95,16 @@ export const refreshPendingOrders = async <T>(
 // Changelly
 // ---------------------------------------------------------------------------
 
-export const CHANGELLY_FINAL_STATUSES = [
-  'finished',
-  'refunded',
-  'failed',
-  'expired',
-];
+const CHANGELLY_FINAL_STATUSES = ['finished', 'refunded', 'failed', 'expired'];
+
+export const isChangellyTxFinal = (swapTx: changellyTxData) =>
+  CHANGELLY_FINAL_STATUSES.includes(swapTx.status);
 
 /** Returns true when the swap was updated. */
 export const changellyRefreshTxStatus =
   (swapTx: changellyTxData, force?: boolean): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
-    if (CHANGELLY_FINAL_STATUSES.includes(swapTx.status) && !force) {
+    if (isChangellyTxFinal(swapTx) && !force) {
       return false;
     }
 
@@ -186,19 +184,28 @@ export interface ThorswapRefreshResult {
   };
 }
 
+// `error` and `parsing_error` are left out: they may be transient.
+const THORSWAP_FINAL_STATUSES = [
+  ThorswapTrackingStatus.completed,
+  ThorswapTrackingStatus.success,
+  ThorswapTrackingStatus.refunded,
+  ThorswapTrackingStatus.partially_refunded,
+  ThorswapTrackingStatus.dropped,
+  ThorswapTrackingStatus.reverted,
+  ThorswapTrackingStatus.replaced,
+  ThorswapTrackingStatus.retries_exceeded,
+];
+
+export const isThorswapTxFinal = (swapTx: thorswapTxData) =>
+  THORSWAP_FINAL_STATUSES.includes(swapTx.status);
+
 export const thorswapRefreshTxStatus =
   (
     swapTx: thorswapTxData,
     force?: boolean,
   ): Effect<Promise<ThorswapRefreshResult>> =>
   async (dispatch, getState) => {
-    if (
-      [
-        ThorswapTrackingStatus.completed,
-        ThorswapTrackingStatus.success,
-      ].includes(swapTx.status) &&
-      !force
-    ) {
+    if (isThorswapTxFinal(swapTx) && !force) {
       return {updated: false};
     }
 
@@ -287,6 +294,18 @@ export const thorswapRefreshTxStatus =
 // Banxa
 // ---------------------------------------------------------------------------
 
+const BANXA_FINAL_STATUSES = [
+  'cancelled',
+  'complete',
+  'declined',
+  'expired',
+  'failed',
+  'refunded',
+];
+
+export const isBanxaOrderFinal = (paymentRequest: BanxaPaymentData) =>
+  BANXA_FINAL_STATUSES.includes(paymentRequest.status);
+
 export const banxaRefreshOrderDetails =
   (
     paymentRequest: BanxaPaymentData,
@@ -294,10 +313,7 @@ export const banxaRefreshOrderDetails =
   ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
     if (
-      (['cancelled', 'complete', 'declined', 'expired', 'refunded'].includes(
-        paymentRequest.status,
-      ) ||
-        !paymentRequest.order_id) &&
+      (isBanxaOrderFinal(paymentRequest) || !paymentRequest.order_id) &&
       !force
     ) {
       return false;
@@ -476,6 +492,11 @@ export const banxaRefreshOrderDetails =
 // Sardine
 // ---------------------------------------------------------------------------
 
+const SARDINE_FINAL_STATUSES = ['Complete', 'Completed', 'Declined', 'Expired'];
+
+export const isSardineOrderFinal = (paymentRequest: SardinePaymentData) =>
+  SARDINE_FINAL_STATUSES.includes(paymentRequest.status);
+
 export const sardineRefreshOrderDetails =
   (
     paymentRequest: SardinePaymentData,
@@ -483,8 +504,7 @@ export const sardineRefreshOrderDetails =
   ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
     if (
-      (['Complete', 'Declined', 'Expired'].includes(paymentRequest.status) ||
-        !paymentRequest.order_id) &&
+      (isSardineOrderFinal(paymentRequest) || !paymentRequest.order_id) &&
       !force
     ) {
       return false;
@@ -582,18 +602,24 @@ interface TransakOrderStatusData {
   transactionHash?: string;
 }
 
+const TRANSAK_FINAL_STATUSES = [
+  'COMPLETED',
+  'CANCELLED',
+  'FAILED',
+  'REFUNDED',
+  'EXPIRED',
+];
+
+export const isTransakOrderFinal = (paymentRequest: TransakPaymentData) =>
+  TRANSAK_FINAL_STATUSES.includes(paymentRequest.status);
+
 export const transakRefreshOrderDetails =
   (
     paymentRequest: TransakPaymentData,
     force?: boolean,
   ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
-    if (
-      ['COMPLETED', 'CANCELLED', 'FAILED', 'REFUNDED', 'EXPIRED'].includes(
-        paymentRequest.status,
-      ) &&
-      !force
-    ) {
+    if (isTransakOrderFinal(paymentRequest) && !force) {
       return false;
     }
 
@@ -868,13 +894,18 @@ export interface MoonpayRefreshResult {
   stages?: MoonpayTransactionStage[];
 }
 
+const MOONPAY_FINAL_STATUSES = ['completed', 'failed'];
+
+export const isMoonpayOrderFinal = (paymentRequest: MoonpayPaymentData) =>
+  MOONPAY_FINAL_STATUSES.includes(paymentRequest.status);
+
 export const moonpayRefreshTransactionDetails =
   (
     paymentRequest: MoonpayPaymentData,
     force?: boolean,
   ): Effect<Promise<MoonpayRefreshResult>> =>
   async (dispatch, getState) => {
-    if (paymentRequest.status === 'completed' && !force) {
+    if (isMoonpayOrderFinal(paymentRequest) && !force) {
       return {skipped: true};
     }
 
@@ -1096,15 +1127,21 @@ export const moonpayRefreshTransactionDetails =
 // Moonpay (sell)
 // ---------------------------------------------------------------------------
 
+const MOONPAY_SELL_FINAL_STATUSES = ['completed', 'failed', 'bitpayCanceled'];
+
+export const isMoonpaySellOrderFinal = (sellOrder: MoonpaySellOrderData) =>
+  MOONPAY_SELL_FINAL_STATUSES.includes(sellOrder.status);
+
 export const moonpayRefreshSellTransactionDetails =
   (
     sellOrder: MoonpaySellOrderData,
     force?: boolean,
   ): Effect<Promise<boolean>> =>
   async dispatch => {
+    // Canceled by the user from the app: that status is kept even when forced.
     if (
-      ['bitpayCanceled'].includes(sellOrder.status) ||
-      (['completed', 'failed'].includes(sellOrder.status) && !force)
+      sellOrder.status === 'bitpayCanceled' ||
+      (isMoonpaySellOrderFinal(sellOrder) && !force)
     ) {
       return false;
     }
