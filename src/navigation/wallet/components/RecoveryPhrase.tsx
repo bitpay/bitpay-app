@@ -555,7 +555,8 @@ const RecoveryPhrase = () => {
   );
   const [importButtonState, setImportButtonState] = useState<ButtonState>();
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
-  const [derivationPathEnabled, setDerivationPathEnabled] = useState(false);
+  const [specifyDerivationPath, setDerivationPathEnabled] = useState(false);
+  const derivationPathEnabled = !route.params?.keyId && specifyDerivationPath;
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState(CurrencyOptions[0]);
   const [recreateWallet, setRecreateWallet] = useState(false);
@@ -782,7 +783,8 @@ const RecoveryPhrase = () => {
       : err;
 
   const showErrorModal = (e: Error, submittedText?: string) => {
-    if (e && e.message === 'WALLET_DOES_NOT_EXIST') {
+    const missingWallets = e?.message === 'WALLET_DOES_NOT_EXIST';
+    if (missingWallets && !route.params?.keyId) {
       const text = submittedText ?? getValues().text;
       setOptsAndCreate(text, advancedOptions);
     } else {
@@ -790,7 +792,7 @@ const RecoveryPhrase = () => {
         showBottomNotificationModal({
           type: 'warning',
           title: t('Something went wrong'),
-          message: BWCErrorMessage(e),
+          message: missingWallets ? t('No wallets found') : BWCErrorMessage(e),
           enableBackdropDismiss: true,
           actions: [
             {
@@ -1631,7 +1633,7 @@ const RecoveryPhrase = () => {
                   </RowContainer>
                 </AdvancedOptions>
               )}
-              {showAdvancedOptions && (
+              {showAdvancedOptions && !route.params?.keyId && (
                 <AdvancedOptions>
                   <RowContainer
                     activeOpacity={1}

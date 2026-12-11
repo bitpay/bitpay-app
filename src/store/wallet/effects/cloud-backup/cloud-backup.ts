@@ -175,7 +175,11 @@ export const isKeyPassphrase = (
   }).fingerPrint === fingerPrint;
 
 export const startRestoreRecoveryPhrase =
-  (mnemonic: string, passphrase?: string): Effect<Promise<Key>> =>
+  (
+    mnemonic: string,
+    passphrase?: string,
+    keyId?: string,
+  ): Effect<Promise<Key>> =>
   async dispatch =>
     (await dispatch<any>(
       startImportMnemonic(
@@ -184,6 +188,7 @@ export const startRestoreRecoveryPhrase =
           includeTestnetWallets: true,
           includeLegacyWallets: true,
           ...(passphrase ? {passphrase} : {}),
+          ...(keyId ? {keyId} : {}),
         },
       ),
     )) as Key;

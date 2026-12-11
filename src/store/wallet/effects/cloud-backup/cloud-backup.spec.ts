@@ -398,11 +398,13 @@ describe('startRestoreRecoveryPhrase', () => {
     );
   });
 
-  it('imports with the recovery phrase password when there is one', async () => {
+  it('passes the recovery phrase password and the selected key to the import', async () => {
     mockStartImportMnemonic.mockReturnValue(() => Promise.resolve(key));
     const store = configureTestStore({});
 
-    await store.dispatch(startRestoreRecoveryPhrase(mnemonic, 'phrase-pw'));
+    await store.dispatch(
+      startRestoreRecoveryPhrase(mnemonic, 'phrase-pw', 'key-a'),
+    );
 
     expect(mockStartImportMnemonic).toHaveBeenCalledWith(
       {words: mnemonic},
@@ -410,6 +412,7 @@ describe('startRestoreRecoveryPhrase', () => {
         includeTestnetWallets: true,
         includeLegacyWallets: true,
         passphrase: 'phrase-pw',
+        keyId: 'key-a',
       },
     );
   });
