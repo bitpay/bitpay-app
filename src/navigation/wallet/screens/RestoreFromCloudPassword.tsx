@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {usePreventRemove} from '@react-navigation/native';
 import {useHeaderHeight} from '@react-navigation/elements';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useTranslation} from 'react-i18next';
@@ -59,10 +60,11 @@ const RestoreFromCloudPassword = ({
   const {locked, lockMessage} = useBackupPasswordLockout();
   const usePhrase = () =>
     navigation.replace('Import', {context, importTab: 'phrase'});
-  const {restoreBackup} = useCloudBackupRestore({
+  const {restoreBackup, checkingPassword} = useCloudBackupRestore({
     context,
     onUsePhrase: usePhrase,
   });
+  usePreventRemove(checkingPassword, () => {});
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -73,7 +75,7 @@ const RestoreFromCloudPassword = ({
   }, [navigation, t]);
 
   const restore = async () => {
-    if (locked) {
+    if (locked || checkingPassword) {
       return;
     }
     if (!password) {
@@ -120,7 +122,7 @@ const RestoreFromCloudPassword = ({
             textContentType={'password'}
             autoComplete={'password'}
             value={password}
-            disabled={locked}
+            disabled={locked || checkingPassword}
             onChangeText={(text: string) => {
               setPassword(text);
               setPasswordError(undefined);
@@ -129,17 +131,28 @@ const RestoreFromCloudPassword = ({
             error={lockMessage || passwordError}
           />
           {kind === 'keyshare' ? null : (
-            <PassphraseOptions value={passphrase} onChange={setPassphrase} />
+            <PassphraseOptions
+              value={passphrase}
+              onChange={setPassphrase}
+              disabled={checkingPassword}
+            />
           )}
         </ScrollView>
         <View style={styles.footer}>
           <Button
             testID="restore-key-button"
+            accessibilityLabel={
+              checkingPassword ? t('Loading your key') : t('Restore Key')
+            }
+            state={checkingPassword ? 'loading' : undefined}
             disabled={locked}
             onPress={restore}>
             {t('Restore Key')}
           </Button>
-          <Button buttonType={'link'} onPress={usePhrase}>
+          <Button
+            buttonType={'link'}
+            disabled={checkingPassword}
+            onPress={usePhrase}>
             {t('Forgot Password?')}
           </Button>
         </View>

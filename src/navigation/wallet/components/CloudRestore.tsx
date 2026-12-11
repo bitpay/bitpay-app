@@ -180,6 +180,8 @@ export const useCloudBackupRestore = ({
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
+  const restoreProgress = useRef<'button' | 'modal' | null>(null);
+  const [checkingPassword, setCheckingPassword] = useState(false);
   const keys = useAppSelector(({WALLET}) => WALLET.keys);
   const walletTermsAccepted = useAppSelector(
     ({WALLET}) => WALLET.walletTermsAccepted,
@@ -246,24 +248,36 @@ export const useCloudBackupRestore = ({
     }
   };
 
-  const fail = async (source: string, reason: string) => {
-    hideOngoingProcess();
-    dispatch(Analytics.track('Cloud Restore Failed', {source, reason}));
-    await sleep(500);
+  const showImportProgress = () => {
+    restoreProgress.current = 'modal';
+    setCheckingPassword(false);
+    showOngoingProcess('IMPORTING');
+    return sleep(1000);
   };
 
-  const restoringRef = useRef(false);
+  const fail = async (source: string, reason: string) => {
+    dispatch(Analytics.track('Cloud Restore Failed', {source, reason}));
+    if (restoreProgress.current === 'modal') {
+      hideOngoingProcess();
+      await sleep(500);
+    }
+  };
 
   const restoreBackup = async (
     backup: CloudBackupSource,
     password: string,
     passphrase = '',
   ): Promise<'wrong_password' | 'unlocked' | 'failed'> => {
-    if (restoringRef.current || dispatch(isBackupPasswordLocked())) {
+    if (restoreProgress.current || dispatch(isBackupPasswordLocked())) {
       return 'failed';
     }
-    restoringRef.current = true;
     try {
+      if (backup.source === 'cloud') {
+        restoreProgress.current = 'button';
+        setCheckingPassword(true);
+      } else {
+        await showImportProgress();
+      }
       return await unlockAndRestore(backup, password, passphrase);
     } catch (err) {
       logger.error(
@@ -277,7 +291,8 @@ export const useCloudBackupRestore = ({
       ]);
       return 'failed';
     } finally {
-      restoringRef.current = false;
+      restoreProgress.current = null;
+      setCheckingPassword(false);
     }
   };
 
@@ -286,8 +301,6 @@ export const useCloudBackupRestore = ({
     password: string,
     passphrase: string,
   ): Promise<'wrong_password' | 'unlocked' | 'failed'> => {
-    showOngoingProcess('IMPORTING');
-    await sleep(1000);
     let text: string | undefined;
     let payload: CloudBackupPayload | undefined;
     let keyshare: string | undefined;
@@ -453,6 +466,9 @@ export const useCloudBackupRestore = ({
     afterImport: (key: Key) => void = () => {},
   ): Promise<'unlocked' | 'failed'> => {
     try {
+      if (source === 'cloud') {
+        await showImportProgress();
+      }
       const key = await importKey();
       dispatch(setHomeCarouselConfig({id: key.id, show: true}));
       await scanFunds(key);
@@ -493,5 +509,5 @@ export const useCloudBackupRestore = ({
     return 'unlocked';
   };
 
-  return {restoreBackup};
+  return {restoreBackup, checkingPassword};
 };

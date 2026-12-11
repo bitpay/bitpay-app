@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {NativeModules, Pressable, Text} from 'react-native';
 import {StackActions} from '@react-navigation/native';
+import {HeaderHeightContext} from '@react-navigation/elements';
 import {Provider} from 'react-redux';
 import {act, fireEvent, render, waitFor} from '@test/render';
 import configureTestStore from '@test/store';
@@ -25,6 +26,7 @@ import {
 } from '../../../store/wallet/effects/cloud-backup/cloud-backup';
 import {startUpdateAllWalletStatusForKey} from '../../../store/wallet/effects/status/status';
 import {backupRedirect} from '../screens/Backup';
+import RestoreFromCloudPassword from '../screens/RestoreFromCloudPassword';
 import {
   CloudBackupSource,
   checkBackupPassword,
@@ -43,6 +45,7 @@ const mockOngoingProcess = {
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
+  usePreventRemove: jest.fn(),
 }));
 
 jest.mock('../../../contexts', () => ({
@@ -419,6 +422,43 @@ describe('useCloudBackupRestore', () => {
     expect(result).toBe('failed');
   });
 
+  it('shows progress in the Restore Key button until the cloud password check finishes', async () => {
+    let rejectPassword!: () => void;
+    (decryptNewestCloudBackup as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectPassword = () => reject(new WrongCloudBackupPasswordError());
+        }),
+    );
+    const store = configureTestStore({});
+    const {getByTestId, queryByTestId} = render(
+      <Provider store={store}>
+        <HeaderHeightContext.Provider value={0}>
+          <RestoreFromCloudPassword
+            navigation={{setOptions: jest.fn()} as any}
+            route={
+              {params: {files: [{name: 'backup.json', createdAt: 1}]}} as any
+            }
+          />
+        </HeaderHeightContext.Provider>
+      </Provider>,
+    );
+    const input = getByTestId('restore-password-input');
+    fireEvent.changeText(input, 'password');
+    fireEvent.press(getByTestId('restore-key-button'));
+
+    expect(getByTestId('button-overlay')).toBeTruthy();
+    expect(mockOngoingProcess.showOngoingProcess).not.toHaveBeenCalled();
+    fireEvent(input, 'submitEditing');
+    expect(decryptNewestCloudBackup).toHaveBeenCalledTimes(1);
+
+    await act(async () => rejectPassword());
+
+    expect(queryByTestId('button-overlay')).toBeNull();
+    expect(input.props.editable).toBe(true);
+    expect(mockOngoingProcess.hideOngoingProcess).not.toHaveBeenCalled();
+  });
+
   it('does not open a backup while locked', async () => {
     const result = await restoreWith(buildStore(5000), {
       source: 'file',
@@ -546,6 +586,10 @@ describe('useCloudBackupRestore', () => {
     expect(store.getState().WALLET.keys['key-2']).toMatchObject({
       cloudBackupTimestamp: 1,
     });
+    expect(mockOngoingProcess.showOngoingProcess.mock.calls).toEqual([
+      ['IMPORTING'],
+      ['IMPORT_SCANNING_FUNDS'],
+    ]);
   });
 
   it('reports a damaged backup when its recovery phrase cannot make a key', async () => {
