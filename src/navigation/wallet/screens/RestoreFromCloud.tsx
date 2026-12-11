@@ -147,11 +147,14 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
   const usePhraseOrFile = () =>
     navigation.replace('Import', {context, importTab: 'file'});
 
-  const busyOverlay = (
-    <BusyOverlay
-      visible={busy}
-      text={t('Looking for backups in {{cloudName}}…', {cloudName})}
-    />
+  const renderScreen = (content?: React.ReactNode) => (
+    <>
+      {content}
+      <BusyOverlay
+        visible={busy}
+        text={t('Looking for backups in {{cloudName}}…', {cloudName})}
+      />
+    </>
   );
 
   if (search.status === 'result') {
@@ -225,20 +228,17 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
         ...retry,
       },
     };
-    return (
-      <>
-        <ResultView
-          {...results[search.result]}
-          link={t('Import Phrase or File')}
-          onLink={usePhraseOrFile}
-        />
-        {busyOverlay}
-      </>
+    return renderScreen(
+      <ResultView
+        {...results[search.result]}
+        link={t('Import Phrase or File')}
+        onLink={usePhraseOrFile}
+      />,
     );
   }
 
   if (search.status === 'searching') {
-    return busyOverlay;
+    return renderScreen();
   }
 
   const {groups} = search;
@@ -266,7 +266,7 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
       date: moment(group.files[0].createdAt).format('lll'),
     });
 
-  return (
+  return renderScreen(
     <SafeAreaView edges={['bottom']} style={styles.container}>
       <ScrollView
         testID="restore-from-cloud-view"
@@ -322,8 +322,7 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
           {t('Restore Key')}
         </Button>
       </View>
-      {busyOverlay}
-    </SafeAreaView>
+    </SafeAreaView>,
   );
 };
 

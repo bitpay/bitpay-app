@@ -1,6 +1,7 @@
 import React from 'react';
 import {act, fireEvent, render} from '@test/render';
 import RestoreFromCloud from './RestoreFromCloud';
+import {BusyOverlay} from '../../../components/backup/BrandLoader';
 import {
   CloudBackupError,
   connectToCloud,
@@ -56,6 +57,45 @@ describe('RestoreFromCloud', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
+
+  it.each([
+    {
+      result: 'Restore Key',
+      groups: [
+        {
+          kind: 'phrase',
+          groupId: 'fp-1',
+          files: [{name: 'backup.json', createdAt: 1}],
+        },
+      ],
+    },
+    {result: 'No backups found', groups: []},
+  ])(
+    'dismisses the search overlay when showing "$result"',
+    async ({result, groups}) => {
+      let finishSearch!: () => void;
+      mockListCloudBackups.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishSearch = () => resolve(groups);
+          }),
+      );
+      const {getByText, UNSAFE_getByType} = render(
+        <RestoreFromCloud
+          navigation={mockNavigation as any}
+          route={{key: 'RestoreFromCloud', name: 'RestoreFromCloud'} as any}
+        />,
+      );
+      await act(async () => {});
+      const overlay = UNSAFE_getByType(BusyOverlay);
+      expect(overlay.props.visible).toBe(true);
+
+      await act(async () => finishSearch());
+
+      expect(getByText(result)).toBeTruthy();
+      expect(overlay.props.visible).toBe(false);
+    },
+  );
 
   it('lets the person restore a key that is already on this phone', async () => {
     const files = [{name: 'BitPay-Backup-1.json', createdAt: 1}];
