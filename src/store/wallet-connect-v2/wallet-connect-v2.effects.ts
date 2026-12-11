@@ -90,7 +90,7 @@ const checkCredentials = () => {
   return WALLET_CONNECT_V2_PROJECT_ID && WALLETCONNECT_V2_METADATA;
 };
 
-const RETRYABLE_SIGNING_ERRORS: unknown[] = [
+export const RETRYABLE_SIGNING_ERRORS: unknown[] = [
   'biometric check failed',
   'invalid password',
   'password canceled',
@@ -115,7 +115,7 @@ export const walletConnectV2approveSessionAuthenticateProposal =
     id: number,
     pairingTopic: string,
     proposalParams: AuthTypes.AuthRequestEventArgs,
-    auths: AuthTypes.Cacao[],
+    signAuths: () => Promise<AuthTypes.Cacao[]>,
     verifyContext: Verify.Context | undefined,
   ): Effect<Promise<void>> =>
   dispatch => {
@@ -126,7 +126,7 @@ export const walletConnectV2approveSessionAuthenticateProposal =
         );
         const {session} = await web3wallet.approveSessionAuthenticate({
           id,
-          auths,
+          auths: await signAuths(),
         });
         if (!session) {
           throw new Error('Session is undefined');
@@ -144,8 +144,11 @@ export const walletConnectV2approveSessionAuthenticateProposal =
         dispatch(sessionProposal());
         resolve();
       } catch (err) {
+        if (RETRYABLE_SIGNING_ERRORS.includes(err)) {
+          return reject(err);
+        }
         try {
-          await web3wallet.rejectSession({
+          await web3wallet.rejectSessionAuthenticate({
             id,
             reason: getSdkError('USER_REJECTED'),
           });
