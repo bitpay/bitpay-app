@@ -467,6 +467,7 @@ export type GlobalSelectParamList = {
     address?: string;
     currency?: string;
     chain?: string;
+    tokenAddress?: string;
     email?: string;
     name?: string;
     type?: string;
@@ -1630,7 +1631,23 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
             email,
           };
 
-          if (!Number(amount)) {
+          // A scanned ethereum:/solana: URI with no wallet chosen lists every
+          // EVM/SVM wallet and token. Its amount is in the requested asset's
+          // units, so it only carries over to a wallet holding that asset;
+          // any other wallet goes through Amount instead. A token address
+          // (Solana Pay SPL) identifies the asset; otherwise currency + chain
+          // does (bitpay:?coin=usdc&chain=eth carries no token address).
+          const isRequestedAsset =
+            !recipient!.currency ||
+            !recipient!.chain ||
+            (wallet.chain.toLowerCase() === recipient!.chain.toLowerCase() &&
+              (recipient!.tokenAddress
+                ? wallet.tokenAddress?.toLowerCase() ===
+                  recipient!.tokenAddress.toLowerCase()
+                : wallet.currencyAbbreviation.toLowerCase() ===
+                  recipient!.currency.toLowerCase()));
+
+          if (!Number(amount) || !isRequestedAsset) {
             navigation.navigate(WalletScreens.AMOUNT, {
               wallet,
               sendTo,

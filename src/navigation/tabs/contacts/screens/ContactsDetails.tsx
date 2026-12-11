@@ -192,6 +192,14 @@ interface ModalOpt {
   onPress: () => void;
 }
 
+// Screens the user passed through to reach this one from a contacts list.
+const isContactsRoute = (route: {name: string; params?: object}) =>
+  route.name === ContactsScreens.DETAILS ||
+  route.name === ContactsScreens.ROOT ||
+  (route.name === 'SettingsDetails' &&
+    (route.params as {initialRoute?: string} | undefined)?.initialRoute ===
+      'Contacts');
+
 const ContactsDetails = ({
   route,
 }: NativeStackScreenProps<ContactsGroupParamList, ContactsScreens.DETAILS>) => {
@@ -311,7 +319,16 @@ const ContactsDetails = ({
     await sleep(500);
     dispatch(deleteContact(contact.address));
     if (isLastContact) {
-      navigation.dispatch(StackActions.popTo('SettingsHome'));
+      // The contacts screens live in the root stack, which also registers its
+      // own SettingsHome, so popTo('SettingsHome') pushed a second Settings
+      // page. Pop every contacts screen instead, back to where Contacts was
+      // opened (the Settings tab in the usual flow).
+      const {routes = [], index = 0} = navigation.getState() ?? {};
+      let target = index;
+      while (target > 0 && isContactsRoute(routes[target])) {
+        target--;
+      }
+      navigation.dispatch(StackActions.pop(Math.max(index - target, 1)));
       return;
     }
     navigation.goBack();

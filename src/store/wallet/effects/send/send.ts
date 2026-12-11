@@ -42,6 +42,7 @@ import {
   getOrCreateAssociatedTokenAddress,
   getRateByCurrencyName,
   getSolanaATAs,
+  getTransactionValue,
   sleep,
   SolanaTokenData,
   toggleTSSModal,
@@ -515,6 +516,59 @@ export const getInvoiceEffectiveRate =
 /*
  * UI formatted details for confirm view
  * */
+// The native value a WalletConnect EVM request sends is the dapp's own
+// params[0].value. swapAmount is what the request is about, which for an
+// invoice pay() in a token is the token amount, not ETH.
+const getWalletConnectNativeAmount = (
+  chain: string | undefined,
+  swapAmount: string | undefined,
+  params: any[] | undefined,
+): number => {
+  if (chain && IsSVMChain(chain)) {
+    return Number(swapAmount) || 0;
+  }
+  return Number(getTransactionValue(params?.[0]?.value)) || 0;
+};
+
+// An EVM request that pays in a token (an invoice pay() or a Uniswap
+// execute()) carries the token amount in swapAmount and the token in
+// senderContractAddress, while params[0].value is only the native currency sent
+// with it. When value equals the decoded amount the token is the wrapped native
+// currency the contract wraps it into, so the request pays in native currency.
+const getWalletConnectTokenPayment = (
+  request: WCV2RequestType,
+):
+  | {coin: string; tokenAddress: string; amount: string; nativeAmount: string}
+  | undefined => {
+  const {
+    swapFromChain,
+    swapFromCurrencyAbbreviation,
+    swapAmount,
+    senderContractAddress,
+  } = request;
+  if (
+    !swapFromChain ||
+    IsSVMChain(swapFromChain) ||
+    !swapFromCurrencyAbbreviation ||
+    !swapAmount ||
+    !senderContractAddress ||
+    /^0x0{40}$/i.test(senderContractAddress)
+  ) {
+    return undefined;
+  }
+  const nativeAmount =
+    getTransactionValue(request.params?.request?.params?.[0]?.value) || '0';
+  if (nativeAmount !== '0' && BigInt(nativeAmount) === BigInt(swapAmount)) {
+    return undefined;
+  }
+  return {
+    coin: swapFromCurrencyAbbreviation,
+    tokenAddress: senderContractAddress,
+    amount: swapAmount,
+    nativeAmount,
+  };
+};
+
 export const buildTxDetails =
   ({
     proposal,
@@ -568,7 +622,11 @@ export const buildTxDetails =
         data = params[0]?.data;
         chain = swapFromChain;
         coin = swapFromCurrencyAbbreviation;
-        amount = Number(swapAmount) || 0;
+        amount = getWalletConnectNativeAmount(
+          swapFromChain,
+          swapAmount,
+          params,
+        );
         if (!IsSVMChain(swapFromChain!)) {
           gasLimit =
             (params[0]?.gasLimit && parseInt(params[0]?.gasLimit, 16)) ||
@@ -613,6 +671,21 @@ export const buildTxDetails =
         memo = proposal.memo;
       }
 
+      // The proposal's amount is the native value it sends, which for a token
+      // payment is not what is being paid: show the token amount, and the native
+      // value alongside it
+      const tokenPayment =
+        context === 'walletConnect' && request
+          ? getWalletConnectTokenPayment(request)
+          : undefined;
+      let attachedNativeAmount = '0';
+      if (tokenPayment) {
+        coin = tokenPayment.coin;
+        tokenAddress = tokenPayment.tokenAddress;
+        amount = tokenPayment.amount;
+        attachedNativeAmount = tokenPayment.nativeAmount;
+      }
+
       const selectedTransactionCurrency = getCurrencyCodeFromCoinAndChain(
         wallet.currencyAbbreviation,
         wallet.chain,
@@ -654,6 +727,7 @@ export const buildTxDetails =
         rates,
         coin,
         chain,
+        contractAddress: tokenAddress,
       };
       const rateStr = await dispatch(getRateStr(opts));
       const networkCost =
@@ -686,8 +760,37 @@ export const buildTxDetails =
           effectiveRate,
         ),
       );
+      const hasAttachedNative = attachedNativeAmount !== '0';
+      const attachedNativeToFiat = hasAttachedNative
+        ? dispatch(
+            toFiat(
+              Number(attachedNativeAmount),
+              defaultAltCurrencyIsoCode,
+              BitpaySupportedCoins[chain]?.feeCurrency,
+              chain,
+              rates,
+              undefined,
+              effectiveRateForFee,
+            ),
+          )
+        : 0;
+      const subTotalToFiat = amountToFiat + attachedNativeToFiat;
       const percentageOfTotalAmount =
-        (feeToFiat / (amountToFiat + feeToFiat)) * 100;
+        (feeToFiat / (subTotalToFiat + feeToFiat)) * 100;
+      const formatNative = (value: string | number) =>
+        dispatch(
+          FormatAmountStr(
+            BitpaySupportedCoins[chain]?.feeCurrency,
+            chain,
+            undefined,
+            value,
+            true,
+          ),
+        );
+      const amountStr = dispatch(
+        // @ts-ignore
+        FormatAmountStr(coin, chain, tokenAddress, amountSat, true),
+      );
       const tx = {
         context,
         currency: coin,
@@ -755,25 +858,23 @@ export const buildTxDetails =
           badgeImg: wallet.badgeImg,
         },
         subTotal: {
-          cryptoAmount: dispatch(
-            // @ts-ignore
-            FormatAmountStr(coin, chain, tokenAddress, amountSat, true),
+          cryptoAmount: hasAttachedNative
+            ? `${amountStr}\n + ${formatNative(attachedNativeAmount)}`
+            : amountStr,
+          fiatAmount: formatFiatAmount(
+            subTotalToFiat,
+            defaultAltCurrencyIsoCode,
           ),
-          fiatAmount: formatFiatAmount(amountToFiat, defaultAltCurrencyIsoCode),
         },
         total: {
           cryptoAmount: isERC20
-            ? `${dispatch(
-                FormatAmountStr(coin, chain, tokenAddress, amountSat, true),
-                // @ts-ignore
-              )}\n + ${dispatch(
-                FormatAmountStr(
-                  BitpaySupportedCoins[chain]?.feeCurrency,
-                  chain,
-                  undefined,
-                  fee,
-                  true,
-                ),
+            ? `${amountStr}\n + ${formatNative(
+                hasAttachedNative
+                  ? (
+                      BigInt(parseAmountToStringIfBN(fee)) +
+                      BigInt(attachedNativeAmount)
+                    ).toString()
+                  : fee,
               )}`
             : dispatch(
                 FormatAmountStr(
@@ -788,7 +889,7 @@ export const buildTxDetails =
                 ),
               ),
           fiatAmount: formatFiatAmount(
-            amountToFiat + feeToFiat,
+            subTotalToFiat + feeToFiat,
             defaultAltCurrencyIsoCode,
           ),
         },
@@ -1151,7 +1252,11 @@ export const buildTransactionProposal =
               txp.nonce = params[0]?.nonce && parseInt(params[0]?.nonce, 16);
               txp.chain = swapFromChain;
               txp.coin = swapFromCurrencyAbbreviation;
-              txp.amount = Number(swapAmount) || 0;
+              txp.amount = getWalletConnectNativeAmount(
+                swapFromChain,
+                swapAmount,
+                params,
+              );
               let gasLimit;
               if (!IsSVMChain(swapFromChain!)) {
                 gasLimit =
@@ -1188,7 +1293,7 @@ export const buildTransactionProposal =
               txp.feeLevel = undefined;
               txp.outputs.push({
                 toAddress: tx.toAddress,
-                amount: Number(swapAmount) || 0,
+                amount: txp.amount,
                 message: tx.description,
                 data: params[0]?.data,
                 gasLimit,
