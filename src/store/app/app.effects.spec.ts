@@ -356,7 +356,7 @@ import {
 } from './app.effects';
 import {logManager} from '../../managers/LogManager';
 import {sleep} from '../../utils/helper-methods';
-import {Linking} from 'react-native';
+import {Linking, NativeModules, Platform} from 'react-native';
 import {requestNotifications, RESULTS} from 'react-native-permissions';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import {navigationRef} from '../../Root';
@@ -423,14 +423,33 @@ const makeState = () =>
   } as any);
 
 describe('requestNotificationsPermissions', () => {
+  const originalOS = Platform.OS;
   const request = (dispatch = jest.fn()) =>
     requestNotificationsPermissions()(dispatch, jest.fn(), undefined as any);
 
   beforeEach(() => {
     (requestNotifications as jest.Mock).mockReset();
+    NativeModules.Timer.getRelativeTime.mockClear();
   });
 
-  it('extends the lock window before the system prompt makes the app inactive', async () => {
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  it('keeps the current lock authorization when iOS requests permission', async () => {
+    const dispatch = jest.fn();
+    (requestNotifications as jest.Mock).mockResolvedValueOnce({
+      status: RESULTS.GRANTED,
+    });
+
+    await expect(request(dispatch)).resolves.toBe(true);
+
+    expect(NativeModules.Timer.getRelativeTime).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('extends the lock window before Android requests permission', async () => {
+    Platform.OS = 'android';
     const dispatch = jest.fn();
     (requestNotifications as jest.Mock).mockResolvedValueOnce({
       status: RESULTS.GRANTED,
