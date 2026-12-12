@@ -1,0 +1,35 @@
+diff --git a/node_modules/react-native-ssl-public-key-pinning/android/src/main/java/com/sslpublickeypinning/SslPublicKeyPinningModule.java b/node_modules/react-native-ssl-public-key-pinning/android/src/main/java/com/sslpublickeypinning/SslPublicKeyPinningModule.java
+index 31c4b81..4294678 100644
+--- a/node_modules/react-native-ssl-public-key-pinning/android/src/main/java/com/sslpublickeypinning/SslPublicKeyPinningModule.java
++++ b/node_modules/react-native-ssl-public-key-pinning/android/src/main/java/com/sslpublickeypinning/SslPublicKeyPinningModule.java
+@@ -14,6 +14,7 @@
+ import com.facebook.react.bridge.WritableMap;
+ import com.facebook.react.bridge.WritableNativeMap;
+ import com.facebook.react.modules.core.DeviceEventManagerModule;
++import com.facebook.react.modules.network.CustomClientBuilder;
+ import com.facebook.react.modules.network.NetworkingModule;
+ 
+ import java.io.IOException;
+@@ -106,11 +107,11 @@
+   }
+ 
+   @Nullable
+-  private static NetworkingModule.CustomClientBuilder getPreviousCustomClientBuilder() {
++  private static CustomClientBuilder getPreviousCustomClientBuilder() {
+     try {
+       final Field field = NetworkingModule.class.getDeclaredField("customClientBuilder");
+       field.setAccessible(true);
+-      return (NetworkingModule.CustomClientBuilder) field.get(null);
++      return (CustomClientBuilder) field.get(null);
+     } catch (Throwable t) {
+       Log.e(NAME, "Unable to retrieve previous custom client builder", t);
+       return null;
+@@ -124,7 +125,7 @@
+ 
+     isCustomClientBuilderInitialized = true;
+ 
+-    final NetworkingModule.CustomClientBuilder previousCustomClientBuilder =
++    final CustomClientBuilder previousCustomClientBuilder =
+       getPreviousCustomClientBuilder();
+ 
+     NetworkingModule.setCustomClientBuilder(

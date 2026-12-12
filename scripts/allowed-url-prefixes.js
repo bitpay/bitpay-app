@@ -39,6 +39,8 @@ const allowedUrlPrefixes = [
   'https://bws.bitpay.com/',
   'https://api.1inch.dev/swap/v5.2/',
   'https://api.coingecko.com/api/v3/simple/token_price/',
+  'https://www.googleapis.com/drive/v3/',
+  'https://www.googleapis.com/upload/drive/v3/',
   'https://checkout.simplexcc.com/',
   'https://sandbox.test-simplexcc.com',
   'https://api.moonpay.com/',
