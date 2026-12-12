@@ -62,6 +62,21 @@ export interface CloudBackupGroup {
 
 let cloudStorage: CloudStorage | undefined;
 
+const getGoogleDriveAccessToken = async (): Promise<string> => {
+  try {
+    return (await getGoogleSignin().GoogleSignin.getTokens()).accessToken;
+  } catch {
+    throw new CloudBackupError('unavailable');
+  }
+};
+
+const createGoogleDriveStorage = (accessToken?: string) =>
+  new CloudStorage(CloudStorageProvider.GoogleDrive, {
+    scope: CloudStorageScope.Documents,
+    timeout: DRIVE_REQUEST_TIMEOUT_MS,
+    accessToken: accessToken ?? getGoogleDriveAccessToken,
+  });
+
 const getCloudStorage = (): CloudStorage => {
   if (!cloudStorage) {
     cloudStorage =
@@ -69,12 +84,7 @@ const getCloudStorage = (): CloudStorage => {
         ? new CloudStorage(CloudStorageProvider.ICloud, {
             scope: CloudStorageScope.Documents,
           })
-        : new CloudStorage(CloudStorageProvider.GoogleDrive, {
-            scope: CloudStorageScope.Documents,
-            timeout: DRIVE_REQUEST_TIMEOUT_MS,
-            accessToken: async () =>
-              (await getGoogleSignin().GoogleSignin.getTokens()).accessToken,
-          });
+        : createGoogleDriveStorage();
   }
   return cloudStorage;
 };
@@ -125,24 +135,36 @@ const toCloudBackupError = (err: unknown): CloudBackupError => {
 };
 
 const signInToGoogle = async (chooseAccount: boolean): Promise<void> => {
-  const {GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes} =
-    getGoogleSignin();
+  const {GoogleSignin, isErrorWithCode, statusCodes} = getGoogleSignin();
   GoogleSignin.configure({scopes: [DRIVE_FILE_SCOPE]});
   try {
     await GoogleSignin.hasPlayServices({showPlayServicesUpdateDialog: true});
-    if (GoogleSignin.hasPreviousSignIn()) {
-      if (chooseAccount) {
-        await GoogleSignin.signOut();
-      } else {
-        const silent = await GoogleSignin.signInSilently();
-        if (silent.type === 'success') {
-          return;
-        }
-      }
+    const hasPreviousSignIn = GoogleSignin.hasPreviousSignIn();
+    if (hasPreviousSignIn && chooseAccount) {
+      await GoogleSignin.signOut();
     }
-    const response = await GoogleSignin.signIn();
-    if (!isSuccessResponse(response)) {
+    const silent =
+      hasPreviousSignIn && !chooseAccount
+        ? await GoogleSignin.signInSilently()
+        : undefined;
+    const response =
+      silent?.type === 'success' ? silent : await GoogleSignin.signIn();
+    if (response.type !== 'success') {
       throw new CloudBackupError('cancelled');
+    }
+    if (!response.data.scopes.includes(DRIVE_FILE_SCOPE)) {
+      const granted = await GoogleSignin.addScopes({
+        scopes: [DRIVE_FILE_SCOPE],
+      });
+      if (granted?.type === 'cancelled') {
+        throw new CloudBackupError('cancelled');
+      }
+      if (
+        granted?.type !== 'success' ||
+        !granted.data.scopes.includes(DRIVE_FILE_SCOPE)
+      ) {
+        throw new CloudBackupError('unavailable');
+      }
     }
   } catch (err) {
     if (err instanceof CloudBackupError) {
@@ -152,6 +174,25 @@ const signInToGoogle = async (chooseAccount: boolean): Promise<void> => {
       throw new CloudBackupError('cancelled');
     }
     throw new CloudBackupError('unavailable');
+  }
+};
+
+const verifyGoogleDriveAccess = async (): Promise<void> => {
+  const accessToken = await getGoogleDriveAccessToken();
+  try {
+    await createGoogleDriveStorage(accessToken).exists(BACKUP_DIRECTORY);
+  } catch (err) {
+    if (!(err instanceof CloudStorageError) || err.details?.status !== 401) {
+      throw err;
+    }
+    await getGoogleSignin()
+      .GoogleSignin.clearCachedAccessToken(accessToken)
+      .catch(() => {
+        throw err;
+      });
+    await createGoogleDriveStorage(await getGoogleDriveAccessToken()).exists(
+      BACKUP_DIRECTORY,
+    );
   }
 };
 
@@ -165,7 +206,13 @@ export const connectToCloud = async ({
   if (Platform.OS !== 'ios') {
     await signInToGoogle(chooseAccount);
   }
-  if (!(await getCloudStorage().isCloudAvailable())) {
+  if (Platform.OS === 'android' && chooseAccount) {
+    try {
+      await verifyGoogleDriveAccess();
+    } catch (err) {
+      throw toCloudBackupError(err);
+    }
+  } else if (!(await getCloudStorage().isCloudAvailable())) {
     throw new CloudBackupError('unavailable');
   }
 };

@@ -3,6 +3,7 @@ import {
   CloudStorage,
   CloudStorageError,
   CloudStorageErrorCode,
+  CloudStorageProvider,
 } from 'react-native-cloud-storage';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {
@@ -16,7 +17,6 @@ import {
 } from './storage';
 
 jest.mock('../helper-methods', () => ({
-  ...jest.requireActual('../helper-methods'),
   sleep: jest.fn(() => Promise.resolve()),
 }));
 
@@ -394,16 +394,27 @@ describe('deleteCloudBackupFiles', () => {
 
 describe('connectToCloud', () => {
   const os = Platform.OS;
+  const driveScope = 'https://www.googleapis.com/auth/drive.file';
+  const signedIn = {type: 'success', data: {scopes: [driveScope]}};
+  const signedInWithoutDrive = {type: 'success', data: {scopes: []}};
+  const addScopes = jest.fn();
+  const clearCachedAccessToken = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
     Platform.OS = 'android';
     storageMock.isCloudAvailable.mockResolvedValue(true);
+    storageMock.exists.mockResolvedValue(false);
     (GoogleSignin.hasPreviousSignIn as jest.Mock).mockReturnValue(true);
-    (GoogleSignin.signIn as jest.Mock).mockResolvedValue({
-      type: 'success',
-      data: {},
+    (GoogleSignin.signIn as jest.Mock).mockResolvedValue(signedIn);
+    (GoogleSignin.getTokens as jest.Mock).mockResolvedValue({
+      accessToken: 'fresh-token',
     });
+    GoogleSignin.addScopes = addScopes.mockReset().mockResolvedValue(signedIn);
+    GoogleSignin.clearCachedAccessToken = clearCachedAccessToken
+      .mockReset()
+      .mockResolvedValue(null);
+    GoogleSignin.signOut = jest.fn().mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -412,16 +423,116 @@ describe('connectToCloud', () => {
   });
 
   it('chooses an account even if Google still reports a previous sign-in', async () => {
-    const signOut = jest.fn().mockResolvedValue(null);
-    GoogleSignin.signOut = signOut;
+    await connectToCloud({chooseAccount: true});
+
+    expect(GoogleSignin.signOut).toHaveBeenCalledTimes(1);
+    expect(GoogleSignin.signInSilently).not.toHaveBeenCalled();
+    expect(GoogleSignin.signIn).toHaveBeenCalledTimes(1);
+    expect(
+      (GoogleSignin.signOut as jest.Mock).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      (GoogleSignin.signIn as jest.Mock).mock.invocationCallOrder[0],
+    );
+    expect(addScopes).not.toHaveBeenCalled();
+    expect(storageMock.exists).toHaveBeenCalledWith('BitPay Backups');
+  });
+
+  it('requests Drive permission for the account selected during reconnection', async () => {
+    (GoogleSignin.signIn as jest.Mock).mockResolvedValueOnce(
+      signedInWithoutDrive,
+    );
 
     await connectToCloud({chooseAccount: true});
 
-    expect(signOut).toHaveBeenCalledTimes(1);
-    expect(GoogleSignin.signInSilently).not.toHaveBeenCalled();
-    expect(GoogleSignin.signIn).toHaveBeenCalledTimes(1);
-    expect(signOut.mock.invocationCallOrder[0]).toBeLessThan(
-      (GoogleSignin.signIn as jest.Mock).mock.invocationCallOrder[0],
-    );
+    expect(addScopes).toHaveBeenCalledWith({scopes: [driveScope]});
+    expect(storageMock.exists).toHaveBeenCalledWith('BitPay Backups');
   });
+
+  it('requests Drive permission after a silent sign-in without it', async () => {
+    (GoogleSignin.signInSilently as jest.Mock).mockResolvedValueOnce(
+      signedInWithoutDrive,
+    );
+
+    await connectToCloud();
+
+    expect(addScopes).toHaveBeenCalledWith({scopes: [driveScope]});
+    expect(GoogleSignin.signIn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'unavailable'],
+    [signedInWithoutDrive, 'unavailable'],
+    [{type: 'cancelled', data: null}, 'cancelled'],
+  ])(
+    'rejects reconnection when Drive permission returns %j',
+    async (result, reason) => {
+      (GoogleSignin.signIn as jest.Mock).mockResolvedValueOnce(
+        signedInWithoutDrive,
+      );
+      addScopes.mockResolvedValueOnce(result);
+
+      await expect(connectToCloud({chooseAccount: true})).rejects.toMatchObject(
+        {
+          reason,
+        },
+      );
+      expect(storageMock.exists).not.toHaveBeenCalled();
+    },
+  );
+
+  it('surfaces Drive rejecting the token after account selection', async () => {
+    storageMock.exists.mockRejectedValueOnce(
+      Object.assign(
+        new CloudStorageError('', 'ERR_READ_ERROR' as CloudStorageErrorCode),
+        {
+          details: {
+            status: 403,
+            body: {error: {errors: [{reason: 'insufficientPermissions'}]}},
+          },
+        },
+      ),
+    );
+
+    await expect(connectToCloud({chooseAccount: true})).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+    expect(clearCachedAccessToken).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'refreshes the rejected token once (retry succeeds: %s)',
+    async retrySucceeds => {
+      const unauthorized = Object.assign(
+        new CloudStorageError('', CloudStorageErrorCode.AUTHENTICATION_FAILED),
+        {details: {status: 401}},
+      );
+      (GoogleSignin.getTokens as jest.Mock).mockResolvedValueOnce({
+        accessToken: 'stale-token',
+      });
+      storageMock.exists.mockRejectedValueOnce(unauthorized);
+      if (!retrySucceeds) {
+        storageMock.exists.mockRejectedValueOnce(unauthorized);
+      }
+
+      const connection = connectToCloud({chooseAccount: true});
+      if (retrySucceeds) {
+        await expect(connection).resolves.toBeUndefined();
+      } else {
+        await expect(connection).rejects.toMatchObject({reason: 'unavailable'});
+      }
+      expect(clearCachedAccessToken).toHaveBeenCalledTimes(1);
+      expect(clearCachedAccessToken).toHaveBeenCalledWith('stale-token');
+      expect(CloudStorage).toHaveBeenNthCalledWith(
+        1,
+        CloudStorageProvider.GoogleDrive,
+        expect.objectContaining({accessToken: 'stale-token'}),
+      );
+      expect(CloudStorage).toHaveBeenNthCalledWith(
+        2,
+        CloudStorageProvider.GoogleDrive,
+        expect.objectContaining({accessToken: 'fresh-token'}),
+      );
+      expect(storageMock.exists).toHaveBeenCalledTimes(2);
+    },
+  );
 });
