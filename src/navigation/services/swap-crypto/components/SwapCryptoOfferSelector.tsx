@@ -343,6 +343,8 @@ interface SwapCryptoOfferSelectorProps {
   useSendMax?: boolean;
   sendMaxInfo?: SendMaxInfo | undefined;
   onSelectOffer?: (offer: SwapCryptoOffer | undefined) => void;
+  // Called instead of showing the no-offers message inline
+  onNoOffers?: () => void;
   setOffersLoading?: (offersLoading: boolean) => void;
   getWarnMsg?: string;
   swapLimits?: SwapLimits;
@@ -373,6 +375,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   preSetPartner,
   preLoadPartnersData,
   onSelectOffer,
+  onNoOffers,
   setOffersLoading,
   getWarnMsg,
   swapLimits,
@@ -1294,7 +1297,11 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setFinishedChangelly(null);
       setFinishedThorswap(null);
       setFinishedMoonpay(null);
-      setOfferWarnMsg(msg);
+      if (onNoOffers) {
+        onNoOffers();
+      } else {
+        setOfferWarnMsg(msg);
+      }
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
       setOffersLoading?.(false);
@@ -1535,11 +1542,15 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         offer.amountReceiving !== '0',
     );
     if (filteredOffers.length === 0) {
-      setOfferWarnMsg(
-        t(
-          'There are currently no offers that satisfy your request. Please try again later.',
-        ),
-      );
+      if (onNoOffers) {
+        onNoOffers();
+      } else {
+        setOfferWarnMsg(
+          t(
+            'There are currently no offers that satisfy your request. Please try again later.',
+          ),
+        );
+      }
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
       setOffersLoading?.(false);
