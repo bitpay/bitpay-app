@@ -1,4 +1,11 @@
-import React, {useLayoutEffect, useMemo, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Platform, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -44,7 +51,7 @@ type SearchResult = 'noBackups' | 'icloudOff' | 'signIn' | 'offline' | 'other';
 type SearchState =
   | {status: 'searching'}
   | {status: 'found'; groups: CloudBackupGroup[]}
-  | {status: 'result'; result: SearchResult};
+  | {status: 'result'; result: SearchResult; chooseAccountOnRetry?: boolean};
 
 const styles = StyleSheet.create({
   container: {flex: 1},
@@ -55,20 +62,21 @@ const styles = StyleSheet.create({
   footer: {paddingHorizontal: 12, paddingTop: 12},
 });
 
-const IS_IOS = Platform.OS === 'ios';
-
 const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
   const {t} = useTranslation();
   const logger = useLogger();
   const dispatch = useAppDispatch();
   const colors = useBackupColors();
   const context = route.params?.context;
+  const reconnect = route.params?.reconnect;
   const keys = useAppSelector(({WALLET}) => WALLET.keys);
-  const cloudName = IS_IOS ? 'iCloud' : 'Google Drive';
-  const [busy, setBusy] = useState(IS_IOS);
+  const isIOS = Platform.OS === 'ios';
+  const cloudName = isIOS ? 'iCloud' : 'Google Drive';
+  const [busy, setBusy] = useState(isIOS);
   const [search, setSearch] = useState<SearchState>({status: 'searching'});
   const [email, setEmail] = useState<string>();
   const [picked, setPicked] = useState<string>();
+  const searchInProgress = useRef(false);
 
   const groupIdsOnPhone = useMemo(
     () =>
@@ -94,68 +102,98 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
     });
   }, [navigation, search.status, t, cloudName]);
 
-  const searchCloud = async (chooseAccount = false) => {
-    dispatch(Analytics.track('Cloud Restore Started', {source: 'cloud'}));
-    setBusy(IS_IOS);
-    try {
-      await connectToCloud({chooseAccount});
-      setBusy(true);
-      const groups = await listCloudBackups();
-      dispatch(
-        Analytics.track('Cloud Restore Backups Found', {count: groups.length}),
-      );
-      setEmail(getCloudAccountEmail());
-      setSearch(
-        groups.length
-          ? {status: 'found', groups}
-          : {status: 'result', result: 'noBackups'},
-      );
-    } catch (err) {
-      const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
-      dispatch(
-        Analytics.track('Cloud Restore Failed', {source: 'cloud', reason}),
-      );
-      logger.error(`[CloudRestore] search failed: ${reason}`);
-      if (reason === 'cancelled') {
-        if (chooseAccount) {
-          setBusy(false);
-          setSearch({status: 'result', result: 'signIn'});
-          return;
-        }
-        navigation.goBack();
-      } else {
-        setSearch({
-          status: 'result',
-          result:
-            reason === 'network'
-              ? 'offline'
-              : reason === 'unavailable'
-              ? IS_IOS
-                ? 'icloudOff'
-                : 'signIn'
-              : 'other',
-        });
+  const searchCloud = useCallback(
+    async (chooseAccount = false) => {
+      if (searchInProgress.current) {
+        return;
       }
-    }
-    setBusy(false);
-  };
+      searchInProgress.current = true;
+      setSearch({status: 'searching'});
+      setPicked(undefined);
+      setBusy(isIOS);
+      dispatch(Analytics.track('Cloud Restore Started', {source: 'cloud'}));
+      let chooseAccountOnRetry = chooseAccount;
+      try {
+        await connectToCloud({chooseAccount});
+        chooseAccountOnRetry = false;
+        setBusy(true);
+        const groups = await listCloudBackups();
+        dispatch(
+          Analytics.track('Cloud Restore Backups Found', {
+            count: groups.length,
+          }),
+        );
+        setEmail(getCloudAccountEmail());
+        setSearch(
+          groups.length
+            ? {status: 'found', groups}
+            : {status: 'result', result: 'noBackups'},
+        );
+      } catch (err) {
+        const reason = err instanceof CloudBackupError ? err.reason : 'unknown';
+        dispatch(
+          Analytics.track('Cloud Restore Failed', {source: 'cloud', reason}),
+        );
+        logger.error(`[CloudRestore] search failed: ${reason}`);
+        if (reason === 'cancelled') {
+          if (chooseAccount) {
+            setSearch({status: 'result', result: 'signIn'});
+          } else {
+            navigation.goBack();
+          }
+        } else {
+          setSearch({
+            status: 'result',
+            chooseAccountOnRetry,
+            result:
+              reason === 'network'
+                ? 'offline'
+                : reason === 'unavailable'
+                ? isIOS
+                  ? 'icloudOff'
+                  : 'signIn'
+                : 'other',
+          });
+        }
+      } finally {
+        searchInProgress.current = false;
+        setBusy(false);
+      }
+    },
+    [dispatch, isIOS, logger, navigation],
+  );
 
   useMount(() => {
-    searchCloud();
+    if (!reconnect) {
+      searchCloud();
+    }
   });
+
+  useEffect(() => {
+    if (reconnect) {
+      navigation.setParams({reconnect: undefined});
+      searchCloud(true);
+    }
+  }, [navigation, reconnect, searchCloud]);
 
   const usePhraseOrFile = () =>
     navigation.replace('Import', {context, importTab: 'file'});
 
-  const busyOverlay = (
-    <BusyOverlay
-      visible={busy}
-      text={t('Looking for backups in {{cloudName}}…', {cloudName})}
-    />
+  const renderScreen = (content?: React.ReactNode) => (
+    <>
+      {content}
+      <BusyOverlay
+        visible={busy}
+        text={t('Looking for backups in {{cloudName}}…', {cloudName})}
+      />
+    </>
   );
 
   if (search.status === 'result') {
-    const retry = {primary: t('Try Again'), onPrimary: () => searchCloud()};
+    const retry = {
+      primary: t('Try Again'),
+      onPrimary: () => searchCloud(search.chooseAccountOnRetry),
+    };
     const results: Record<
       SearchResult,
       {
@@ -167,7 +205,7 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
         onPrimary: () => void;
       }
     > = {
-      noBackups: IS_IOS
+      noBackups: isIOS
         ? {
             tone: 'warn',
             icon: 'bang',
@@ -205,7 +243,8 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
           'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again.',
           {cloudName},
         ),
-        ...retry,
+        primary: t('Connect'),
+        onPrimary: () => searchCloud(true),
       },
       offline: {
         tone: 'neutral',
@@ -225,20 +264,17 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
         ...retry,
       },
     };
-    return (
-      <>
-        <ResultView
-          {...results[search.result]}
-          link={t('Import Phrase or File')}
-          onLink={usePhraseOrFile}
-        />
-        {busyOverlay}
-      </>
+    return renderScreen(
+      <ResultView
+        {...results[search.result]}
+        link={t('Import Phrase or File')}
+        onLink={usePhraseOrFile}
+      />,
     );
   }
 
   if (search.status === 'searching') {
-    return busyOverlay;
+    return renderScreen();
   }
 
   const {groups} = search;
@@ -266,7 +302,7 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
       date: moment(group.files[0].createdAt).format('lll'),
     });
 
-  return (
+  return renderScreen(
     <SafeAreaView edges={['bottom']} style={styles.container}>
       <ScrollView
         testID="restore-from-cloud-view"
@@ -322,8 +358,7 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
           {t('Restore Key')}
         </Button>
       </View>
-      {busyOverlay}
-    </SafeAreaView>
+    </SafeAreaView>,
   );
 };
 
