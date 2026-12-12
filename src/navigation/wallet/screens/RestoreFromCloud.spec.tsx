@@ -213,6 +213,45 @@ describe('RestoreFromCloud', () => {
     expect(mockNavigation.goBack).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {
+      interruptedStep: 'connecting',
+      mockStep: connectToCloud as jest.Mock,
+      chooseAccount: true,
+    },
+    {
+      interruptedStep: 'listing backups',
+      mockStep: mockListCloudBackups,
+      chooseAccount: false,
+    },
+  ])(
+    'retries an offline account switch interrupted while $interruptedStep',
+    async ({mockStep, chooseAccount}) => {
+      mockListCloudBackups.mockResolvedValue([]);
+      const {getByText} = render(
+        <RestoreFromCloud
+          navigation={mockNavigation as any}
+          route={{key: 'RestoreFromCloud', name: 'RestoreFromCloud'} as any}
+        />,
+      );
+      await act(async () => {});
+      mockStep.mockRejectedValueOnce(new CloudBackupError('network'));
+
+      await act(async () => {
+        fireEvent.press(getByText('Try Another Account'));
+      });
+      expect(getByText('You’re offline')).toBeTruthy();
+
+      await act(async () => {
+        fireEvent.press(getByText('Try Again'));
+      });
+
+      expect(connectToCloud).toHaveBeenNthCalledWith(2, {chooseAccount: true});
+      expect(connectToCloud).toHaveBeenNthCalledWith(3, {chooseAccount});
+      expect(getByText('No backups found')).toBeTruthy();
+    },
+  );
+
   it('clears the old backup list while reconnecting after a read failure', async () => {
     mockListCloudBackups.mockResolvedValueOnce([
       {
