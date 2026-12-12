@@ -459,6 +459,51 @@ describe('connectToCloud', () => {
     expect(GoogleSignin.signIn).not.toHaveBeenCalled();
   });
 
+  it('serializes native token requests during the first Drive availability check', async () => {
+    let connectWithFreshStorage!: typeof connectToCloud;
+    jest.isolateModules(() => {
+      connectWithFreshStorage = require('./storage').connectToCloud;
+    });
+    let finishFirstTokenRequest!: () => void;
+    const firstTokenRequest = new Promise<void>(resolve => {
+      finishFirstTokenRequest = resolve;
+    });
+    let signalFirstTokenRequestStarted!: () => void;
+    const firstTokenRequestStarted = new Promise<void>(resolve => {
+      signalFirstTokenRequestStarted = resolve;
+    });
+    let firstTokenRequestPending = false;
+    let overlappingTokenRequests = false;
+    const getTokens = GoogleSignin.getTokens as jest.Mock;
+    getTokens
+      .mockImplementationOnce(async () => {
+        firstTokenRequestPending = true;
+        signalFirstTokenRequestStarted();
+        await firstTokenRequest;
+        firstTokenRequestPending = false;
+        return {accessToken: 'first-token'};
+      })
+      .mockImplementationOnce(async () => {
+        overlappingTokenRequests = firstTokenRequestPending;
+        return {accessToken: 'second-token'};
+      });
+    let constructorTokenRequest: Promise<string> | undefined;
+    (CloudStorage as unknown as jest.Mock).mockImplementationOnce(
+      (_provider, {accessToken}: {accessToken: () => Promise<string>}) => {
+        constructorTokenRequest = accessToken();
+        return {isCloudAvailable: async () => Boolean(await accessToken())};
+      },
+    );
+
+    const connection = connectWithFreshStorage();
+    await firstTokenRequestStarted;
+    finishFirstTokenRequest();
+    await Promise.all([connection, constructorTokenRequest]);
+
+    expect(getTokens).toHaveBeenCalledTimes(2);
+    expect(overlappingTokenRequests).toBe(false);
+  });
+
   it.each([
     [null, 'unavailable'],
     [signedInWithoutDrive, 'unavailable'],
@@ -497,6 +542,87 @@ describe('connectToCloud', () => {
       reason: 'unavailable',
     });
     expect(clearCachedAccessToken).not.toHaveBeenCalled();
+  });
+
+  const recoverableConsentError = Object.assign(new Error(), {
+    code: 'getTokens',
+    name: 'com.google.android.gms.auth.UserRecoverableAuthException',
+  });
+
+  it.each([
+    {
+      description: 'retries a recoverable consent error',
+      error: recoverableConsentError,
+      expectedCalls: 3,
+      reconnects: true,
+    },
+    {
+      description: 'stops after a repeated recoverable consent error',
+      error: recoverableConsentError,
+      expectedCalls: 3,
+      reconnects: false,
+    },
+    {
+      description: 'stops when consent is dismissed',
+      error: Object.assign(
+        new Error(
+          'Failed authentication recovery attempt, probably user-rejected.',
+        ),
+        {code: 'getTokens'},
+      ),
+      expectedCalls: 2,
+      reconnects: false,
+    },
+    {
+      description: 'stops when the recoverable exception has a different code',
+      error: Object.assign(new Error(), {
+        name: recoverableConsentError.name,
+        code: 'signIn',
+      }),
+      expectedCalls: 2,
+      reconnects: false,
+    },
+  ])(
+    '$description after Drive returns 401',
+    async ({error, expectedCalls, reconnects}) => {
+      const getTokens = GoogleSignin.getTokens as jest.Mock;
+      getTokens.mockResolvedValueOnce({accessToken: 'stale-token'});
+      getTokens.mockRejectedValueOnce(error);
+      if (expectedCalls === 3 && !reconnects) {
+        getTokens.mockRejectedValueOnce(error);
+      }
+      storageMock.exists.mockRejectedValueOnce(
+        Object.assign(
+          new CloudStorageError(
+            '',
+            CloudStorageErrorCode.AUTHENTICATION_FAILED,
+          ),
+          {details: {status: 401}},
+        ),
+      );
+
+      const connection = connectToCloud({chooseAccount: true});
+      if (reconnects) {
+        await expect(connection).resolves.toBeUndefined();
+      } else {
+        await expect(connection).rejects.toBeInstanceOf(CloudBackupError);
+      }
+      expect(clearCachedAccessToken).toHaveBeenCalledTimes(1);
+      expect(getTokens).toHaveBeenCalledTimes(expectedCalls);
+      expect(storageMock.exists).toHaveBeenCalledTimes(reconnects ? 2 : 1);
+    },
+  );
+
+  it('does not retry a consent error before Drive returns 401', async () => {
+    const getTokens = GoogleSignin.getTokens as jest.Mock;
+    getTokens.mockRejectedValueOnce(recoverableConsentError);
+
+    await expect(connectToCloud({chooseAccount: true})).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+
+    expect(getTokens).toHaveBeenCalledTimes(1);
+    expect(storageMock.exists).not.toHaveBeenCalled();
   });
 
   it.each([true, false])(

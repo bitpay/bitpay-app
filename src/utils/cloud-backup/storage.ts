@@ -25,6 +25,7 @@ const BACKUP_FILE_PATTERNS: [CloudBackupKind, RegExp][] = [
 ];
 const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE_REQUEST_TIMEOUT_MS = 15000;
+const DRIVE_CONSENT_RETRY_DELAY_MS = 500;
 const ICLOUD_UPLOAD_CHECKS = 30;
 const ICLOUD_UPLOAD_CHECK_INTERVAL_MS = 1000;
 const ICLOUD_QUOTA_ERROR = 4354;
@@ -61,13 +62,40 @@ export interface CloudBackupGroup {
 }
 
 let cloudStorage: CloudStorage | undefined;
+let googleDriveTokenRequest = Promise.resolve();
 
-const getGoogleDriveAccessToken = async (): Promise<string> => {
-  try {
-    return (await getGoogleSignin().GoogleSignin.getTokens()).accessToken;
-  } catch {
-    throw new CloudBackupError('unavailable');
-  }
+const getGoogleDriveAccessToken = (
+  retryAfterConsent = false,
+): Promise<string> => {
+  const request = googleDriveTokenRequest
+    .then(async () => {
+      const {GoogleSignin} = getGoogleSignin();
+      const {accessToken} = await GoogleSignin.getTokens().catch(
+        async error => {
+          if (
+            retryAfterConsent &&
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'getTokens' &&
+            error.name ===
+              'com.google.android.gms.auth.UserRecoverableAuthException'
+          ) {
+            await sleep(DRIVE_CONSENT_RETRY_DELAY_MS);
+            return GoogleSignin.getTokens();
+          }
+          throw error;
+        },
+      );
+      return accessToken;
+    })
+    .catch(() => {
+      throw new CloudBackupError('unavailable');
+    });
+  googleDriveTokenRequest = request.then(
+    () => undefined,
+    () => undefined,
+  );
+  return request;
 };
 
 const createGoogleDriveStorage = (accessToken?: string) =>
@@ -190,9 +218,9 @@ const verifyGoogleDriveAccess = async (): Promise<void> => {
       .catch(() => {
         throw err;
       });
-    await createGoogleDriveStorage(await getGoogleDriveAccessToken()).exists(
-      BACKUP_DIRECTORY,
-    );
+    await createGoogleDriveStorage(
+      await getGoogleDriveAccessToken(true),
+    ).exists(BACKUP_DIRECTORY);
   }
 };
 
