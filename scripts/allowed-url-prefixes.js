@@ -29,6 +29,8 @@ const developmentOnlyAllowedUrlPrefixes =
   process.env.NODE_ENV === 'development'
     ? (process.env.ALLOWED_URL_PREFIXES_DEVELOPMENT || '')
         .split(',')
+        .map(prefix => prefix.trim())
+        .filter(Boolean)
         .concat([developmentAssetsPrefix])
     : [];
 
@@ -70,9 +72,6 @@ const allowedUrlPrefixes = [
   'https://mainnet.optimism.io/',
   'https://arb1.arbitrum.io/rpc',
   'https://mainnet.base.org/',
-  'https://goerli.optimism.io',
-  'https://goerli-rollup.arbitrum.io/rpc',
-  'https://goerli.base.org',
   'https://verify.walletconnect.com/',
   'https://verify.walletconnect.org/',
   'https://api.etherscan.io/v2/api',
@@ -80,6 +79,50 @@ const allowedUrlPrefixes = [
   'https://tokens-data.1inch.io/images/501/',
   ...(sentryDomain ? [sentryDomain] : []),
 ].concat(developmentOnlyAllowedUrlPrefixes);
+
+// Native code matches prefixes by scheme, host, port and path, so each prefix
+// must be a plain URL: https (http only for local development), no user info,
+// no query or fragment.
+const localDevelopmentHosts = ['localhost', '127.0.0.1', '10.0.2.2'];
+
+const getPrefixError = prefix => {
+  let url;
+  try {
+    url = new URL(prefix);
+  } catch (e) {
+    return 'is not a valid URL';
+  }
+  if (prefix.includes(',')) {
+    return 'must not contain commas';
+  }
+  if (url.username || url.password) {
+    return 'must not include user info';
+  }
+  if (url.search || url.hash || prefix.includes('?') || prefix.includes('#')) {
+    return 'must not include a query or fragment';
+  }
+  if (url.protocol === 'https:') {
+    return null;
+  }
+  if (
+    url.protocol === 'http:' &&
+    process.env.NODE_ENV === 'development' &&
+    localDevelopmentHosts.includes(url.hostname)
+  ) {
+    return null;
+  }
+  return 'must use https';
+};
+
+const invalidPrefixes = allowedUrlPrefixes
+  .map(prefix => [prefix, getPrefixError(prefix)])
+  .filter(([, error]) => error);
+
+if (invalidPrefixes.length) {
+  throw `Invalid allowed URL prefixes:\n${invalidPrefixes
+    .map(([prefix, error]) => `  ${prefix} ${error}`)
+    .join('\n')}`;
+}
 
 const allowedUrlPrefixString = allowedUrlPrefixes.join(',');
 
