@@ -226,6 +226,7 @@ import {
   moonpayAllowanceCovers,
   MoonpayApproveTxOutcome,
   parseMoonpayAllowance,
+  waitForMoonpayApproval,
 } from '../utils/moonpay-swap-utils';
 import {
   AmountActionStamp,
@@ -4190,58 +4191,6 @@ const SwapCryptoRoot: React.FC = () => {
     }
   };
 
-  // Waits for the allowance to cover the swap. Also watches the approve tx
-  // itself: if it reverted, the allowance will never rise, so stop then
-  // instead of polling out the full timeout
-  const waitForMoonpayApproval = async (
-    ownerAddress: string,
-    spenderAddress: string,
-    amountRequired: bigint,
-    approveTxid: string,
-    chain: string,
-    isStale: () => boolean,
-  ): Promise<'approved' | 'reverted' | 'pending'> => {
-    const MAX_TRIES = 36; // ~3 minutes
-    // Look the approve tx up every third check (~15s) rather than every 5s
-    const TX_CHECK_EVERY = 3;
-    for (let i = 0; i < MAX_TRIES; i++) {
-      if (isStale()) {
-        return 'pending';
-      }
-      const allowance = await getMoonpayTokenAllowance(
-        ownerAddress,
-        spenderAddress,
-        isStale,
-      );
-      if (isStale()) {
-        return 'pending';
-      }
-      if (moonpayAllowanceCovers(allowance, amountRequired)) {
-        return 'approved';
-      }
-      if (i % TX_CHECK_EVERY === TX_CHECK_EVERY - 1) {
-        const outcome = await getMoonpayApproveTxOutcomeByHash(
-          approveTxid,
-          chain,
-        );
-        if (isStale()) {
-          return 'pending';
-        }
-        if (outcome === 'reverted') {
-          logger.debug(`Moonpay Swap: approve tx ${approveTxid} reverted`);
-          return 'reverted';
-        }
-      }
-      logger.debug(
-        `Moonpay Swap: waiting approve tx confirmation. Checking again in 5000ms... (${
-          i + 1
-        }/${MAX_TRIES})`,
-      );
-      await sleep(5000);
-    }
-    return 'pending';
-  };
-
   const askMoonpayApproval = (
     spenderAddress: string,
     ownerAddress: string,
@@ -4325,19 +4274,28 @@ const SwapCryptoRoot: React.FC = () => {
                     !isMountedRef.current ||
                     approvalCheckoutGen !== moonpayCheckoutGenRef.current ||
                     moonpayCheckoutKey !== moonpayCheckoutKeyRef.current;
-                  const approval = await waitForMoonpayApproval(
-                    ownerAddress,
-                    spenderAddress,
-                    BigInt(actionData.amountInMax.amount),
-                    approveTxSent.txid,
-                    approveChain,
+                  const approveTxid = approveTxSent.txid;
+                  const approval = await waitForMoonpayApproval({
+                    readAllowance: () =>
+                      getMoonpayTokenAllowance(
+                        ownerAddress,
+                        spenderAddress,
+                        isStale,
+                      ),
+                    lookupTx: () =>
+                      getMoonpayApproveTxOutcomeByHash(
+                        approveTxid,
+                        approveChain,
+                      ),
+                    amountRequired: BigInt(actionData.amountInMax.amount),
                     isStale,
-                  );
+                    sleep,
+                  });
                   paymentGate.release(paymentHolder);
                   if (!isMountedRef.current) {
                     return;
                   }
-                  if (isStale()) {
+                  if (approval === 'stale' || isStale()) {
                     // The swap is locked from the approve swipe on, so its
                     // checkout should not have changed. If it did, the lock
                     // stays and the swap is left as for any approval error
@@ -4362,6 +4320,25 @@ const SwapCryptoRoot: React.FC = () => {
                         {exchange: 'MoonPay', coin},
                       ),
                       reason: 'Moonpay Swap approve tx reverted',
+                      errorMsgLog: approveTxid,
+                      stage: 'approval',
+                      fireAnalytics: true,
+                    });
+                    return;
+                  }
+                  if (approval === 'confirmed') {
+                    // The tx succeeded on chain but no allowance read showed
+                    // it in time. Retrying soon should find it
+                    setLoadingCreateTx(false);
+                    showError({
+                      title: t('Approval not detected yet'),
+                      msg: t(
+                        'The approval transaction confirmed, but {{exchange}} cannot see it yet. Wait a few minutes before trying the swap again.',
+                        {exchange: 'MoonPay'},
+                      ),
+                      reason:
+                        'Moonpay Swap approve tx confirmed but allowance not seen',
+                      errorMsgLog: approveTxid,
                       stage: 'approval',
                       fireAnalytics: true,
                     });
@@ -4375,6 +4352,7 @@ const SwapCryptoRoot: React.FC = () => {
                         'The approval transaction has not confirmed yet. Check its status in your wallet before trying the swap again.',
                       ),
                       reason: 'Moonpay Swap approve tx not confirmed in time',
+                      errorMsgLog: approveTxid,
                       stage: 'approval',
                       fireAnalytics: true,
                     });

@@ -22,6 +22,8 @@ import {
   getMoonpayApproveTxOutcome,
   moonpayAllowanceCovers,
   parseMoonpayAllowance,
+  waitForMoonpayApproval,
+  MoonpayApproveTxOutcome,
 } from './moonpay-swap-utils';
 import {MoonpaySwapStatus} from '../../../../store/swap-crypto/models/moonpay-swap.models';
 
@@ -613,6 +615,125 @@ describe('getMoonpayApproveTxOutcome', () => {
     expect(getMoonpayApproveTxOutcome({})).toBe('unknown');
     expect(getMoonpayApproveTxOutcome({receipt_status: null})).toBe('unknown');
     expect(getMoonpayApproveTxOutcome({receipt_status: ''})).toBe('unknown');
+  });
+});
+
+describe('waitForMoonpayApproval', () => {
+  // A fake clock: sleeping and each read move time forward, nothing waits
+  const setup = ({
+    allowances = [] as bigint[],
+    outcomes = [] as MoonpayApproveTxOutcome[],
+    readMs = 0,
+    lookupMs = 0,
+    staleAfterReads = Infinity,
+  } = {}) => {
+    let clock = 0;
+    let reads = 0;
+    let lookups = 0;
+    const sleeps: number[] = [];
+    const run = (amountRequired = BigInt(100)) =>
+      waitForMoonpayApproval({
+        readAllowance: async () => {
+          clock += readMs;
+          const value =
+            allowances[Math.min(reads, allowances.length - 1)] ?? BigInt(0);
+          reads++;
+          return value;
+        },
+        lookupTx: async () => {
+          clock += lookupMs;
+          const outcome =
+            outcomes[Math.min(lookups, outcomes.length - 1)] ?? 'unknown';
+          lookups++;
+          return outcome;
+        },
+        amountRequired,
+        isStale: () => reads >= staleAfterReads,
+        sleep: async (ms: number) => {
+          sleeps.push(ms);
+          clock += ms;
+        },
+        now: () => clock,
+      });
+    return {
+      run,
+      reads: () => reads,
+      lookups: () => lookups,
+      sleeps,
+      clock: () => clock,
+    };
+  };
+
+  it('returns approved as soon as the allowance covers the swap', async () => {
+    const t = setup({allowances: [BigInt(0), BigInt(0), BigInt(100)]});
+    expect(await t.run()).toBe('approved');
+    expect(t.reads()).toBe(3);
+    expect(t.sleeps).toEqual([5000, 5000]);
+  });
+
+  it('looks the tx up every third round, after the allowance read', async () => {
+    const t = setup({allowances: [BigInt(0)], outcomes: ['unknown']});
+    expect(await t.run()).toBe('pending');
+    // 36 rounds fit in 3 minutes at 5s apart: lookups on rounds 3, 6 ... 36
+    expect(t.reads()).toBe(36);
+    expect(t.lookups()).toBe(12);
+  });
+
+  it('lets a covering allowance win over a reverted lookup', async () => {
+    const t = setup({
+      allowances: [BigInt(0), BigInt(0), BigInt(100)],
+      outcomes: ['reverted'],
+    });
+    expect(await t.run()).toBe('approved');
+    expect(t.lookups()).toBe(0);
+  });
+
+  it('stops on a reverted approve once the allowance is read again', async () => {
+    const t = setup({allowances: [BigInt(0)], outcomes: ['reverted']});
+    expect(await t.run()).toBe('reverted');
+    // three rounds, then one more read after the revert is seen
+    expect(t.reads()).toBe(4);
+    expect(t.lookups()).toBe(1);
+  });
+
+  it('proceeds when the allowance rose while the revert was looked up', async () => {
+    const t = setup({
+      allowances: [BigInt(0), BigInt(0), BigInt(0), BigInt(100)],
+      outcomes: ['reverted'],
+    });
+    expect(await t.run()).toBe('approved');
+  });
+
+  it('reports a confirmed approve whose allowance never showed', async () => {
+    const t = setup({
+      allowances: [BigInt(0)],
+      outcomes: ['unknown', 'confirmed', 'unknown'],
+    });
+    expect(await t.run()).toBe('confirmed');
+  });
+
+  it('keeps to the deadline when reads and lookups are slow', async () => {
+    const t = setup({
+      allowances: [BigInt(0)],
+      outcomes: ['unknown'],
+      readMs: 8000,
+      lookupMs: 8000,
+    });
+    expect(await t.run()).toBe('pending');
+    // The last round may start just before the deadline and run its reads
+    expect(t.clock()).toBeLessThan(180000 + 8000 + 8000);
+    expect(t.reads()).toBeLessThan(36);
+  });
+
+  it('does not sleep past the deadline before giving up', async () => {
+    const t = setup({allowances: [BigInt(0)]});
+    await t.run();
+    expect(t.clock()).toBeLessThanOrEqual(180000);
+  });
+
+  it('returns stale when the checkout changes mid-wait', async () => {
+    const t = setup({allowances: [BigInt(100)], staleAfterReads: 1});
+    expect(await t.run()).toBe('stale');
   });
 });
 

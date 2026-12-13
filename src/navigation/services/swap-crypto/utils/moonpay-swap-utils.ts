@@ -306,6 +306,87 @@ export const getMoonpayApproveTxOutcome = (
   return 'unknown';
 };
 
+// approved: the allowance covers the swap
+// reverted: the approve tx failed on chain and the allowance still falls short
+// confirmed: the approve tx succeeded but the allowance never showed it before
+//   the deadline (an allowance read kept failing, or the indexer lags)
+// pending: the deadline passed with no result either way
+// stale: the checkout changed or the screen went away while waiting
+export type MoonpayApprovalWaitResult =
+  | 'approved'
+  | 'reverted'
+  | 'confirmed'
+  | 'pending'
+  | 'stale';
+
+// Waits for the allowance to cover the swap. Also watches the approve tx
+// itself: if it reverted, the allowance will never rise, so stop then instead
+// of polling out the full timeout. The allowance is read first each round, so
+// an allowance that covers the swap wins over any lookup result
+export const waitForMoonpayApproval = async ({
+  readAllowance,
+  lookupTx,
+  amountRequired,
+  isStale,
+  sleep,
+  now = Date.now,
+  timeoutMs = 180000,
+  pollMs = 5000,
+  txCheckEvery = 3,
+}: {
+  readAllowance: () => Promise<bigint>;
+  lookupTx: () => Promise<MoonpayApproveTxOutcome>;
+  amountRequired: bigint;
+  isStale: () => boolean;
+  sleep: (ms: number) => Promise<unknown>;
+  now?: () => number;
+  timeoutMs?: number;
+  pollMs?: number;
+  txCheckEvery?: number;
+}): Promise<MoonpayApprovalWaitResult> => {
+  // A deadline rather than a count of rounds: the reads and lookups take time
+  // of their own, and the wait should not stretch with them
+  const deadline = now() + timeoutMs;
+  // A mined tx stays mined, so a later lookup that fails does not undo this
+  let seenConfirmed = false;
+  for (let round = 0; ; round++) {
+    if (isStale()) {
+      return 'stale';
+    }
+    const allowance = await readAllowance();
+    if (isStale()) {
+      return 'stale';
+    }
+    if (moonpayAllowanceCovers(allowance, amountRequired)) {
+      return 'approved';
+    }
+    if (round % txCheckEvery === txCheckEvery - 1) {
+      const outcome = await lookupTx();
+      if (isStale()) {
+        return 'stale';
+      }
+      if (outcome === 'reverted') {
+        // The allowance may have risen since this round's read: a separate
+        // approval landed, or that read failed and came back as 0
+        const recheck = await readAllowance();
+        if (isStale()) {
+          return 'stale';
+        }
+        return moonpayAllowanceCovers(recheck, amountRequired)
+          ? 'approved'
+          : 'reverted';
+      }
+      if (outcome === 'confirmed') {
+        seenConfirmed = true;
+      }
+    }
+    if (now() + pollMs >= deadline) {
+      return seenConfirmed ? 'confirmed' : 'pending';
+    }
+    await sleep(pollMs);
+  }
+};
+
 // An ERC-20 swap waiting on its token approval has no proposal yet, so no
 // txData. Until there is one, the screen shows what the parked quote knows,
 // as long as it is still the quote for the current pair, amount and offer
