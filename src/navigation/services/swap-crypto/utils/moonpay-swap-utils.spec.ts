@@ -19,6 +19,7 @@ import {
   moonpaySwapGetStatusDetails,
   moonpaySwapToUnitAmount,
   getMoonpaySwapReceiveFiat,
+  getMoonpayApproveTxOutcome,
   moonpayAllowanceCovers,
   parseMoonpayAllowance,
 } from './moonpay-swap-utils';
@@ -589,6 +590,29 @@ describe('parseMoonpayAllowance', () => {
     expect(parseMoonpayAllowance(-1)).toBeUndefined();
     expect(parseMoonpayAllowance(NaN)).toBeUndefined();
     expect(parseMoonpayAllowance('0x10')).toBeUndefined();
+  });
+});
+
+describe('getMoonpayApproveTxOutcome', () => {
+  it('reads a reverted approve', () => {
+    expect(getMoonpayApproveTxOutcome({receipt_status: '0'})).toBe('reverted');
+    expect(getMoonpayApproveTxOutcome({receipt_status: 0})).toBe('reverted');
+  });
+
+  it('reads a successful approve', () => {
+    expect(getMoonpayApproveTxOutcome({receipt_status: '1'})).toBe(
+      'confirmed',
+    );
+    expect(getMoonpayApproveTxOutcome({receipt_status: 1})).toBe('confirmed');
+  });
+
+  it('treats a missing or odd status as not known yet', () => {
+    expect(getMoonpayApproveTxOutcome(undefined)).toBe('unknown');
+    expect(getMoonpayApproveTxOutcome(null)).toBe('unknown');
+    expect(getMoonpayApproveTxOutcome('0')).toBe('unknown');
+    expect(getMoonpayApproveTxOutcome({})).toBe('unknown');
+    expect(getMoonpayApproveTxOutcome({receipt_status: null})).toBe('unknown');
+    expect(getMoonpayApproveTxOutcome({receipt_status: ''})).toBe('unknown');
   });
 });
 

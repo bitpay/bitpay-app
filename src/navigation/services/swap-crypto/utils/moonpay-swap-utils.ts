@@ -285,6 +285,27 @@ export const moonpayAllowanceCovers = (
   return Number(allowance) >= Number(required);
 };
 
+// How the approve tx ended, read from a Moralis verbose transaction. Once the
+// tx is mined, receipt_status is '1' (success) or '0' (reverted). While it is
+// pending or not yet indexed the lookup fails or carries no status
+export type MoonpayApproveTxOutcome = 'confirmed' | 'reverted' | 'unknown';
+
+export const getMoonpayApproveTxOutcome = (
+  tx: unknown,
+): MoonpayApproveTxOutcome => {
+  const status =
+    tx && typeof tx === 'object'
+      ? (tx as {receipt_status?: unknown}).receipt_status
+      : undefined;
+  if (status === '0' || status === 0) {
+    return 'reverted';
+  }
+  if (status === '1' || status === 1) {
+    return 'confirmed';
+  }
+  return 'unknown';
+};
+
 // An ERC-20 swap waiting on its token approval has no proposal yet, so no
 // txData. Until there is one, the screen shows what the parked quote knows,
 // as long as it is still the quote for the current pair, amount and offer
