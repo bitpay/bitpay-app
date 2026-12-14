@@ -125,6 +125,41 @@ describe('startCloudBackup', () => {
     expect(mockDeleteCloudBackupFiles).not.toHaveBeenCalled();
   });
 
+  it('keeps a saved backup when removing the older ones fails, and hands back a retry', async () => {
+    mockSaveCloudBackupFile.mockResolvedValue(undefined);
+    mockDeleteCloudBackupFiles.mockRejectedValueOnce(
+      new CloudBackupError('network'),
+    );
+    const store = configureTestStore({WALLET: {keys: {[key.id]: key}}});
+
+    const result = await store.dispatch(
+      startCloudBackup({key, words, password, revokeOlder: true}),
+    );
+
+    const [name] = mockSaveCloudBackupFile.mock.calls[0];
+    expect(store.getState().WALLET.keys[key.id].backupComplete).toBe(true);
+    expect(result.removeOlder).toEqual(expect.any(Function));
+
+    mockDeleteCloudBackupFiles.mockResolvedValueOnce(1);
+    await result.removeOlder!();
+    expect(mockDeleteCloudBackupFiles.mock.calls).toEqual([
+      ['abcd1234', name],
+      ['abcd1234', name],
+    ]);
+  });
+
+  it('hands back no retry when the older backups are removed', async () => {
+    mockSaveCloudBackupFile.mockResolvedValue(undefined);
+    mockDeleteCloudBackupFiles.mockResolvedValue(2);
+    const store = configureTestStore({WALLET: {keys: {[key.id]: key}}});
+
+    const result = await store.dispatch(
+      startCloudBackup({key, words, password, revokeOlder: true}),
+    );
+
+    expect(result.removeOlder).toBeUndefined();
+  });
+
   it('marks a key with a recovery phrase password without saving the password', async () => {
     mockSaveCloudBackupFile.mockResolvedValue(undefined);
     const passphraseKey = {

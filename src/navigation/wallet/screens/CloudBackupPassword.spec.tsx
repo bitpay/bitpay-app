@@ -352,6 +352,43 @@ describe('CloudBackupPassword', () => {
     },
   );
 
+  it('warns and offers a retry when the old backups could not be removed', async () => {
+    const removeOlder = jest.fn(() => Promise.resolve());
+    mockDispatch.mockImplementation(action =>
+      action?.type === 'TEST/CHECK_BACKUP_PASSWORD'
+        ? mockCheckBackupPassword(...action.args)
+        : action?.type === 'TEST/CLOUD_BACKUP'
+        ? Promise.resolve({removeOlder})
+        : undefined,
+    );
+    mockCheckBackupPassword.mockResolvedValue('match');
+    mockRoute.params = {keyId, words: ['abandon'], mode: 'change'};
+    mockState.WALLET.keys = {[keyId]: {id: keyId}};
+    const {getByTestId, queryByTestId} = render(<CloudBackupPassword />);
+
+    fireEvent.changeText(getByTestId('cloud-backup-password-input'), password);
+    const confirmInput = queryByTestId('cloud-backup-confirm-password-input');
+    if (confirmInput) {
+      fireEvent.changeText(confirmInput, password);
+    }
+    await act(async () => {
+      fireEvent.press(getByTestId('cloud-backup-save-button'));
+    });
+
+    const titles = mockDispatch.mock.calls.map(
+      ([action]) => action?.payload?.title,
+    );
+    expect(titles).toContain('Old backups not removed');
+    expect(titles).not.toContain('Backup complete');
+    const warning = mockDispatch.mock.calls.find(
+      ([action]) => action?.payload?.title === 'Old backups not removed',
+    )![0];
+    await act(async () => {
+      await warning.payload.actions[0].action();
+    });
+    expect(removeOlder).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['create', false],
     ['change', true],

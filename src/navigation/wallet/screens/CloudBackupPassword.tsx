@@ -191,6 +191,44 @@ const CloudBackupPassword = () => {
       }),
     );
 
+  const warnOlderBackupsKept = (removeOlder: () => Promise<void>) =>
+    dispatch(
+      showBottomNotificationModal({
+        type: 'warning',
+        title: t('Old backups not removed'),
+        message: t(
+          'Your new backup is saved. Backups that use your old password are still in {{cloudName}}. Try again to remove them.',
+          {cloudName},
+        ),
+        enableBackdropDismiss: false,
+        actions: [
+          {
+            text: t('Try Again'),
+            primary: true,
+            action: async () => {
+              try {
+                await removeOlder();
+                showTopToast({
+                  text: t('Old backups removed.'),
+                  kind: 'ok',
+                  durationMs: TOAST_DURATION_MS,
+                });
+              } catch (err) {
+                const reason =
+                  err instanceof CloudBackupError ? err.reason : 'unknown';
+                logManager.error(
+                  `[CloudBackup] removing old backups failed: ${reason}`,
+                );
+                await sleep(500);
+                warnOlderBackupsKept(removeOlder);
+              }
+            },
+          },
+          {text: t('Not Now'), action: () => {}},
+        ],
+      }),
+    );
+
   const saveBackup = async () => {
     if (savingRef.current) {
       return;
@@ -224,7 +262,7 @@ const CloudBackupPassword = () => {
           return;
         }
       }
-      await dispatch(
+      const backup = await dispatch(
         startCloudBackup({
           key,
           words,
@@ -233,13 +271,25 @@ const CloudBackupPassword = () => {
           onConfirmingUpload: () => setConfirmingUpload(true),
         }),
       );
+      const removeOlder = backup?.removeOlder;
       setSaving(false);
       dispatch(Analytics.track('Cloud Backup Completed', {mode}));
+      if (removeOlder) {
+        logManager.error('[CloudBackup] old backups not removed');
+      }
       await sleep(500);
       if (!navigation.isFocused()) {
+        if (removeOlder) {
+          warnOlderBackupsKept(removeOlder);
+        }
         return;
       }
       finishBackup();
+      if (removeOlder) {
+        await sleep(500);
+        warnOlderBackupsKept(removeOlder);
+        return;
+      }
       const destination = navigationRef.getCurrentRoute()?.key;
       showTopToast({
         text: t('Cloud backup completed.'),

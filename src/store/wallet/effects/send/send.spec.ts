@@ -19,6 +19,10 @@ jest.mock('../../../../managers/TokenManager', () => ({
   tokenManager: {getTokenOptions: () => ({tokenOptionsByAddress: {}})},
 }));
 
+jest.mock('../../../moralis/moralis.effects', () => ({
+  getERC20TokenPrice: () => async () => ({usdPrice: 1}),
+}));
+
 const mockStartTSSSigning = jest.fn();
 jest.mock('../tss-send/tss-send', () => ({
   ...jest.requireActual('../tss-send/tss-send'),
@@ -34,6 +38,7 @@ import configureTestStore from '@test/store';
 import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
   buildTransactionProposal,
+  buildTxDetails,
   createTxProposal,
   handleSendError,
   HARDWARE_WALLET_SIGNING_UNSUPPORTED,
@@ -47,6 +52,7 @@ import * as Root from '../../../../Root';
 import * as PayPro from '../paypro/paypro';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
+import {InvoiceAbi} from '../../../../navigation/wallet-connect/constants/abis/abi-invoice';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
@@ -95,6 +101,7 @@ describe('a transaction requested over walletConnect', () => {
       APP: {defaultAltCurrency: {isoCode: 'USD'}},
       RATE: {rates: {}},
       WALLET: {
+        customTokenDataByAddress: {},
         customTokenOptionsByAddress: {},
         keys: {
           'key-1': {
@@ -197,6 +204,151 @@ describe('a transaction requested over walletConnect', () => {
       ]);
     },
   );
+
+  it('sends the dapp value, not the token amount, for an invoice pay() in a token', async () => {
+    const dai = '0x6b175474e89094c44da98b954eedeac495271d0f';
+    const hundredDai = ethers.utils.parseUnits('100', 18).toString();
+    const data = new ethers.utils.Interface(
+      InvoiceAbi as any,
+    ).encodeFunctionData('pay', [
+      hundredDai,
+      1,
+      1900000000,
+      '0x' + '00'.repeat(32),
+      '0x' + '11'.repeat(32),
+      27,
+      '0x' + '22'.repeat(32),
+      '0x' + '33'.repeat(32),
+      dai,
+    ]);
+    const event = {...buildRequest(), id: 1, topic: 'topic-1'};
+    event.params.request.params[0].data = data;
+    event.params.request.params[0].value = '0x0';
+
+    const summary = await walletDispatch(processSwapRequest(event));
+    const txp: any = await dispatch(
+      buildTransactionProposal({
+        chain: 'eth',
+        context: 'walletConnect',
+        currency: 'eth',
+        request: {...event, ...summary},
+        toAddress: ACCOUNT_B,
+      } as any),
+    );
+
+    expect(summary.transactionDataName).toBe('PAY');
+    expect(summary.swapAmount).toBe(hundredDai);
+    expect(txp.amount).toBe(0);
+    expect(txp.outputs[0].amount).toBe(0);
+  });
+
+  describe('confirm details for an invoice pay() in a token', () => {
+    const DAI = '0x6b175474e89094c44da98b954eedeac495271d0f';
+    const USDC = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
+    const rates = {
+      eth: [{code: 'USD', rate: 2000}],
+      [`${DAI}_e`]: [{code: 'USD', rate: 1}],
+      [`${USDC}_e`]: [{code: 'USD', rate: 1}],
+    } as any;
+
+    const confirmDetails = async (
+      token: string,
+      amount: string,
+      value: string,
+    ) => {
+      const data = new ethers.utils.Interface(
+        InvoiceAbi as any,
+      ).encodeFunctionData('pay', [
+        amount,
+        1,
+        1900000000,
+        '0x' + '00'.repeat(32),
+        '0x' + '11'.repeat(32),
+        27,
+        '0x' + '22'.repeat(32),
+        '0x' + '33'.repeat(32),
+        token,
+      ]);
+      const event = {...buildRequest(), id: 1, topic: 'topic-1'};
+      event.params.request.params[0].data = data;
+      event.params.request.params[0].value = value;
+
+      const summary = await walletDispatch(processSwapRequest(event));
+      const request = {...event, ...summary};
+      const proposal: any = await dispatch(
+        buildTransactionProposal({
+          chain: 'eth',
+          context: 'walletConnect',
+          currency: 'eth',
+          request,
+          toAddress: ACCOUNT_B,
+        } as any),
+      );
+      const details: any = await walletDispatch(
+        buildTxDetails({
+          // 1 gwei over 21000 gas: a 0.000021 ETH fee
+          proposal: {...proposal, fee: 21000 * 1e9},
+          rates,
+          defaultAltCurrencyIsoCode: 'USD',
+          wallet: {
+            ...walletState().WALLET.keys['key-1'].wallets[0],
+            credentials: {walletName: 'ETH'},
+          },
+          context: 'walletConnect',
+          request,
+        } as any),
+      );
+      return {summary, proposal, details};
+    };
+
+    it('shows 100 DAI, not the zero native value, when no ETH is attached', async () => {
+      const {summary, proposal, details} = await confirmDetails(
+        DAI,
+        ethers.utils.parseUnits('100', 18).toString(),
+        '0x0',
+      );
+
+      expect(summary.swapFromCurrencyAbbreviation).toBe('dai');
+      expect(proposal.amount).toBe(0);
+      expect(details.currency).toBe('dai');
+      expect(details.subTotal.cryptoAmount).toBe('100.00 DAI');
+      expect(details.subTotal.fiatAmount).toBe('$100.00');
+      expect(details.total.cryptoAmount).toBe('100.00 DAI\n + 0.000021 ETH');
+      expect(details.total.fiatAmount).toBe('$100.04');
+      expect(details.fee.percentageOfTotalAmount).toBeCloseTo(
+        (0.042 / 100.042) * 100,
+      );
+    });
+
+    it('adds attached ETH to the subtotal and the total for a 100 DAI payment', async () => {
+      const {details} = await confirmDetails(
+        DAI,
+        ethers.utils.parseUnits('100', 18).toString(),
+        // 0.01 ETH
+        '0x2386f26fc10000',
+      );
+
+      expect(details.subTotal.cryptoAmount).toBe('100.00 DAI\n + 0.01 ETH');
+      expect(details.subTotal.fiatAmount).toBe('$120.00');
+      expect(details.total.cryptoAmount).toBe('100.00 DAI\n + 0.010021 ETH');
+      expect(details.total.fiatAmount).toBe('$120.04');
+      expect(details.fee.percentageOfTotalAmount).toBeCloseTo(
+        (0.042 / 120.042) * 100,
+      );
+    });
+
+    it('formats a 6-decimal token with its own precision, not the chain decimals', async () => {
+      const {details} = await confirmDetails(
+        USDC,
+        ethers.utils.parseUnits('100', 6).toString(),
+        '0x0',
+      );
+
+      expect(details.currency).toBe('usdc');
+      expect(details.subTotal.cryptoAmount).toBe('100.00 USDC');
+      expect(details.subTotal.fiatAmount).toBe('$100.00');
+    });
+  });
 });
 
 describe('buildTransactionProposal for walletConnect', () => {
@@ -208,7 +360,17 @@ describe('buildTransactionProposal for walletConnect', () => {
   });
 
   it('builds a zero amount proposal when the request carries none', async () => {
-    const txp: any = await buildProposal(undefined);
+    const request = buildRequest(undefined);
+    delete request.params.request.params[0].value;
+    const txp: any = await dispatch(
+      buildTransactionProposal({
+        chain: 'eth',
+        context: 'walletConnect',
+        currency: 'eth',
+        request,
+        toAddress: ACCOUNT_B,
+      } as any),
+    );
 
     expect(txp.amount).toBe(0);
     expect(txp.outputs[0].amount).toBe(0);
