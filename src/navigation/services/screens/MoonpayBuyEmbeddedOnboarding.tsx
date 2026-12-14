@@ -59,6 +59,7 @@ import {
   getMoonpayUnavailableReason,
   MOONPAY_DEFAULT_FRAME_ORIGIN,
 } from '../buy-crypto/utils/moonpay-utils';
+import {setMoonpayEmbeddedStatus} from '../../../store/buy-crypto/buy-crypto.effects';
 
 const MOONPAY_TERMS_URL = 'https://www.moonpay.com/legal/terms_of_use_usa';
 const MOONPAY_PRIVACY_URL = 'https://www.moonpay.com/legal/privacy_policy';
@@ -611,6 +612,32 @@ const MoonpayBuyEmbeddedOnboarding = ({
             setOpeningBrowser(false);
             setButtonState(undefined);
             onSkipConnection ? onSkipConnection(false, 'connect failed') : null;
+            break;
+          }
+
+          case 'termsAcceptanceRequired': {
+            // An existing customer must accept MoonPay's updated terms, which
+            // the connect frame does not show yet. They can accept them on
+            // MoonPay's website; the next purchase checks the connection again.
+            logger.warn(
+              '[MoonpayConnectFrame] status=termsAcceptanceRequired: MoonPay terms must be accepted again.',
+            );
+            setMoonpayEmbeddedStatus('termsAcceptanceRequired');
+            closeConnectFrame();
+            onSkipConnection
+              ? onSkipConnection(false, 'connect terms acceptance required')
+              : null;
+            break;
+          }
+
+          default: {
+            logger.error(
+              `[MoonpayConnectFrame] unexpected status: ${status ?? 'none'}`,
+            );
+            closeConnectFrame();
+            onSkipConnection
+              ? onSkipConnection(false, 'connect unknown status')
+              : null;
             break;
           }
         }

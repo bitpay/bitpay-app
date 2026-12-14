@@ -348,6 +348,15 @@ describe('waitForMoonpayEmbeddedCheck', () => {
     await expect(result).resolves.toBe('active');
   });
 
+  it('runs the check again when MoonPay asked to accept its terms', async () => {
+    setMoonpayEmbeddedStatus('termsAcceptanceRequired');
+    const result = waitForMoonpayEmbeddedCheck(1000);
+    expect(recheck).toHaveBeenCalledTimes(1);
+    setMoonpayEmbeddedStatus('checking');
+    setMoonpayEmbeddedStatus('connectionRequired');
+    await expect(result).resolves.toBe('connectionRequired');
+  });
+
   it('runs the check again when the credentials expired', async () => {
     setMoonpayEmbeddedCredentials({
       accessToken: 'access',

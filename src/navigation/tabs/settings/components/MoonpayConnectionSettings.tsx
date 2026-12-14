@@ -64,10 +64,10 @@ const MoonpayConnectionSettings = () => {
   const isConnected = !unlinked && isMoonpayEmbeddedCredentialsValid();
   const termsAcceptanceRequired =
     moonpayEmbeddedStatus === 'termsAcceptanceRequired';
-  const displayName =
-    [user?.givenName, user?.familyName].filter(Boolean).join(' ') ||
-    user?.email ||
-    '';
+  // MoonPay does not share the connected customer's name or email, and the
+  // MoonPay account may use another email than BitPay ID, so only the ID sent
+  // to MoonPay as externalCustomerId is shown.
+  const externalCustomerId = user?.eid ?? anonymousEid;
 
   const handleUnlink = () => {
     haptic('impactLight');
@@ -161,14 +161,12 @@ const MoonpayConnectionSettings = () => {
         {isConnected ? (
           <AccountCard>
             <AccountInfo>
-              {!displayName && !user?.email && anonymousEid ? (
+              {externalCustomerId ? (
                 <>
                   <AccountName>{t('User ID')}</AccountName>
-                  <AccountEmail>{anonymousEid}</AccountEmail>
+                  <AccountEmail>{externalCustomerId}</AccountEmail>
                 </>
               ) : null}
-              {!!displayName && <AccountName>{displayName}</AccountName>}
-              {!!user?.email && <AccountEmail>{user.email}</AccountEmail>}
             </AccountInfo>
             <UnlinkButton onPress={handleUnlink} disabled={runReset}>
               <UnlinkText>{t('Unlink Account')}</UnlinkText>
