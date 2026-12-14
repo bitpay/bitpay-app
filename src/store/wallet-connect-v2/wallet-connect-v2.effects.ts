@@ -577,14 +577,14 @@ export const walletConnectV2SubscribeToEvents =
 
 export const declaresRequestedChain = (request: WCV2RequestType): boolean => {
   const {method, params} = request.params.request;
-  const declaredChainId = EIP155_TYPED_DATA_METHODS.includes(method)
-    ? getSignedTypedData(request).domain.chainId
-    : params?.[0]?.chainId;
-
-  if (declaredChainId === undefined || declaredChainId === null) {
-    return true;
-  }
   try {
+    const declaredChainId = EIP155_TYPED_DATA_METHODS.includes(method)
+      ? getTypedDataPayload(request).domain.chainId
+      : params?.[0]?.chainId;
+
+    if (declaredChainId === undefined || declaredChainId === null) {
+      return true;
+    }
     return (
       `eip155:${ethers.BigNumber.from(declaredChainId).toString()}` ===
       request.params.chainId
@@ -901,11 +901,17 @@ const approveWCRequest =
   dispatch => {
     return new Promise(async (resolve, reject) => {
       try {
+        const {params, id} = requestEvent;
+        const {chainId, request} = params;
+        if (
+          request.method === SOLANA_SIGNING_METHODS.SIGN_MESSAGE &&
+          isSolanaTransactionMessage(bs58.decode(request.params.message))
+        ) {
+          throw new Error('A transaction cannot be signed as a message');
+        }
         const privKey = (await dispatch<any>(getPrivKey(wallet))) as string;
         const privKeyBuffer = Buffer.from(privKey, 'hex');
         const signer = new ethers.Wallet(privKeyBuffer);
-        const {params, id} = requestEvent;
-        const {chainId, request} = params;
         const cwcSolTransaction = await BWC.getCore().Transactions.get({
           chain: 'SOL',
         });
@@ -995,9 +1001,6 @@ const approveWCRequest =
 
           case SOLANA_SIGNING_METHODS.SIGN_MESSAGE:
             const sol_message = bs58.decode(request.params.message);
-            if (isSolanaTransactionMessage(sol_message)) {
-              throw new Error('A transaction cannot be signed as a message');
-            }
             const sol_signedMessage = await cwcSolTransaction.signMessage({
               messageBytes: sol_message,
               key: {privKey: bs58.encode(privKeyBuffer)},

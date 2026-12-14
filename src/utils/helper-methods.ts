@@ -1012,6 +1012,18 @@ const parseStandardTokenTransactionData = (data?: string) => {
   return {};
 };
 
+export const getTokenPayment = (data?: string) => {
+  const {transactionData} = parseStandardTokenTransactionData(data);
+  if (transactionData?.name !== 'pay') {
+    return undefined;
+  }
+  const [amount, , , , , , , , tokenAddress] = transactionData.args;
+  if (tokenAddress === ethers.constants.AddressZero) {
+    return undefined;
+  }
+  return {amount: amount.toString(), tokenAddress};
+};
+
 const SOLANA_TRANSFER_SOL = 'transferSol';
 const SOLANA_TRANSFER_CHECKED_TOKEN = 'transferCheckedToken';
 
@@ -1549,6 +1561,9 @@ const handlePayTransaction = async (
     tokenOptions[formattedTokenAddress]?.symbol.toLowerCase() ||
     BitpaySupportedCoins[chain].coin.toLowerCase();
 
+  const unknownContractCall =
+    !isMainChainAddress && !tokenOptions[formattedTokenAddress];
+
   const swapFormatAmount = await dispatch(
     FormatAmount(
       swapFromCurrencyAbbreviation,
@@ -1586,6 +1601,7 @@ const handlePayTransaction = async (
     senderContractAddress,
     recipientAddress,
     senderTokenPrice,
+    ...(unknownContractCall ? {unknownContractCall} : {}),
   };
 };
 

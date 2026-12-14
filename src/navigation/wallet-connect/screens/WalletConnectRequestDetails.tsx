@@ -190,6 +190,15 @@ const WalletConnectRequestDetails = () => {
       return;
     }
 
+    if (summary.kind === 'unknownToken') {
+      setMethodNotSupportedMsg(
+        t(
+          'This request pays with a token the app could not identify and cannot be approved.',
+        ),
+      );
+      return;
+    }
+
     setMessage(summary.message);
   }, [
     _request,

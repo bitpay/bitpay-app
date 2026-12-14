@@ -12,10 +12,28 @@ jest.mock('ethers', () => {
 });
 
 import bs58 from 'bs58';
+import {ethers} from 'ethers';
 import {getMessageView, getRequestSummary} from './walletConnectRequestSummary';
+import {InvoiceAbi} from '../constants/abis/abi-invoice';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
+const TOKEN = '0x3333333333333333333333333333333333333333';
+
+const TOKEN_PAYMENT = new ethers.utils.Interface(InvoiceAbi).encodeFunctionData(
+  'pay',
+  [
+    '100000000',
+    1,
+    1,
+    ethers.constants.HashZero,
+    ethers.constants.HashZero,
+    27,
+    ethers.constants.HashZero,
+    ethers.constants.HashZero,
+    TOKEN,
+  ],
+);
 
 const PERMIT_TYPES = {
   EIP712Domain: [
@@ -228,6 +246,34 @@ describe('getRequestSummary', () => {
     );
 
     expect(summary).toEqual({isMethodSupported: false, kind: 'undecodable'});
+  });
+
+  it.each(['eth_sendTransaction', 'eth_signTransaction'])(
+    'refuses a %s that pays with a token the app could not identify',
+    method => {
+      const summary = getRequestSummary({
+        ...buildRequest(method, [
+          {data: TOKEN_PAYMENT, from: ACCOUNT_A, to: ACCOUNT_B},
+        ]),
+        unknownContractCall: true,
+      });
+
+      expect(summary).toEqual({isMethodSupported: false, kind: 'unknownToken'});
+    },
+  );
+
+  it.each([
+    ['a token payment the app identified', TOKEN_PAYMENT, undefined],
+    ['an unrecognized contract call that pays no token', '0xdeadbeef', true],
+  ])('leaves %s to the confirm view', (_name, data, unknownContractCall) => {
+    const summary = getRequestSummary({
+      ...buildRequest('eth_sendTransaction', [
+        {data, from: ACCOUNT_A, to: ACCOUNT_B},
+      ]),
+      unknownContractCall,
+    });
+
+    expect(summary.kind).not.toBe('unknownToken');
   });
 
   it('reports an unknown method as unsupported', () => {

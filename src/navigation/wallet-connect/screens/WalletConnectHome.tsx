@@ -99,6 +99,8 @@ import {
 } from '../../../store/wallet/utils/time';
 import {BitpaySupportedCoins} from '../../../constants/currencies';
 import {Keys} from '../../../store/wallet/wallet.reducer';
+import {IsERCToken} from '../../../store/wallet/utils/currency';
+import {getRequestSummary, isTokenPayment} from './walletConnectRequestSummary';
 
 export type WalletConnectHomeParamList = {
   topic?: string;
@@ -255,16 +257,18 @@ const processRequest = (request: WCV2RequestType, keys: Keys) => {
       .flatMap(key => key.wallets)
       .find(w => w.chain === swapFromChain);
 
-    _swapFromCurrencyAbbreviation =
-      // @ts-ignore
-      BitpaySupportedCoins[swapFromChain]?.coin?.toLowerCase();
+    if (!isTokenPayment(request)) {
+      _swapFromCurrencyAbbreviation =
+        // @ts-ignore
+        BitpaySupportedCoins[swapFromChain]?.coin?.toLowerCase();
 
-    summary = {
-      recipientAddress: undefined,
-      senderContractAddress: undefined,
-      swapFormatAmount: undefined,
-      swapFiatAmount: undefined,
-    };
+      summary = {
+        recipientAddress: undefined,
+        senderContractAddress: undefined,
+        swapFormatAmount: undefined,
+        swapFiatAmount: undefined,
+      };
+    }
   }
 
   const {img, badgeImg} = wallet || {};
@@ -299,6 +303,19 @@ const WalletConnectHome = () => {
   const keyFullWalletObjs = key.wallets.filter(
     w => w.receiveAddress === selectedAccountAddress,
   );
+  const findTokenPaymentWallet = (
+    request: WCV2RequestType,
+    chain?: string,
+    network?: string,
+  ) =>
+    isTokenPayment(request)
+      ? keyFullWalletObjs.find(
+          w =>
+            w.chain === chain &&
+            w.network === network &&
+            !IsERCToken(w.currencyAbbreviation, w.chain),
+        )
+      : undefined;
   const [showVerifyContextBottomModal, setShowVerifyContextBottomModal] =
     useState<boolean>(false);
 
@@ -454,7 +471,10 @@ const WalletConnectHome = () => {
         address: isSvmRequest ? request.recipientAddress : toAddress,
       };
 
-      if (!recipient.address) {
+      if (
+        !recipient.address ||
+        getRequestSummary(request).kind === 'unknownToken'
+      ) {
         navigation.navigate('WalletConnectRequestDetails', {
           request,
           wallet,
@@ -556,14 +576,15 @@ const WalletConnectHome = () => {
       const {swapFromCurrencyAbbreviation} = requestV2;
       const {chainId} = requestV2.params;
       const {chain, network} = WALLET_CONNECT_SUPPORTED_CHAINS[chainId] || {};
-      const wallet = keyFullWalletObjs.find(
-        w =>
-          w.receiveAddress === selectedAccountAddress &&
-          w.chain === chain &&
-          w.network === network &&
-          w.currencyAbbreviation === swapFromCurrencyAbbreviation &&
-          matchesRequestToken(w, requestV2),
-      );
+      const wallet =
+        keyFullWalletObjs.find(
+          w =>
+            w.receiveAddress === selectedAccountAddress &&
+            w.chain === chain &&
+            w.network === network &&
+            w.currencyAbbreviation === swapFromCurrencyAbbreviation &&
+            matchesRequestToken(w, requestV2),
+        ) ?? findTokenPaymentWallet(requestV2, chain, network);
       if (!wallet) {
         showErrorMessage(
           CustomErrorMessage({
@@ -631,14 +652,15 @@ const WalletConnectHome = () => {
 
       const {network} =
         WALLET_CONNECT_SUPPORTED_CHAINS[item.params.chainId] || {};
-      const wallet = keyFullWalletObjs.find(
-        w =>
-          w.receiveAddress === selectedAccountAddress &&
-          w.chain === swapFromChain &&
-          w.network === network &&
-          w.currencyAbbreviation === swapFromCurrencyAbbreviation &&
-          matchesRequestToken(w, item),
-      );
+      const wallet =
+        keyFullWalletObjs.find(
+          w =>
+            w.receiveAddress === selectedAccountAddress &&
+            w.chain === swapFromChain &&
+            w.network === network &&
+            w.currencyAbbreviation === swapFromCurrencyAbbreviation &&
+            matchesRequestToken(w, item),
+        ) ?? findTokenPaymentWallet(item, swapFromChain, network);
       if (!wallet) {
         return <></>;
       }

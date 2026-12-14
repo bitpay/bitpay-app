@@ -13,6 +13,7 @@ import {
   isSolanaTransactionMessage,
 } from '../../../store/wallet-connect-v2/wallet-connect-v2.effects';
 import {WCV2RequestType} from '../../../store/wallet-connect-v2/wallet-connect-v2.models';
+import {getTokenPayment} from '../../../utils/helper-methods';
 
 export type RequestSummary = {
   address?: string;
@@ -22,6 +23,7 @@ export type RequestSummary = {
     | 'switchChain'
     | 'transactionMessage'
     | 'undecodable'
+    | 'unknownToken'
     | 'unsupportedMethod'
     | 'wrongChain';
   message?: any;
@@ -41,6 +43,19 @@ const WRONG_CHAIN: RequestSummary = {
   isMethodSupported: false,
   kind: 'wrongChain',
 };
+
+const UNKNOWN_TOKEN: RequestSummary = {
+  isMethodSupported: false,
+  kind: 'unknownToken',
+};
+
+const UNSUPPORTED_METHOD: RequestSummary = {
+  isMethodSupported: false,
+  kind: 'unsupportedMethod',
+};
+
+export const isTokenPayment = (request: WCV2RequestType): boolean =>
+  !!getTokenPayment(request.params.request.params?.[0]?.data);
 
 const decode = <T>(read: () => T): T | undefined => {
   try {
@@ -128,8 +143,13 @@ export const getRequestSummary = (request: WCV2RequestType): RequestSummary => {
         kind: 'sign',
         message: params?.transaction,
       };
+    case EIP155_SIGNING_METHODS.ETH_SEND_TRANSACTION:
+    case EIP155_SIGNING_METHODS.ETH_SIGN_TRANSACTION:
+      return request.unknownContractCall && isTokenPayment(request)
+        ? UNKNOWN_TOKEN
+        : UNSUPPORTED_METHOD;
     default:
-      return {isMethodSupported: false, kind: 'unsupportedMethod'};
+      return UNSUPPORTED_METHOD;
   }
 };
 

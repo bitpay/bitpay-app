@@ -42,6 +42,7 @@ import {
   getOrCreateAssociatedTokenAddress,
   getRateByCurrencyName,
   getSolanaATAs,
+  getTokenPayment,
   getTransactionValue,
   sleep,
   SolanaTokenData,
@@ -1221,18 +1222,14 @@ export const buildTransactionProposal =
               let gasLimit;
               if (!IsSVMChain(swapFromChain!)) {
                 txp.coin = BitpaySupportedCoins[swapFromChain!].coin;
-                if (
-                  request.transactionDataName === 'PAY' &&
-                  request.senderContractAddress &&
-                  request.swapAmount &&
-                  swapFromCurrencyAbbreviation !== txp.coin
-                ) {
+                const tokenPayment = getTokenPayment(params[0]?.data);
+                if (tokenPayment) {
                   const {availableAmount} = await GetWalletBalance(wallet!, {
-                    tokenAddress: request.senderContractAddress,
+                    tokenAddress: tokenPayment.tokenAddress,
                   });
                   if (
                     BigInt(parseAmountToStringIfBN(availableAmount)) <
-                    BigInt(request.swapAmount)
+                    BigInt(tokenPayment.amount)
                   ) {
                     throw new Error(t('Insufficient funds'));
                   }

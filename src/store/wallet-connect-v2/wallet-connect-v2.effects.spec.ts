@@ -534,10 +534,20 @@ describe('walletConnectV2ApproveCallRequest', () => {
   const wallet = (receiveAddress: string, chain = 'eth') =>
     ({chain, keyId: 'key-1', network: 'livenet', receiveAddress} as any);
 
+  const permit = (domain: any, owner = ACCOUNT_A) => ({
+    domain,
+    message: {owner},
+    primaryType: 'Permit',
+    types: {
+      EIP712Domain: [{name: 'chainId', type: 'uint256'}],
+      Permit: [{name: 'owner', type: 'address'}],
+    },
+  });
+
   const typedDataRequest = (account: string, chainId?: string) =>
     buildRequest(
       'eth_signTypedData_v3',
-      [account, '{"primaryType":"Permit"}'],
+      [account, JSON.stringify(permit({}, account))],
       chainId,
     );
 
@@ -662,7 +672,7 @@ describe('walletConnectV2ApproveCallRequest', () => {
     const send = jest.fn(() => Promise.resolve({} as any));
     const request = buildRequest(
       'eth_signTypedData_v4',
-      [ACCOUNT_A, JSON.stringify({domain: {chainId: 1}})],
+      [ACCOUNT_A, JSON.stringify(permit({chainId: 1}))],
       'eip155:137',
     );
 
@@ -685,7 +695,7 @@ describe('walletConnectV2ApproveCallRequest', () => {
     );
     const request = buildRequest(
       'eth_signTypedData_v4',
-      [ACCOUNT_A, JSON.stringify({domain: {chainId: '0x89'}})],
+      [ACCOUNT_A, JSON.stringify(permit({chainId: '0x89'}))],
       'eip155:137',
     );
 
@@ -698,6 +708,33 @@ describe('walletConnectV2ApproveCallRequest', () => {
     );
 
     expect(send).toHaveBeenCalled();
+  });
+
+  it('refuses to sign typed data whose domain inherits another chain', async () => {
+    const {dispatch} = makeStore([buildSession([`eip155:137:${ACCOUNT_A}`])]);
+    const send = jest.fn(() => Promise.resolve({} as any));
+    const request = buildRequest(
+      'eth_signTypedData_v4',
+      [
+        ACCOUNT_A,
+        JSON.stringify(permit({})).replace(
+          '"domain":{}',
+          '"domain":{"__proto__":{"chainId":1}}',
+        ),
+      ],
+      'eip155:137',
+    );
+
+    await expect(
+      dispatch(
+        walletConnectV2ApproveCallRequest(
+          request,
+          wallet(ACCOUNT_A, 'matic'),
+          send,
+        ),
+      ),
+    ).rejects.toThrow('cannot be signed with the selected account');
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('refuses to sign with an account the request does not name', async () => {
@@ -758,6 +795,9 @@ describe('walletConnectV2ApproveCallRequest', () => {
 
   describe('a solana message', () => {
     const signMessage = jest.fn(() => Promise.resolve('signature'));
+    const derivePrivateKeyWithPath = jest.fn(() => ({
+      privKey: bs58.encode(Buffer.alloc(32, 1)),
+    }));
     const solanaWallet = {
       chain: 'sol',
       getRootPath: () => "m/44'/501'/0'",
@@ -768,12 +808,9 @@ describe('walletConnectV2ApproveCallRequest', () => {
 
     beforeEach(() => {
       signMessage.mockClear();
+      derivePrivateKeyWithPath.mockClear();
       jest.spyOn(BwcProvider.getInstance(), 'getCore').mockReturnValue({
-        Deriver: {
-          derivePrivateKeyWithPath: () => ({
-            privKey: bs58.encode(Buffer.alloc(32, 1)),
-          }),
-        },
+        Deriver: {derivePrivateKeyWithPath},
         Transactions: {get: () => ({signMessage})},
       } as any);
     });
@@ -806,6 +843,7 @@ describe('walletConnectV2ApproveCallRequest', () => {
         ),
       ).rejects.toThrow('A transaction cannot be signed as a message');
       expect(signMessage).not.toHaveBeenCalled();
+      expect(derivePrivateKeyWithPath).not.toHaveBeenCalled();
     });
 
     it('signs a text message', async () => {

@@ -30,6 +30,11 @@ jest.mock('../status/status', () => ({
   startUpdateWalletStatus: jest.fn(() => ({type: 'TEST/UPDATE_WALLET_STATUS'})),
 }));
 
+jest.mock('../../../moralis/moralis.effects', () => ({
+  ...jest.requireActual('../../../moralis/moralis.effects'),
+  getERC20TokenPrice: jest.fn(() => () => Promise.resolve({usdPrice: 1})),
+}));
+
 import configureTestStore from '@test/store';
 import {processSwapRequest} from '../../../../utils/helper-methods';
 import {
@@ -224,6 +229,97 @@ describe('a transaction requested over walletConnect', () => {
     );
 
     expect(summary.swapFromCurrencyAbbreviation).toBe('eth');
+  });
+
+  describe('a pay() in a token', () => {
+    const UNKNOWN_TOKEN = '0x9999999999999999999999999999999999999999';
+
+    const tokenPayEvent = (token: string) => {
+      const event = {...buildRequest(), id: 1, topic: 'topic-1'};
+      event.params.request.params[0].value = '0x0';
+      event.params.request.params[0].data = payData('100000000', token);
+      return event;
+    };
+
+    const summarize = (event: any, tokenWallets: string[] = []) => {
+      const state = walletState();
+      tokenWallets.forEach(tokenAddress =>
+        state.WALLET.keys['key-1'].wallets.push({
+          chain: 'eth',
+          currencyAbbreviation: 'usdc',
+          network: 'livenet',
+          receiveAddress: ACCOUNT_A,
+          tokenAddress,
+        }),
+      );
+      const stateDispatch = (action: any): any =>
+        typeof action === 'function'
+          ? action(stateDispatch, () => state)
+          : action;
+
+      return stateDispatch(processSwapRequest(event));
+    };
+
+    it('does not warn when the account holds the token it pays with', async () => {
+      const summary = await summarize(tokenPayEvent(USDC), [USDC]);
+
+      expect(summary.transactionDataName).toBe('PAY');
+      expect(summary.swapFromCurrencyAbbreviation).toBe('usdc');
+      expect(summary.unknownContractCall).toBeUndefined();
+    });
+
+    it('shows the token amount when no wallet of the account holds the token it pays with', async () => {
+      const event = tokenPayEvent(USDC);
+      const summary = await summarize(event);
+      const details = await buildDetails({...event, ...summary});
+
+      expect(summary.swapFromCurrencyAbbreviation).toBe('usdc');
+      expect(summary.unknownContractCall).toBeUndefined();
+      expect(details.subTotal.cryptoAmount).toBe('100.00 USDC');
+    });
+
+    it('warns when it pays with a token the app does not know', async () => {
+      const summary = await summarize(tokenPayEvent(UNKNOWN_TOKEN), [
+        UNKNOWN_TOKEN,
+      ]);
+
+      expect(summary.transactionDataName).toBe('PAY');
+      expect(summary.swapFromCurrencyAbbreviation).toBe('eth');
+      expect(summary.unknownContractCall).toBe(true);
+    });
+
+    it('checks the token balance from the call once the confirm view drops the token', async () => {
+      const event = tokenPayEvent(USDC);
+      const summary = await summarize(event);
+      const getBalance = jest.fn((_opts, cb) =>
+        cb(null, {availableAmount: 99999999}),
+      );
+
+      await expect(
+        dispatch(
+          buildTransactionProposal({
+            chain: 'eth',
+            context: 'walletConnect',
+            currency: 'eth',
+            request: {
+              ...event,
+              ...summary,
+              recipientAddress: undefined,
+              senderContractAddress: undefined,
+              swapFiatAmount: undefined,
+              swapFormatAmount: undefined,
+              swapFromCurrencyAbbreviation: 'eth',
+            },
+            toAddress: ACCOUNT_B,
+            wallet: {getBalance},
+          } as any),
+        ),
+      ).rejects.toThrow('Insufficient funds');
+      expect(getBalance).toHaveBeenCalledWith(
+        {tokenAddress: ethers.utils.getAddress(USDC)},
+        expect.any(Function),
+      );
+    });
   });
 
   const signRequest = (transaction: any) =>
@@ -588,7 +684,7 @@ describe('buildTransactionProposal for walletConnect', () => {
       ),
     ).rejects.toThrow('Insufficient funds');
     expect(getBalance).toHaveBeenCalledWith(
-      {tokenAddress: USDC},
+      {tokenAddress: ethers.utils.getAddress(USDC)},
       expect.any(Function),
     );
   });
