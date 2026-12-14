@@ -492,7 +492,7 @@ const WalletConnectStartModalContentComponent = ({
             id,
             pairingTopic,
             params,
-            () => Promise.all(authSigners.map(signAuth => signAuth())),
+            authSigners,
             verifyContext,
           ),
         );
@@ -628,7 +628,7 @@ const WalletConnectStartModalContentComponent = ({
         .map(key => {
           const filteredWallets = key.wallets.filter(
             ({chain, currencyAbbreviation, network}) => {
-              if (selectedChains) {
+              if (selectedChains && !authPayload) {
                 return selectedChains.some(
                   selected =>
                     chain === selected.chain &&
@@ -1049,7 +1049,7 @@ const WalletConnectStartModalContentComponent = ({
               <ActionContainer>
                 <Button
                   state={buttonState}
-                  disabled={!(allKeys && allKeys[0]?.accounts[0])}
+                  disabled={!selectedWallets.length}
                   touchableLibrary={'react-native'}
                   onPress={handleApprove}>
                   {t('Connect')}

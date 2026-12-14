@@ -115,7 +115,7 @@ export const walletConnectV2approveSessionAuthenticateProposal =
     id: number,
     pairingTopic: string,
     proposalParams: AuthTypes.AuthRequestEventArgs,
-    signAuths: () => Promise<AuthTypes.Cacao[]>,
+    authSigners: (() => Promise<AuthTypes.Cacao>)[],
     verifyContext: Verify.Context | undefined,
   ): Effect<Promise<void>> =>
   dispatch => {
@@ -124,9 +124,13 @@ export const walletConnectV2approveSessionAuthenticateProposal =
         logManager.debug(
           '[WC-V2/walletConnectV2approveSessionAuthenticateProposal]: approving session authenticate proposal with proposal',
         );
+        const auths: AuthTypes.Cacao[] = [];
+        for (const signAuth of authSigners) {
+          auths.push(await signAuth());
+        }
         const {session} = await web3wallet.approveSessionAuthenticate({
           id,
-          auths: await signAuths(),
+          auths,
         });
         if (!session) {
           throw new Error('Session is undefined');

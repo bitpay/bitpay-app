@@ -747,12 +747,12 @@ describe('walletConnectV2ApproveCallRequest', () => {
 });
 
 describe('walletConnectV2approveSessionAuthenticateProposal', () => {
-  const approveAuth = (signAuths: () => Promise<any[]>) =>
+  const approveAuth = (...authSigners: (() => Promise<any>)[]) =>
     walletConnectV2approveSessionAuthenticateProposal(
       7,
       'pairing-1',
       {} as any,
-      signAuths,
+      authSigners,
       undefined,
     );
 
@@ -776,10 +776,14 @@ describe('walletConnectV2approveSessionAuthenticateProposal', () => {
 
   it('keeps the authentication request open when the password prompt is canceled', async () => {
     const {dispatch} = makeStore();
+    const signNextChain = jest.fn();
 
     await expect(
-      dispatch(approveAuth(() => Promise.reject('password canceled'))),
+      dispatch(
+        approveAuth(() => Promise.reject('password canceled'), signNextChain),
+      ),
     ).rejects.toBe('password canceled');
+    expect(signNextChain).not.toHaveBeenCalled();
     expect(mockApproveSessionAuthenticate).not.toHaveBeenCalled();
     expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
   });
