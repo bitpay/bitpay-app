@@ -848,6 +848,7 @@
   "Go back to settings": "設定に戻る",
   "Go to": "進む",
   "Go to slide {{number}}": "スライド{{number}}へ移動",
+  "Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.": "Google Driveに「BitPay Backups」フォルダが複数あります。バックアップをどちらか一方のフォルダに移動し、もう一方を削除してから、もう一度お試しください。",
   "Google Pay is not available on this device. Please go back and choose another payment method.": "この端末では Google Pay を利用できません。前の画面に戻り、別のお支払い方法を選択してください。",
   "Google Pay not available": "Google Pay は利用できません",
   "Got It": "了解",

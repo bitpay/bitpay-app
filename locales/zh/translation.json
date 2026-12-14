@@ -848,6 +848,7 @@
   "Go back to settings": "返回设置",
   "Go to": "转到",
   "Go to slide {{number}}": "转到第 {{number}} 张幻灯片",
+  "Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.": "Google Drive 中有多个“BitPay Backups”文件夹。请将备份移到其中一个文件夹，删除另一个，然后重试。",
   "Google Pay is not available on this device. Please go back and choose another payment method.": "此设备不支持 Google Pay。请返回并选择其他付款方式。",
   "Google Pay not available": "Google Pay 不可用",
   "Got It": "知道了",

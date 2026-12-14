@@ -85,6 +85,7 @@ import {
 import {DefaultDerivationPath} from '../../../constants/defaultDerivationPath';
 import {BWCErrorMessage} from '../../../constants/BWCError';
 import {startUpdateAllWalletStatusForKey} from '../../../store/wallet/effects/status/status';
+import {isMissingWalletsError} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
 import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {
   SupportedCurrencyOption,
@@ -783,7 +784,7 @@ const RecoveryPhrase = () => {
       : err;
 
   const showErrorModal = (e: Error, submittedText?: string) => {
-    const missingWallets = e?.message === 'WALLET_DOES_NOT_EXIST';
+    const missingWallets = isMissingWalletsError(e);
     if (missingWallets && !route.params?.keyId) {
       const text = submittedText ?? getValues().text;
       setOptsAndCreate(text, advancedOptions);

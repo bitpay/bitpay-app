@@ -860,6 +860,7 @@
   "Go back to settings": "Revenir aux paramètres",
   "Go to": "Aller à",
   "Go to slide {{number}}": "Aller à la diapositive {{number}}",
+  "Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.": "Google Drive contient plusieurs dossiers « BitPay Backups ». Déplacez vos sauvegardes dans l’un d’eux, supprimez l’autre, puis réessayez.",
   "Google Pay is not available on this device. Please go back and choose another payment method.": "Google Pay n'est pas disponible sur cet appareil. Revenez en arrière et choisissez un autre mode de paiement.",
   "Google Pay not available": "Google Pay indisponible",
   "Got It": "J'ai compris",

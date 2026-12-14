@@ -360,10 +360,14 @@ export const useCloudBackupRestore = ({
         showSheet(
           'warning',
           t('Something went wrong'),
-          t(
-            "We couldn't reach {{cloudName}}. Check your internet connection and try again.",
-            {cloudName},
-          ),
+          err.reason === 'duplicate_files'
+            ? t(
+                'Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.',
+              )
+            : t(
+                "We couldn't reach {{cloudName}}. Check your internet connection and try again.",
+                {cloudName},
+              ),
           [{text: t('OK'), action: () => {}, primary: true}],
         );
         return 'failed';

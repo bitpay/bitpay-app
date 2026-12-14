@@ -451,14 +451,17 @@ describe('serverAssistedImport – progress queue', () => {
     expect(show).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects conflicting copayers before returning wallets to import or sync', async () => {
+  it('leaves out a second copayer of a wallet instead of failing the import or sync', async () => {
     const result = serverAssistedImport({words: 'w'});
     emitter.emit('done', {
       key: {id: 'k'},
-      clients: [wallet('a', 'c1'), wallet('a', 'c2')],
+      clients: [wallet('a', 'c1'), wallet('a', 'c2'), wallet('b', 'c1')],
     });
 
-    await expect(result).rejects.toThrow('Copayer data mismatch');
+    await expect(result).resolves.toEqual({
+      key: {id: 'k'},
+      wallets: [wallet('a', 'c1'), wallet('b', 'c1')],
+    });
   });
 
   it('shows no queued message after done, so the modal cannot reappear', async () => {
@@ -652,6 +655,7 @@ describe('startImportFile', () => {
       fingerPrint: 'file-fp',
       fingerPrintEDDSA: 'e',
       isPrivKeyEncrypted: () => false,
+      toObj: () => ({}),
     });
     bwc.getClient.mockReturnValue({
       fromString(text: string) {
@@ -819,8 +823,20 @@ describe('startImportFile', () => {
 
     await expect(
       store.dispatch(startImportFile(JSON.stringify(backup), {})),
-    ).rejects.toThrow();
+    ).rejects.toThrow('Could not update wallet');
     expect(store.getState().WALLET.keys[original.id]).toBeUndefined();
+  });
+
+  it('keeps the wallet of a file without a private key read-only', async () => {
+    const {credentials} = JSON.parse(file);
+    delete credentials.keyId;
+
+    const key = await configureTestStore({}).dispatch(
+      startImportFile(JSON.stringify({credentials}), {}),
+    );
+
+    expect(key.wallets[0].keyId).toBe('readonly');
+    expect(key.wallets[0].credentials.keyId).toBeUndefined();
   });
 
   it('derives the fingerprint for an older file before selecting the key to replace', async () => {
@@ -856,6 +872,7 @@ describe('startImportFile', () => {
       fingerPrint: 'file-fp',
       fingerPrintEDDSA: 'e',
       isPrivKeyEncrypted: () => true,
+      toObj: () => ({}),
     });
     const keyA = {id: 'key-a', wallets: []};
     (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
@@ -995,7 +1012,7 @@ describe('startImportTSSFile', () => {
     },
   );
 
-  it('rejects different copayers of the same TSS wallet before saving any secrets', async () => {
+  it('imports one copayer of a TSS wallet and leaves out a different one', async () => {
     mockTssKey();
     const store = configureTestStore({});
     const credentials = ['a', 'b'].map(copayerId => ({
@@ -1009,13 +1026,11 @@ describe('startImportTSSFile', () => {
     }));
     const text = JSON.stringify({isTSS: true, key: {}, credentials});
 
-    await expect(store.dispatch(startImportTSSFile(text))).rejects.toThrow(
-      'Copayer data mismatch',
-    );
-    expect(store.getState().WALLET.keys['tss-1']).toBeUndefined();
-    expect(
-      store.getState().WALLET_SECRETS.byKeyIdAndWalletId['tss-1'],
-    ).toBeUndefined();
+    const key = await store.dispatch(startImportTSSFile(text));
+
+    expect(key.wallets.map(wallet => wallet.credentials.copayerId)).toEqual([
+      'a',
+    ]);
   });
 
   it('keeps the cloud backup date of the TSS key it adds wallets to', async () => {

@@ -36,6 +36,7 @@ export type CloudBackupErrorReason =
   | 'storage_full'
   | 'network'
   | 'not_confirmed'
+  | 'duplicate_files'
   | 'unknown';
 
 export class CloudBackupError extends Error {
@@ -116,6 +117,8 @@ const toCloudBackupError = (err: unknown): CloudBackupError => {
       case CloudStorageErrorCode.AUTHENTICATION_FAILED:
       case CloudStorageErrorCode.ACCESS_TOKEN_MISSING:
         return new CloudBackupError('unavailable');
+      case CloudStorageErrorCode.MULTIPLE_FILES_SAME_NAME:
+        return new CloudBackupError('duplicate_files');
       case CloudStorageErrorCode.DIRECTORY_NOT_FOUND:
         return new CloudBackupError(
           Platform.OS === 'ios' ? 'unavailable' : 'unknown',
@@ -195,10 +198,11 @@ export const groupBackupsByKey = (names: string[]): CloudBackupGroup[] => {
   names.forEach(name => {
     for (const [kind, pattern] of BACKUP_FILE_PATTERNS) {
       const match = pattern.exec(name);
-      if (match) {
+      const createdAt = Number(match?.[1]);
+      if (match && Number.isSafeInteger(createdAt)) {
         const id = `${kind}:${match[2]}`;
         const group = groups.get(id) || {kind, groupId: match[2], files: []};
-        group.files.push({name, createdAt: Number(match[1])});
+        group.files.push({name, createdAt});
         groups.set(id, group);
         return;
       }
@@ -319,10 +323,7 @@ export const snapshotCloudBackupFiles = async (
     g => g.kind === target.kind && g.groupId === target.groupId,
   );
   const files = [];
-  for (const {name, createdAt} of (group?.files || []).reverse()) {
-    if (createdAt >= target.files[0].createdAt) {
-      throw new CloudBackupError('not_confirmed');
-    }
+  for (const {name} of (group?.files || []).reverse()) {
     files.push({name, digest: sha256(await readCloudBackupFile(name))});
   }
   checkCloudAccount(accountId);

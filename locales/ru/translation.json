@@ -860,6 +860,7 @@
   "Go back to settings": "Вернуться к настройкам",
   "Go to": "Перейти",
   "Go to slide {{number}}": "Перейти к слайду {{number}}",
+  "Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.": "В Google Drive больше одной папки «BitPay Backups». Переместите резервные копии в одну из них, удалите другую и повторите попытку.",
   "Google Pay is not available on this device. Please go back and choose another payment method.": "Google Pay недоступен на этом устройстве. Вернитесь назад и выберите другой способ оплаты.",
   "Google Pay not available": "Google Pay недоступен",
   "Got It": "Понятно",

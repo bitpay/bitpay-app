@@ -89,6 +89,7 @@ describe('groupBackupsByKey', () => {
       groupBackupsByKey([
         'notes.txt',
         name.replace('100', 'abc'),
+        name.replace('100', '9'.repeat(20)),
         `${name}.icloud`,
         `Copy of ${name}`,
       ]),
@@ -160,6 +161,7 @@ describe('saveCloudBackupFile', () => {
     ['ERR_QUOTA_EXCEEDED', 'storage_full'],
     ['ERR_NETWORK_ERROR', 'network'],
     ['ERR_AUTHENTICATION_FAILED', 'unavailable'],
+    ['ERR_MULTIPLE_FILES_SAME_NAME', 'duplicate_files'],
     ['ERR_WRITE_ERROR', 'unknown'],
   ])('maps %s to %s', async (code, reason) => {
     storageMock.writeFile.mockRejectedValue(
@@ -424,18 +426,14 @@ describe('deleteCloudBackupFiles', () => {
     expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
   });
 
-  it('does not rotate over a backup dated after the new file', async () => {
+  it('also removes a backup dated after the new file', async () => {
+    const keep = getCloudBackupFileName(200, 'aaaa1111');
     files.set(keyNew, 'new');
+    const snapshot = await snapshotCloudBackupFiles(keep, 'backup');
+    files.set(keep, 'backup');
 
-    await expect(
-      snapshotCloudBackupFiles(
-        getCloudBackupFileName(200, 'aaaa1111'),
-        'backup',
-      ),
-    ).rejects.toMatchObject({
-      reason: 'not_confirmed',
-    });
-    expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
+    await expect(deleteCloudBackupFiles(snapshot)).resolves.toBe(2);
+    expect([...files.keys()]).toEqual([keep]);
   });
 
   it('reports when the key has no backup files', async () => {

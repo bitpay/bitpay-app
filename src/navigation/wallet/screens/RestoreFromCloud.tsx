@@ -46,7 +46,13 @@ type RestoreFromCloudProps = NativeStackScreenProps<
   WalletScreens.RESTORE_FROM_CLOUD
 >;
 
-type SearchResult = 'noBackups' | 'icloudOff' | 'signIn' | 'offline' | 'other';
+type SearchResult =
+  | 'noBackups'
+  | 'icloudOff'
+  | 'signIn'
+  | 'offline'
+  | 'duplicateFiles'
+  | 'other';
 
 type SearchState =
   | {status: 'searching'}
@@ -149,6 +155,8 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
                 ? isIOS
                   ? 'icloudOff'
                   : 'signIn'
+                : reason === 'duplicate_files'
+                ? 'duplicateFiles'
                 : 'other',
           });
         }
@@ -245,6 +253,15 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
         icon: 'cloud',
         title: t('You’re offline'),
         message: t('Connect to the internet and try again.'),
+        ...retry,
+      },
+      duplicateFiles: {
+        tone: 'warn',
+        icon: 'bang',
+        title: t('Something went wrong'),
+        message: t(
+          'Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.',
+        ),
         ...retry,
       },
       other: {

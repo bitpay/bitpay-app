@@ -323,6 +323,7 @@ const CloudBackupPassword = () => {
   const offline = failure?.reason === 'network';
   const storageFull = failure?.reason === 'storage_full';
   const unavailable = failure?.reason === 'unavailable';
+  const duplicateFiles = failure?.reason === 'duplicate_files';
   const reconnectToGoogle = !isIOS && (unavailable || failure?.reconnect);
 
   return (
@@ -368,6 +369,10 @@ const CloudBackupPassword = () => {
                     'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again. You can also write down your recovery phrase instead.',
                     {cloudName},
                   )
+              : duplicateFiles
+              ? t(
+                  'Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.',
+                )
               : t(
                   "We couldn't confirm your backup in {{cloudName}}. Check your internet connection and try again.",
                   {cloudName},
