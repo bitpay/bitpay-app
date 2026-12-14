@@ -9,7 +9,6 @@ import {
   WIDTH,
 } from '../../../../components/styled/Containers';
 import Button from '../../../../components/button/Button';
-import {LightBlack, White} from '../../../../styles/colors';
 import ErrorSvg from '../../../../../assets/img/error.svg';
 import {useNavigation} from '@react-navigation/native';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
@@ -44,7 +43,7 @@ const KeyMigrationFailureModalContainer: React.FC<{
     <View
       style={[
         styles.keyMigrationFailureModalContainer,
-        {backgroundColor: theme.dark ? LightBlack : White},
+        {backgroundColor: theme.colors.bgSheet},
       ]}>
       {children}
     </View>
@@ -65,6 +64,7 @@ const CtaContainer: React.FC<{children?: React.ReactNode}> = ({children}) => (
 
 const KeyMigrationFailureModal: React.FC = () => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
   const showKeyMigrationFailureModal = useAppSelector(
@@ -97,7 +97,7 @@ const KeyMigrationFailureModal: React.FC = () => {
       <KeyMigrationFailureModalContainer>
         <TitleContainer style={{marginTop: 10, marginBottom: 20}}>
           <TitleRow>
-            <ErrorSvg width={25} height={25} />
+            <ErrorSvg width={25} height={25} color={theme.colors.iconDanger} />
             <Title>{t('Problem Importing Keys')}</Title>
           </TitleRow>
         </TitleContainer>

@@ -1,6 +1,6 @@
 import React from 'react';
 import {Path, Svg} from 'react-native-svg';
-import {Action} from '../../../styles/colors';
+import {useTheme} from '../../../contexts';
 
 const InfoSvg: React.FC<{bgColor: string; size: number}> = ({
   bgColor,
@@ -18,14 +18,9 @@ const InfoSvg: React.FC<{bgColor: string; size: number}> = ({
   );
 };
 
-const InfoIcon = ({
-  bgColor = Action,
-  size = 20,
-}: {
-  bgColor?: string;
-  size?: number;
-}) => {
-  return <InfoSvg bgColor={bgColor} size={size} />;
+const InfoIcon = ({bgColor, size = 20}: {bgColor?: string; size?: number}) => {
+  const theme = useTheme();
+  return <InfoSvg bgColor={bgColor ?? theme.colors.iconInfo} size={size} />;
 };
 
 export default InfoIcon;

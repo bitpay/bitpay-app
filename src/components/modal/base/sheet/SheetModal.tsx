@@ -19,7 +19,6 @@ import {BlurContainer} from '../../../blur/Blur';
 import {HEIGHT, SheetParams} from '../../../styled/Containers';
 import BaseModal from '../BaseModal';
 import {useLatestCallback} from '../../../../utils/hooks/useLatestCallback';
-import {Black, Overlay, White} from '../../../../styles/colors';
 
 interface Props extends SheetParams {
   isVisible: boolean;
@@ -143,10 +142,12 @@ const SheetModal: React.FC<SheetModalProps> = ({
   }, [onAppStateChange]);
 
   const defaultBorderRadius = Platform.OS === 'ios' ? 12 : 0;
+  // Full-screen sheets are a screen; the rest sit in front of cards (bgSheet).
   const sheetBackgroundColor = useMemo(
     () =>
-      backgroundColor ?? (theme.dark ? (fullscreen ? Black : Overlay) : White),
-    [backgroundColor, theme.dark, fullscreen],
+      backgroundColor ??
+      (fullscreen ? theme.colors.bgScreen : theme.colors.bgSheet),
+    [backgroundColor, theme.colors.bgScreen, theme.colors.bgSheet, fullscreen],
   );
 
   const bottomSheetViewStyles = useMemo(

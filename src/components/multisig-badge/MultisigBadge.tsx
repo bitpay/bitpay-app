@@ -2,7 +2,6 @@ import React from 'react';
 import {StyleProp, ViewStyle} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useTheme} from '../../contexts';
-import {SlateDark, White} from '../../styles/colors';
 import MultisigIcon from '../../../assets/img/icon-multisig-group.svg';
 import WalletTypeBadge, {
   WalletTypeBadgeSize,
@@ -26,7 +25,7 @@ const MultisigBadge: React.FC<Props> = ({size = 'list', style}) => {
         <MultisigIcon
           width={iconSize}
           height={iconSize}
-          color={theme.dark ? White : SlateDark}
+          color={theme.colors.iconDefault}
         />
       }
       label={t('Multisig')}

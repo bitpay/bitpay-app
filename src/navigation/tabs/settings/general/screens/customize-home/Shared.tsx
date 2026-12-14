@@ -19,7 +19,7 @@ import {
 } from '../../../../home/components/Wallet';
 import {getRemainingWalletCount} from '../../../../../../store/wallet/utils/wallet';
 import {CurrencyImage} from '../../../../../../components/currency-image/CurrencyImage';
-import {NeedBackupText} from '../../../../../../components/home-card/HomeCard';
+import {StatusTag} from '../../../../../../components/backup/BackupCards';
 import {useTranslation} from 'react-i18next';
 import ObfuscationShow from '../../../../../../../assets/img/obfuscation-show.svg';
 import ObfuscationHide from '../../../../../../../assets/img/obfuscation-hide.svg';
@@ -298,9 +298,7 @@ export const CustomizeCard = ({
     if (needsBackup) {
       return (
         <NeedsBackupContainer>
-          <NeedBackupText style={{marginTop: 0}}>
-            {t('Backup Required')}
-          </NeedBackupText>
+          <StatusTag tone="warning">{t('Backup Required')}</StatusTag>
         </NeedsBackupContainer>
       );
     }

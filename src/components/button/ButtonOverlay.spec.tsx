@@ -11,29 +11,21 @@ const getFlattenedOverlayStyle = (
 describe('ButtonOverlay', () => {
   it('renders without crashing when not visible', () => {
     const {toJSON} = render(
-      <ButtonOverlay
-        isVisible={false}
-        buttonStyle="primary"
-        buttonType="button"
-      />,
+      <ButtonOverlay isVisible={false} buttonType="button" />,
     );
     expect(toJSON()).toBeTruthy();
   });
 
   it('renders without crashing when visible', () => {
     const {toJSON} = render(
-      <ButtonOverlay
-        isVisible={true}
-        buttonStyle="primary"
-        buttonType="button"
-      />,
+      <ButtonOverlay isVisible={true} buttonType="button" />,
     );
     expect(toJSON()).toBeTruthy();
   });
 
   it('renders children when provided', () => {
     const {getByText} = render(
-      <ButtonOverlay isVisible={true} buttonStyle="primary" buttonType="button">
+      <ButtonOverlay isVisible={true} buttonType="button">
         <Text>Overlay Child</Text>
       </ButtonOverlay>,
     );
@@ -42,11 +34,7 @@ describe('ButtonOverlay', () => {
 
   it('renders with pill buttonType', () => {
     const {getByTestId} = render(
-      <ButtonOverlay
-        isVisible={true}
-        buttonStyle="primary"
-        buttonType="pill"
-      />,
+      <ButtonOverlay isVisible={true} buttonType="pill" />,
     );
     expect(
       getFlattenedOverlayStyle(getByTestId('button-overlay')),
@@ -55,22 +43,7 @@ describe('ButtonOverlay', () => {
 
   it('renders with link buttonType', () => {
     const {toJSON} = render(
-      <ButtonOverlay
-        isVisible={true}
-        buttonStyle="primary"
-        buttonType="link"
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with secondary buttonStyle', () => {
-    const {toJSON} = render(
-      <ButtonOverlay
-        isVisible={true}
-        buttonStyle="secondary"
-        buttonType="button"
-      />,
+      <ButtonOverlay isVisible={true} buttonType="link" />,
     );
     expect(toJSON()).toBeTruthy();
   });
@@ -79,7 +52,6 @@ describe('ButtonOverlay', () => {
     const {toJSON} = render(
       <ButtonOverlay
         isVisible={true}
-        buttonStyle="primary"
         buttonType="button"
         backgroundColor="#00FF00"
       />,
@@ -89,53 +61,29 @@ describe('ButtonOverlay', () => {
 
   it('renders with animate=true', () => {
     const {toJSON} = render(
-      <ButtonOverlay
-        isVisible={true}
-        buttonStyle="primary"
-        buttonType="button"
-        animate
-      />,
+      <ButtonOverlay isVisible={true} buttonType="button" animate />,
     );
     expect(toJSON()).toBeTruthy();
   });
 
   it('renders with animate=false', () => {
     const {toJSON} = render(
-      <ButtonOverlay
-        isVisible={false}
-        buttonStyle="primary"
-        buttonType="button"
-        animate={false}
-      />,
+      <ButtonOverlay isVisible={false} buttonType="button" animate={false} />,
     );
     expect(toJSON()).toBeTruthy();
   });
 
   it('transitions from visible to not visible without crashing', () => {
     const {rerender, toJSON} = render(
-      <ButtonOverlay
-        isVisible={true}
-        buttonStyle="primary"
-        buttonType="button"
-      />,
+      <ButtonOverlay isVisible={true} buttonType="button" />,
     );
-    rerender(
-      <ButtonOverlay
-        isVisible={false}
-        buttonStyle="primary"
-        buttonType="button"
-      />,
-    );
+    rerender(<ButtonOverlay isVisible={false} buttonType="button" />);
     expect(toJSON()).toBeTruthy();
   });
 
   it('is absolutely positioned and noninteractive when hidden', () => {
     const {getByTestId} = render(
-      <ButtonOverlay
-        isVisible={false}
-        buttonStyle="primary"
-        buttonType="button"
-      />,
+      <ButtonOverlay isVisible={false} buttonType="button" />,
     );
     const overlay = getByTestId('button-overlay');
     const flattenedStyle = getFlattenedOverlayStyle(overlay);

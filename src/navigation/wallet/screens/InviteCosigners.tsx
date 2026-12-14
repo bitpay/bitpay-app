@@ -30,7 +30,6 @@ import {
   LuckySevens,
   Action,
   Slate30,
-  Success25,
   Black,
   LightBlue,
   BitPay,
@@ -51,6 +50,7 @@ import {
   TSSStepContentWithButton as StepContentWithButton,
   TSSStepRail as StepRail,
   TSSStepIndicator as StepIndicator,
+  TSSStepDoneCheck as DoneCheck,
   TSSStepConnector as StepConnector,
   TSSStepContent as StepContent,
   TSSContinuePillButton as ContinuePillButton,
@@ -72,9 +72,6 @@ import {showBottomNotificationModal} from '../../../store/app/app.actions';
 import {Key, TSSCopayerInfo} from '../../../store/wallet/wallet.models';
 import AddIconBlackSvg from '../../../../assets/img/add-black.svg';
 import AddIconGreySvg from '../../../../assets/img/add-grey.svg';
-import SuccessLightIcon from '../../../../assets/img/check-dark.svg';
-import SuccessDarkIcon from '../../../../assets/img/check.svg';
-import SuccessGreyIcon from '../../../../assets/img/check-grey.svg';
 import ClockLightIcon from '../../../../assets/img/clock-light-outline.svg';
 import ClockDarkIcon from '../../../../assets/img/clock-darkmode-outline.svg';
 import QrCodeSvgBlack from '../../../../assets/img/qr-code-black.svg';
@@ -147,7 +144,6 @@ const styles = StyleSheet.create({
   checkMark: {
     width: 40,
     height: 40,
-    padding: 12,
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
@@ -400,7 +396,8 @@ const CheckMark = ({style, ...rest}: React.ComponentProps<typeof View>) => {
     <View
       style={[
         styles.checkMark,
-        {backgroundColor: theme.dark ? '#004D27' : Success25},
+        // Same done circle as the TSS step indicators.
+        {backgroundColor: theme.colors.iconSuccess},
         style,
       ]}
       {...rest}
@@ -626,7 +623,6 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
   const theme = useTheme();
   const AddIconSvg = theme.dark ? AddIconGreySvg : AddIconBlackSvg;
   const ClockIconSvg = theme.dark ? ClockDarkIcon : ClockLightIcon;
-  const SuccessIcon = theme.dark ? SuccessDarkIcon : SuccessLightIcon;
   const QrCodeSvg = theme.dark ? QrCodeSvgGrey : QrCodeSvgBlack;
 
   const {height: screenHeight} = useWindowDimensions();
@@ -983,7 +979,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
             <TopSectionContainer>
               <StatusContainer>
                 <StepIndicator completed={true}>
-                  <SuccessIcon />
+                  <DoneCheck />
                 </StepIndicator>
                 <StatusText>{t('Session ID accepted')}</StatusText>
               </StatusContainer>
@@ -1050,7 +1046,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
             <TopSectionContainer>
               <StatusContainer>
                 <StepIndicator completed={true}>
-                  <SuccessIcon />
+                  <DoneCheck />
                 </StepIndicator>
                 <StatusText>
                   {t('{{name}} added', {name: selectedCopayer?.name || ''})}
@@ -1087,7 +1083,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                 {currentStep === 1 ? (
                   <ClockIconSvg width={28} height={28} />
                 ) : (
-                  <SuccessIcon />
+                  <DoneCheck />
                 )}
               </StepIndicator>
               <StepConnector completed={currentStep > 1} />
@@ -1105,7 +1101,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                 active={currentStep === 2 && !isInviteShared}
                 completed={isInviteShared}>
                 {isInviteShared ? (
-                  <SuccessIcon />
+                  <DoneCheck />
                 ) : currentStep === 2 ? (
                   <ClockIconSvg width={28} height={28} />
                 ) : (
@@ -1170,7 +1166,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                 {isCeremonyComplete ? (
                   <>
                     <StepIndicator completed={true}>
-                      <SuccessIcon />
+                      <DoneCheck />
                     </StepIndicator>
                     <StatusText>
                       {t('Shared wallet has been created')}
@@ -1238,11 +1234,7 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
                   <CoSignerName>{copayer.name}</CoSignerName>
                   {copayer.status === 'invited' ? (
                     <CheckMark>
-                      {theme.dark ? (
-                        <SuccessGreyIcon width={24} height={24} />
-                      ) : (
-                        <SuccessIcon width={24} height={24} />
-                      )}
+                      <DoneCheck />
                     </CheckMark>
                   ) : (
                     <AddButton>

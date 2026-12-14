@@ -23,7 +23,6 @@ import {getRemainingWalletCount} from '../../../../store/wallet/utils/wallet';
 import {
   ActiveOpacity,
   Column,
-  Row,
   ScreenGutter,
 } from '../../../../components/styled/Containers';
 import {HomeCarouselLayoutType} from '../../../../store/app/app.models';
@@ -426,7 +425,7 @@ const WalletCardComponent: React.FC<WalletCardComponentProps> = ({
           <ListLeftColumn>
             {needsBackup && !pendingTssSession ? (
               <NeedBackupRow>
-                <StatusTag>{t('Backup Required')}</StatusTag>
+                <StatusTag tone="warning">{t('Backup Required')}</StatusTag>
               </NeedBackupRow>
             ) : (
               <ListIconRow>

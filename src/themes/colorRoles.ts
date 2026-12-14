@@ -9,6 +9,7 @@ import {
   Blue400,
   Blue500,
   Blue700,
+  Blue800,
   Blue900,
   CharcoalBlack,
   Disabled,
@@ -79,7 +80,13 @@ export type ColorRoles = {
   bgHighlight: string;
   bgQuickAction: string;
   bgAction: string;
+  // Darker blue on top of bgAction: the swipe-to-send thumb and its fill.
+  // Blue800 in both modes, with a white logo (iconOnFill).
+  bgActionStrong: string;
   bgDanger: string;
+  // Success fill behind white text (Payment Sent): 700 in both modes, as for
+  // any fill with white text.
+  bgSuccess: string;
   bgDangerTint: string;
   bgSuccessTint: string;
   bgWarningTint: string;
@@ -139,7 +146,9 @@ export const LightColorRoles: ColorRoles = {
   bgHighlight: Blue100,
   bgQuickAction: Blue700,
   bgAction: Blue700,
+  bgActionStrong: Blue800,
   bgDanger: Red700,
+  bgSuccess: Green700,
   bgDangerTint: Red100,
   bgSuccessTint: Green100,
   bgWarningTint: Amber100,
@@ -188,7 +197,9 @@ export const DarkColorRoles: ColorRoles = {
   bgHighlight: Blue900,
   bgQuickAction: Blue900,
   bgAction: Blue700,
+  bgActionStrong: Blue800,
   bgDanger: Red300,
+  bgSuccess: Green700,
   bgDangerTint: Red900,
   bgSuccessTint: Green900,
   bgWarningTint: Amber900,

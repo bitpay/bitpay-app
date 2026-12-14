@@ -6,7 +6,6 @@ import {SafeAreaView} from '../safe-area/SafeAreaView';
 import CloseModal from '../../../assets/img/close-modal-icon.svg';
 import Button from '../../components/button/Button';
 import {BaseText} from '../../components/styled/Text';
-import {Black, White} from '../../styles/colors';
 import SheetModal from '../modal/base/sheet/SheetModal';
 import Amount, {AmountProps, LimitsOpts} from './Amount';
 import {Platform} from 'react-native';
@@ -32,7 +31,6 @@ const styles = StyleSheet.create({
     height: 41,
     width: 41,
     borderRadius: 50,
-    backgroundColor: '#9ba3ae33',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -57,7 +55,7 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
     return (
       <SafeAreaView
         style={{
-          backgroundColor: theme.dark ? Black : White,
+          backgroundColor: theme.colors.bgScreen,
           flex: 1,
           marginBottom: Platform.OS === 'ios' ? 25 : 10,
         }}>
@@ -90,7 +88,10 @@ const AmountModal: React.FC<AmountModalProps> = props => {
         {showArchaxBanner && <ArchaxBanner isSmallScreen={isNarrowHeight} />}
         <View style={styles.modalHeader}>
           <TouchableOpacity
-            style={styles.closeModalButton}
+            style={[
+              styles.closeModalButton,
+              {backgroundColor: theme.colors.bgSubtle},
+            ]}
             onPress={() => {
               onClose?.();
             }}>
@@ -98,7 +99,7 @@ const AmountModal: React.FC<AmountModalProps> = props => {
               {...{
                 width: 20,
                 height: 20,
-                color: theme.dark ? 'white' : 'black',
+                color: theme.colors.iconDefault,
               }}
             />
           </TouchableOpacity>

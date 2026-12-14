@@ -49,6 +49,7 @@ import {
   TSSStepContentWithButton as StepContentWithButton,
   TSSStepRail as StepRail,
   TSSStepIndicator as StepIndicator,
+  TSSStepDoneCheck as DoneCheck,
   TSSStepConnector as StepConnector,
   TSSStepContent as StepContent,
   TSSContinuePillButton as ContinuePillButton,
@@ -71,8 +72,6 @@ import {Key} from '../../../store/wallet/wallet.models';
 import ShareIcon from '../../../../assets/img/share-icon.svg';
 import ClockLightIcon from '../../../../assets/img/clock-light-outline.svg';
 import ClockDarkIcon from '../../../../assets/img/clock-darkmode-outline.svg';
-import SuccessLightIcon from '../../../../assets/img/check-dark.svg';
-import SuccessDarkIcon from '../../../../assets/img/check.svg';
 import QrCodeLightSvg from '../../../../assets/img/qr-code-black.svg';
 import QrCodeDarkSvg from '../../../../assets/img/qr-code-grey.svg';
 import {ScanScreens} from '../../../navigation/scan/ScanGroup';
@@ -330,7 +329,6 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
   const [localCopayerName, setLocalCopayerName] = useState('');
 
   const ClockIconSvg = theme.dark ? ClockDarkIcon : ClockLightIcon;
-  const SuccessIcon = theme.dark ? SuccessDarkIcon : SuccessLightIcon;
   const QrCodeSvg = theme.dark ? QrCodeDarkSvg : QrCodeLightSvg;
   const copayerName = localCopayerName;
 
@@ -787,7 +785,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
       //     <QRSectionContainer>
       //       <SessionAcceptedContainer>
       //         <StepIndicator completed={true}>
-      //           <SuccessIcon />
+      //           <DoneCheck />
       //         </StepIndicator>
       //         <SessionAcceptedText style={{marginTop: 10}}>
       //           {t('Session ID accepted')}
@@ -804,7 +802,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
           <QRSectionContainer>
             <SessionAcceptedContainer>
               <StepIndicator completed={true}>
-                <SuccessIcon />
+                <DoneCheck />
               </StepIndicator>
               <SessionAcceptedText style={{marginTop: 10}}>
                 {t('All co-signers joined')}
@@ -844,7 +842,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
         <QRSectionContainer>
           <SessionAcceptedContainer>
             <StepIndicator completed={true}>
-              <SuccessIcon />
+              <DoneCheck />
             </StepIndicator>
             <SessionAcceptedText style={{marginTop: 10}}>
               {t('Joined Shared Wallet')}
@@ -869,7 +867,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
                 {currentStep === 1 || currentStep === 0 ? (
                   <ClockIconSvg width={28} height={28} />
                 ) : (
-                  <SuccessIcon />
+                  <DoneCheck />
                 )}
               </StepIndicator>
               <StepConnector completed={currentStep > 1} />
@@ -895,7 +893,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
                 active={currentStep === 2}
                 completed={currentStep > 2}>
                 {currentStep > 2 ? (
-                  <SuccessIcon />
+                  <DoneCheck />
                 ) : currentStep === 2 ? (
                   <ClockIconSvg width={28} height={28} />
                 ) : (
@@ -919,7 +917,7 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
                 active={currentStep === 3 && !isWalletReady}
                 completed={isWalletReady}>
                 {isWalletReady ? (
-                  <SuccessIcon />
+                  <DoneCheck />
                 ) : currentStep === 3 ? (
                   <ClockIconSvg width={28} height={28} />
                 ) : (

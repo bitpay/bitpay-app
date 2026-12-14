@@ -8,15 +8,7 @@ import {
   ActiveOpacity,
   WIDTH,
 } from '../../../components/styled/Containers';
-import {
-  BitPay,
-  Black,
-  LightBlack,
-  LightBlue,
-  Midnight,
-  Slate30,
-  White,
-} from '../../../styles/colors';
+import {Black} from '../../../styles/colors';
 import Button from '../../../components/button/Button';
 import {
   Disclaimer,
@@ -60,7 +52,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 'auto',
-    borderRightWidth: 1,
     paddingRight: 12,
     minHeight: 20,
     flexDirection: 'row',
@@ -78,11 +69,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
   },
-  divider: {
-    height: 1,
-    marginTop: 24,
-    marginBottom: 19,
-    marginHorizontal: -24,
+  // Space between the address and the buttons (same height the old divider
+  // line took up: 24 + 1 + 19).
+  sectionGap: {
+    height: 44,
   },
   confirmText: {
     marginBottom: 24,
@@ -95,7 +85,7 @@ const ModalContainer = ({style, ...rest}: ViewProps) => {
     <View
       style={[
         styles.modalContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -115,7 +105,7 @@ const AddressContainer: React.FC<
     <TouchableOpacity
       style={[
         styles.addressContainer,
-        {backgroundColor: theme.dark ? Midnight : LightBlue},
+        {backgroundColor: theme.colors.bgHighlight},
         style,
       ]}
       {...rest}
@@ -123,23 +113,9 @@ const AddressContainer: React.FC<
   );
 };
 
-const AddressTextContainer = ({style, ...rest}: ViewProps) => {
-  const theme = useTheme();
-  return (
-    <View
-      style={[
-        styles.addressTextContainer,
-        {
-          borderRightColor: theme.dark
-            ? 'rgba(73, 137, 255, 0.25)'
-            : 'rgba(34, 64, 196, 0.25)',
-        },
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
+const AddressTextContainer = ({style, ...rest}: ViewProps) => (
+  <View style={[styles.addressTextContainer, style]} {...rest} />
+);
 
 const AddressText = React.forwardRef<
   React.ComponentRef<typeof Paragraph>,
@@ -149,7 +125,7 @@ const AddressText = React.forwardRef<
   return (
     <Paragraph
       ref={ref}
-      style={[styles.addressText, {color: theme.dark ? White : BitPay}, style]}
+      style={[styles.addressText, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -159,19 +135,7 @@ const CopyContainer = ({style, ...rest}: ViewProps) => (
   <View style={[styles.copyContainer, style]} {...rest} />
 );
 
-const Divider = ({style, ...rest}: ViewProps) => {
-  const theme = useTheme();
-  return (
-    <View
-      style={[
-        styles.divider,
-        {backgroundColor: theme.dark ? LightBlack : Slate30},
-        style,
-      ]}
-      {...rest}
-    />
-  );
-};
+const SectionGap = () => <View style={styles.sectionGap} />;
 
 const ConfirmText = ({style, ...rest}: ViewProps) => (
   <View style={[styles.confirmText, style]} {...rest} />
@@ -220,7 +184,7 @@ const AddressModal = ({
       <Modal
         isVisible={!!receivingAddress}
         backdropOpacity={theme.dark ? 0.8 : 0.6}
-        backdropColor={theme.dark ? LightBlack : Black}
+        backdropColor={Black}
         animationIn={'fadeInUp'}
         animationOut={'fadeOutDown'}
         backdropTransitionOutTiming={0}
@@ -254,7 +218,7 @@ const AddressModal = ({
               </AddressContainer>
             </>
           ) : null}
-          <Divider />
+          <SectionGap />
           {removalStarted ? (
             <ConfirmText>
               <TextAlign align={'center'} style={{marginBottom: 8}}>
