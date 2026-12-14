@@ -139,12 +139,6 @@ export const createAppLockLifecycle = ({
     }
     if (state.checkingBiometricForSending) {
       dispatch(AppActions.checkingBiometricForSending(false));
-      if (!needsBackgroundCheck) {
-        if (!isLockModalVisible(state)) {
-          finishResume();
-        }
-        return;
-      }
     }
     if (state.failedAppInit) {
       dispatch(AppActions.showBlur(false));
@@ -159,6 +153,10 @@ export const createAppLockLifecycle = ({
     }
     if (!state.lockAuthorizedUntil) {
       requestLock();
+      return;
+    }
+    if (state.checkingBiometricForSending && !needsBackgroundCheck) {
+      finishResume();
       return;
     }
     if (isIOS && !needsBackgroundCheck && inactiveStartedAt !== undefined) {
@@ -198,7 +196,8 @@ export const createAppLockLifecycle = ({
   };
 
   const runWhenUnlocked = (openLink: () => void) => {
-    if (foregroundReady || !hasAppLock(getAppState())) {
+    const state = getAppState();
+    if (foregroundReady || !hasAppLock(state) || state.inAppBrowserOpen) {
       openLink();
     } else {
       pendingLinks.push(openLink);

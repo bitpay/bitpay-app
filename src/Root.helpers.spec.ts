@@ -13,6 +13,7 @@ describe('createAppLockLifecycle', () => {
   });
 
   afterEach(() => {
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 
@@ -153,6 +154,67 @@ describe('createAppLockLifecycle', () => {
       AppActions.showBiometricModal({}),
     );
     expect(openLink).not.toHaveBeenCalled();
+  });
+
+  it('resumes a send confirmation without checking the clock', async () => {
+    const {lifecycle, dispatch, getRelativeTime} = setup({
+      pinLockActive: false,
+      biometricLockActive: true,
+      checkingBiometricForSending: true,
+    });
+    const openLink = jest.fn();
+    await lifecycle.onAppStateChange('inactive');
+    lifecycle.runWhenUnlocked(openLink);
+    jest.advanceTimersByTime(25000);
+    await lifecycle.onAppStateChange('active');
+
+    expect(getRelativeTime).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenLastCalledWith(AppActions.showBlur(false));
+    expect(openLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the lock on launch when a send confirmation flag was left without a deadline', async () => {
+    const {lifecycle, dispatch, setInAppMessagesReady} = setup({
+      checkingBiometricForSending: true,
+      lockAuthorizedUntil: undefined,
+    });
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+    await lifecycle.onAppStateChange('active');
+
+    expect(dispatch).toHaveBeenCalledWith(
+      AppActions.checkingBiometricForSending(false),
+    );
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showPinModal({type: 'check'}),
+    );
+    expect(setInAppMessagesReady).not.toHaveBeenCalledWith(true);
+    expect(openLink).not.toHaveBeenCalled();
+  });
+
+  it('asks for the lock when the clock reports a negative uptime', async () => {
+    const {lifecycle, dispatch, getRelativeTime} = setup();
+    getRelativeTime.mockResolvedValue('-1');
+    await lifecycle.onAppStateChange('background');
+    await lifecycle.onAppStateChange('active');
+
+    expect(getRelativeTime).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showPinModal({type: 'check'}),
+    );
+  });
+
+  it('opens links while the in-app browser covers the lock', async () => {
+    const {lifecycle, dispatch} = setup({inAppBrowserOpen: true});
+    await lifecycle.onAppStateChange('background');
+    await lifecycle.onAppStateChange('active');
+    const openLink = jest.fn();
+    lifecycle.runWhenUnlocked(openLink);
+
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showPinModal({type: 'check'}),
+    );
+    expect(openLink).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a background check pending across a newer interruption and ignores the older clock reply', async () => {
