@@ -50,7 +50,7 @@ import {
 import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
 import {toFiat, checkEncryptPassword} from '../../utils/wallet';
 import {startGetRates} from '../rates/rates';
-import {startUpdateWalletStatus} from '../status/status';
+import {GetWalletBalance, startUpdateWalletStatus} from '../status/status';
 import {waitForTargetAmountAndUpdateWallet} from '../status/waitForTargetAmountAndUpdateWallet';
 import {
   CustomErrorMessage,
@@ -515,10 +515,10 @@ export const getInvoiceEffectiveRate =
     );
   };
 
-const getWalletConnectNativeAmount = (request: WCV2RequestType): number =>
+export const getWalletConnectNativeAmount = (request: WCV2RequestType) =>
   IsSVMChain(request.swapFromChain!)
     ? Number(request.swapAmount) || 0
-    : Number(getTransactionValue(request.params.request.params[0]?.value)) || 0;
+    : getTransactionValue(request.params.request.params[0]?.value) ?? '0';
 
 /*
  * UI formatted details for confirm view
@@ -619,9 +619,13 @@ export const buildTxDetails =
         gasLimit = proposal.gasLimit;
         nonce = proposal.nonce;
         destinationTag = proposal.destinationTag;
-        coin = proposal.coin;
         chain = proposal.chain;
-        amount = proposal.amount;
+        if (context === 'walletConnect' && request && IsEVMChain(chain)) {
+          amount = proposal.outputs?.[0]?.amount ?? amount;
+        } else {
+          coin = proposal.coin;
+          amount = proposal.amount;
+        }
         fee = proposal.fee || 0;
         memo = proposal.memo;
       }
@@ -665,6 +669,7 @@ export const buildTxDetails =
         !IsSVMChain(chain) &&
         IsERCToken(coin, chain)
       ) {
+        tokenAddress = request.senderContractAddress ?? tokenAddress;
         attachedNativeAmount = Number(amount)
           ? parseAmountToStringIfBN(amount)
           : undefined;
@@ -963,7 +968,8 @@ export const buildTransactionProposal =
           throw new Error('Chain is required');
         }
 
-        // base tx
+        const isWalletConnectEvm =
+          context === 'walletConnect' && IsEVMChain(chain);
         const txp: Partial<TransactionProposal> = {
           coin: currency?.toLowerCase(),
           chain,
@@ -980,7 +986,7 @@ export const buildTransactionProposal =
             txp.from = tx.from;
             txp.nonce = tx.nonce;
             txp.gasLimit = tx.gasLimit;
-            txp.tokenAddress = tx.tokenAddress;
+            txp.tokenAddress = isWalletConnectEvm ? undefined : tx.tokenAddress;
             txp.multisigContractAddress = tx.multisigContractAddress;
             break;
           case 'xrp':
@@ -1211,10 +1217,26 @@ export const buildTransactionProposal =
                 : feePerKb!;
               txp.nonce = params[0]?.nonce && parseInt(params[0]?.nonce, 16);
               txp.chain = swapFromChain;
-              txp.coin = swapFromCurrencyAbbreviation;
               txp.amount = getWalletConnectNativeAmount(request);
               let gasLimit;
               if (!IsSVMChain(swapFromChain!)) {
+                txp.coin = BitpaySupportedCoins[swapFromChain!].coin;
+                if (
+                  request.transactionDataName === 'PAY' &&
+                  request.senderContractAddress &&
+                  request.swapAmount &&
+                  swapFromCurrencyAbbreviation !== txp.coin
+                ) {
+                  const {availableAmount} = await GetWalletBalance(wallet!, {
+                    tokenAddress: request.senderContractAddress,
+                  });
+                  if (
+                    BigInt(parseAmountToStringIfBN(availableAmount)) <
+                    BigInt(request.swapAmount)
+                  ) {
+                    throw new Error(t('Insufficient funds'));
+                  }
+                }
                 gasLimit =
                   (params[0]?.gasLimit && parseInt(params[0]?.gasLimit, 16)) ||
                   (params[0]?.gas && parseInt(params[0]?.gas, 16)) ||
@@ -1228,10 +1250,8 @@ export const buildTransactionProposal =
                     chain: swapFromChain!,
                   }));
                 txp.fee = gasLimit * gasPrice || undefined;
-                if (tx.tokenAddress) {
-                  txp.isTokenSwap = true;
-                }
               } else {
+                txp.coin = swapFromCurrencyAbbreviation;
                 const decodedInstructions = request.decodedInstructions;
                 const computUnitLimit =
                   decodedInstructions?.setComputeUnitLimit?.[0]
@@ -1298,7 +1318,7 @@ export const buildTransactionProposal =
             });
         }
 
-        if (tx.tokenAddress) {
+        if (tx.tokenAddress && !isWalletConnectEvm) {
           txp.tokenAddress = tx.tokenAddress;
           if (tx.context !== 'paypro') {
             if (IsEVMChain(txp.chain!)) {
@@ -1306,7 +1326,7 @@ export const buildTransactionProposal =
                 if (output.amount) {
                   output.amount = parseAmountToStringIfBN(output.amount);
                 }
-                if (!output.data && !txp.isTokenSwap) {
+                if (!output.data) {
                   output.data = BwcProvider.getInstance()
                     .getCore()
                     .Transactions.get({chain: getCWCChain(txp.chain!)})

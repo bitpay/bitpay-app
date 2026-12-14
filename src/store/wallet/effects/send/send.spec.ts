@@ -58,10 +58,10 @@ const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
 const ONE_ETH_WEI = '1000000000000000000';
 const DAI = '0x6b175474e89094c44da98b954eedeac495271d0f';
-const PAY_DATA = new ethers.utils.Interface(InvoiceAbi).encodeFunctionData(
-  'pay',
-  [
-    '5000000000000000000',
+const USDC = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
+const payData = (amount: string, token: string) =>
+  new ethers.utils.Interface(InvoiceAbi).encodeFunctionData('pay', [
+    amount,
     1,
     1,
     ethers.constants.HashZero,
@@ -69,9 +69,9 @@ const PAY_DATA = new ethers.utils.Interface(InvoiceAbi).encodeFunctionData(
     27,
     ethers.constants.HashZero,
     ethers.constants.HashZero,
-    ethers.constants.AddressZero,
-  ],
-);
+    token,
+  ]);
+const PAY_DATA = payData('5000000000000000000', ethers.constants.AddressZero);
 
 const dispatch = (action: any): any =>
   typeof action === 'function' ? action(dispatch, () => ({} as any)) : action;
@@ -98,6 +98,18 @@ const buildRequest = (swapAmount?: string) =>
     swapFromChain: 'eth',
     swapFromCurrencyAbbreviation: 'eth',
   } as any);
+
+const tokenPayment = (value: string) => {
+  const request = buildRequest('100000000');
+  request.params.request.params[0].value = value;
+  request.params.request.params[0].data = payData(request.swapAmount, USDC);
+  return {
+    ...request,
+    senderContractAddress: USDC,
+    swapFromCurrencyAbbreviation: 'usdc',
+    transactionDataName: 'PAY',
+  };
+};
 
 const buildProposal = (swapAmount?: string) =>
   dispatch(
@@ -135,7 +147,7 @@ describe('a transaction requested over walletConnect', () => {
   const walletDispatch = (action: any): any =>
     typeof action === 'function' ? action(walletDispatch, walletState) : action;
 
-  it('proposes the amount the dapp asked for, not zero', async () => {
+  it('preserves every wei the dapp asks to send', async () => {
     const event = {
       id: 1,
       params: {
@@ -149,7 +161,7 @@ describe('a transaction requested over walletConnect', () => {
               gasLimit: '0x5208',
               gasPrice: '0x1',
               to: ACCOUNT_B,
-              value: '0xde0b6b3a7640000',
+              value: '0x112210f47de98115',
             },
           ],
         },
@@ -168,7 +180,8 @@ describe('a transaction requested over walletConnect', () => {
       } as any),
     );
 
-    expect(txp.amount).toBe(Number(ONE_ETH_WEI));
+    expect(txp.amount).toBe('1234567890123456789');
+    expect(txp.outputs[0].amount).toBe('1234567890123456789');
   });
 
   it('takes the amount of a native pay() from the value it sends, not from its call', async () => {
@@ -189,7 +202,7 @@ describe('a transaction requested over walletConnect', () => {
     expect(summary.transactionDataName).toBe('PAY');
     expect(summary.swapAmount).toBe(ONE_ETH_WEI);
     expect(txp.outputs).toEqual([
-      expect.objectContaining({amount: Number(ONE_ETH_WEI), data: PAY_DATA}),
+      expect.objectContaining({amount: ONE_ETH_WEI, data: PAY_DATA}),
     ]);
   });
 
@@ -238,7 +251,7 @@ describe('a transaction requested over walletConnect', () => {
       topic: 'topic-1',
     } as any);
 
-  const buildDetails = (request: any): Promise<any> =>
+  const buildDetails = (request: any, proposal = {}): Promise<any> =>
     walletDispatch(
       buildTxDetails({
         context: 'walletConnect',
@@ -251,6 +264,7 @@ describe('a transaction requested over walletConnect', () => {
           gasLimit: 50000,
           gasPrice: 1,
           nonce: 0,
+          ...proposal,
         } as any,
         rates: {},
         request,
@@ -330,6 +344,17 @@ describe('a transaction requested over walletConnect', () => {
     );
 
     expect(txDetails.gasLimit).toBe(50000);
+  });
+
+  it('shows the exact output and token amount for a native send proposal', async () => {
+    const details = await buildDetails(tokenPayment('0xde0b6b3a7640001'), {
+      amount: Number(ONE_ETH_WEI),
+      outputs: [{amount: '1000000000000000001'}],
+    });
+
+    expect(details.subTotal.cryptoAmount).toBe(
+      '100.00 USDC\n + 1.000000000000000001 ETH',
+    );
   });
 
   it('shows the native value of the transaction that gets signed', async () => {
@@ -472,11 +497,11 @@ describe('a transaction requested over walletConnect', () => {
         isUnlimited: true,
       });
       expect(summary.swapAmount).toBe(ONE_ETH_WEI);
-      expect(txp.amount).toBe(Number(ONE_ETH_WEI));
+      expect(txp.amount).toBe(ONE_ETH_WEI);
       expect(txp.outputs).toEqual([
         expect.objectContaining({
           toAddress: ACCOUNT_B,
-          amount: Number(ONE_ETH_WEI),
+          amount: ONE_ETH_WEI,
           data,
         }),
       ]);
@@ -488,15 +513,15 @@ describe('buildTransactionProposal for walletConnect', () => {
   it('carries the request amount into the proposal', async () => {
     const txp: any = await buildProposal(ONE_ETH_WEI);
 
-    expect(txp.amount).toBe(Number(ONE_ETH_WEI));
-    expect(txp.outputs[0].amount).toBe(Number(ONE_ETH_WEI));
+    expect(txp.amount).toBe(ONE_ETH_WEI);
+    expect(txp.outputs[0].amount).toBe(ONE_ETH_WEI);
   });
 
   it('proposes the native value the dapp sends, not the amount its call names', async () => {
     const txp: any = await buildProposal('0');
 
-    expect(txp.amount).toBe(Number(ONE_ETH_WEI));
-    expect(txp.outputs[0].amount).toBe(Number(ONE_ETH_WEI));
+    expect(txp.amount).toBe(ONE_ETH_WEI);
+    expect(txp.outputs[0].amount).toBe(ONE_ETH_WEI);
   });
 
   it('adds no token transfer to a call a token wallet makes without calldata', async () => {
@@ -516,26 +541,56 @@ describe('buildTransactionProposal for walletConnect', () => {
     expect(txp.outputs[0].data).toBeUndefined();
   });
 
-  it('sends the call a token wallet makes, not a token transfer', async () => {
+  it('sends a token call as a native proposal with the original calldata', async () => {
+    const request = tokenPayment('0x2386f26fc10000');
     const txp: any = await dispatch(
       buildTransactionProposal({
         chain: 'eth',
         context: 'walletConnect',
-        currency: 'dai',
-        request: buildRequest(),
+        currency: 'usdc',
+        request,
         toAddress: ACCOUNT_B,
-        tokenAddress: DAI,
+        tokenAddress: USDC,
+        wallet: {
+          getBalance: (_opts: any, cb: any) =>
+            cb(null, {availableAmount: 100000000}),
+        },
       } as any),
     );
 
-    expect(txp.isTokenSwap).toBe(true);
+    expect(txp.coin).toBe('eth');
+    expect(txp.tokenAddress).toBeUndefined();
     expect(txp.outputs).toEqual([
       expect.objectContaining({
-        amount: ONE_ETH_WEI,
-        data: '0x',
+        amount: '10000000000000000',
+        data: request.params.request.params[0].data,
         toAddress: ACCOUNT_B,
       }),
     ]);
+  });
+
+  it('checks the token balance for pay() even without a native value', async () => {
+    const request = tokenPayment('0x0');
+    const getBalance = jest.fn((_opts, cb) =>
+      cb(null, {availableAmount: 99999999}),
+    );
+
+    await expect(
+      dispatch(
+        buildTransactionProposal({
+          chain: 'eth',
+          context: 'walletConnect',
+          currency: 'eth',
+          request,
+          toAddress: ACCOUNT_B,
+          wallet: {getBalance},
+        } as any),
+      ),
+    ).rejects.toThrow('Insufficient funds');
+    expect(getBalance).toHaveBeenCalledWith(
+      {tokenAddress: USDC},
+      expect.any(Function),
+    );
   });
 
   it('builds a zero amount proposal when the request carries none', async () => {
@@ -551,8 +606,8 @@ describe('buildTransactionProposal for walletConnect', () => {
       } as any),
     );
 
-    expect(txp.amount).toBe(0);
-    expect(txp.outputs[0].amount).toBe(0);
+    expect(txp.amount).toBe('0');
+    expect(txp.outputs[0].amount).toBe('0');
   });
 });
 

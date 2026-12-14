@@ -49,6 +49,7 @@ import {
 } from 'react-native';
 import FastImage from 'react-native-fast-image';
 import {
+  getFullLinkedWallet,
   isSameAddress,
   matchesRequestToken,
   sleep,
@@ -464,7 +465,9 @@ const WalletConnectHome = () => {
       }
 
       navigation.navigate('WalletConnectConfirm', {
-        wallet,
+        wallet: isSvmRequest
+          ? wallet
+          : getFullLinkedWallet(key, wallet) ?? wallet,
         recipient,
         request,
         peerName,

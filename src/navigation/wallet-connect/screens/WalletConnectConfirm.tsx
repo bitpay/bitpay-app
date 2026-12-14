@@ -51,6 +51,7 @@ import {
 } from '../../../store/wallet-connect-v2/wallet-connect-v2.effects';
 import {
   createProposalAndBuildTxDetails,
+  getWalletConnectNativeAmount,
   handleCreateTxProposalError,
   startSendPayment,
 } from '../../../store/wallet/effects/send/send';
@@ -79,7 +80,7 @@ import VerifyContextModal from '../../../components/modal/wallet-connect/VerifyM
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {EIP155_SIGNING_METHODS} from '../../../constants/WalletConnectV2';
 import {formatJsonRpcResult} from '@json-rpc-tools/utils';
-import {GetPrecision} from '../../../store/wallet/utils/currency';
+import {FromBaseUnits} from '../../../store/wallet/effects/amount/amount';
 import {usePaymentSent} from '../../../contexts';
 import {isTSSWallet} from '../../../store/wallet/effects/tss-send/tss-send';
 import TSSProgressTracker from '../../wallet/components/TSSProgressTracker';
@@ -215,22 +216,21 @@ const WalletConnectConfirm = () => {
 
   const _setTxDetails = async () => {
     try {
-      const {unitToSatoshi} = dispatch(
-        GetPrecision(
+      const amount = dispatch(
+        FromBaseUnits(
+          getWalletConnectNativeAmount(request),
           wallet.currencyAbbreviation,
           wallet.chain,
           wallet.tokenAddress,
         ),
-      ) || {
-        unitToSatoshi: 100000000,
-      };
+      );
       const {txDetails: _txDetails, txp: newTxp} = await dispatch(
         createProposalAndBuildTxDetails({
           wallet,
           recipient,
           context: 'walletConnect',
           request,
-          amount: request.swapAmount ? request.swapAmount / unitToSatoshi : 0,
+          amount,
         }),
       );
       setTxDetails(_txDetails);
