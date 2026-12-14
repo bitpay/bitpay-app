@@ -1383,27 +1383,7 @@ const WalletDetails: React.FC<WalletDetailsScreenProps> = ({route}) => {
         tx = await dispatch(
           buildBtcSpeedupTx(fullWalletObj, transaction, address),
         );
-
-        dispatch(
-          showBottomNotificationModal({
-            type: 'warning',
-            title: t('Miner fee notice'),
-            message: t(
-              'Because you are speeding up this transaction, the Bitcoin miner fee () will be deducted from the total.',
-              {speedupFee: tx.speedupFee, currencyAbbreviation},
-            ),
-            enableBackdropDismiss: true,
-            actions: [
-              {
-                text: t('Got It'),
-                action: () => {
-                  goToConfirm(tx);
-                },
-                primary: true,
-              },
-            ],
-          }),
-        );
+        goToConfirm(tx);
       }
     } catch (e) {
       switch (e) {
