@@ -894,6 +894,45 @@ describe('startImportTSSFile', () => {
     bwc.getClient.mockReset();
   });
 
+  it.each([false, true])(
+    'links the restored token to its base wallet (already on the phone: %s)',
+    async existing => {
+      mockTssKey();
+      const store = configureTestStore({});
+      const base = makeImportWallet('w1', 'tss-1');
+      base.credentials.chain = 'eth';
+      base.credentials.coin = 'eth';
+      const token = {
+        ...base.credentials,
+        coin: 'usdc',
+        walletId: 'w1-0xtoken',
+        token: {address: '0xtoken'},
+      };
+      if (existing) {
+        (getMatchedKey as jest.Mock).mockReturnValueOnce({
+          id: 'tss-1',
+          wallets: [base],
+        });
+      }
+      const credentials = existing ? [token] : [base.credentials, token];
+      bwc.getClient.mockImplementation((raw: string) => ({
+        credentials: JSON.parse(raw),
+        openWallet: (_opts: unknown, cb: Function) => cb(null, {}),
+        getStatus: (_opts: unknown, cb: Function) => cb(null, {wallet: {}}),
+      }));
+
+      await store.dispatch(
+        startImportTSSFile(JSON.stringify({isTSS: true, key: {}, credentials})),
+      );
+
+      const key = store.getState().WALLET.keys['tss-1'];
+      expect(key.wallets.find(wallet => wallet.id === 'w1')?.tokens).toEqual([
+        token.walletId,
+      ]);
+      expect(base).not.toHaveProperty('tokens');
+    },
+  );
+
   it('names a new TSS key like a newly created one', async () => {
     mockTssKey();
 

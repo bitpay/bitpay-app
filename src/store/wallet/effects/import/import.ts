@@ -1505,7 +1505,11 @@ export const serverAssistedImport = async (
   });
 };
 
-export const linkTokenToWallet = (tokens: Wallet[], wallets: Wallet[]) => {
+export const linkTokenToWallet = (
+  tokens: Wallet[],
+  wallets: Wallet[],
+  localWallets: Wallet[] = [],
+) => {
   tokens.forEach(token => {
     const tokenAddress = token.credentials.token?.address;
     const associatedWalletId = tokenAddress
@@ -1520,11 +1524,19 @@ export const linkTokenToWallet = (tokens: Wallet[], wallets: Wallet[]) => {
     }
 
     wallets = wallets.map((wallet: Wallet) => {
-      if (wallet.credentials.walletId === associatedWalletId) {
-        // push token walletId as reference - this is used later to build out nested overview lists
-        wallet.tokens = wallet.tokens || [];
-        wallet.tokens.push(token.credentials.walletId);
+      if (
+        wallet.credentials.walletId !== associatedWalletId ||
+        wallet.tokens?.includes(token.credentials.walletId)
+      ) {
+        return wallet;
       }
+      if (localWallets.includes(wallet)) {
+        wallet = Object.assign(
+          Object.create(Object.getPrototypeOf(wallet)),
+          wallet,
+        );
+      }
+      wallet.tokens = [...(wallet.tokens || []), token.credentials.walletId];
       return wallet;
     });
   });
@@ -1783,11 +1795,13 @@ export const startImportTSSFile =
             ),
           );
         });
+        const restoredWallets = [...importedWallets, ...localWallets];
+        const tokens = restoredWallets.filter(w => w.credentials.token);
         const key = {
           ...buildKeyObj({
             key: _key,
             keyName,
-            wallets: [...importedWallets, ...localWallets],
+            wallets: linkTokenToWallet(tokens, restoredWallets, localWallets),
             backupComplete: true,
           }),
           cloudBackupTimestamp: localKey?.cloudBackupTimestamp,
