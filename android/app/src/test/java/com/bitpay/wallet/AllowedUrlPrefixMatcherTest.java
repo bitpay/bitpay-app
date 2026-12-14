@@ -37,7 +37,6 @@ public class AllowedUrlPrefixMatcherTest {
 
     @Test
     public void blocksHostsThatOnlyShareAPrefixString() {
-        // Previously allowed by String.startsWith("https://sandbox.test-simplexcc.com").
         assertFalse(allowed("https", "sandbox.test-simplexcc.com.evil.com", 443, "/"));
         assertFalse(allowed("https", "bitpay.com.evil.com", 443, "/"));
         assertFalse(allowed("https", "evilbitpay.com", 443, "/"));
@@ -45,8 +44,6 @@ public class AllowedUrlPrefixMatcherTest {
 
     @Test
     public void blocksUrlsWithUserInfo() {
-        // "https://sandbox.test-simplexcc.com@evil.com/" has host evil.com, and
-        // a URL with user info is never allowed even if the host matches.
         assertFalse(matcher.isAllowed("https", "evil.com", 443, "/", true));
         assertFalse(matcher.isAllowed("https", "bitpay.com", 443, "/", true));
     }

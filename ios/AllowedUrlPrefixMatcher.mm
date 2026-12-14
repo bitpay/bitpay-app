@@ -25,8 +25,7 @@ static BOOL AllowedUrlPrefixPathMatches(NSString *rulePath, NSString *requestPat
          [requestPath hasPrefix:[rulePath stringByAppendingString:@"/"]];
 }
 
-// NSURL doesn't remove "." and ".." segments, so "/api/../other" would
-// otherwise match the "/api" prefix while the server resolves it to "/other".
+// NSURL doesn't resolve "." and ".." segments.
 static BOOL AllowedUrlPrefixHasDotSegment(NSString *encodedPath)
 {
   for (NSString *segment in [encodedPath componentsSeparatedByString:@"/"]) {

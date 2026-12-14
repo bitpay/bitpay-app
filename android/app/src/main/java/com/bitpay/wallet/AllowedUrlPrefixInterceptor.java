@@ -10,16 +10,6 @@ import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
 
-/**
- * Blocks requests whose URL doesn't match the AllowedUrlPrefixes meta-data.
- *
- * Register it both as an application interceptor and as a network
- * interceptor: network interceptors run on every redirect hop, so a redirect
- * from an allowed host to a non-allowed one is blocked too.
- *
- * Fails closed: if the meta-data is missing or can't be read, every request
- * is blocked.
- */
 public class AllowedUrlPrefixInterceptor implements Interceptor {
     private static final String TAG = "AllowedUrlPrefixInterceptor";
     private final AllowedUrlPrefixMatcher matcher;

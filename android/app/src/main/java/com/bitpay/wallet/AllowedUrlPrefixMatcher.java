@@ -6,16 +6,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Matches request URLs against the allowed URL prefixes.
- *
- * Prefixes are compared by component (scheme, host, port and path) instead of
- * by raw string, so URLs like "https://allowed.com.evil.com/" or
- * "https://allowed.com@evil.com/" can't match a prefix such as
- * "https://allowed.com". URLs with user info are always rejected.
- *
- * Kept free of Android and OkHttp dependencies so it can be unit tested.
- */
 final class AllowedUrlPrefixMatcher {
     private static final class Rule {
         final String scheme;
