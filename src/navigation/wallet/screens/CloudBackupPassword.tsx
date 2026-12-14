@@ -494,10 +494,15 @@ const CloudBackupPassword = () => {
                 </BaseText>
               )}
               <BaseText style={[styles.note, {color: colors.textDescription}]}>
-                {t(
-                  'Anyone with your {{cloudName}} account and this password can get to your funds.',
-                  {cloudName},
-                )}
+                {words
+                  ? t(
+                      'Anyone with your {{cloudName}} account and this password can get to your funds.',
+                      {cloudName},
+                    )
+                  : t(
+                      'Anyone with your {{cloudName}} account and this password can get to your keyshare.',
+                      {cloudName},
+                    )}
               </BaseText>
               {creating && words ? (
                 <BaseText
@@ -505,7 +510,7 @@ const CloudBackupPassword = () => {
                   {t('Forgot it later? Your 12 words still work.')}
                 </BaseText>
               ) : null}
-              {key?.properties?.mnemonicHasPassphrase ? (
+              {words && key?.properties?.mnemonicHasPassphrase ? (
                 <BaseText
                   style={[styles.note, {color: colors.textDescription}]}>
                   {t(

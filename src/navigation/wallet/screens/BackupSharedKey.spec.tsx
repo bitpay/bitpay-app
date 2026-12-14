@@ -164,12 +164,11 @@ describe('BackupSharedKey', () => {
   ])(
     'once backed up to the cloud, %s opens the cloud backup in %s mode',
     async (link, mode) => {
-      const {getByText, queryByText} = renderScreen(
+      const {getByText} = renderScreen(
         makeKey({backupComplete: true, cloudBackupTimestamp: 1700000000000}),
       );
 
       expect(getByText('Last backed up {{date}}.')).toBeTruthy();
-      expect(queryByText('Save Again')).toBeNull();
 
       await act(async () => {
         fireEvent.press(getByText(link));
@@ -181,6 +180,23 @@ describe('BackupSharedKey', () => {
       );
     },
   );
+
+  it('does not mark the backup file as completed for a key backed up without a cloud date', async () => {
+    const {getByTestId, queryByText} = renderScreen(
+      makeKey({backupComplete: true}),
+    );
+
+    expect(queryByText('Completed')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(getByTestId('file-backup-button'));
+    });
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      'ExportTSSWallet',
+      expect.objectContaining({keyId}),
+    );
+  });
 
   it('saves a file without the private key from the advanced methods', async () => {
     const {getByText} = renderScreen();

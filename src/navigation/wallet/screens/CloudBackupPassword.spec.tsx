@@ -569,6 +569,38 @@ describe('CloudBackupPassword', () => {
     },
   );
 
+  it.each([
+    [
+      'a recovery phrase',
+      true,
+      ['abandon'],
+      'Anyone with your {{cloudName}} account and this password can get to your funds.',
+    ],
+    [
+      'a keyshare',
+      false,
+      undefined,
+      'Anyone with your {{cloudName}} account and this password can get to your keyshare.',
+    ],
+  ])(
+    'when backing up %s, says what the password protects and notes the recovery phrase password: %s',
+    (_backup, notesPassphrase, words, warning) => {
+      mockRoute.params = {keyId, words, mode: 'create'};
+      mockState.WALLET.keys = {
+        [keyId]: {id: keyId, properties: {mnemonicHasPassphrase: true}},
+      };
+
+      const {getByText, queryByText} = render(<CloudBackupPassword />);
+
+      expect(getByText(warning)).toBeTruthy();
+      expect(
+        !!queryByText(
+          'The backup doesn’t include this key’s recovery phrase password. You’ll need it to restore.',
+        ),
+      ).toBe(notesPassphrase);
+    },
+  );
+
   it('checks the password against the keyshare backups when backing up a shared key again', async () => {
     mockCheckBackupPassword.mockResolvedValue('match');
     mockRoute.params = {keyId, mode: 'again'};

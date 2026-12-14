@@ -105,7 +105,6 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
   const creatingKey = context !== 'backupExistingTSSKey';
   const cloudName = Platform.OS === 'ios' ? 'iCloud' : 'Google Drive';
   const cloudBackedUp = !!key.cloudBackupTimestamp;
-  const fileBackedUp = !!key.backupComplete && !key.cloudBackupTimestamp;
 
   const navigateToKeyOverview = () => {
     const baseRoutes = [
@@ -312,19 +311,10 @@ const BackupSharedKeyScreen = ({route}: BackupSharedKeyScreenProps) => {
           testID="file-backup-button"
           icon={<FileGlyph color={colors.iconButtonGlyph} />}
           title={t('Backup File')}
-          tag={fileBackedUp ? t('Completed') : null}
-          tagTone="on"
           description={t(
             'Save an encrypted file with your keyshare and keep it somewhere safe.',
           )}
-          action={
-            fileBackedUp ? (
-              <BannerLink onPress={() => openFileBackup()}>
-                {t('Save Again')}
-              </BannerLink>
-            ) : null
-          }
-          onPress={fileBackedUp ? undefined : () => openFileBackup()}
+          onPress={() => openFileBackup()}
         />
         <AdvancedMethods
           title={t('Advanced Methods')}

@@ -297,9 +297,15 @@ export const deleteCloudBackupFiles = async (
     const group = (await listCloudBackups()).find(
       g => g.kind === kind && g.groupId === groupId,
     );
+    const kept = keepName
+      ? groupBackupsByKey([keepName])[0]?.files[0]
+      : undefined;
     const oldestFirst = [...(group?.files || [])]
       .reverse()
-      .filter(({name}) => name !== keepName);
+      .filter(
+        ({name, createdAt}) =>
+          name !== keepName && (!kept || createdAt < kept.createdAt),
+      );
     for (const {name} of oldestFirst) {
       await storage.unlink(`${BACKUP_DIRECTORY}/${name}`);
     }

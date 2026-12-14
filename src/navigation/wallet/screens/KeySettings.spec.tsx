@@ -29,6 +29,7 @@ const fileBackedUpTssKey = {
   backupComplete: true,
   properties: {fingerPrint: 'fp-1'},
 };
+const cloudBackedUpTssKey = {...fileBackedUpTssKey, cloudBackupTimestamp: 1};
 const mockState = {
   APP: {
     defaultAltCurrency: {isoCode: 'USD'},
@@ -125,6 +126,20 @@ describe('KeySettings', () => {
 
     expect(sheet.message).toBe(
       'Permanently deletes all wallets using this key.\nTHIS ACTION CANNOT BE REVERSED.',
+    );
+  });
+
+  it('tells that a TSS key backed up to the cloud can be restored after deleting it', () => {
+    mockState.WALLET.keys = {'key-1': cloudBackedUpTssKey};
+    const {getByText} = render(<KeySettings />);
+
+    fireEvent.press(getByText('Delete Key'));
+    const sheet = mockDispatch.mock.calls
+      .map(([action]) => action?.payload)
+      .find(payload => payload?.actions);
+
+    expect(sheet.message).toBe(
+      'This removes it from this phone. You can restore it from your backup.',
     );
   });
 });
