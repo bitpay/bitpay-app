@@ -1,9 +1,12 @@
 import React from 'react';
-import {AppState} from 'react-native';
+import {AppState, Platform} from 'react-native';
 import {act, fireEvent, render} from '@test/render';
 import CloudBackupPassword from './CloudBackupPassword';
 import {startCloudBackup} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
-import {CloudBackupError} from '../../../utils/cloud-backup/storage';
+import {
+  CloudBackupError,
+  connectToCloud,
+} from '../../../utils/cloud-backup/storage';
 
 const mockDispatch = jest.fn();
 const mockCheckBackupPassword = jest.fn();
@@ -108,6 +111,8 @@ const password = 'Str0ng!Backup-Pw';
 const mockStartCloudBackup = startCloudBackup as jest.Mock;
 
 describe('CloudBackupPassword', () => {
+  const os = Platform.OS;
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockDispatch.mockImplementation(action =>
@@ -119,6 +124,7 @@ describe('CloudBackupPassword', () => {
   });
 
   afterEach(() => {
+    Platform.OS = os;
     jest.restoreAllMocks();
   });
 
@@ -152,7 +158,8 @@ describe('CloudBackupPassword', () => {
     expect(mockStartCloudBackup).toHaveBeenCalledTimes(1);
   });
 
-  it('clears the password when the app goes to background after a failed save', async () => {
+  it('opens Google sign-in even if the backup password has been cleared', async () => {
+    Platform.OS = 'android';
     const changeAppState = mockAppStateChanges();
     mockDispatch.mockImplementation(action =>
       action?.type === 'TEST/CLOUD_BACKUP'
@@ -171,11 +178,24 @@ describe('CloudBackupPassword', () => {
     await act(async () => {
       fireEvent.press(getByTestId('cloud-backup-save-button'));
     });
-    const tryAgain = await findByText('Try Again');
+    const connect = await findByText('Connect');
     changeAppState('background');
-    fireEvent.press(tryAgain);
+    (connectToCloud as jest.Mock).mockRejectedValueOnce(
+      new CloudBackupError('network'),
+    );
+    await act(async () => {
+      fireEvent.press(connect);
+    });
+    expect(await findByText('You’re offline')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(await findByText('Try Again'));
+    });
 
-    expect(await findByText('Required')).toBeTruthy();
+    expect((connectToCloud as jest.Mock).mock.calls).toEqual([
+      [{chooseAccount: true}],
+      [{chooseAccount: true}],
+    ]);
+    expect(getByTestId('cloud-backup-password-input').props.value).toBe('');
     expect(getByTestId('cloud-backup-confirm-password-input').props.value).toBe(
       '',
     );

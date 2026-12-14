@@ -14,6 +14,11 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({t: mockTranslate}),
 }));
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  usePreventRemove: jest.fn(),
+}));
+
 jest.mock('@react-navigation/elements', () => ({
   ...jest.requireActual('@react-navigation/elements'),
   useHeaderHeight: () => 0,

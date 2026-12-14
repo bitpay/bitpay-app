@@ -79,11 +79,33 @@ const getCloudStorage = (): CloudStorage => {
   return cloudStorage;
 };
 
+const hasDriveErrorReason = (entries: unknown, reason: string): boolean =>
+  Array.isArray(entries) &&
+  entries.some(
+    (entry: unknown) =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      'reason' in entry &&
+      entry.reason === reason,
+  );
+
 const toCloudBackupError = (err: unknown): CloudBackupError => {
   if (err instanceof CloudBackupError) {
     return err;
   }
   if (err instanceof CloudStorageError) {
+    const {status, body} = err.details ?? {};
+    if (
+      Platform.OS === 'android' &&
+      status === 403 &&
+      (hasDriveErrorReason(body?.error?.errors, 'insufficientPermissions') ||
+        hasDriveErrorReason(
+          body?.error?.details,
+          'ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+        ))
+    ) {
+      return new CloudBackupError('unavailable');
+    }
     switch (err.code) {
       case CloudStorageErrorCode.QUOTA_EXCEEDED:
         return new CloudBackupError('storage_full');
@@ -108,13 +130,14 @@ const signInToGoogle = async (chooseAccount: boolean): Promise<void> => {
   GoogleSignin.configure({scopes: [DRIVE_FILE_SCOPE]});
   try {
     await GoogleSignin.hasPlayServices({showPlayServicesUpdateDialog: true});
-    if (chooseAccount && GoogleSignin.hasPreviousSignIn()) {
-      await GoogleSignin.signOut();
-    }
     if (GoogleSignin.hasPreviousSignIn()) {
-      const silent = await GoogleSignin.signInSilently();
-      if (silent.type === 'success') {
-        return;
+      if (chooseAccount) {
+        await GoogleSignin.signOut();
+      } else {
+        const silent = await GoogleSignin.signInSilently();
+        if (silent.type === 'success') {
+          return;
+        }
       }
     }
     const response = await GoogleSignin.signIn();
