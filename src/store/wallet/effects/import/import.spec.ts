@@ -12,6 +12,7 @@
 
 import configureTestStore from '@test/store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {encode} from 'cbor-x';
 import {
   linkTokenToWallet,
   normalizeMnemonic,
@@ -446,14 +447,17 @@ describe('serverAssistedImport – progress queue', () => {
     expect(show).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects conflicting copayers before returning wallets to import or sync', async () => {
+  it('leaves out a second copayer of a wallet instead of failing the import or sync', async () => {
     const result = serverAssistedImport({words: 'w'});
     emitter.emit('done', {
       key: {id: 'k'},
-      clients: [wallet('a', 'c1'), wallet('a', 'c2')],
+      clients: [wallet('a', 'c1'), wallet('a', 'c2'), wallet('b', 'c1')],
     });
 
-    await expect(result).rejects.toThrow('Copayer data mismatch');
+    await expect(result).resolves.toEqual({
+      key: {id: 'k'},
+      wallets: [wallet('a', 'c1'), wallet('b', 'c1')],
+    });
   });
 
   it('shows no queued message after done, so the modal cannot reappear', async () => {
@@ -647,6 +651,7 @@ describe('startImportFile', () => {
       fingerPrint: 'file-fp',
       fingerPrintEDDSA: 'e',
       isPrivKeyEncrypted: () => false,
+      toObj: () => ({}),
     });
     bwc.getClient.mockReturnValue({
       fromString(text: string) {
@@ -757,6 +762,34 @@ describe('startImportFile', () => {
     });
   });
 
+  it('rejects a file whose declared fingerprint does not match its private key', async () => {
+    const provider = jest
+      .requireActual('../../../../lib/bwc')
+      .BwcProvider.getInstance();
+    const original = provider.createKey({seedType: 'new'});
+    const backup = JSON.parse(file);
+    backup.key = {...original.toObj(), fingerPrint: 'invalid'};
+    bwc.createKey.mockImplementation(provider.createKey);
+    const store = configureTestStore({});
+
+    await expect(
+      store.dispatch(startImportFile(JSON.stringify(backup), {})),
+    ).rejects.toThrow('Could not update wallet');
+    expect(store.getState().WALLET.keys[original.id]).toBeUndefined();
+  });
+
+  it('keeps the wallet of a file without a private key read-only', async () => {
+    const {credentials} = JSON.parse(file);
+    delete credentials.keyId;
+
+    const key = await configureTestStore({}).dispatch(
+      startImportFile(JSON.stringify({credentials}), {}),
+    );
+
+    expect(key.wallets[0].keyId).toBe('readonly');
+    expect(key.wallets[0].credentials.keyId).toBeUndefined();
+  });
+
   it('derives the fingerprint for an older file before selecting the key to replace', async () => {
     const fileKey = {
       id: 'file-key',
@@ -790,6 +823,7 @@ describe('startImportFile', () => {
       fingerPrint: 'file-fp',
       fingerPrintEDDSA: 'e',
       isPrivKeyEncrypted: () => true,
+      toObj: () => ({}),
     });
     const keyA = {id: 'key-a', wallets: []};
     (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
@@ -848,12 +882,27 @@ describe('startImportTSSFile', () => {
     key: {},
     credentials: [{walletId: 'w1'}],
   });
+  const publicKey = Buffer.alloc(33, 2);
+  const rootChainCode = Buffer.alloc(32, 3);
+  const usableKeychain = {
+    privateKeyShare: encode({
+      public_key: publicKey,
+      root_chain_code: rootChainCode,
+    }),
+    commonKeyChain: publicKey.toString('hex') + rootChainCode.toString('hex'),
+  };
   const mockTssKey = (props = {}) => {
     const tssKey = {
       id: 'tss-1',
-      metadata: {},
-      keychain: {privateKeyShare: Buffer.from([1])},
-      toObj: () => ({mnemonic: 'party phrase'}),
+      metadata: {partyId: 0, n: 2},
+      keychain: usableKeychain,
+      toObj() {
+        return {
+          mnemonic: 'party phrase',
+          keychain: this.keychain,
+          metadata: this.metadata,
+        };
+      },
       addKeyByAlgorithm: jest.fn(),
       ...props,
     };
@@ -869,10 +918,26 @@ describe('startImportTSSFile', () => {
     });
   });
 
-  it.each([{}, {privateKeyShare: 'unexpected share format'}])(
+  it.each([
+    {keychain: {}},
+    {keychain: {privateKeyShare: 'unexpected share format'}},
+    {keychain: {...usableKeychain, privateKeyShareEncrypted: 'encrypted'}},
+    {keychain: {...usableKeychain, commonKeyChain: 'common-keychain'}},
+    {
+      keychain: {
+        ...usableKeychain,
+        privateKeyShare: encode({
+          public_key: Buffer.alloc(33, 4),
+          root_chain_code: rootChainCode,
+        }),
+      },
+    },
+    {keychain: {...usableKeychain, privateKeyShare: Buffer.from('not cbor')}},
+    {metadata: {partyId: 2, n: 2}},
+  ])(
     'keeps the selected TSS key if the file lacks a usable keyshare (%j)',
-    async keychain => {
-      mockTssKey({keychain});
+    async props => {
+      mockTssKey(props);
       const keyA = {id: 'key-a', totalBalance: 0, wallets: []};
       (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
       const initialState = configureTestStore({}).getState();

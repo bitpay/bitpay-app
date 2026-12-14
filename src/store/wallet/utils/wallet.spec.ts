@@ -826,28 +826,30 @@ describe('getWalletsToKeep', () => {
     });
     expect(
       getWalletsToKeep([localWallet, missingWallet], [localWallet]),
-    ).toEqual([missingWallet]);
+    ).toEqual({wallets: [localWallet], localWallets: [missingWallet]});
   });
 
-  it('rejects an import that would conflict with an existing copayer', () => {
-    expect(() => getWalletsToKeep([localWallet], [otherCopayer])).toThrow(
-      'Copayer data mismatch',
-    );
+  it('keeps the existing copayer instead of a different one from the import', () => {
+    expect(getWalletsToKeep([localWallet], [otherCopayer])).toEqual({
+      wallets: [],
+      localWallets: [localWallet],
+    });
   });
 
-  it('rejects multiple imported copayers for the same wallet', () => {
-    expect(() => getWalletsToKeep([], [localWallet, otherCopayer])).toThrow(
-      'Copayer data mismatch',
-    );
+  it('imports only the first of multiple copayers for the same wallet', () => {
+    expect(getWalletsToKeep([], [localWallet, otherCopayer])).toEqual({
+      wallets: [localWallet],
+      localWallets: [],
+    });
   });
 
-  it('rejects an import if two retained copayers would share a secret slot', () => {
+  it('keeps one local copayer per wallet so two cannot share a secret slot', () => {
     const importedWallet = makeWallet({
       credentials: makeCredentials({walletId: 'w-2', copayerId: 'c-1'}),
     });
-    expect(() =>
+    expect(
       getWalletsToKeep([localWallet, otherCopayer], [importedWallet]),
-    ).toThrow('Copayer data mismatch');
+    ).toEqual({wallets: [importedWallet], localWallets: [localWallet]});
   });
 });
 

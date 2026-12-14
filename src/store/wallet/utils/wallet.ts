@@ -767,7 +767,8 @@ export const findMatchedKeyAndUpdate = (
   const localKey = keyToReplace ?? getMatchedKey(key, keys);
   key = getKeyForImport(key, keys, keyToReplace, localKey);
   const localWallets = localKey?.wallets ?? [];
-  wallets.forEach(wallet => {
+  const walletsToKeep = getWalletsToKeep(localWallets, wallets);
+  walletsToKeep.wallets.forEach(wallet => {
     wallet.credentials.keyId = wallet.keyId = key.id;
 
     const walletToKeepName = isMatchedWallet(wallet, localWallets);
@@ -778,8 +779,7 @@ export const findMatchedKeyAndUpdate = (
 
   return {
     key,
-    wallets,
-    localWallets: getWalletsToKeep(localWallets, wallets),
+    ...walletsToKeep,
     keyName: localKey?.keyName,
   };
 };
@@ -796,19 +796,25 @@ export const getWalletsToKeep = (
   localWallets: Wallet[],
   importedWallets: Wallet[],
 ) => {
-  const copayers = new Map<string, string>();
-  const register = ({credentials: {walletId, copayerId}}: Wallet) => {
-    if (!copayers.has(walletId)) {
-      copayers.set(walletId, copayerId);
-      return true;
+  const walletIds = new Set<string>();
+  const isNew = ({credentials: {walletId}}: Wallet) => {
+    if (walletIds.has(walletId)) {
+      return false;
     }
-    if (copayers.get(walletId) !== copayerId) {
-      throw new Error(t('Copayer data mismatch'));
-    }
-    return false;
+    walletIds.add(walletId);
+    return true;
   };
-  importedWallets.forEach(register);
-  return localWallets.filter(register);
+  const wallets = importedWallets.filter(wallet => {
+    const localWallet = localWallets.find(
+      ({credentials}) => credentials.walletId === wallet.credentials.walletId,
+    );
+    return (
+      (!localWallet ||
+        localWallet.credentials.copayerId === wallet.credentials.copayerId) &&
+      isNew(wallet)
+    );
+  });
+  return {wallets, localWallets: localWallets.filter(isNew)};
 };
 
 export const getEVMAccountName = (

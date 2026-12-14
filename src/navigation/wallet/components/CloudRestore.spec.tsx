@@ -3,6 +3,7 @@ import {NativeModules, Platform, Pressable, Text} from 'react-native';
 import {StackActions} from '@react-navigation/native';
 import {HeaderHeightContext} from '@react-navigation/elements';
 import {Provider} from 'react-redux';
+import {encode} from 'cbor-x';
 import {act, fireEvent, render, waitFor} from '@test/render';
 import configureTestStore from '@test/store';
 import {appReduxPersistBlackList} from '../../../store/app/app.reducer';
@@ -793,11 +794,19 @@ describe('useCloudBackupRestore', () => {
     );
   });
 
+  const publicKey = Buffer.alloc(33, 2);
+  const rootChainCode = Buffer.alloc(32, 3);
+  const privateKeyShare = encode({
+    public_key: publicKey,
+    root_chain_code: rootChainCode,
+  });
   const tssKeyProperties = {
     id: 'tss-1',
     fingerPrint: 'fp-tss',
-    metadata: {id: 'tss-1', partyId: 0},
-    keychain: {commonKeyChain: 'common-keychain'},
+    metadata: {id: 'tss-1', partyId: 0, n: 2},
+    keychain: {
+      commonKeyChain: publicKey.toString('hex') + rootChainCode.toString('hex'),
+    },
   };
 
   const tssKeyOnPhone = (wallets: object[]) =>
@@ -838,7 +847,32 @@ describe('useCloudBackupRestore', () => {
   });
 
   it.each([
-    ['has the private keyshare', {privateKeyShare: 'share'}, 1],
+    ['has the private keyshare', {privateKeyShare}, 1],
+    [
+      'has an empty private keyshare',
+      {privateKeyShare: Buffer.from([])},
+      undefined,
+    ],
+    [
+      'has the private keyshare of another key',
+      {
+        privateKeyShare: encode({
+          public_key: Buffer.alloc(33, 4),
+          root_chain_code: rootChainCode,
+        }),
+      },
+      undefined,
+    ],
+    [
+      'has a private keyshare that is not CBOR',
+      {privateKeyShare: Buffer.from('not cbor')},
+      undefined,
+    ],
+    [
+      'has an encrypted private keyshare',
+      {privateKeyShare, privateKeyShareEncrypted: 'encrypted'},
+      undefined,
+    ],
     ['has no private keyshare', {}, undefined],
   ])(
     'remembers the time of a cloud keyshare backup that %s only if it can restore the TSS key on this phone',
@@ -869,6 +903,9 @@ describe('useCloudBackupRestore', () => {
   );
 
   it('does not take a recovery phrase backup as the cloud backup of a TSS key', async () => {
+    (startRestoreRecoveryPhrase as jest.Mock).mockReturnValue(() =>
+      Promise.resolve({id: 'key-3', wallets: []}),
+    );
     (decryptNewestCloudBackup as jest.Mock).mockResolvedValue({
       text: 'backup',
       payload: {mnemonic: 'abandon', keyName: 'Shared'},

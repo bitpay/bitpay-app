@@ -46,7 +46,10 @@ import {
   decryptCloudKeyshare,
   decryptNewestCloudBackup,
 } from '../../../utils/cloud-backup/password';
-import {startImportTSSFile} from '../../../store/wallet/effects/import/import';
+import {
+  hasUsableKeyshare,
+  startImportTSSFile,
+} from '../../../store/wallet/effects/import/import';
 import {isTSSKey} from '../../../store/wallet/effects/tss-send/tss-send';
 import {backupRedirect} from '../screens/Backup';
 
@@ -384,7 +387,7 @@ export const useCloudBackupRestore = ({
       const {keyshare, createdAt} = restoredKeyshare;
       dispatch(AppActions.backupPasswordFailedAttempts(0));
       const {key: keyshareKey} = JSON.parse(keyshare);
-      const hasPrivateKeyShare = !!keyshareKey?.keychain?.privateKeyShare;
+      const hasPrivateKeyShare = hasUsableKeyshare(keyshareKey);
       const existingTssKey = keyshareKey
         ? getMatchedKey(
             keyshareKey,

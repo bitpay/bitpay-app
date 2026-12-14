@@ -79,7 +79,6 @@ import {
   subscribeEmailNotifications,
 } from '../../../app/app.effects';
 import {t} from 'i18next';
-import {uniqBy} from '../../../../utils/array';
 import {getBaseVMAccountCreationCoinsAndTokens} from '../../../../constants/currencies';
 import {BASE_BWS_URL} from '../../../../constants/config';
 import {
@@ -94,9 +93,58 @@ import {
   ongoingProcessManager,
 } from '../../../../managers/OngoingProcessManager';
 import {EventEmitter} from 'events';
+import {decode} from 'cbor-x';
 
-const walletImportIdentity = ({credentials}: Wallet) =>
-  JSON.stringify([credentials.walletId, credentials.copayerId]);
+const arrayToBuffer = (arr: any): Buffer | null => {
+  if (!arr) return null;
+  if (Buffer.isBuffer(arr)) return arr;
+  if (Array.isArray(arr)) return Buffer.from(arr);
+  if (
+    arr &&
+    typeof arr === 'object' &&
+    'data' in arr &&
+    Array.isArray(arr.data)
+  ) {
+    return Buffer.from(arr.data);
+  }
+  return null;
+};
+
+export const hasEncryptedSecrets = (keyData: any): boolean =>
+  [
+    keyData.xPrivKeyEncrypted,
+    keyData.xPrivKeyEDDSAEncrypted,
+    keyData.mnemonicEncrypted,
+    keyData.keychain?.privateKeyShareEncrypted,
+    keyData.keychain?.reducedPrivateKeyShareEncrypted,
+  ].some(Boolean);
+
+const getKeyshareCommonKeyChain = (privateKeyShare: Buffer): string | null => {
+  try {
+    const share = decode(privateKeyShare);
+    return share?.public_key && share?.root_chain_code
+      ? Buffer.from(share.public_key).toString('hex') +
+          Buffer.from(share.root_chain_code).toString('hex')
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+export const hasUsableKeyshare = (keyData: any): boolean => {
+  const {keychain, metadata} = keyData ?? {};
+  const privateKeyShare = arrayToBuffer(keychain?.privateKeyShare);
+  return (
+    !!privateKeyShare?.length &&
+    /^[0-9a-f]{130}$/i.test(keychain.commonKeyChain) &&
+    getKeyshareCommonKeyChain(privateKeyShare) ===
+      keychain.commonKeyChain.toLowerCase() &&
+    Number.isInteger(metadata?.partyId) &&
+    metadata.partyId >= 0 &&
+    metadata.partyId < metadata.n &&
+    !hasEncryptedSecrets(keyData)
+  );
+};
 
 const getMissingVmAccounts = (
   wallets: Wallet[],
@@ -1035,11 +1083,17 @@ export const startImportFile =
         if (matchedKey && isMatchedWallet(wallet, matchedKey.wallets)) {
           throw new Error(t('The wallet is already in the app.'));
         }
-        const localWallets = getWalletsToKeep(localKey?.wallets ?? [], [
-          wallet,
-        ]);
+        const {wallets: importedWallets, localWallets} = getWalletsToKeep(
+          localKey?.wallets ?? [],
+          [wallet],
+        );
+        if (!importedWallets.length) {
+          throw new Error(t('Copayer data mismatch'));
+        }
         _key = getKeyForImport(_key, localKeys, keyToReplace, matchedKey);
-        wallet.credentials.keyId = wallet.keyId = _key?.id ?? 'readonly';
+        if (_key) {
+          wallet.credentials.keyId = wallet.keyId = _key.id;
+        }
 
         if (notificationsAccepted) {
           dispatch(subscribePushNotifications(wallet, brazeEid!));
@@ -1375,8 +1429,13 @@ const createKeyAndCredentialsWithFile = async (
     );
   }
 
-  if (key && !key.fingerPrint && key.toObj().xPrivKey) {
+  if (key?.toObj().xPrivKey) {
+    const {fingerPrint} = key;
+    key.fingerPrint = undefined;
     key.get();
+    if (fingerPrint && fingerPrint !== key.fingerPrint) {
+      throw new Error(t('Could not update wallet'));
+    }
   }
   bwcClient.fromString(JSON.stringify(credentials));
 
@@ -1470,12 +1529,7 @@ export const serverAssistedImport = async (
           if (wallets.length === 0) {
             return reject(new Error('WALLET_DOES_NOT_EXIST'));
           }
-          wallets = uniqBy(wallets, walletImportIdentity);
-          try {
-            getWalletsToKeep([], wallets);
-          } catch (err) {
-            return reject(err);
-          }
+          wallets = getWalletsToKeep([], wallets).wallets;
 
           const tokens: Wallet[] = wallets.filter(
             (wallet: Wallet) => !!wallet.credentials.token,
@@ -1584,21 +1638,6 @@ export const startImportTSSFile =
         let tssMetadata: any;
 
         if (data.key) {
-          const arrayToBuffer = (arr: any): Buffer | null => {
-            if (!arr) return null;
-            if (Buffer.isBuffer(arr)) return arr;
-            if (Array.isArray(arr)) return Buffer.from(arr);
-            if (
-              arr &&
-              typeof arr === 'object' &&
-              'data' in arr &&
-              Array.isArray(arr.data)
-            ) {
-              return Buffer.from(arr.data);
-            }
-            return null;
-          };
-
           if (data.key.keychain) {
             const privateKeyShare = arrayToBuffer(
               data.key.keychain.privateKeyShare,
@@ -1616,11 +1655,7 @@ export const startImportTSSFile =
           }
 
           tssKey = BWCProvider.createTssKey(data.key);
-          const privateKeyShare = tssKey.keychain?.privateKeyShare;
-          if (
-            opts.keyId &&
-            (!Buffer.isBuffer(privateKeyShare) || !privateKeyShare.length)
-          ) {
+          if (opts.keyId && !hasUsableKeyshare(tssKey.toObj())) {
             throw new Error(t('Invalid TSS backup file format.'));
           }
           if (!tssKey.fingerPrintEDDSA && tssKey.toObj().mnemonic) {
@@ -1714,9 +1749,8 @@ export const startImportTSSFile =
           }),
         );
 
-        const validWallets = uniqBy(
-          wallets.filter((w): w is NonNullable<typeof w> => w !== undefined),
-          walletImportIdentity,
+        const validWallets = wallets.filter(
+          (w): w is NonNullable<typeof w> => w !== undefined,
         );
 
         if (validWallets.length === 0) {
@@ -1735,25 +1769,26 @@ export const startImportTSSFile =
           ? getMatchedKey(tssKey, localKeys)
           : getReadOnlyKey(localKeys);
         const localKey = keyToReplace ?? matchedKey;
-        const newWallets = matchedKey
-          ? validWallets.filter(w => !isMatchedWallet(w, matchedKey.wallets))
-          : validWallets;
+        const {wallets: newWallets, localWallets} = getWalletsToKeep(
+          localKey?.wallets ?? [],
+          matchedKey
+            ? validWallets.filter(w => !isMatchedWallet(w, matchedKey.wallets))
+            : validWallets,
+        );
         if (!newWallets.length) {
           throw new Error(t('The wallet is already in the app.'));
         }
-        const localWallets = getWalletsToKeep(
-          localKey?.wallets ?? [],
-          newWallets,
-        );
         const _key = getKeyForImport(
           tssKey,
           localKeys,
           keyToReplace,
           matchedKey,
         );
-        newWallets.forEach(w => {
-          w.credentials.keyId = w.keyId = _key?.id ?? 'readonly';
-        });
+        if (_key) {
+          newWallets.forEach(w => {
+            w.credentials.keyId = w.keyId = _key.id;
+          });
+        }
         const keyName = localKey
           ? localKey.keyName
           : tssKey

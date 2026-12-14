@@ -1,7 +1,11 @@
 import {Effect} from '../../../index';
 import {Key, Wallet} from '../../wallet.models';
 import {setCloudBackupComplete} from '../../wallet.actions';
-import {normalizeMnemonic, startImportMnemonic} from '../import/import';
+import {
+  hasEncryptedSecrets,
+  normalizeMnemonic,
+  startImportMnemonic,
+} from '../import/import';
 import {BwcProvider} from '../../../../lib/bwc';
 import {encryptCloudBackup} from '../../../../utils/cloud-backup/codec';
 import {KEYSHARE_PBKDF2_ITERATIONS} from '../../../../utils/cloud-backup/password';
@@ -76,14 +80,6 @@ export const startCloudBackup =
       !!revokeOlder && !(await removeOlderCloudBackups(keyRef, name, 'phrase'))
     );
   };
-
-const hasEncryptedSecrets = (keyData: any): boolean =>
-  [
-    keyData.xPrivKeyEncrypted,
-    keyData.mnemonicEncrypted,
-    keyData.keychain?.privateKeyShareEncrypted,
-    keyData.keychain?.reducedPrivateKeyShareEncrypted,
-  ].some(Boolean);
 
 export const encryptKeyshareBackup = (
   key: Key,

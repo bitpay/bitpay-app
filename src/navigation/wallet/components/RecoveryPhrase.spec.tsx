@@ -175,6 +175,12 @@ jest.mock('../../../store/wallet/effects/status/status', () => ({
   startUpdateAllWalletStatusForKey: jest.fn(),
 }));
 
+jest.mock('../../../store/wallet/effects/cloud-backup/cloud-backup', () => ({
+  isMissingWalletsError: jest.fn(
+    (err: Error) => err?.message === 'WALLET_DOES_NOT_EXIST',
+  ),
+}));
+
 jest.mock('../screens/Backup', () => ({
   backupRedirect: jest.fn(),
 }));

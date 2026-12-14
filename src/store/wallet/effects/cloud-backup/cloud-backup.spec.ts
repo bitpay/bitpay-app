@@ -17,6 +17,8 @@ import {
 } from './cloud-backup';
 
 jest.mock('../import/import', () => ({
+  hasEncryptedSecrets:
+    jest.requireActual('../import/import').hasEncryptedSecrets,
   normalizeMnemonic: jest.requireActual('../import/import').normalizeMnemonic,
   startImportMnemonic: jest.fn(),
 }));
