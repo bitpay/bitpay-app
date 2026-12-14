@@ -139,10 +139,12 @@ export const createAppLockLifecycle = ({
     }
     if (state.checkingBiometricForSending) {
       dispatch(AppActions.checkingBiometricForSending(false));
-      if (!isLockModalVisible(state)) {
-        finishResume();
+      if (!needsBackgroundCheck) {
+        if (!isLockModalVisible(state)) {
+          finishResume();
+        }
+        return;
       }
-      return;
     }
     if (state.failedAppInit) {
       dispatch(AppActions.showBlur(false));

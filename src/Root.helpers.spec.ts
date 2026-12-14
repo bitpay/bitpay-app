@@ -133,6 +133,28 @@ describe('createAppLockLifecycle', () => {
     },
   );
 
+  it('checks the background deadline during a send confirmation', async () => {
+    const {lifecycle, dispatch} = setup({
+      pinLockActive: false,
+      biometricLockActive: true,
+      checkingBiometricForSending: true,
+    });
+    const openLink = jest.fn();
+    await lifecycle.onAppStateChange('inactive');
+    await lifecycle.onAppStateChange('background');
+    lifecycle.runWhenUnlocked(openLink);
+    await lifecycle.onAppStateChange('inactive');
+    await lifecycle.onAppStateChange('active');
+
+    expect(dispatch).toHaveBeenCalledWith(
+      AppActions.checkingBiometricForSending(false),
+    );
+    expect(dispatch).toHaveBeenLastCalledWith(
+      AppActions.showBiometricModal({}),
+    );
+    expect(openLink).not.toHaveBeenCalled();
+  });
+
   it('keeps a background check pending across a newer interruption and ignores the older clock reply', async () => {
     const {lifecycle, dispatch, getRelativeTime, setInAppMessagesReady} =
       setup();
