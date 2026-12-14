@@ -47,13 +47,17 @@ public class AllowedUrlPrefixInterceptor implements Interceptor {
         }
     }
 
+    static boolean isAllowed(AllowedUrlPrefixMatcher matcher, HttpUrl url) {
+        boolean hasUserInfo = !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty();
+        return matcher.isAllowed(url.scheme(), url.host(), url.port(), url.encodedPath(), hasUserInfo);
+    }
+
     @Override
     public Response intercept(Chain chain) throws IOException {
         Request request = chain.request();
         HttpUrl url = request.url();
-        boolean hasUserInfo = !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty();
 
-        if (!matcher.isAllowed(url.scheme(), url.host(), url.port(), url.encodedPath(), hasUserInfo)) {
+        if (!isAllowed(matcher, url)) {
             // Don't include the full URL: it may contain tokens or other sensitive data.
             throw new IOException("URL not allowed: " + url.host());
         }
