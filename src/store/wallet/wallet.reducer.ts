@@ -157,7 +157,10 @@ export const walletReducer = (
       const updatedKey = {
         ...keyToUpdate,
         backupComplete: true,
-        cloudBackupTimestamp: timestamp,
+        cloudBackupTimestamp: Math.max(
+          keyToUpdate.cloudBackupTimestamp ?? 0,
+          timestamp,
+        ),
       };
 
       return {

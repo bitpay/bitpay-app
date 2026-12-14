@@ -271,7 +271,7 @@ export const isBwcPayProVerificationFailureLog = (message: string) =>
 const errorMessage = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
-const withTimeout = <T>(promise: Promise<T>): Promise<T> => {
+export const withTimeout = <T>(promise: Promise<T>): Promise<T> => {
   let timer: ReturnType<typeof setTimeout>;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -311,7 +311,7 @@ const isPayProVerificationError = (txp: TransactionProposal, err: unknown) => {
   }
 };
 
-const isEvmProposal = (txp: TransactionProposal) =>
+export const isEvmProposal = (txp: TransactionProposal) =>
   typeof txp.chain === 'string' && IsEVMChain(txp.chain);
 
 const parseAtomicAmount = (value: unknown): bigint | undefined => {
@@ -332,7 +332,7 @@ const parseAtomicAmount = (value: unknown): bigint | undefined => {
   return undefined;
 };
 
-const passesLegacyPayProCheck = (
+export const passesLegacyPayProCheck = (
   txp: TransactionProposal,
   instructions: any[],
 ) => {

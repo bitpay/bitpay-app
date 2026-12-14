@@ -160,7 +160,7 @@ let backupInFlight = false;
 // in flight coalesce here instead of queueing attempts past the failure limit
 let pendingPersistRoot: string | null = null;
 // .bak is discarded only after a backup of a persist:root write made after the
-// last CLEAR_TSS_SESSION_SECRETS
+// last CLEAR_TSS_SESSION_SECRETS or DELETE_KEY
 let persistRootWriteSeq = 0;
 let pendingPersistRootSeq = 0;
 let discardBakAfterSeq: number | null = null;
@@ -240,7 +240,7 @@ const runFsBackup = async (): Promise<void> => {
   backupTriggerAction = null;
   try {
     if (!label && scrubsPendingBak && backupFailures < 3) {
-      label = WalletActionTypes.CLEAR_TSS_SESSION_SECRETS;
+      label = 'pending .bak discard';
     }
     // A fresh trigger action always gets one attempt, as before retries existed
     if (!label && backupFailures < 3) {
@@ -414,7 +414,10 @@ export const fsBackupTriggerMiddleware: Middleware =
       if (action && typeof action.type === 'string') {
         if (FS_BACKUP_TRIGGER_ACTIONS.has(action.type)) {
           backupTriggerAction = action.type;
-          if (action.type === WalletActionTypes.CLEAR_TSS_SESSION_SECRETS) {
+          if (
+            action.type === WalletActionTypes.CLEAR_TSS_SESSION_SECRETS ||
+            action.type === WalletActionTypes.DELETE_KEY
+          ) {
             discardBakAfterSeq = persistRootWriteSeq;
           }
           flushPersistenceSoon();

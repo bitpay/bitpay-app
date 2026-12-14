@@ -15,9 +15,11 @@ import {
   buildWalletObj,
   findKeyByKeyId,
   findMatchedKeyAndUpdate,
+  getKeyForImport,
+  getKeyToReplace,
   getMatchedKey,
   getReadOnlyKey,
-  isMatch,
+  getWalletsToKeep,
   isMatchedWallet,
   mapAbbreviationAndName,
 } from '../../utils/wallet';
@@ -77,7 +79,6 @@ import {
   subscribeEmailNotifications,
 } from '../../../app/app.effects';
 import {t} from 'i18next';
-import {uniqBy} from '../../../../utils/array';
 import {getBaseVMAccountCreationCoinsAndTokens} from '../../../../constants/currencies';
 import {BASE_BWS_URL} from '../../../../constants/config';
 import {
@@ -92,6 +93,58 @@ import {
   ongoingProcessManager,
 } from '../../../../managers/OngoingProcessManager';
 import {EventEmitter} from 'events';
+import {decode} from 'cbor-x';
+
+const arrayToBuffer = (arr: any): Buffer | null => {
+  if (!arr) return null;
+  if (Buffer.isBuffer(arr)) return arr;
+  if (Array.isArray(arr)) return Buffer.from(arr);
+  if (
+    arr &&
+    typeof arr === 'object' &&
+    'data' in arr &&
+    Array.isArray(arr.data)
+  ) {
+    return Buffer.from(arr.data);
+  }
+  return null;
+};
+
+export const hasEncryptedSecrets = (keyData: any): boolean =>
+  [
+    keyData.xPrivKeyEncrypted,
+    keyData.xPrivKeyEDDSAEncrypted,
+    keyData.mnemonicEncrypted,
+    keyData.keychain?.privateKeyShareEncrypted,
+    keyData.keychain?.reducedPrivateKeyShareEncrypted,
+  ].some(Boolean);
+
+const getKeyshareCommonKeyChain = (privateKeyShare: Buffer): string | null => {
+  try {
+    const share = decode(privateKeyShare);
+    return share?.public_key && share?.root_chain_code
+      ? Buffer.from(share.public_key).toString('hex') +
+          Buffer.from(share.root_chain_code).toString('hex')
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+export const hasUsableKeyshare = (keyData: any): boolean => {
+  const {keychain, metadata} = keyData ?? {};
+  const privateKeyShare = arrayToBuffer(keychain?.privateKeyShare);
+  return (
+    !!privateKeyShare?.length &&
+    /^[0-9a-f]{130}$/i.test(keychain.commonKeyChain) &&
+    getKeyshareCommonKeyChain(privateKeyShare) ===
+      keychain.commonKeyChain.toLowerCase() &&
+    Number.isInteger(metadata?.partyId) &&
+    metadata.partyId >= 0 &&
+    metadata.partyId < metadata.n &&
+    !hasEncryptedSecrets(keyData)
+  );
+};
 
 const getMissingVmAccounts = (
   wallets: Wallet[],
@@ -880,6 +933,14 @@ export const startImportMnemonic =
           expectedVmWallets,
         );
 
+        if (
+          missingAccounts.length > 0 &&
+          opts.keyId &&
+          !getKeyToReplace(data.key, getState().WALLET.keys, opts.keyId)
+        ) {
+          throw new Error(t('Incorrect recovery phrase'));
+        }
+
         const _wallets =
           missingAccounts.length > 0
             ? await createWalletsForAccounts(
@@ -895,22 +956,22 @@ export const startImportMnemonic =
           data.wallets.push(..._wallets);
         }
 
-        // To Avoid Duplicate wallet import
+        const {keys} = getState().WALLET;
+        const keyToReplace = getKeyToReplace(data.key, keys, opts.keyId);
+        if (opts.keyId && !keyToReplace) {
+          throw new Error(t('Incorrect recovery phrase'));
+        }
         const {
           key: _key,
           wallets,
+          localWallets,
           keyName,
         } = findMatchedKeyAndUpdate(
           data.wallets,
           data.key,
-          Object.values(WALLET.keys).filter(k => !k.id.includes('readonly')), // Avoid checking readonly keys
-          opts,
+          Object.values(keys),
+          keyToReplace,
         );
-
-        // To clear encrypt password
-        if (opts.keyId && isMatch(_key, WALLET.keys[opts.keyId])) {
-          dispatch(deleteKey({keyId: opts.keyId}));
-        }
 
         const resultWallets = wallets.map(wallet => {
           const {currencyAbbreviation, currencyName} = dispatch(
@@ -932,12 +993,15 @@ export const startImportMnemonic =
           ...buildKeyObj({
             key: _key,
             keyName,
-            wallets: resultWallets,
+            wallets: [...resultWallets, ...localWallets],
             backupComplete: true,
           }),
-          cloudBackupTimestamp: WALLET.keys[_key.id]?.cloudBackupTimestamp,
+          cloudBackupTimestamp: keys[_key.id]?.cloudBackupTimestamp,
         };
 
+        if (keyToReplace) {
+          dispatch(deleteKey({keyId: keyToReplace.id}));
+        }
         dispatch(
           successImport({
             key,
@@ -997,77 +1061,84 @@ export const startImportFile =
           decryptBackupText,
           opts,
         );
-        let wallets = [wallet];
 
-        const matchedKey = _key
-          ? getMatchedKey(
-              _key,
-              Object.values(WALLET.keys).filter(
-                k => !k.id.includes('readonly'),
-              ),
-            )
-          : getReadOnlyKey(Object.values(WALLET.keys));
+        const {keys} = getState().WALLET;
+        const keyToReplace = getKeyToReplace(_key, keys, opts.keyId);
+        if (
+          opts.keyId &&
+          (!keyToReplace ||
+            _key.isPrivKeyEncrypted() ||
+            _key.isPrivKeyEncrypted('EDDSA'))
+        ) {
+          throw new Error(t('Could not update wallet'));
+        }
+        const localKeys = Object.values(keys);
+        const matchedKey = keyToReplace
+          ? undefined
+          : _key
+          ? getMatchedKey(_key, localKeys)
+          : getReadOnlyKey(localKeys);
+        const localKey = keyToReplace ?? matchedKey;
 
-        if (matchedKey && !opts?.keyId) {
-          _key = matchedKey.methods;
-          opts.keyId = null;
-          if (isMatchedWallet(wallets[0], matchedKey.wallets)) {
-            throw new Error(t('The wallet is already in the app.'));
-          }
-          wallets[0].keyId = matchedKey.id;
-          wallets = wallets.concat(matchedKey.wallets);
+        if (matchedKey && isMatchedWallet(wallet, matchedKey.wallets)) {
+          throw new Error(t('The wallet is already in the app.'));
+        }
+        const {wallets: importedWallets, localWallets} = getWalletsToKeep(
+          localKey?.wallets ?? [],
+          [wallet],
+        );
+        if (!importedWallets.length) {
+          throw new Error(t('Copayer data mismatch'));
+        }
+        _key = getKeyForImport(_key, localKeys, keyToReplace, matchedKey);
+        if (_key) {
+          wallet.credentials.keyId = wallet.keyId = _key.id;
         }
 
-        // To clear encrypt password
-        if (opts.keyId && matchedKey) {
-          let filteredKeys = matchedKey.wallets.filter(
-            w => w.credentials.walletId !== wallets[0].credentials.walletId,
-          );
-          filteredKeys.forEach(w => {
-            w.credentials.keyId = w.keyId = _key.id;
-          });
-          wallets = wallets.concat(filteredKeys);
-          dispatch(deleteKey({keyId: opts.keyId}));
+        if (notificationsAccepted) {
+          dispatch(subscribePushNotifications(wallet, brazeEid!));
         }
-
-        const key = buildKeyObj({
-          key: _key,
-          wallets: wallets.map(walletItem => {
-            // subscribe new wallet to push notifications
-            if (notificationsAccepted) {
-              dispatch(subscribePushNotifications(walletItem, brazeEid!));
-            }
-            // subscribe new wallet to email notifications
-            if (
-              emailNotifications &&
-              emailNotifications.accepted &&
-              emailNotifications.email
-            ) {
-              const prefs = {
-                email: emailNotifications.email,
-                language: defaultLanguage,
-                unit: 'btc', // deprecated
-              };
-              dispatch(subscribeEmailNotifications(walletItem, prefs));
-            }
-            const {currencyAbbreviation, currencyName} = dispatch(
-              mapAbbreviationAndName(
-                walletItem.credentials.coin,
-                walletItem.credentials.chain,
-                walletItem.credentials.token?.address,
+        if (
+          emailNotifications &&
+          emailNotifications.accepted &&
+          emailNotifications.email
+        ) {
+          const prefs = {
+            email: emailNotifications.email,
+            language: defaultLanguage,
+            unit: 'btc', // deprecated
+          };
+          dispatch(subscribeEmailNotifications(wallet, prefs));
+        }
+        const {currencyAbbreviation, currencyName} = dispatch(
+          mapAbbreviationAndName(
+            wallet.credentials.coin,
+            wallet.credentials.chain,
+            wallet.credentials.token?.address,
+          ),
+        );
+        const key = {
+          ...buildKeyObj({
+            key: _key,
+            keyName: localKey?.keyName,
+            wallets: [
+              merge(
+                wallet,
+                buildWalletObj(
+                  {...wallet.credentials, currencyAbbreviation, currencyName},
+                  tokenOptsByAddress,
+                ),
               ),
-            );
-            return merge(
-              walletItem,
-              buildWalletObj(
-                {...walletItem.credentials, currencyAbbreviation, currencyName},
-                tokenOptsByAddress,
-              ),
-            );
+              ...localWallets,
+            ],
+            backupComplete: true,
           }),
-          backupComplete: true,
-        });
+          cloudBackupTimestamp: localKey?.cloudBackupTimestamp,
+        };
 
+        if (keyToReplace) {
+          dispatch(deleteKey({keyId: keyToReplace.id}));
+        }
         dispatch(
           successImport({
             key,
@@ -1358,6 +1429,14 @@ const createKeyAndCredentialsWithFile = async (
     );
   }
 
+  if (key?.toObj().xPrivKey) {
+    const {fingerPrint} = key;
+    key.fingerPrint = undefined;
+    key.get();
+    if (fingerPrint && fingerPrint !== key.fingerPrint) {
+      throw new Error(t('Could not update wallet'));
+    }
+  }
   bwcClient.fromString(JSON.stringify(credentials));
 
   if (key) {
@@ -1450,10 +1529,7 @@ export const serverAssistedImport = async (
           if (wallets.length === 0) {
             return reject(new Error('WALLET_DOES_NOT_EXIST'));
           }
-          // remove duplicate wallets
-          wallets = uniqBy(wallets, w => {
-            return (w as any).credentials.walletId;
-          });
+          wallets = getWalletsToKeep([], wallets).wallets;
 
           const tokens: Wallet[] = wallets.filter(
             (wallet: Wallet) => !!wallet.credentials.token,
@@ -1483,7 +1559,11 @@ export const serverAssistedImport = async (
   });
 };
 
-export const linkTokenToWallet = (tokens: Wallet[], wallets: Wallet[]) => {
+export const linkTokenToWallet = (
+  tokens: Wallet[],
+  wallets: Wallet[],
+  localWallets: Wallet[] = [],
+) => {
   tokens.forEach(token => {
     const tokenAddress = token.credentials.token?.address;
     const associatedWalletId = tokenAddress
@@ -1498,11 +1578,19 @@ export const linkTokenToWallet = (tokens: Wallet[], wallets: Wallet[]) => {
     }
 
     wallets = wallets.map((wallet: Wallet) => {
-      if (wallet.credentials.walletId === associatedWalletId) {
-        // push token walletId as reference - this is used later to build out nested overview lists
-        wallet.tokens = wallet.tokens || [];
-        wallet.tokens.push(token.credentials.walletId);
+      if (
+        wallet.credentials.walletId !== associatedWalletId ||
+        wallet.tokens?.includes(token.credentials.walletId)
+      ) {
+        return wallet;
       }
+      if (localWallets.includes(wallet)) {
+        wallet = Object.assign(
+          Object.create(Object.getPrototypeOf(wallet)),
+          wallet,
+        );
+      }
+      wallet.tokens = [...(wallet.tokens || []), token.credentials.walletId];
       return wallet;
     });
   });
@@ -1550,21 +1638,6 @@ export const startImportTSSFile =
         let tssMetadata: any;
 
         if (data.key) {
-          const arrayToBuffer = (arr: any): Buffer | null => {
-            if (!arr) return null;
-            if (Buffer.isBuffer(arr)) return arr;
-            if (Array.isArray(arr)) return Buffer.from(arr);
-            if (
-              arr &&
-              typeof arr === 'object' &&
-              'data' in arr &&
-              Array.isArray(arr.data)
-            ) {
-              return Buffer.from(arr.data);
-            }
-            return null;
-          };
-
           if (data.key.keychain) {
             const privateKeyShare = arrayToBuffer(
               data.key.keychain.privateKeyShare,
@@ -1582,6 +1655,16 @@ export const startImportTSSFile =
           }
 
           tssKey = BWCProvider.createTssKey(data.key);
+          if (opts.keyId && !hasUsableKeyshare(tssKey.toObj())) {
+            throw new Error(t('Invalid TSS backup file format.'));
+          }
+          if (!tssKey.fingerPrintEDDSA && tssKey.toObj().mnemonic) {
+            try {
+              tssKey.addKeyByAlgorithm('EDDSA');
+            } catch {
+              logManager.warn('[ImportTSS] Could not add the EDDSA key');
+            }
+          }
           tssMetadata = tssKey.metadata;
 
           logManager.info('[ImportTSS] TssKey recreated successfully');
@@ -1674,93 +1757,94 @@ export const startImportTSSFile =
           throw new Error(t('Failed to recreate any wallets from backup'));
         }
 
-        const matchedKey = tssKey
-          ? getMatchedKey(
-              tssKey,
-              (Object.values(WALLET.keys) as Key[]).filter(
-                k => !k.id.includes('readonly'),
-              ),
-            )
-          : getReadOnlyKey(Object.values(WALLET.keys) as Key[]);
-
-        let _key: any = tssKey;
-        let processedWallets = validWallets;
-        let keyName: string | undefined;
-
-        if (matchedKey && !opts?.keyId) {
-          _key = matchedKey.methods;
-          const alreadyImported = validWallets.every(w =>
-            isMatchedWallet(w, matchedKey.wallets),
-          );
-          if (alreadyImported) {
-            throw new Error(t('The wallet is already in the app.'));
-          }
-          processedWallets = [
-            ...validWallets.filter(
-              w => !isMatchedWallet(w, matchedKey.wallets),
-            ),
-            ...matchedKey.wallets,
-          ];
-          keyName = matchedKey.keyName;
+        const {keys} = getState().WALLET;
+        const keyToReplace = getKeyToReplace(tssKey, keys, opts.keyId);
+        if (opts.keyId && !keyToReplace) {
+          throw new Error(t('Could not update wallet'));
         }
-
-        // To clear encrypt password
-        if (opts.keyId && matchedKey) {
-          const newWalletIds = new Set(
-            validWallets.map(w => w.credentials.walletId),
-          );
-          const filteredKeys = matchedKey.wallets.filter(
-            w => !newWalletIds.has(w.credentials.walletId),
-          );
-          filteredKeys.forEach(w => {
+        const localKeys = Object.values(keys);
+        const matchedKey = keyToReplace
+          ? undefined
+          : tssKey
+          ? getMatchedKey(tssKey, localKeys)
+          : getReadOnlyKey(localKeys);
+        const localKey = keyToReplace ?? matchedKey;
+        const {wallets: newWallets, localWallets} = getWalletsToKeep(
+          localKey?.wallets ?? [],
+          matchedKey
+            ? validWallets.filter(w => !isMatchedWallet(w, matchedKey.wallets))
+            : validWallets,
+        );
+        if (!newWallets.length) {
+          throw new Error(t('The wallet is already in the app.'));
+        }
+        const _key = getKeyForImport(
+          tssKey,
+          localKeys,
+          keyToReplace,
+          matchedKey,
+        );
+        if (_key) {
+          newWallets.forEach(w => {
             w.credentials.keyId = w.keyId = _key.id;
           });
-          processedWallets = [...processedWallets, ...filteredKeys];
-          dispatch(deleteKey({keyId: opts.keyId}));
         }
-
-        const key = buildKeyObj({
-          key: _key,
-          keyName,
-          wallets: processedWallets.map(wallet => {
-            if (notificationsAccepted) {
-              dispatch(subscribePushNotifications(wallet, brazeEid!));
-            }
-            if (
-              emailNotifications &&
-              emailNotifications.accepted &&
-              emailNotifications.email
-            ) {
-              const prefs = {
-                email: emailNotifications.email,
-                language: defaultLanguage,
-                unit: 'btc',
-              };
-              dispatch(subscribeEmailNotifications(wallet, prefs));
-            }
-            const {currencyAbbreviation, currencyName} = dispatch(
-              mapAbbreviationAndName(
-                wallet.credentials.coin,
-                wallet.credentials.chain,
-                wallet.credentials.token?.address,
-              ),
-            );
-            return merge(
-              wallet,
-              buildWalletObj(
-                {
-                  ...wallet.credentials,
-                  currencyAbbreviation,
-                  currencyName,
-                  tssMetadata,
-                } as any,
-                tokenOptsByAddress,
-              ),
-            );
-          }),
-          backupComplete: true,
+        const keyName = localKey
+          ? localKey.keyName
+          : tssKey
+          ? 'My TSSKey'
+          : undefined;
+        const importedWallets = newWallets.map(wallet => {
+          if (notificationsAccepted) {
+            dispatch(subscribePushNotifications(wallet, brazeEid!));
+          }
+          if (
+            emailNotifications &&
+            emailNotifications.accepted &&
+            emailNotifications.email
+          ) {
+            const prefs = {
+              email: emailNotifications.email,
+              language: defaultLanguage,
+              unit: 'btc',
+            };
+            dispatch(subscribeEmailNotifications(wallet, prefs));
+          }
+          const {currencyAbbreviation, currencyName} = dispatch(
+            mapAbbreviationAndName(
+              wallet.credentials.coin,
+              wallet.credentials.chain,
+              wallet.credentials.token?.address,
+            ),
+          );
+          return merge(
+            wallet,
+            buildWalletObj(
+              {
+                ...wallet.credentials,
+                currencyAbbreviation,
+                currencyName,
+                tssMetadata,
+              } as any,
+              tokenOptsByAddress,
+            ),
+          );
         });
+        const restoredWallets = [...importedWallets, ...localWallets];
+        const tokens = restoredWallets.filter(w => w.credentials.token);
+        const key = {
+          ...buildKeyObj({
+            key: _key,
+            keyName,
+            wallets: linkTokenToWallet(tokens, restoredWallets, localWallets),
+            backupComplete: true,
+          }),
+          cloudBackupTimestamp: localKey?.cloudBackupTimestamp,
+        };
 
+        if (keyToReplace) {
+          dispatch(deleteKey({keyId: keyToReplace.id}));
+        }
         dispatch(
           successImport({
             key,

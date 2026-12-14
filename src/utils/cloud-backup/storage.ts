@@ -266,9 +266,6 @@ export const saveCloudBackupFile = async (
   }
 };
 
-export const saveCloudKeyshare = (keyRef: string, contents: string) =>
-  saveCloudBackupFile(getCloudKeyshareFileName(Date.now(), keyRef), contents);
-
 export const listCloudBackups = async (): Promise<CloudBackupGroup[]> => {
   const storage = getCloudStorage();
   try {
@@ -292,16 +289,23 @@ export const readCloudBackupFile = async (name: string): Promise<string> => {
 export const deleteCloudBackupFiles = async (
   keyRef: string,
   keepName?: string,
+  kind: CloudBackupKind = 'phrase',
 ): Promise<number> => {
   const groupId = getCloudBackupGroupId(keyRef);
   const storage = getCloudStorage();
   try {
     const group = (await listCloudBackups()).find(
-      g => g.kind === 'phrase' && g.groupId === groupId,
+      g => g.kind === kind && g.groupId === groupId,
     );
+    const kept = keepName
+      ? groupBackupsByKey([keepName])[0]?.files[0]
+      : undefined;
     const oldestFirst = [...(group?.files || [])]
       .reverse()
-      .filter(({name}) => name !== keepName);
+      .filter(
+        ({name, createdAt}) =>
+          name !== keepName && (!kept || createdAt < kept.createdAt),
+      );
     for (const {name} of oldestFirst) {
       await storage.unlink(`${BACKUP_DIRECTORY}/${name}`);
     }

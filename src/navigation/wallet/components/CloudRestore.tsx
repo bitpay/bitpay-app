@@ -46,7 +46,10 @@ import {
   decryptCloudKeyshare,
   decryptNewestCloudBackup,
 } from '../../../utils/cloud-backup/password';
-import {startImportTSSFile} from '../../../store/wallet/effects/import/import';
+import {
+  hasUsableKeyshare,
+  startImportTSSFile,
+} from '../../../store/wallet/effects/import/import';
 import {isTSSKey} from '../../../store/wallet/effects/tss-send/tss-send';
 import {backupRedirect} from '../screens/Backup';
 
@@ -85,12 +88,13 @@ export const checkBackupPassword =
   (
     password: string,
     keyRef: string,
+    kind: CloudBackupKind = 'phrase',
   ): Effect<Promise<CloudBackupPasswordCheck | 'locked'>> =>
   async dispatch => {
     if (dispatch(isBackupPasswordLocked())) {
       return 'locked';
     }
-    const check = await checkCloudBackupPassword(password, keyRef);
+    const check = await checkCloudBackupPassword(password, keyRef, kind);
     if (check === 'wrong') {
       dispatch(registerWrongBackupPassword());
     } else if (check === 'match') {
@@ -170,9 +174,11 @@ export const useBackupPasswordLockout = () => {
 
 export const useCloudBackupRestore = ({
   context,
+  targetKeyId,
   onUsePhrase,
 }: {
   context?: string;
+  targetKeyId?: string;
   onUsePhrase: () => void;
 }) => {
   const {t} = useTranslation();
@@ -303,10 +309,10 @@ export const useCloudBackupRestore = ({
   ): Promise<'wrong_password' | 'unlocked' | 'failed'> => {
     let text: string | undefined;
     let payload: CloudBackupPayload | undefined;
-    let keyshare: string | undefined;
+    let restoredKeyshare: {keyshare: string; createdAt: number} | undefined;
     try {
       if (backup.source === 'cloud' && backup.kind === 'keyshare') {
-        keyshare = await decryptCloudKeyshare(backup.files, password);
+        restoredKeyshare = await decryptCloudKeyshare(backup.files, password);
       } else if (backup.source === 'cloud') {
         const restored = await decryptNewestCloudBackup(backup.files, password);
         text = restored?.text;
@@ -377,10 +383,11 @@ export const useCloudBackupRestore = ({
       }
       return 'failed';
     }
-    if (keyshare) {
-      const decryptedKeyshare = keyshare;
+    if (restoredKeyshare) {
+      const {keyshare, createdAt} = restoredKeyshare;
       dispatch(AppActions.backupPasswordFailedAttempts(0));
-      const {key: keyshareKey} = JSON.parse(decryptedKeyshare);
+      const {key: keyshareKey} = JSON.parse(keyshare);
+      const hasPrivateKeyShare = hasUsableKeyshare(keyshareKey);
       const existingTssKey = keyshareKey
         ? getMatchedKey(
             keyshareKey,
@@ -389,12 +396,19 @@ export const useCloudBackupRestore = ({
             ),
           )
         : undefined;
-      return importAndOpen(backup.source, async () =>
-        existingTssKey
-          ? existingTssKey
-          : ((await dispatch<any>(
-              startImportTSSFile(decryptedKeyshare, {}),
-            )) as Key),
+      return importAndOpen(
+        backup.source,
+        async () =>
+          existingTssKey
+            ? existingTssKey
+            : ((await dispatch<any>(startImportTSSFile(keyshare, {}))) as Key),
+        key => {
+          if (hasPrivateKeyShare) {
+            dispatch(
+              setCloudBackupComplete({keyId: key.id, timestamp: createdAt}),
+            );
+          }
+        },
       );
     }
     if (!text || !payload) {
@@ -404,16 +418,15 @@ export const useCloudBackupRestore = ({
     }
     dispatch(AppActions.backupPasswordFailedAttempts(0));
     const header = readCloudBackupHeader(text);
-    const existingKey = getMatchedKey(
-      {id: header.keyId, fingerPrint: header.fingerPrint},
-      Object.values(keys).filter(k => !k.id.includes('readonly')),
-    );
+    const existingKey = targetKeyId
+      ? undefined
+      : getMatchedKey({fingerPrint: header.fingerPrint}, Object.values(keys));
     if (existingKey) {
       return importAndOpen(
         backup.source,
         async () => existingKey,
         key => {
-          if (backup.source === 'cloud') {
+          if (backup.source === 'cloud' && !isTSSKey(key)) {
             dispatch(
               setCloudBackupComplete({
                 keyId: key.id,
@@ -468,10 +481,11 @@ export const useCloudBackupRestore = ({
           startRestoreRecoveryPhrase(
             restoredPayload.mnemonic,
             restoredPayload.mnemonicHasPassphrase ? passphrase : undefined,
+            targetKeyId,
           ),
         ),
       key => {
-        if (restoredPayload.keyName) {
+        if (!targetKeyId && restoredPayload.keyName) {
           dispatch(
             updateKeyName({keyId: key.id, name: restoredPayload.keyName}),
           );

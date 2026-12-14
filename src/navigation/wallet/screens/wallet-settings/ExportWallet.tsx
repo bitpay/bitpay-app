@@ -16,6 +16,10 @@ import {SlateDark, White} from '../../../../styles/colors';
 import yup from '../../../../lib/yup';
 import {Controller, useForm} from 'react-hook-form';
 import BoxInput from '../../../../components/form/BoxInput';
+import {
+  PasswordStrength,
+  getPasswordStrength,
+} from '../../../../components/backup/PasswordStrength';
 import Button, {ButtonState} from '../../../../components/button/Button';
 import {yupResolver} from '@hookform/resolvers/yup';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
@@ -71,6 +75,7 @@ const styles = StyleSheet.create({
   },
   passwordInputContainer: {
     marginVertical: 15,
+    gap: 18,
   },
   rowContainer: {
     flexDirection: 'row',
@@ -193,7 +198,14 @@ const ExportWallet = () => {
   const schema = useMemo(
     () =>
       yup.object().shape({
-        password: yup.string().required(),
+        password: yup
+          .string()
+          .required()
+          .test(
+            'strength',
+            t('Choose a stronger password'),
+            value => !value || getPasswordStrength(value).level === 3,
+          ),
         confirmPassword: yup
           .string()
           .required()
@@ -380,15 +392,17 @@ const ExportWallet = () => {
             <Controller
               control={control}
               render={({field: {onChange, onBlur, value}}) => (
-                <BoxInput
-                  placeholder={'strongPassword123'}
-                  label={t('EXPORT PASSWORD')}
-                  type={'password'}
-                  onBlur={onBlur}
-                  onChangeText={(text: string) => onChange(text)}
-                  error={errors.password?.message}
-                  value={value}
-                />
+                <>
+                  <BoxInput
+                    label={t('EXPORT PASSWORD')}
+                    type={'password'}
+                    onBlur={onBlur}
+                    onChangeText={(text: string) => onChange(text)}
+                    error={errors.password?.message}
+                    value={value}
+                  />
+                  {value ? <PasswordStrength value={value} /> : null}
+                </>
               )}
               name="password"
               defaultValue=""
@@ -400,7 +414,6 @@ const ExportWallet = () => {
               control={control}
               render={({field: {onChange, onBlur, value}}) => (
                 <BoxInput
-                  placeholder={'strongPassword123'}
                   label={t('CONFIRM EXPORT PASSWORD')}
                   type={'password'}
                   onBlur={onBlur}

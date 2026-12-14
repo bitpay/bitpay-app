@@ -3,6 +3,7 @@ import {NativeModules, Platform, Pressable, Text} from 'react-native';
 import {StackActions} from '@react-navigation/native';
 import {HeaderHeightContext} from '@react-navigation/elements';
 import {Provider} from 'react-redux';
+import {encode} from 'cbor-x';
 import {act, fireEvent, render, waitFor} from '@test/render';
 import configureTestStore from '@test/store';
 import {appReduxPersistBlackList} from '../../../store/app/app.reducer';
@@ -340,7 +341,11 @@ describe('checkBackupPassword', () => {
       const check = await store.dispatch(checkBackupPassword('pw', 'key-1'));
 
       expect(check).toBe(result);
-      expect(checkCloudBackupPassword).toHaveBeenCalledWith('pw', 'key-1');
+      expect(checkCloudBackupPassword).toHaveBeenCalledWith(
+        'pw',
+        'key-1',
+        'phrase',
+      );
       expect(store.getState().APP.backupPasswordFailedAttempts).toBe(
         expectedAttempts,
       );
@@ -352,11 +357,16 @@ describe('useCloudBackupRestore', () => {
   const RestoreProbe = ({
     backup,
     passphrase,
+    targetKeyId,
   }: {
     backup: CloudBackupSource;
     passphrase: string;
+    targetKeyId?: string;
   }) => {
-    const {restoreBackup} = useCloudBackupRestore({onUsePhrase: jest.fn()});
+    const {restoreBackup} = useCloudBackupRestore({
+      targetKeyId,
+      onUsePhrase: jest.fn(),
+    });
     const [result, setResult] = useState('');
     return (
       <>
@@ -375,10 +385,15 @@ describe('useCloudBackupRestore', () => {
     store: ReturnType<typeof configureTestStore>,
     backup: CloudBackupSource,
     passphrase = '',
+    targetKeyId?: string,
   ) => {
     const {getByTestId} = render(
       <Provider store={store}>
-        <RestoreProbe backup={backup} passphrase={passphrase} />
+        <RestoreProbe
+          backup={backup}
+          passphrase={passphrase}
+          targetKeyId={targetKeyId}
+        />
       </Provider>,
     );
     await act(async () => {
@@ -586,6 +601,44 @@ describe('useCloudBackupRestore', () => {
     );
   });
 
+  it('keeps the restore scoped to the selected key when the backup matches another local key', async () => {
+    (startRestoreRecoveryPhrase as jest.Mock).mockReturnValue(() =>
+      Promise.reject(new Error('Incorrect recovery phrase')),
+    );
+    const store = configureTestStore({
+      WALLET: {
+        ...configureTestStore({}).getState().WALLET,
+        keys: {
+          'key-1': {
+            id: 'key-1',
+            properties: {fingerPrint: 'fp-1'},
+            wallets: [],
+          },
+          'key-2': {
+            id: 'key-2',
+            properties: {fingerPrint: 'fp-2'},
+            wallets: [],
+          },
+        },
+      },
+    } as any);
+
+    const result = await restoreWith(
+      store,
+      {source: 'file', text: 'backup'},
+      '',
+      'key-2',
+    );
+
+    expect(result).toBe('failed');
+    expect(startRestoreRecoveryPhrase).toHaveBeenCalledWith(
+      'abandon',
+      undefined,
+      'key-2',
+    );
+    expect(backupRedirect).not.toHaveBeenCalled();
+  });
+
   it('remembers the time of the cloud backup a key on this phone is restored from', async () => {
     (decryptNewestCloudBackup as jest.Mock).mockResolvedValue({
       text: 'backup',
@@ -705,13 +758,17 @@ describe('useCloudBackupRestore', () => {
       expect(startRestoreRecoveryPhrase).toHaveBeenCalledWith(
         'abandon',
         expectedPassphrase,
+        undefined,
       );
     },
   );
 
   it('restores a keyshare backup through the TSS import, with its balances', async () => {
     const restoredKey = {id: 'tss-1', wallets: []};
-    (decryptCloudKeyshare as jest.Mock).mockResolvedValue('{"isTSS":true}');
+    (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+      keyshare: '{"isTSS":true}',
+      createdAt: 1,
+    });
     (startImportTSSFile as jest.Mock).mockReturnValue(() =>
       Promise.resolve(restoredKey),
     );
@@ -737,6 +794,21 @@ describe('useCloudBackupRestore', () => {
     );
   });
 
+  const publicKey = Buffer.alloc(33, 2);
+  const rootChainCode = Buffer.alloc(32, 3);
+  const privateKeyShare = encode({
+    public_key: publicKey,
+    root_chain_code: rootChainCode,
+  });
+  const tssKeyProperties = {
+    id: 'tss-1',
+    fingerPrint: 'fp-tss',
+    metadata: {id: 'tss-1', partyId: 0, n: 2},
+    keychain: {
+      commonKeyChain: publicKey.toString('hex') + rootChainCode.toString('hex'),
+    },
+  };
+
   const tssKeyOnPhone = (wallets: object[]) =>
     configureTestStore({
       WALLET: {
@@ -745,7 +817,9 @@ describe('useCloudBackupRestore', () => {
           'tss-1': {
             id: 'tss-1',
             keyName: 'Shared',
-            properties: {},
+            properties: wallets.some(wallet => 'tssKeyId' in wallet)
+              ? tssKeyProperties
+              : {},
             wallets,
           },
         },
@@ -754,9 +828,10 @@ describe('useCloudBackupRestore', () => {
 
   it('opens a TSS key already on this phone instead of importing its keyshare again', async () => {
     const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
-    (decryptCloudKeyshare as jest.Mock).mockResolvedValue(
-      JSON.stringify({isTSS: true, key: {id: 'tss-1'}}),
-    );
+    (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+      keyshare: JSON.stringify({isTSS: true, key: tssKeyProperties}),
+      createdAt: 1,
+    });
 
     const result = await restoreWith(store, {
       source: 'cloud',
@@ -772,14 +847,106 @@ describe('useCloudBackupRestore', () => {
   });
 
   it.each([
+    ['has the private keyshare', {privateKeyShare}, 1],
+    [
+      'has an empty private keyshare',
+      {privateKeyShare: Buffer.from([])},
+      undefined,
+    ],
+    [
+      'has the private keyshare of another key',
+      {
+        privateKeyShare: encode({
+          public_key: Buffer.alloc(33, 4),
+          root_chain_code: rootChainCode,
+        }),
+      },
+      undefined,
+    ],
+    [
+      'has a private keyshare that is not CBOR',
+      {privateKeyShare: Buffer.from('not cbor')},
+      undefined,
+    ],
+    [
+      'has an encrypted private keyshare',
+      {privateKeyShare, privateKeyShareEncrypted: 'encrypted'},
+      undefined,
+    ],
+    ['has no private keyshare', {}, undefined],
+  ])(
+    'remembers the time of a cloud keyshare backup that %s only if it can restore the TSS key on this phone',
+    async (_case, keychain, cloudBackupTimestamp) => {
+      const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
+      (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+        keyshare: JSON.stringify({
+          isTSS: true,
+          key: {
+            ...tssKeyProperties,
+            keychain: {...tssKeyProperties.keychain, ...keychain},
+          },
+        }),
+        createdAt: 1,
+      });
+
+      const result = await restoreWith(store, {
+        source: 'cloud',
+        kind: 'keyshare',
+        files: [{name: 'BitPay-Keyshare-1.json', createdAt: 1}],
+      });
+
+      expect(result).toBe('unlocked');
+      expect(store.getState().WALLET.keys['tss-1'].cloudBackupTimestamp).toBe(
+        cloudBackupTimestamp,
+      );
+    },
+  );
+
+  it('does not take a recovery phrase backup as the cloud backup of a TSS key', async () => {
+    (startRestoreRecoveryPhrase as jest.Mock).mockReturnValue(() =>
+      Promise.resolve({id: 'key-3', wallets: []}),
+    );
+    (decryptNewestCloudBackup as jest.Mock).mockResolvedValue({
+      text: 'backup',
+      payload: {mnemonic: 'abandon', keyName: 'Shared'},
+    });
+    (readCloudBackupHeader as jest.Mock).mockReturnValue({
+      keyId: 'tss-1',
+      fingerPrint: tssKeyProperties.fingerPrint,
+      createdAt: 1,
+    });
+    const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
+
+    const result = await restoreWith(store, {
+      source: 'cloud',
+      files: [{name: 'BitPay-Backup-1.json', createdAt: 1}],
+    });
+
+    expect(result).toBe('unlocked');
+    expect(
+      store.getState().WALLET.keys['tss-1'].cloudBackupTimestamp,
+    ).toBeUndefined();
+  });
+
+  it.each([
     ['belongs to another key', [{tssKeyId: 'tss-1'}], 'tss-2'],
     ['matches a key that is not a TSS key', [{}], 'tss-1'],
   ])(
     'imports a keyshare that %s instead of opening that key',
     async (_case, wallets, keyshareKeyId) => {
       const restoredKey = {id: keyshareKeyId, wallets: []};
-      const keyshare = JSON.stringify({isTSS: true, key: {id: keyshareKeyId}});
-      (decryptCloudKeyshare as jest.Mock).mockResolvedValue(keyshare);
+      const keyshare = JSON.stringify({
+        isTSS: true,
+        key: {
+          ...tssKeyProperties,
+          id: keyshareKeyId,
+          metadata: {...tssKeyProperties.metadata, id: keyshareKeyId},
+        },
+      });
+      (decryptCloudKeyshare as jest.Mock).mockResolvedValue({
+        keyshare,
+        createdAt: 1,
+      });
       (startImportTSSFile as jest.Mock).mockReturnValue(() =>
         Promise.resolve(restoredKey),
       );
