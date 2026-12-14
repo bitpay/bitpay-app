@@ -5,6 +5,7 @@ import moment from 'moment';
 import {Link} from '../../../../../components/styled/Text';
 import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import {
+  changellyHistoryInfo,
   changellyRefreshTxStatus,
   refreshPendingOrders,
 } from '../utils/external-services-status';
@@ -47,14 +48,21 @@ const ChangellySettings: React.FC = () => {
   );
 
   useEffect(() => {
-    if (isFocused) {
-      // Copies, so the refresh does not modify the objects held by the store.
-      refreshPendingOrders(
-        swapTxs.map(swapTx => ({...swapTx})),
-        swapTx => dispatch(changellyRefreshTxStatus(swapTx)),
-      );
+    if (!isFocused) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the swaps that are not final each time the screen gains focus
+    let cancelled = false;
+    refreshPendingOrders({
+      history: 'changelly',
+      orders: swapTxs,
+      getInfo: changellyHistoryInfo,
+      refresh: swapTx => dispatch(changellyRefreshTxStatus(swapTx)),
+      shouldStop: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the pending swaps each time the screen gains focus, and stops when it loses it
   }, [isFocused]);
 
   return (

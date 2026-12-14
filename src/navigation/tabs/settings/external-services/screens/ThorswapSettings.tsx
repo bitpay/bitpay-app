@@ -5,6 +5,7 @@ import moment from 'moment';
 import {Link} from '../../../../../components/styled/Text';
 import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import {
+  thorswapHistoryInfo,
   thorswapRefreshTxStatus,
   refreshPendingOrders,
 } from '../utils/external-services-status';
@@ -49,14 +50,21 @@ const ThorswapSettings: React.FC = () => {
   );
 
   useEffect(() => {
-    if (isFocused) {
-      // Copies, so the refresh does not modify the objects held by the store.
-      refreshPendingOrders(
-        Object.values(thorswapHistory).map(order => ({...order})),
-        order => dispatch(thorswapRefreshTxStatus(order)),
-      );
+    if (!isFocused) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the orders that are not final each time the screen gains focus
+    let cancelled = false;
+    refreshPendingOrders({
+      history: 'thorswap',
+      orders: swapTxs,
+      getInfo: thorswapHistoryInfo,
+      refresh: swapTx => dispatch(thorswapRefreshTxStatus(swapTx)),
+      shouldStop: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the pending swaps each time the screen gains focus, and stops when it loses it
   }, [isFocused]);
 
   return (
