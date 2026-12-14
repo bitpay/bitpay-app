@@ -110,6 +110,7 @@ interface successImport {
   type: typeof WalletActionTypes.SUCCESS_IMPORT;
   payload: {
     key: Key;
+    replaceWalletIds?: string[];
   };
 }
 

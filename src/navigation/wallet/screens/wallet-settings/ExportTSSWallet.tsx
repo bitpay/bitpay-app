@@ -500,6 +500,10 @@ const ExportTSSWallet = () => {
               'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again.',
               {cloudName},
             );
+      case 'duplicate_files':
+        return t(
+          'Google Drive has more than one “BitPay Backups” folder. Move your backups into one of them, delete the other, then try again.',
+        );
       default:
         return t(
           "We couldn't confirm your backup in {{cloudName}}. Check your internet connection and try again.",

@@ -36,6 +36,7 @@ export type CloudBackupErrorReason =
   | 'storage_full'
   | 'network'
   | 'not_confirmed'
+  | 'duplicate_files'
   | 'unknown';
 
 export class CloudBackupError extends Error {
@@ -71,6 +72,7 @@ const getCloudStorage = (): CloudStorage => {
           })
         : new CloudStorage(CloudStorageProvider.GoogleDrive, {
             scope: CloudStorageScope.Documents,
+            strictFilenames: true,
             timeout: DRIVE_REQUEST_TIMEOUT_MS,
             accessToken: async () =>
               (await getGoogleSignin().GoogleSignin.getTokens()).accessToken,
@@ -115,6 +117,8 @@ const toCloudBackupError = (err: unknown): CloudBackupError => {
       case CloudStorageErrorCode.AUTHENTICATION_FAILED:
       case CloudStorageErrorCode.ACCESS_TOKEN_MISSING:
         return new CloudBackupError('unavailable');
+      case CloudStorageErrorCode.MULTIPLE_FILES_SAME_NAME:
+        return new CloudBackupError('duplicate_files');
       case CloudStorageErrorCode.DIRECTORY_NOT_FOUND:
         return new CloudBackupError(
           Platform.OS === 'ios' ? 'unavailable' : 'unknown',
@@ -170,13 +174,18 @@ export const connectToCloud = async ({
   }
 };
 
-export const getCloudAccountEmail = (): string | undefined =>
+const getCloudAccount = () =>
   Platform.OS === 'ios'
     ? undefined
-    : getGoogleSignin().GoogleSignin.getCurrentUser()?.user.email;
+    : getGoogleSignin().GoogleSignin.getCurrentUser()?.user;
+
+export const getCloudAccountEmail = () => getCloudAccount()?.email;
+
+const sha256 = (value: string) =>
+  crypto.createHash('sha256').update(value).digest('hex');
 
 export const getCloudBackupGroupId = (keyRef: string) =>
-  crypto.createHash('sha256').update(keyRef).digest('hex').slice(0, 16);
+  sha256(keyRef).slice(0, 16);
 
 export const getCloudBackupFileName = (createdAt: number, keyRef: string) =>
   `BitPay-Backup-${createdAt}-${getCloudBackupGroupId(keyRef)}.json`;
@@ -189,10 +198,11 @@ export const groupBackupsByKey = (names: string[]): CloudBackupGroup[] => {
   names.forEach(name => {
     for (const [kind, pattern] of BACKUP_FILE_PATTERNS) {
       const match = pattern.exec(name);
-      if (match) {
+      const createdAt = Number(match?.[1]);
+      if (match && Number.isSafeInteger(createdAt)) {
         const id = `${kind}:${match[2]}`;
         const group = groups.get(id) || {kind, groupId: match[2], files: []};
-        group.files.push({name, createdAt: Number(match[1])});
+        group.files.push({name, createdAt});
         groups.set(id, group);
         return;
       }
@@ -261,7 +271,9 @@ export const saveCloudBackupFile = async (
       await confirmICloudUpload(storage, path);
     }
   } catch (err) {
-    await storage.unlink(path).catch(() => {});
+    if ((await storage.readFile(path).catch(() => undefined)) === contents) {
+      await storage.unlink(path).catch(() => {});
+    }
     throw toCloudBackupError(err);
   }
 };
@@ -289,23 +301,61 @@ export const readCloudBackupFile = async (name: string): Promise<string> => {
   }
 };
 
-export const deleteCloudBackupFiles = async (
-  keyRef: string,
-  keepName?: string,
-): Promise<number> => {
-  const groupId = getCloudBackupGroupId(keyRef);
+const checkCloudAccount = (accountId?: string) => {
+  if (
+    Platform.OS === 'android' &&
+    (!accountId || getCloudAccount()?.id !== accountId)
+  ) {
+    throw new CloudBackupError('unavailable');
+  }
+};
+
+export const snapshotCloudBackupFiles = async (
+  keepName: string,
+  contents: string,
+) => {
+  const accountId = getCloudAccount()?.id;
+  const [target] = groupBackupsByKey([keepName]);
+  if (!target) {
+    throw new CloudBackupError('not_confirmed');
+  }
+  const group = (await listCloudBackups()).find(
+    g => g.kind === target.kind && g.groupId === target.groupId,
+  );
+  const files = [];
+  for (const {name} of (group?.files || []).reverse()) {
+    files.push({name, digest: sha256(await readCloudBackupFile(name))});
+  }
+  checkCloudAccount(accountId);
+  return {accountId, keepName, contents, files};
+};
+
+export const deleteCloudBackupFiles = async ({
+  accountId,
+  keepName,
+  contents,
+  files,
+}: Awaited<ReturnType<typeof snapshotCloudBackupFiles>>): Promise<number> => {
   const storage = getCloudStorage();
+  let removed = 0;
   try {
-    const group = (await listCloudBackups()).find(
-      g => g.kind === 'phrase' && g.groupId === groupId,
-    );
-    const oldestFirst = [...(group?.files || [])]
-      .reverse()
-      .filter(({name}) => name !== keepName);
-    for (const {name} of oldestFirst) {
-      await storage.unlink(`${BACKUP_DIRECTORY}/${name}`);
+    checkCloudAccount(accountId);
+    for (const {name, digest} of files) {
+      const path = `${BACKUP_DIRECTORY}/${name}`;
+      if (!(await storage.exists(path))) {
+        continue;
+      }
+      if (
+        sha256(await readCloudBackupFile(name)) !== digest ||
+        (await readCloudBackupFile(keepName)) !== contents
+      ) {
+        throw new CloudBackupError('not_confirmed');
+      }
+      checkCloudAccount(accountId);
+      await storage.unlink(path);
+      removed++;
     }
-    return oldestFirst.length;
+    return removed;
   } catch (err) {
     throw toCloudBackupError(err);
   }

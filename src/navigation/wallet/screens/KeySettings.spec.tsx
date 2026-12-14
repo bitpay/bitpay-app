@@ -74,7 +74,7 @@ describe('KeySettings', () => {
     jest.clearAllMocks();
   });
 
-  it('deletes only the key and leaves its cloud backup in place', async () => {
+  it('asks the user to check the backup before deleting only the local key', async () => {
     const {getByText} = render(<KeySettings />);
 
     fireEvent.press(getByText('Delete Key'));
@@ -83,7 +83,7 @@ describe('KeySettings', () => {
       .find(payload => payload?.actions);
 
     expect(sheet.message).toBe(
-      'This removes it from this phone. You can restore it from your backup.',
+      'Before deleting this key from your phone, make sure you can open your backup and have any required recovery phrase password.',
     );
 
     await act(async () => {

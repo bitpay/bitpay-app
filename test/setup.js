@@ -415,6 +415,7 @@ jest.mock('react-native-cloud-storage', () => {
       AUTHENTICATION_FAILED: 'ERR_AUTHENTICATION_FAILED',
       ACCESS_TOKEN_MISSING: 'ERR_ACCESS_TOKEN_MISSING',
       DIRECTORY_NOT_FOUND: 'ERR_DIRECTORY_NOT_FOUND',
+      MULTIPLE_FILES_SAME_NAME: 'ERR_MULTIPLE_FILES_SAME_NAME',
     },
     CloudStorageProvider: {ICloud: 'icloud', GoogleDrive: 'googledrive'},
     CloudStorageScope: {Documents: 'documents', AppData: 'app_data'},

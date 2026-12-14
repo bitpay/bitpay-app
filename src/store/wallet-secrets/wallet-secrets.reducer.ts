@@ -57,12 +57,19 @@ export const pickCredentialSecrets = (
     return secrets;
   }, {} as WalletCredentialSecrets);
 
-const absorbKey = (state: WalletSecretsState, key: Key): WalletSecretsState => {
+const absorbKey = (
+  state: WalletSecretsState,
+  key: Key,
+  replaceWalletIds?: string[],
+): WalletSecretsState => {
   const secretsForKey: {[walletId: string]: WalletCredentialSecrets} = {};
+  const replaced = replaceWalletIds && new Set(replaceWalletIds);
 
   (key.wallets || []).forEach((wallet: Wallet) => {
     const secrets = {
-      ...state.byKeyIdAndWalletId?.[key.id]?.[wallet.id],
+      ...(replaced?.has(wallet.id)
+        ? undefined
+        : state.byKeyIdAndWalletId?.[key.id]?.[wallet.id]),
       ...pickCredentialSecrets((wallet as any).credentials),
     };
     if (Object.keys(secrets).length) {
@@ -98,8 +105,14 @@ export const walletSecretsReducer = (
     case WalletActionTypes.SUCCESS_CREATE_KEY:
     case WalletActionTypes.SUCCESS_ADD_WALLET:
     case WalletActionTypes.SUCCESS_UPDATE_KEY:
-    case WalletActionTypes.SUCCESS_IMPORT:
       return absorbKey(state, action.payload.key);
+
+    case WalletActionTypes.SUCCESS_IMPORT:
+      return absorbKey(
+        state,
+        action.payload.key,
+        action.payload.replaceWalletIds,
+      );
 
     case WalletActionTypes.SUCCESS_ENCRYPT_OR_DECRYPT_PASSWORD: {
       const {key} = action.payload;

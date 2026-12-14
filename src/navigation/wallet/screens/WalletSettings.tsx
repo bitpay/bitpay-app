@@ -354,16 +354,20 @@ const WalletSettings = () => {
                   const {
                     compliantDerivation,
                     fingerPrint,
+                    fingerPrintEDDSA,
                     id,
                     use0forBCH,
                     use44forMultisig,
-                  } = key.methods!;
+                    version,
+                  } = key.methods!.toObj();
                   const _keyObj = {
                     compliantDerivation,
                     fingerPrint,
+                    fingerPrintEDDSA,
                     id,
                     use0forBCH,
                     use44forMultisig,
+                    version,
                   };
                   if (checkPrivateKeyEncrypted(key)) {
                     dispatch(

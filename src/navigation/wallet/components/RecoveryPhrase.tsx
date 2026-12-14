@@ -85,6 +85,7 @@ import {
 import {DefaultDerivationPath} from '../../../constants/defaultDerivationPath';
 import {BWCErrorMessage} from '../../../constants/BWCError';
 import {startUpdateAllWalletStatusForKey} from '../../../store/wallet/effects/status/status';
+import {isMissingWalletsError} from '../../../store/wallet/effects/cloud-backup/cloud-backup';
 import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {
   SupportedCurrencyOption,
@@ -555,7 +556,8 @@ const RecoveryPhrase = () => {
   );
   const [importButtonState, setImportButtonState] = useState<ButtonState>();
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
-  const [derivationPathEnabled, setDerivationPathEnabled] = useState(false);
+  const [specifyDerivationPath, setDerivationPathEnabled] = useState(false);
+  const derivationPathEnabled = !route.params?.keyId && specifyDerivationPath;
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState(CurrencyOptions[0]);
   const [recreateWallet, setRecreateWallet] = useState(false);
@@ -782,7 +784,8 @@ const RecoveryPhrase = () => {
       : err;
 
   const showErrorModal = (e: Error, submittedText?: string) => {
-    if (e && e.message === 'WALLET_DOES_NOT_EXIST') {
+    const missingWallets = isMissingWalletsError(e);
+    if (missingWallets && !route.params?.keyId) {
       const text = submittedText ?? getValues().text;
       setOptsAndCreate(text, advancedOptions);
     } else {
@@ -790,7 +793,7 @@ const RecoveryPhrase = () => {
         showBottomNotificationModal({
           type: 'warning',
           title: t('Something went wrong'),
-          message: BWCErrorMessage(e),
+          message: missingWallets ? t('No wallets found') : BWCErrorMessage(e),
           enableBackdropDismiss: true,
           actions: [
             {
@@ -1631,7 +1634,7 @@ const RecoveryPhrase = () => {
                   </RowContainer>
                 </AdvancedOptions>
               )}
-              {showAdvancedOptions && (
+              {showAdvancedOptions && !route.params?.keyId && (
                 <AdvancedOptions>
                   <RowContainer
                     activeOpacity={1}

@@ -9,6 +9,7 @@ import {
   deleteCloudBackupFiles,
   getCloudBackupFileName,
   saveCloudBackupFile,
+  snapshotCloudBackupFiles,
 } from '../../../../utils/cloud-backup/storage';
 
 const BWC = BwcProvider.getInstance();
@@ -49,10 +50,13 @@ export const startCloudBackup =
       },
       password,
     );
+    const olderBackups = revokeOlder
+      ? await snapshotCloudBackupFiles(name, contents)
+      : undefined;
     await saveCloudBackupFile(name, contents, onConfirmingUpload);
     dispatch(setCloudBackupComplete({keyId: key.id, timestamp: createdAt}));
-    if (revokeOlder) {
-      await deleteCloudBackupFiles(keyRef, name);
+    if (olderBackups) {
+      await deleteCloudBackupFiles(olderBackups);
     }
   };
 
@@ -68,7 +72,11 @@ export const isKeyPassphrase = (
   }).fingerPrint === fingerPrint;
 
 export const startRestoreRecoveryPhrase =
-  (mnemonic: string, passphrase?: string): Effect<Promise<Key>> =>
+  (
+    mnemonic: string,
+    passphrase?: string,
+    keyId?: string,
+  ): Effect<Promise<Key>> =>
   async dispatch =>
     (await dispatch<any>(
       startImportMnemonic(
@@ -77,6 +85,7 @@ export const startRestoreRecoveryPhrase =
           includeTestnetWallets: true,
           includeLegacyWallets: true,
           ...(passphrase ? {passphrase} : {}),
+          ...(keyId ? {keyId} : {}),
         },
       ),
     )) as Key;

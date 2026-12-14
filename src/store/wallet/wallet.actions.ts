@@ -42,7 +42,10 @@ export const successAddWallet = (payload: {key: Key}): WalletActionType => ({
   payload,
 });
 
-export const successImport = (payload: {key: Key}): WalletActionType => ({
+export const successImport = (payload: {
+  key: Key;
+  replaceWalletIds?: string[];
+}): WalletActionType => ({
   type: WalletActionTypes.SUCCESS_IMPORT,
   payload,
 });
