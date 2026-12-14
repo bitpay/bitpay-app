@@ -3,14 +3,6 @@ import React, {useState, useCallback, useMemo} from 'react';
 import {RootState} from '../../../store';
 import {AppActions} from '../../../store/app';
 import {useDispatch, useSelector} from 'react-redux';
-import {
-  LightBlack,
-  Black,
-  DisabledDark,
-  Grey,
-  NeutralSlate,
-  White,
-} from '../../../styles/colors';
 import ReactNativeBiometrics from 'react-native-biometrics';
 import {useTheme} from '../../../contexts';
 import {BaseText} from '../../styled/Text';
@@ -174,14 +166,14 @@ const BiometricModalContentComponent: React.FC = () => {
         <View
           style={[
             styles.biometricContainer,
-            {backgroundColor: theme.dark ? Black : White},
+            {backgroundColor: theme.colors.bgScreen},
           ]}>
           <View
             style={[
               styles.biometricModalTitleContainer,
               {
-                backgroundColor: theme.dark ? LightBlack : NeutralSlate,
-                borderBottomColor: theme.dark ? DisabledDark : Grey,
+                backgroundColor: theme.colors.bgSubtle,
+                borderBottomColor: theme.colors.borderDefault,
               },
             ]}>
             <BaseText style={styles.biometricModalTitle}>

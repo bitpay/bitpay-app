@@ -12,6 +12,7 @@ import {
   ActiveOpacity,
   Hr,
   ScreenGutter,
+  SettingLabel,
   SettingTitle,
   SettingView,
 } from '../../../../components/styled/Containers';
@@ -523,7 +524,7 @@ const Addresses = () => {
                   <Title>{t('Wallet Inputs')}</Title>
 
                   <SettingView>
-                    <SettingTitle>{t('Total wallet inputs')}</SettingTitle>
+                    <SettingLabel>{t('Total wallet inputs')}</SettingLabel>
 
                     <H7>
                       {allUtxosNb} [{allUtxosSum}]
@@ -533,7 +534,7 @@ const Addresses = () => {
                   <Hr />
 
                   <SettingView>
-                    <SettingTitle>{t('Low amount inputs')}</SettingTitle>
+                    <SettingLabel>{t('Low amount inputs')}</SettingLabel>
 
                     <H7>
                       {lowUtxosNb} [{lowUtxosSum}]
@@ -543,11 +544,11 @@ const Addresses = () => {
                   <Hr />
 
                   <SettingView>
-                    <SettingTitle numberOfLines={2}>
+                    <SettingLabel numberOfLines={2}>
                       {t(
                         "Approximate Bitcoin network fee to transfer wallet's balance (with normal priority)",
                       )}
-                    </SettingTitle>
+                    </SettingLabel>
 
                     <H7>
                       {minFeePer} [{minFee}]

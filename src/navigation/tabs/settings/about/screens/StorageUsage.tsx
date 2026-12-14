@@ -9,6 +9,7 @@ import {
   Hr,
   ScreenGutter,
   Setting,
+  SettingLabel,
   SettingTitle,
 } from '../../../../../components/styled/Containers';
 import {
@@ -513,7 +514,7 @@ const StorageUsage: React.FC = () => {
         </HeaderTitle>
         <View style={styles.section}>
           <Setting>
-            <SettingTitle>BitPay</SettingTitle>
+            <SettingLabel>BitPay</SettingLabel>
 
             {renderValue(metrics.appSize, 110)}
           </Setting>
@@ -521,14 +522,14 @@ const StorageUsage: React.FC = () => {
           <Hr />
 
           <Setting>
-            <SettingTitle>{t('Free Disk Storage')}</SettingTitle>
+            <SettingLabel>{t('Free Disk Storage')}</SettingLabel>
 
             {renderValue(metrics.deviceFreeStorage, 110)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>{t('Total Disk Storage')}</SettingTitle>
+            <SettingLabel>{t('Total Disk Storage')}</SettingLabel>
 
             {renderValue(metrics.deviceTotalStorage, 110)}
           </Setting>
@@ -538,66 +539,66 @@ const StorageUsage: React.FC = () => {
         </HeaderTitle>
         <View style={[styles.section, styles.lastSection]}>
           <Setting>
-            <SettingTitle>
+            <SettingLabel>
               {t('Wallets')} ({metrics.walletsCount || '0'})
-            </SettingTitle>
+            </SettingLabel>
 
             {renderValue(metrics.walletStorage)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>
+            <SettingLabel>
               {t('Gift Cards')} ({metrics.giftCount || '0'})
-            </SettingTitle>
+            </SettingLabel>
 
             {renderValue(metrics.giftCardStorage)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>
+            <SettingLabel>
               {t('Custom Tokens')} ({metrics.customTokenCount || '0'})
-            </SettingTitle>
+            </SettingLabel>
 
             {renderValue(metrics.customTokenStorage)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>
+            <SettingLabel>
               {t('Contacts')} ({metrics.contactCount || '0'})
-            </SettingTitle>
+            </SettingLabel>
 
             {renderValue(metrics.contactStorage)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>{t('Rates')}</SettingTitle>
+            <SettingLabel>{t('Rates')}</SettingLabel>
 
             {renderValue(metrics.ratesStorage)}
           </Setting>
 
           <Hr />
           <Setting onPress={handlePortfolioPress}>
-            <SettingTitle>
+            <SettingLabel>
               {t('Portfolio')} ({metrics.portfolioSnapshotsCount || '0'})
-            </SettingTitle>
+            </SettingLabel>
 
             {renderValue(metrics.portfolioPersistedStorage)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>{t('Shop Catalog')}</SettingTitle>
+            <SettingLabel>{t('Shop Catalog')}</SettingLabel>
 
             {renderValue(metrics.shopCatalogStorage)}
           </Setting>
 
           <Hr />
           <Setting>
-            <SettingTitle>{t('Filesystem Backup')}</SettingTitle>
+            <SettingLabel>{t('Filesystem Backup')}</SettingLabel>
 
             {renderValue(metrics.backupStorage)}
           </Setting>

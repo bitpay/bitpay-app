@@ -8,15 +8,6 @@ import {useDispatch, useSelector} from 'react-redux';
 import {BaseText, H4, TextAlign} from '../../styled/Text';
 import {AppActions} from '../../../store/app';
 import {RootState} from '../../../store';
-import {
-  Black,
-  Action,
-  SlateDark,
-  White,
-  Slate,
-  LightBlue,
-  Placeholder,
-} from '../../../styles/colors';
 import haptic from '../../haptic-feedback/haptic';
 
 import {
@@ -123,11 +114,7 @@ const ListHeader: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.listHeader,
-        {color: theme.dark ? White : SlateDark},
-        style,
-      ]}
+      style={[styles.listHeader, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -143,9 +130,9 @@ const NetworkChainContainer: React.FC<
         styles.networkChainContainer,
         selected
           ? [
-              {backgroundColor: theme.dark ? '#2240C440' : LightBlue},
+              {backgroundColor: theme.colors.bgHighlight},
               styles.networkChainContainerSelected,
-              {borderColor: Action},
+              {borderColor: theme.colors.borderSelected},
             ]
           : null,
         style,
@@ -161,7 +148,7 @@ export const NetworkName: React.FC<
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.networkName, {color: theme.dark ? White : Black}, style]}
+      style={[styles.networkName, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -420,7 +407,6 @@ const ChainSelectorModalContent = ({
       snapPoints={snapPoints}
       isVisible={isVisible}
       borderRadius={borderRadius}
-      backdropOpacity={0.4}
       onModalHide={handleContentModalHide}
       onBackdropPress={handleBackdropPress}>
       <View style={styles.chainSelectorContainer}>
@@ -436,7 +422,7 @@ const ChainSelectorModalContent = ({
             </SearchIconContainer>
             <SearchRoundInput
               placeholder={t('Search Networks')}
-              placeholderTextColor={theme.dark ? Slate : Placeholder}
+              placeholderTextColor={theme.colors.textPlaceholder}
               onChangeText={updateSearchResults}
             />
           </SearchRoundContainer>

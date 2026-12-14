@@ -2,7 +2,6 @@ import {H4, Paragraph} from '../../../../../components/styled/Text';
 import React, {useEffect, useState} from 'react';
 import {useTheme} from '../../../../../contexts';
 import {ScreenGutter} from '../../../../../components/styled/Containers';
-import {SlateDark, White} from '../../../../../styles/colors';
 import {
   Fee,
   FeeLevels,
@@ -120,7 +119,7 @@ const NetworkFeePolicyParagraph: React.FC<{children?: React.ReactNode}> = ({
     <Paragraph
       style={[
         styles.networkFeePolicyParagraph,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
       ]}>
       {children}
     </Paragraph>
@@ -161,6 +160,7 @@ const FeeOptions = ({
   chainName: string;
 }) => {
   const dispatch = useAppDispatch();
+  const theme = useTheme();
   const cachedFeeLevel = useAppSelector(({WALLET}) => WALLET.feeLevel[chain]);
   const [selectedLevel, setSelectedLevel] = useState(cachedFeeLevel);
 
@@ -180,7 +180,9 @@ const FeeOptions = ({
       }
     }
 
-    return '#E1E7E4';
+    // Steps not reached yet: tappable and mostly unlabeled, so they need
+    // 3:1 against the screen (control gray, like an "off" toggle).
+    return theme.colors.controlOff;
   };
 
   const isFirst = (index: number): boolean => {

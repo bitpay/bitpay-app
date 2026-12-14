@@ -21,7 +21,6 @@ import {
   SlateDark,
   White,
   Slate,
-  Black,
 } from '../../../styles/colors';
 import {BwcProvider} from '../../../lib/bwc';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -119,7 +118,7 @@ const GlobalSelectContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.globalSelectContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}

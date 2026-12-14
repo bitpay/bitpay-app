@@ -10,7 +10,6 @@ import {Key, Wallet} from '../../../store/wallet/wallet.models';
 import {
   Action,
   White,
-  Black,
   Slate,
   LightBlack,
   NeutralSlate,
@@ -107,7 +106,7 @@ const GlobalSelectContainer: React.FC<ViewProps> = ({style, ...rest}) => {
     <View
       style={[
         styles.globalSelectContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}

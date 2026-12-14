@@ -4,7 +4,11 @@ import {useNavigation, useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../../WalletGroup';
 import {useTheme} from '../../../../contexts';
-import {Hr, SettingTitle} from '../../../../components/styled/Containers';
+import {
+  Hr,
+  SettingLabel,
+  SettingTitle,
+} from '../../../../components/styled/Containers';
 import {LightBlack, NeutralSlate} from '../../../../styles/colors';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {useAppSelector} from '../../../../utils/hooks/useAppSelector';
@@ -136,6 +140,7 @@ export const getLinkedWallet = (key: Key, wallet: Wallet) => {
 
 const WalletInformation = () => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const logger = useLogger();
   const {
     params: {
@@ -288,7 +293,7 @@ const WalletInformation = () => {
         ) : (
           <>
             <InfoSettingsRow>
-              <SettingTitle>{t('Name (at creation)')}</SettingTitle>
+              <SettingLabel>{t('Name (at creation)')}</SettingLabel>
 
               <InfoLabel>
                 <H7>{walletName}</H7>
@@ -297,7 +302,7 @@ const WalletInformation = () => {
             <Hr />
 
             <InfoSettingsRow>
-              <SettingTitle>{t('Coin')}</SettingTitle>
+              <SettingLabel>{t('Coin')}</SettingLabel>
 
               <InfoLabel>
                 <H7>{formatCurrencyAbbreviation(currencyAbbreviation)}</H7>
@@ -306,7 +311,7 @@ const WalletInformation = () => {
             <Hr />
 
             <InfoSettingsRow>
-              <SettingTitle>{t('WalletId')}</SettingTitle>
+              <SettingLabel>{t('WalletId')}</SettingLabel>
             </InfoSettingsRow>
 
             <CopyRow
@@ -330,7 +335,7 @@ const WalletInformation = () => {
             {token ? (
               <>
                 <InfoSettingsRow>
-                  <SettingTitle>{t('Linked Ethereum Wallet')}</SettingTitle>
+                  <SettingLabel>{t('Linked Ethereum Wallet')}</SettingLabel>
 
                   <InfoLabel>
                     <H7>{getLinkedWallet(key, wallet)}</H7>
@@ -341,7 +346,7 @@ const WalletInformation = () => {
             ) : null}
 
             <InfoSettingsRow>
-              <SettingTitle>{t('Configuration (m-n)')}</SettingTitle>
+              <SettingLabel>{t('Configuration (m-n)')}</SettingLabel>
 
               <InfoLabel>
                 <H7>
@@ -354,7 +359,7 @@ const WalletInformation = () => {
             <Hr />
 
             <InfoSettingsRow>
-              <SettingTitle>{t('Network')}</SettingTitle>
+              <SettingLabel>{t('Network')}</SettingLabel>
 
               <InfoLabel>
                 <H7>{network}</H7>
@@ -365,7 +370,7 @@ const WalletInformation = () => {
             {IsUtxoChain(chain) ? (
               <>
                 <InfoSettingsRow>
-                  <SettingTitle>{t('Address Type')}</SettingTitle>
+                  <SettingLabel>{t('Address Type')}</SettingLabel>
 
                   <CopyRow
                     onPress={() => {
@@ -383,7 +388,7 @@ const WalletInformation = () => {
             ) : null}
 
             <InfoSettingsRow>
-              <SettingTitle>{t('Derivation Path')}</SettingTitle>
+              <SettingLabel>{t('Derivation Path')}</SettingLabel>
 
               <CopyRow
                 onPress={() => {
@@ -401,7 +406,7 @@ const WalletInformation = () => {
             {!keyId ? (
               <>
                 <InfoSettingsRow>
-                  <SettingTitle>{t('Read Only Wallet')}</SettingTitle>
+                  <SettingLabel>{t('Read Only Wallet')}</SettingLabel>
 
                   <InfoLabel>
                     <H7>{t('No private key')}</H7>
@@ -412,7 +417,7 @@ const WalletInformation = () => {
             ) : null}
 
             <InfoSettingsRow>
-              <SettingTitle>{t('Account')}</SettingTitle>
+              <SettingLabel>{t('Account')}</SettingLabel>
 
               <InfoLabel>
                 <H7>#{account}</H7>
@@ -449,7 +454,7 @@ const WalletInformation = () => {
               ({xPubKey}: {xPubKey: string}, index: number) => (
                 <View key={index}>
                   <InfoSettingsRow>
-                    <SettingTitle>{t('Copayer ') + index}</SettingTitle>
+                    <SettingLabel>{t('Copayer ') + index}</SettingLabel>
                   </InfoSettingsRow>
 
                   <CopyRow
@@ -466,7 +471,10 @@ const WalletInformation = () => {
                   </CopyRow>
 
                   <InfoSettingsRow>
-                    <H7>({rootPath})</H7>
+                    {/* Path under the key: supporting text. */}
+                    <H7 style={{color: theme.colors.textSecondary}}>
+                      ({rootPath})
+                    </H7>
                   </InfoSettingsRow>
                   <Hr />
                 </View>

@@ -6,13 +6,6 @@ import {
   SearchRoundInput,
 } from '../../components/styled/Containers';
 import {groupBy} from '../../utils/array';
-import {
-  Action,
-  LightBlue,
-  Slate,
-  White,
-  Placeholder,
-} from '../../styles/colors';
 import {BaseText} from '../../components/styled/Text';
 import SearchSvg from '../../../assets/img/search.svg';
 import ChevronDownSvgLight from '../../../assets/img/chevron-down-lightmode.svg';
@@ -106,8 +99,8 @@ export const SearchFilterContainer: React.FC<
       style={[
         styles.searchFilterContainer,
         {
-          borderColor: theme.dark ? Action : 'transparent',
-          backgroundColor: theme.dark ? '#2240C440' : LightBlue,
+          borderColor: theme.colors.bgHighlight,
+          backgroundColor: theme.colors.bgHighlight,
         },
         style,
       ]}
@@ -142,7 +135,7 @@ export const SearchFilterLabel: React.FC<
       maxFontSizeMultiplier={1.4}
       style={[
         styles.searchFilterLabel,
-        {color: theme.dark ? White : Action},
+        {color: theme.colors.textOnHighlight},
         style,
       ]}
       {...rest}
@@ -559,7 +552,7 @@ const SearchComponent = <T extends SearchableItem>({
             </SearchIconContainer>
             <View>
               <SearchRoundInput
-                placeholderTextColor={theme.dark ? Slate : Placeholder}
+                placeholderTextColor={theme.colors.textPlaceholder}
                 placeholder={t('Search')}
                 accessibilityLabel={t('Search')}
                 onChangeText={updateSearchResults}

@@ -372,7 +372,7 @@ export const ProfileSettingsScreen = ({}: ProfileProps) => {
                   }
                 }}>
                 {kycUiState === 'success' ? (
-                  <IconHomeIdentityVerified width={16} />
+                  <IconHomeIdentityVerified width={16} color={Action} />
                 ) : null}
                 <StatusPillText>{pillConfig.label}</StatusPillText>
                 {pillConfig.navigable ? (

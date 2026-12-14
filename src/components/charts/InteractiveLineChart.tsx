@@ -15,7 +15,6 @@ import Reanimated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import {Slate, SlateDark} from '../../styles/colors';
 import {isNumberSharedValue, type NumberSharedValue} from './sharedValueGuards';
 import {GRAPH_DRAWABLE_EPSILON} from '../../portfolio/core/lineChartMath';
 
@@ -519,7 +518,7 @@ const InteractiveLineChart = ({
       left: lineGraphLayout.x + stableHorizontalPadding,
       width: Math.max(0, lineGraphLayout.width - stableHorizontalPadding),
       top,
-      color: firstPointGuideLineColor ?? (theme.dark ? Slate : SlateDark),
+      color: firstPointGuideLineColor ?? theme.colors.iconDefault,
     };
   }, [
     BottomAxisLabel,
@@ -533,7 +532,7 @@ const InteractiveLineChart = ({
     showFirstPointGuideLine,
     stableHorizontalPadding,
     stableVerticalPadding,
-    theme.dark,
+    theme.colors.iconDefault,
   ]);
 
   const firstPointGuideLineTopTarget =

@@ -21,7 +21,7 @@ import {
   getProtocolName,
 } from '../../utils/helper-methods';
 import {ActivityIndicator, Platform, StyleSheet, View} from 'react-native';
-import {ProgressBlue} from '../../styles/colors';
+import {useTheme} from '../../contexts';
 import {SearchableItem} from '../chain-search/ChainSearch';
 import {IsERCToken, IsVMChain} from '../../store/wallet/utils/currency';
 import GasTokenSvg from '../../../assets/img/gas-token.svg';
@@ -185,6 +185,7 @@ const WalletRow = ({
   supportedTransactionCurrencies,
 }: Props) => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const stacked = useIsLargeFont();
   const {
     currencyName,
@@ -308,7 +309,7 @@ const WalletRow = ({
         </Column>
       ) : (
         <View style={styles.spinnerContainer}>
-          <ActivityIndicator color={ProgressBlue} />
+          <ActivityIndicator color={theme.colors.spinner} />
         </View>
       )}
     </RowContainer>

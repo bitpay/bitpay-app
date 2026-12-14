@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import Modal from 'react-native-modal';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import {
   useTheme,
   RouteProp,
@@ -531,6 +532,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
   const theme = useTheme();
+  const overlayColor = useStyledTheme().colors.bgOverlay;
   const insets = useSafeAreaInsets();
   const locationData = useAppSelector(({LOCATION}) => LOCATION.locationData);
   const network = useAppSelector(({APP}) => APP.network);
@@ -2139,7 +2141,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
           deviceHeight={HEIGHT}
           deviceWidth={WIDTH}
           backdropTransitionOutTiming={0}
-          backdropOpacity={0.85}
+          backdropOpacity={BACKDROP_OPACITY}
+          backdropColor={overlayColor}
           useNativeDriverForBackdrop={true}
           useNativeDriver={true}
           animationIn={'fadeInUp'}
@@ -2235,7 +2238,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
           deviceHeight={HEIGHT}
           deviceWidth={WIDTH}
           backdropTransitionOutTiming={0}
-          backdropOpacity={0.85}
+          backdropOpacity={BACKDROP_OPACITY}
+          backdropColor={overlayColor}
           useNativeDriverForBackdrop={true}
           useNativeDriver={true}
           animationIn={'fadeInUp'}

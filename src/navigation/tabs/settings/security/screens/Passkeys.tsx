@@ -13,12 +13,10 @@ import {
 import Button from '../../../../../components/button/Button';
 import {useTranslation} from 'react-i18next';
 import {
-  Action,
   Feather,
   LightBlack,
   Slate30,
   SlateDark,
-  White,
 } from '../../../../../styles/colors';
 import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import {Session} from '../../../../../store/bitpay-id/bitpay-id.models';
@@ -215,7 +213,8 @@ const OptionTitleText = ({
     <BaseText
       style={[
         styles.optionTitleText,
-        {color: theme.dark ? White : Action},
+        // Same as the shared options menu: black/white text, gray icon.
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -291,6 +290,7 @@ const DescriptionIntro = ({
 
 const PasskeyScreen: React.FC = () => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
@@ -647,7 +647,7 @@ const PasskeyScreen: React.FC = () => {
             disabled={listPasskeyCredentials.length > 4}
             onPress={createPasskey}>
             <OptionIconContainer>
-              <PasskeyPersonSetup />
+              <PasskeyPersonSetup color={theme.colors.iconDefault} />
             </OptionIconContainer>
             <OptionTextContainer>
               <OptionTitleText>{t('Create a Passkey')}</OptionTitleText>

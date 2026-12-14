@@ -2,6 +2,15 @@ import React from 'react';
 import {AppState, AppStateStatus, StyleSheet, View} from 'react-native';
 import {act, fireEvent, render} from '@test/render';
 import SheetModal, {isModalLayoutSheetOpen} from './SheetModal';
+import {BACKDROP_OPACITY, KEYPAD_BACKDROP_OPACITY} from '../backdrop';
+import {BitPayLightTheme} from '../../../../themes/bitpay';
+import {changeOpacity} from '../../../../utils/helper-methods';
+
+// The shared dim: bgOverlay (black) at BACKDROP_OPACITY (60%).
+const SHARED_DIM = changeOpacity(
+  BitPayLightTheme.colors.bgOverlay,
+  BACKDROP_OPACITY,
+);
 
 const mockOnBackdropPress = jest.fn();
 const mockOnModalHide = jest.fn();
@@ -285,7 +294,7 @@ describe('SheetModal bottom-sheet lifecycle', () => {
       '100%',
     ]);
     expect(mockModalBottomSheetProps.surface).toBeUndefined();
-    expect(mockModalBottomSheetProps.scrimColor).toBe('rgba(0, 0, 0, 0.4)');
+    expect(mockModalBottomSheetProps.scrimColor).toBe(SHARED_DIM);
     expect(mockModalBottomSheetProps.settleDuration).toBe(300);
     expect(sheet.getByTestId('sheet-content')).toBeTruthy();
 
@@ -386,6 +395,39 @@ describe('SheetModal bottom-sheet lifecycle', () => {
     ).toBe(false);
     act(() => jest.advanceTimersByTime(1000));
     expect(mockOnModalHide).not.toHaveBeenCalled();
+  });
+
+  it('dims the bottom-sheet backdrop with the shared overlay', () => {
+    render(<SheetModal {...bottomSheetProps(true)} />);
+
+    expect(SHARED_DIM).toBe('rgba(0, 0, 0, 0.6)');
+    expect(mockModalBottomSheetProps.scrimColor).toBe(SHARED_DIM);
+  });
+
+  it('lets a passed backdrop opacity win over the shared dim', () => {
+    render(
+      <SheetModal
+        {...bottomSheetProps(true, {
+          backdropOpacity: KEYPAD_BACKDROP_OPACITY,
+        })}
+      />,
+    );
+
+    expect(mockModalBottomSheetProps.scrimColor).toBe(
+      changeOpacity(BitPayLightTheme.colors.bgOverlay, KEYPAD_BACKDROP_OPACITY),
+    );
+  });
+
+  it('passes the shared dim to top sheets on the legacy modal', () => {
+    render(
+      <SheetModal
+        isVisible={true}
+        placement="top"
+        onBackdropPress={mockOnBackdropPress}
+      />,
+    );
+
+    expect(mockBaseModalProps.backdropOpacity).toBe(BACKDROP_OPACITY);
   });
 
   it('does not mount bottom-sheet children while hidden', () => {

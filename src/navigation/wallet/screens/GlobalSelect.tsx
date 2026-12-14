@@ -41,15 +41,6 @@ import {
 import {groupBy, uniqBy} from '../../../utils/array';
 import {KeyWalletsRowProps} from '../../../components/list/KeyWalletsRow';
 import {
-  Action,
-  Black,
-  LightBlack,
-  LightBlue,
-  LinkBlue,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
-import {
   H4,
   TextAlign,
   BaseText,
@@ -163,7 +154,6 @@ const styles = StyleSheet.create({
     height: 41,
     width: 41,
     borderRadius: 50,
-    backgroundColor: '#9ba3ae33',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -251,9 +241,19 @@ const styles = StyleSheet.create({
 
 const CloseModalButton: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => (
-  <TouchableOpacity style={[styles.closeModalButton, style]} {...rest} />
-);
+> = ({style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.closeModalButton,
+        {backgroundColor: theme.colors.bgSubtle},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 export interface CustomGlobalSelectCurrency {
   currencyAbbreviation: string;
@@ -284,7 +284,7 @@ export const WalletSelectMenuContainer = React.forwardRef<
       ref={ref}
       style={[
         styles.walletSelectMenuContainer,
-        {backgroundColor: theme.dark ? LightBlack : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -306,7 +306,7 @@ export const WalletSelectMenuHeaderContainer = React.forwardRef<
         {
           paddingBottom: currency ? 14 : 0,
           justifyContent: currency ? 'flex-start' : 'center',
-          borderBottomColor: theme.dark ? LightBlack : LightBlue,
+          borderBottomColor: theme.colors.borderDefault,
           borderBottomWidth: currency ? 1 : 0,
         },
         style,
@@ -365,7 +365,7 @@ const TitleNameContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.titleNameContainer,
-        {borderBottomColor: theme.dark ? SlateDark : LightBlue},
+        {borderBottomColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -380,7 +380,7 @@ const TitleName: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.titleName, {color: theme.dark ? White : SlateDark}, style]}
+      style={[styles.titleName, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -397,10 +397,7 @@ const CloseButtonText: React.FC<React.ComponentProps<typeof Paragraph>> = ({
 }) => {
   const theme = useTheme();
   return (
-    <Paragraph
-      style={[{color: theme.dark ? LinkBlue : Action}, style]}
-      {...rest}
-    />
+    <Paragraph style={[{color: theme.colors.textLink}, style]} {...rest} />
   );
 };
 
@@ -423,7 +420,7 @@ const FlashListCointainer: React.FC<
     <Animated.View
       style={[
         styles.flashListContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}

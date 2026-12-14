@@ -13,23 +13,14 @@ import {getCurrencyAbbreviation, sleep} from '../../../../utils/helper-methods';
 import {BaseText, TextAlign} from '../../../../components/styled/Text';
 import {Hr} from '../../../../components/styled/Containers';
 import haptic from '../../../../components/haptic-feedback/haptic';
-import {
-  NeutralSlate,
-  SlateDark,
-  LightBlack,
-  White,
-} from '../../../../styles/colors';
 import {deleteContact} from '../../../../store/contact/contact.actions';
 import Settings from '../../../../components/settings/Settings';
 import {showBottomNotificationModal} from '../../../../store/app/app.actions';
 
 import ContactIcon from '../components/ContactIcon';
 import SendIcon from '../../../../../assets/img/send-icon.svg';
-import SendIconWhite from '../../../../../assets/img/send-icon-white.svg';
 import DeleteIcon from '../../../../../assets/img/delete-icon.svg';
 import EditIcon from '../../../../../assets/img/edit-icon.svg';
-import EditIconWhite from '../../../../../assets/img/edit-icon-white.svg';
-import DeleteIconWhite from '../../../../../assets/img/delete-icon-white.svg';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {getContactSendRecipient} from '../../../wallet/screens/send/sendTo.utils';
 import {useTranslation} from 'react-i18next';
@@ -121,9 +112,15 @@ const styles = StyleSheet.create({
   },
 });
 
-const Title: React.FC<{children?: React.ReactNode}> = ({children}) => (
-  <BaseText style={styles.title}>{children}</BaseText>
-);
+// Row label (Email, Name, Address, …): table label color (textSecondary).
+const Title: React.FC<{children?: React.ReactNode}> = ({children}) => {
+  const theme = useTheme();
+  return (
+    <BaseText style={[styles.title, {color: theme.colors.textSecondary}]}>
+      {children}
+    </BaseText>
+  );
+};
 
 const DetailInfo: React.FC<React.ComponentProps<typeof TextAlign>> = ({
   style,
@@ -139,7 +136,8 @@ const AddressText: React.FC<React.ComponentProps<typeof BaseText>> = ({
     <BaseText
       style={[
         styles.addressText,
-        {color: theme.dark ? NeutralSlate : '#6F7782'},
+        // The address is a value: primary text.
+        {color: theme.colors.textPrimary},
         style,
       ]}
       {...rest}
@@ -161,7 +159,7 @@ const OptionContainer: React.FC<
     <TouchableOpacity
       style={[
         styles.optionContainer,
-        {borderTopColor: theme.dark ? SlateDark : '#ebecee'},
+        {borderTopColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -169,18 +167,31 @@ const OptionContainer: React.FC<
   );
 };
 
-const OptionTitleText: React.FC<{children?: React.ReactNode}> = ({
-  children,
-}) => <BaseText style={styles.optionTitleText}>{children}</BaseText>;
+// Option rows match the shared options menu: black/white text, gray icons;
+// destructive rows (Delete) are red.
+const OptionTitleText: React.FC<{
+  children?: React.ReactNode;
+  danger?: boolean;
+}> = ({children, danger}) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[
+        styles.optionTitleText,
+        {
+          color: danger ? theme.colors.textDanger : theme.colors.textPrimary,
+        },
+      ]}>
+      {children}
+    </BaseText>
+  );
+};
 
 const ModalContainer: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
     <View
-      style={[
-        styles.modalContainer,
-        {backgroundColor: theme.dark ? LightBlack : White},
-      ]}>
+      style={[styles.modalContainer, {backgroundColor: theme.colors.bgSheet}]}>
       {children}
     </View>
   );
@@ -190,6 +201,7 @@ interface ModalOpt {
   img?: ReactElement;
   title: string;
   onPress: () => void;
+  danger?: boolean;
 }
 
 const ContactsDetails = ({
@@ -231,7 +243,7 @@ const ContactsDetails = ({
 
   if (availableWallets.length) {
     contactOptions.push({
-      img: theme.dark ? <SendIconWhite /> : <SendIcon />,
+      img: <SendIcon color={theme.colors.iconDefault} />,
       title: t('Send to this contact'),
       onPress: async () => {
         setShowIconOptions(false);
@@ -245,7 +257,7 @@ const ContactsDetails = ({
   }
 
   contactOptions.push({
-    img: theme.dark ? <EditIconWhite /> : <EditIcon />,
+    img: <EditIcon color={theme.colors.iconDefault} />,
     title: t('Edit Contact'),
     onPress: async () => {
       setShowIconOptions(false);
@@ -258,8 +270,9 @@ const ContactsDetails = ({
   });
 
   contactOptions.push({
-    img: theme.dark ? <DeleteIconWhite /> : <DeleteIcon />,
+    img: <DeleteIcon color={theme.colors.iconDanger} />,
     title: t('Delete Contact'),
+    danger: true,
     onPress: async () => {
       setShowIconOptions(false);
       await sleep(500);
@@ -440,20 +453,24 @@ const ContactsDetails = ({
         isVisible={showIconOptions}
         onBackdropPress={() => setShowIconOptions(false)}>
         <ModalContainer>
-          {contactOptions.map(({img, title: optionTitle, onPress}, index) => (
-            <OptionContainer
-              key={index}
-              testID={`contacts-details-option-${optionTitle
-                .toLowerCase()
-                .replace(/\s+/g, '-')}-button`}
-              accessibilityLabel={optionTitle}
-              onPress={onPress}>
-              <View style={styles.optionIconContainer}>{img}</View>
-              <View style={styles.optionTextContainer}>
-                <OptionTitleText>{optionTitle}</OptionTitleText>
-              </View>
-            </OptionContainer>
-          ))}
+          {contactOptions.map(
+            ({img, title: optionTitle, onPress, danger}, index) => (
+              <OptionContainer
+                key={index}
+                testID={`contacts-details-option-${optionTitle
+                  .toLowerCase()
+                  .replace(/\s+/g, '-')}-button`}
+                accessibilityLabel={optionTitle}
+                onPress={onPress}>
+                <View style={styles.optionIconContainer}>{img}</View>
+                <View style={styles.optionTextContainer}>
+                  <OptionTitleText danger={danger}>
+                    {optionTitle}
+                  </OptionTitleText>
+                </View>
+              </OptionContainer>
+            ),
+          )}
         </ModalContainer>
       </SheetModal>
     </SafeAreaView>

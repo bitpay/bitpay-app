@@ -2,7 +2,6 @@ import React, {ReactNode} from 'react';
 import {StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {useTheme} from '../../contexts';
 import {BaseText} from '../styled/Text';
-import {LightBlack, Slate30, SlateDark} from '../../styles/colors';
 
 export type WalletTypeBadgeSize = 'list' | 'card';
 
@@ -50,7 +49,7 @@ const WalletTypeBadge: React.FC<Props> = ({
     <View
       style={[
         styles.container,
-        {borderColor: theme.dark ? LightBlack : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}>
       {icon}
@@ -58,7 +57,7 @@ const WalletTypeBadge: React.FC<Props> = ({
         style={[
           styles.label,
           size === 'card' ? styles.cardLabel : styles.listLabel,
-          {color: theme.dark ? Slate30 : SlateDark},
+          {color: theme.colors.textSecondary},
         ]}>
         {label}
       </BaseText>

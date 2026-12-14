@@ -3,13 +3,6 @@ import {StyleSheet, View} from 'react-native';
 import {MaterialTopTabBarProps} from '@react-navigation/material-top-tabs';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useTheme} from '../../contexts';
-import {
-  Action,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from '../../styles/colors';
 import {BaseText} from '../styled/Text';
 import {WIDTH} from '../styled/Containers';
 
@@ -55,7 +48,7 @@ const CustomTabBar: React.FC<MaterialTopTabBarProps> = ({
   descriptors,
   navigation,
 }) => {
-  const {dark} = useTheme();
+  const {colors} = useTheme();
   const numTabs = state.routes.length;
   const totalWidth = tabWidth * numTabs + gutter * 4;
 
@@ -65,7 +58,7 @@ const CustomTabBar: React.FC<MaterialTopTabBarProps> = ({
         styles.tabBarContainer,
         {
           width: totalWidth,
-          backgroundColor: dark ? LightBlack : NeutralSlate,
+          backgroundColor: colors.bgSubtle,
         },
       ]}>
       {state.routes.map((route, index) => {
@@ -75,8 +68,16 @@ const CustomTabBar: React.FC<MaterialTopTabBarProps> = ({
           typeof options.tabBarLabel === 'string'
             ? options.tabBarLabel
             : route.name;
+        // The icon uses the same color as its label.
+        const labelColor = isFocused
+          ? colors.textOnAction
+          : colors.textSecondary;
         const tabBarIcon = options?.tabBarIcon
-          ? options.tabBarIcon({focused: isFocused, color: White, size: 20})
+          ? options.tabBarIcon({
+              focused: isFocused,
+              color: labelColor,
+              size: 20,
+            })
           : null;
         return (
           <TouchableOpacity
@@ -85,7 +86,7 @@ const CustomTabBar: React.FC<MaterialTopTabBarProps> = ({
               styles.tabButton,
               {
                 width: tabWidth,
-                backgroundColor: isFocused ? Action : 'transparent',
+                backgroundColor: isFocused ? colors.bgAction : 'transparent',
               },
             ]}
             onPressOut={_event => {
@@ -103,16 +104,7 @@ const CustomTabBar: React.FC<MaterialTopTabBarProps> = ({
             <BaseText
               numberOfLines={2}
               maxFontSizeMultiplier={1.6}
-              style={[
-                styles.tabLabel,
-                {
-                  color: dark
-                    ? NeutralSlate
-                    : isFocused
-                    ? NeutralSlate
-                    : SlateDark,
-                },
-              ]}>
+              style={[styles.tabLabel, {color: labelColor}]}>
               {tabBarLabel}
             </BaseText>
           </TouchableOpacity>

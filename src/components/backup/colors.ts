@@ -46,7 +46,6 @@ export const useBackupColors = () => {
     borderCard: dark ? LightBlack : Slate30,
     gain: '#004D27',
     progressTrack: Grey,
-    keyCardBg: dark ? '#111111' : White,
     screenBg: dark ? Black : White,
   };
 };

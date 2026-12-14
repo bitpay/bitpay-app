@@ -29,7 +29,8 @@ const RULES: [Role, Role[], number][] = [
   ['textPlaceholder', ['bgScreen', 'bgCard', 'bgSheet'], 4.5],
   ['textQuickActionLabel', ['bgScreen'], 4.5],
   ['textOnHighlight', ['bgHighlight'], 4.5],
-  ['textOnAction', ['bgAction'], 4.5],
+  // White text on filled backgrounds.
+  ['textOnAction', ['bgAction', 'bgActionStrong', 'bgSuccess'], 4.5],
   ['textOnDanger', ['bgDanger'], 4.5],
   ['textDanger', ['bgDangerTint'], 4.5],
   ['textSuccess', ['bgSuccessTint'], 4.5],
@@ -37,12 +38,13 @@ const RULES: [Role, Role[], number][] = [
   ['borderInput', [...SURFACES, 'bgPressed'], 3],
   ['borderFocus', ['bgScreen', 'bgCard', 'bgSheet'], 3],
   ['borderSelected', ['bgScreen', 'bgCard', 'bgSheet'], 3],
+  ['borderSelected', ['bgHighlight'], 3],
   ['borderDanger', ['bgScreen', 'bgCard', 'bgSheet'], 3],
   ['iconDefault', ['bgScreen', 'bgCard', 'bgSheet'], 3],
   ['iconAccent', ['bgScreen', 'bgCard', 'bgSheet'], 3],
-  ['iconOnFill', ['bgAction', 'bgQuickAction'], 3],
-  // Cancel pill label on its subtle fill.
-  ['textOnSubtle', ['bgSubtle'], 4.5],
+  ['iconOnFill', ['bgAction', 'bgActionStrong', 'bgQuickAction'], 3],
+  // Cancel pill label on its subtle fill (the pill uses bgSubtleOnSheet).
+  ['textOnSubtle', ['bgSubtle', 'bgSubtleOnSheet'], 4.5],
   // Status icons (info, success, warning, error): the white symbol on its
   // shape, and the shape on every surface and on its own tint (3:1, graphics).
   ['iconOnFill', ['iconInfo', 'iconSuccess', 'iconWarning', 'iconDanger'], 3],

@@ -4,7 +4,7 @@ import {useTranslation} from 'react-i18next';
 import {StyleSheet, TextInput, View} from 'react-native';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {Hr, ImportTextInput} from '../../../../../components/styled/Containers';
-import {H7} from '../../../../../components/styled/Text';
+import {DetailLabel} from '../../../../../components/styled/Text';
 import {
   Action,
   Black,
@@ -173,7 +173,7 @@ export const TxDescription = ({
   return (
     <>
       <View style={styles.row}>
-        <H7>{t('Tx Description')}</H7>
+        <DetailLabel>{t('Tx Description')}</DetailLabel>
         <View style={styles.container}>
           <View
             style={[

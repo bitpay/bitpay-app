@@ -10,7 +10,6 @@ import {H5, ListItemSubText} from '../styled/Text';
 import {CurrencyImage} from '../currency-image/CurrencyImage';
 import {GlobalSelectObj} from '../../navigation/wallet/screens/GlobalSelect';
 import {useTheme} from '../../contexts';
-import {Slate, Slate30} from '../../styles/colors';
 import AngleRightSvg from '../../../assets/img/angle-right.svg';
 import {Img} from '../../navigation/tabs/home/components/Wallet';
 import {orderBy} from '../../utils/array';
@@ -48,7 +47,7 @@ export const AvailableWalletsPill: React.FC<
     <View
       style={[
         styles.availableWalletsPill,
-        {borderColor: theme.dark ? Slate : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}

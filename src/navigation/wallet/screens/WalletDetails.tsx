@@ -403,10 +403,19 @@ const LockedBalanceContainer: React.FC<
   <TouchableOpacity style={[styles.lockedBalanceContainer, style]} {...rest} />
 );
 
+// "Total Locked Balance" label: table label color (textSecondary).
 const Description: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
-}) => <BaseText style={[styles.description, style]} {...rest} />;
+}) => {
+  const theme = useStyledTheme();
+  return (
+    <BaseText
+      style={[styles.description, {color: theme.colors.textSecondary}, style]}
+      {...rest}
+    />
+  );
+};
 
 const TailContainer: React.FC<React.ComponentProps<typeof View>> = ({
   style,
@@ -429,7 +438,8 @@ const Fiat: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useStyledTheme();
   return (
     <BaseText
-      style={[styles.fiat, {color: theme.dark ? White : SlateDark}, style]}
+      // Fiat equivalent under the value: supporting text.
+      style={[styles.fiat, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );

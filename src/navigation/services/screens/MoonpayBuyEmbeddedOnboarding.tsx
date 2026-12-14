@@ -31,6 +31,7 @@ import WebView, {
   WebViewNavigation,
 } from 'react-native-webview';
 import Modal from 'react-native-modal';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import {HEIGHT, WIDTH} from '../../../components/styled/Containers';
 import {IS_ANDROID} from '../../../constants';
 import {useTheme} from '../../../contexts';
@@ -756,7 +757,8 @@ const MoonpayBuyEmbeddedOnboarding = ({
         deviceHeight={HEIGHT}
         deviceWidth={WIDTH}
         backdropTransitionOutTiming={0}
-        backdropOpacity={0.85}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         useNativeDriverForBackdrop={true}
         useNativeDriver={true}
         animationIn={'fadeInUp'}

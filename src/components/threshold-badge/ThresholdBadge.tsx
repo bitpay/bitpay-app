@@ -1,7 +1,7 @@
 import React from 'react';
 import {StyleProp, StyleSheet, View, ViewStyle} from 'react-native';
 import {useTranslation} from 'react-i18next';
-import {Warning, Warning25} from '../../styles/colors';
+import {useTheme} from '../../contexts';
 import {BaseText} from '../styled/Text';
 import WalletTypeBadge, {
   WalletTypeBadgeSize,
@@ -16,13 +16,11 @@ interface Props {
 
 const styles = StyleSheet.create({
   betaBadge: {
-    backgroundColor: Warning25,
     borderRadius: 100,
     paddingVertical: 2,
     paddingHorizontal: 4,
   },
   betaBadgeText: {
-    color: Warning,
     fontSize: 10,
     lineHeight: 13,
   },
@@ -30,14 +28,27 @@ const styles = StyleSheet.create({
 
 const ThresholdBadge: React.FC<Props> = ({m, n, size = 'list', style}) => {
   const {t} = useTranslation();
+  const theme = useTheme();
 
+  // "Beta" tag: a blue tag (blue tint with blue text), like the other
+  // info tags. Beta is not a warning.
   return (
     <WalletTypeBadge
       size={size}
       style={style}
       icon={
-        <View style={styles.betaBadge}>
-          <BaseText style={styles.betaBadgeText}>{t('Beta')}</BaseText>
+        <View
+          style={[
+            styles.betaBadge,
+            {backgroundColor: theme.colors.bgHighlight},
+          ]}>
+          <BaseText
+            style={[
+              styles.betaBadgeText,
+              {color: theme.colors.textOnHighlight},
+            ]}>
+            {t('Beta')}
+          </BaseText>
         </View>
       }
       label={`${t('Threshold')} ${m}/${n}`}

@@ -4,7 +4,6 @@ import haptic from '../../../components/haptic-feedback/haptic';
 import RefreshIcon from '../../../components/icons/refresh/RefreshIcon';
 import {useTheme} from '../../../contexts';
 import {BaseText, H4} from '../../../components/styled/Text';
-import {Action, NeutralSlate, SlateDark} from '../../../styles/colors';
 import {useTranslation} from 'react-i18next';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 
@@ -53,7 +52,6 @@ const styles = StyleSheet.create({
   bchHeader: {
     marginBottom: 30,
     borderBottomWidth: 1,
-    borderBottomColor: '#979797',
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -87,7 +85,8 @@ const Refresh: React.FC<React.ComponentProps<typeof TouchableOpacity>> = ({
     <TouchableOpacity
       style={[
         styles.refresh,
-        {backgroundColor: theme.dark ? '#616161' : '#F5F7F8'},
+        // Header button in a sheet: gray circle (bgSubtleOnSheet).
+        {backgroundColor: theme.colors.bgSubtleOnSheet},
         style,
       ]}
       {...rest}
@@ -103,16 +102,23 @@ const BchHeaderAction: React.FC<
   React.PropsWithChildren<
     BchHeaderActionProps & React.ComponentProps<typeof TouchableOpacity>
   >
-> = ({isActive, style, ...rest}) => (
-  <TouchableOpacity
-    style={[
-      styles.bchHeaderAction,
-      {borderBottomColor: isActive ? Action : 'transparent'},
-      style,
-    ]}
-    {...rest}
-  />
-);
+> = ({isActive, style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.bchHeaderAction,
+        {
+          borderBottomColor: isActive
+            ? theme.colors.borderSelected
+            : 'transparent',
+        },
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 interface BchHeaderActionTextProps {
   isActive: boolean;
@@ -130,10 +136,8 @@ const BchHeaderActionText: React.FC<
         styles.bchHeaderActionText,
         {
           color: isActive
-            ? theme.colors.text
-            : theme.dark
-            ? NeutralSlate
-            : SlateDark,
+            ? theme.colors.textPrimary
+            : theme.colors.textSecondary,
         },
         style,
       ]}
@@ -169,8 +173,12 @@ const ReceiveAddressHeader = ({
       const {disabled, activeItem, onPressChange, items} =
         contextHandlers || {};
       return (
-        <View style={styles.bchHeader}>
-          <H4 style={{color: theme.colors.text}}>{t('Address')}</H4>
+        <View
+          style={[
+            styles.bchHeader,
+            {borderBottomColor: theme.colors.borderDefault},
+          ]}>
+          <H4 style={{color: theme.colors.textPrimary}}>{t('Address')}</H4>
 
           <View style={styles.bchHeaderActions}>
             {items &&
@@ -200,7 +208,7 @@ const ReceiveAddressHeader = ({
     default:
       return (
         <View style={styles.header}>
-          <H4 style={{color: theme.colors.text}}>{t('Address')}</H4>
+          <H4 style={{color: theme.colors.textPrimary}}>{t('Address')}</H4>
           <RefreshContainer>
             {showRefresh ? (
               <Refresh

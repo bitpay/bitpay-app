@@ -12,18 +12,6 @@ import {useTheme} from '../../contexts';
 import ObfuscationHide from '../../../assets/img/obfuscation-hide.svg';
 import ObfuscationShow from '../../../assets/img/obfuscation-show.svg';
 import Search from '../../../assets/img/search.svg';
-import {
-  Black,
-  Caution,
-  LightBlack,
-  LightBlue,
-  LuckySevens,
-  NeutralSlate,
-  ProgressBlue,
-  Slate,
-  White,
-  Placeholder,
-} from '../../styles/colors';
 import {ActiveOpacity} from '../styled/Containers';
 import {BaseText} from '../styled/Text';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
@@ -82,11 +70,9 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '500',
-    opacity: 0.75,
     marginBottom: 6,
   },
   errorText: {
-    color: Caution,
     fontSize: 12,
     fontWeight: '500',
     marginTop: 4,
@@ -107,23 +93,18 @@ const InputContainer: React.FC<
     <View
       style={[
         styles.inputContainer,
-        {borderColor: LuckySevens},
+        {borderColor: theme.colors.borderInput},
         paddingRight ? {paddingRight} : null,
-        isFocused
-          ? {
-              backgroundColor: theme.dark ? 'transparent' : '#fafbff',
-              borderColor: LuckySevens,
-              borderBottomColor: ProgressBlue,
-            }
-          : null,
+        isFocused ? {borderBottomColor: theme.colors.borderFocus} : null,
+        // Error wins over focus, including the bottom line.
         isError
           ? {
-              backgroundColor: theme.dark ? '#090304' : '#EF476F0A',
-              borderColor: '#fbc7d1',
-              borderBottomColor: Caution,
+              borderColor: theme.colors.borderDanger,
+              borderBottomColor: theme.colors.borderDanger,
             }
           : null,
-        disabled ? {borderColor: theme.dark ? LightBlack : NeutralSlate} : null,
+        // Sheet-safe subtle color, so the outline still shows inside dark sheets.
+        disabled ? {borderColor: theme.colors.bgSubtleOnSheet} : null,
         style,
       ]}
       {...rest}
@@ -134,7 +115,7 @@ const InputContainer: React.FC<
 const Affix: React.FC<React.PropsWithChildren<{}>> = ({children}) => {
   const theme = useTheme();
   return (
-    <View style={[styles.affix, {backgroundColor: theme.dark ? Black : White}]}>
+    <View style={[styles.affix, {backgroundColor: theme.colors.bgScreen}]}>
       {children}
     </View>
   );
@@ -144,10 +125,7 @@ const Separator: React.FC = () => {
   const theme = useTheme();
   return (
     <View
-      style={[
-        styles.separator,
-        {borderRightColor: theme.dark ? '#45484E' : LightBlue},
-      ]}
+      style={[styles.separator, {borderRightColor: theme.colors.borderDefault}]}
     />
   );
 };
@@ -165,13 +143,9 @@ const Input = React.forwardRef<TextInput, InputProps & TextInputMaskProps>(
           styles.input,
           {
             backgroundColor: disabled
-              ? theme.dark
-                ? LightBlack
-                : NeutralSlate
-              : theme.dark
-              ? Black
-              : White,
-            color: isError ? Caution : theme.colors.text,
+              ? theme.colors.bgSubtle
+              : theme.colors.bgScreen,
+            color: isError ? theme.colors.textDanger : theme.colors.textPrimary,
           },
           style,
         ]}
@@ -188,7 +162,7 @@ const Label: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.label, {color: theme.dark ? White : LightBlack}, style]}
+      style={[styles.label, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -197,7 +171,15 @@ const Label: React.FC<React.ComponentProps<typeof BaseText>> = ({
 const ErrorText: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
-}) => <BaseText style={[styles.errorText, style]} {...rest} />;
+}) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      style={[styles.errorText, {color: theme.colors.textDanger}, style]}
+      {...rest}
+    />
+  );
+};
 
 export const IconContainer: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
@@ -328,7 +310,7 @@ const BoxInput = React.forwardRef<
 
           <Input
             keyboardType={_keyboardType}
-            placeholderTextColor={theme.dark ? Slate : Placeholder}
+            placeholderTextColor={theme.colors.textPlaceholder}
             {...props}
             editable={!disabled}
             ref={ref}
