@@ -24,8 +24,11 @@ import {
   updateKeyName,
   updatePortfolioBalance,
 } from '../../../store/wallet/wallet.actions';
-import {Key} from '../../../store/wallet/wallet.models';
-import {getMatchedKey} from '../../../store/wallet/utils/wallet';
+import {Key, Wallet} from '../../../store/wallet/wallet.models';
+import {
+  getMatchedKey,
+  isMatchedWallet,
+} from '../../../store/wallet/utils/wallet';
 import {populateImportedKeyPortfolio} from '../../../store/portfolio';
 import {Analytics} from '../../../store/analytics/analytics.effects';
 import {
@@ -170,9 +173,11 @@ export const useBackupPasswordLockout = () => {
 
 export const useCloudBackupRestore = ({
   context,
+  targetKeyId,
   onUsePhrase,
 }: {
   context?: string;
+  targetKeyId?: string;
   onUsePhrase: () => void;
 }) => {
   const {t} = useTranslation();
@@ -380,7 +385,7 @@ export const useCloudBackupRestore = ({
     if (keyshare) {
       const decryptedKeyshare = keyshare;
       dispatch(AppActions.backupPasswordFailedAttempts(0));
-      const {key: keyshareKey} = JSON.parse(decryptedKeyshare);
+      const {key: keyshareKey, credentials} = JSON.parse(decryptedKeyshare);
       const existingTssKey = keyshareKey
         ? getMatchedKey(
             keyshareKey,
@@ -389,8 +394,17 @@ export const useCloudBackupRestore = ({
             ),
           )
         : undefined;
+      const complete =
+        existingTssKey &&
+        Array.isArray(credentials) &&
+        credentials.length > 0 &&
+        credentials.every(
+          (item: Wallet['credentials']) =>
+            item?.walletId &&
+            isMatchedWallet({credentials: item}, existingTssKey.wallets),
+        );
       return importAndOpen(backup.source, async () =>
-        existingTssKey
+        complete
           ? existingTssKey
           : ((await dispatch<any>(
               startImportTSSFile(decryptedKeyshare, {}),
@@ -404,10 +418,58 @@ export const useCloudBackupRestore = ({
     }
     dispatch(AppActions.backupPasswordFailedAttempts(0));
     const header = readCloudBackupHeader(text);
-    const existingKey = getMatchedKey(
-      {id: header.keyId, fingerPrint: header.fingerPrint},
-      Object.values(keys).filter(k => !k.id.includes('readonly')),
-    );
+    let needsPassphrase =
+      !!payload.mnemonicHasPassphrase || (!header.fingerPrint && !!passphrase);
+    let passphraseMatches = true;
+    try {
+      if (header.fingerPrint) {
+        needsPassphrase ||= !isKeyPassphrase(
+          payload.mnemonic,
+          '',
+          header.fingerPrint,
+        );
+        if (needsPassphrase && passphrase) {
+          passphraseMatches = isKeyPassphrase(
+            payload.mnemonic,
+            passphrase,
+            header.fingerPrint,
+          );
+        }
+      }
+    } catch {
+      await fail(backup.source, 'damaged');
+      showDamaged(backup.source);
+      return 'failed';
+    }
+    if (needsPassphrase) {
+      if (!passphrase) {
+        await fail(backup.source, 'passphrase_missing');
+        showSheet(
+          'warning',
+          t('Recovery phrase password required'),
+          t(
+            'This key’s recovery phrase is protected with a password. Enter it in Advanced Options, then try again.',
+          ),
+          [{text: t('OK'), action: () => {}, primary: true}],
+        );
+        return 'failed';
+      }
+      if (!passphraseMatches) {
+        await fail(backup.source, 'passphrase_wrong');
+        showSheet(
+          'warning',
+          t('Incorrect recovery phrase password'),
+          t(
+            'Check the recovery phrase password in Advanced Options, then try again.',
+          ),
+          [{text: t('OK'), action: () => {}, primary: true}],
+        );
+        return 'failed';
+      }
+    }
+    const existingKey = targetKeyId
+      ? undefined
+      : getMatchedKey({fingerPrint: header.fingerPrint}, Object.values(keys));
     if (existingKey) {
       return importAndOpen(
         backup.source,
@@ -424,42 +486,6 @@ export const useCloudBackupRestore = ({
         },
       );
     }
-    if (payload.mnemonicHasPassphrase) {
-      if (!passphrase) {
-        await fail(backup.source, 'passphrase_missing');
-        showSheet(
-          'warning',
-          t('Recovery phrase password required'),
-          t(
-            'This key’s recovery phrase is protected with a password. Enter it in Advanced Options, then try again.',
-          ),
-          [{text: t('OK'), action: () => {}, primary: true}],
-        );
-        return 'failed';
-      }
-      let passphraseMatches = true;
-      try {
-        passphraseMatches =
-          !header.fingerPrint ||
-          isKeyPassphrase(payload.mnemonic, passphrase, header.fingerPrint);
-      } catch {
-        await fail(backup.source, 'damaged');
-        showDamaged(backup.source);
-        return 'failed';
-      }
-      if (!passphraseMatches) {
-        await fail(backup.source, 'passphrase_wrong');
-        showSheet(
-          'warning',
-          t('Incorrect recovery phrase password'),
-          t(
-            'Check the recovery phrase password in Advanced Options, then try again.',
-          ),
-          [{text: t('OK'), action: () => {}, primary: true}],
-        );
-        return 'failed';
-      }
-    }
     const restoredPayload = payload;
     return importAndOpen(
       backup.source,
@@ -467,11 +493,12 @@ export const useCloudBackupRestore = ({
         dispatch(
           startRestoreRecoveryPhrase(
             restoredPayload.mnemonic,
-            restoredPayload.mnemonicHasPassphrase ? passphrase : undefined,
+            needsPassphrase ? passphrase : undefined,
+            targetKeyId,
           ),
         ),
       key => {
-        if (restoredPayload.keyName) {
+        if (!targetKeyId && restoredPayload.keyName) {
           dispatch(
             updateKeyName({keyId: key.id, name: restoredPayload.keyName}),
           );

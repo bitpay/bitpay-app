@@ -116,6 +116,50 @@ describe('wallet secrets slice', () => {
     expect(next.tssSessionByKeyId.key1).toEqual(key.tssSession);
   });
 
+  it.each([
+    {replaceWalletIds: ['w1'], expected: {requestPrivKey: 'new'}},
+    {
+      replaceWalletIds: undefined,
+      expected: {requestPrivKey: 'new', mnemonicEncrypted: 'previous'},
+    },
+  ])(
+    'rehydrates only the expected secrets after import with replaceWalletIds=$replaceWalletIds',
+    ({replaceWalletIds, expected}) => {
+      const previous = {
+        ...initialWalletSecretsState,
+        byKeyIdAndWalletId: {
+          key1: {
+            w1: {mnemonicEncrypted: 'previous'},
+            w2: {requestPrivKey: 'retained'},
+          },
+        },
+      };
+      const next = walletSecretsReducer(previous, {
+        type: WalletActionTypes.SUCCESS_IMPORT,
+        payload: {
+          key: {
+            id: 'key1',
+            wallets: [
+              {id: 'w1', credentials: {requestPrivKey: 'new'}},
+              {id: 'w2', credentials: {}},
+            ],
+          },
+          replaceWalletIds,
+        },
+      } as any);
+      const wallets = [
+        {id: 'w1', credentials: {}},
+        {id: 'w2', credentials: {}},
+      ];
+      const action = rehydrate({keys: {key1: {id: 'key1', wallets}}}, next);
+
+      expect(action.payload.keys.key1.wallets[0].credentials).toEqual(expected);
+      expect(action.payload.keys.key1.wallets[1].credentials).toEqual({
+        requestPrivKey: 'retained',
+      });
+    },
+  );
+
   it('drops every secret owned by a deleted key', () => {
     const withKey = walletSecretsReducer(initialWalletSecretsState, {
       type: WalletActionTypes.SUCCESS_CREATE_KEY,

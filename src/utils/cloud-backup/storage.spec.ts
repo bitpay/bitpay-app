@@ -13,6 +13,7 @@ import {
   getCloudKeyshareFileName,
   groupBackupsByKey,
   saveCloudBackupFile,
+  snapshotCloudBackupFiles,
 } from './storage';
 
 jest.mock('../helper-methods', () => ({
@@ -124,9 +125,10 @@ describe('saveCloudBackupFile', () => {
   });
 
   it('fails when the cloud does not return what was written', async () => {
-    storageMock.readFile.mockResolvedValue('');
+    storageMock.readFile.mockResolvedValue('other backup');
 
     expect((await saveError()).reason).toBe('not_confirmed');
+    expect(storageMock.unlink).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -277,97 +279,172 @@ describe('saveCloudBackupFile', () => {
 });
 
 describe('deleteCloudBackupFiles', () => {
-  const deleteStorageMock = Object.assign(storageMock, {
-    readdir: jest.fn(),
-    unlink: jest.fn(),
-  });
+  const os = Platform.OS;
+  const originalGetCurrentUser = GoogleSignin.getCurrentUser;
+  const keyOld = getCloudBackupFileName(100, 'aaaa1111');
+  const keyNew = getCloudBackupFileName(300, 'aaaa1111');
+  const files = new Map<string, string>();
+  const deleteStorageMock = Object.assign(storageMock, {readdir: jest.fn()});
+  const filename = (path: string) => path.slice('BitPay Backups/'.length);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    deleteStorageMock.exists.mockResolvedValue(true);
-    deleteStorageMock.unlink.mockResolvedValue(undefined);
-  });
-
-  it('removes every backup of the key and nothing else', async () => {
-    const keyOld = getCloudBackupFileName(100, 'aaaa1111');
-    const keyNew = getCloudBackupFileName(300, 'aaaa1111');
-    const otherKey = getCloudBackupFileName(200, 'bbbb2222');
-    deleteStorageMock.readdir.mockResolvedValue([
-      keyOld,
-      otherKey,
-      keyNew,
-      'notes.txt',
-    ]);
-
-    await expect(deleteCloudBackupFiles('aaaa1111')).resolves.toBe(2);
-
-    expect(deleteStorageMock.unlink.mock.calls.map(([path]) => path)).toEqual([
-      `BitPay Backups/${keyOld}`,
-      `BitPay Backups/${keyNew}`,
-    ]);
-  });
-
-  it('leaves the keyshare backups of the key alone', async () => {
-    const phrase = getCloudBackupFileName(100, 'aaaa1111');
-    const keyshare = getCloudKeyshareFileName(200, 'aaaa1111');
-    deleteStorageMock.readdir.mockResolvedValue([phrase, keyshare]);
-
-    await expect(deleteCloudBackupFiles('aaaa1111')).resolves.toBe(1);
-
-    expect(deleteStorageMock.unlink.mock.calls.map(([path]) => path)).toEqual([
-      `BitPay Backups/${phrase}`,
-    ]);
-  });
-
-  it('keeps the backup it is told to keep', async () => {
-    const keyOld = getCloudBackupFileName(100, 'aaaa1111');
-    const keyNew = getCloudBackupFileName(300, 'aaaa1111');
-    deleteStorageMock.readdir.mockResolvedValue([keyNew, keyOld]);
-
-    await expect(deleteCloudBackupFiles('aaaa1111', keyNew)).resolves.toBe(1);
-
-    expect(deleteStorageMock.unlink.mock.calls.map(([path]) => path)).toEqual([
-      `BitPay Backups/${keyOld}`,
-    ]);
-  });
-
-  it('keeps the newest backup when an older one fails to delete', async () => {
-    const keyOld = getCloudBackupFileName(100, 'aaaa1111');
-    const keyNew = getCloudBackupFileName(300, 'aaaa1111');
-    deleteStorageMock.readdir.mockResolvedValue([keyNew, keyOld]);
-    deleteStorageMock.unlink.mockRejectedValueOnce(
-      new CloudStorageError('', 'ERR_NETWORK_ERROR' as CloudStorageErrorCode),
+    Platform.OS = 'ios';
+    files.clear();
+    files.set(keyOld, 'old');
+    deleteStorageMock.exists.mockImplementation(
+      async (path: string) =>
+        path === 'BitPay Backups' || files.has(filename(path)),
     );
-
-    await expect(deleteCloudBackupFiles('aaaa1111')).rejects.toMatchObject({
-      reason: 'network',
+    deleteStorageMock.readdir.mockImplementation(async () => [...files.keys()]);
+    deleteStorageMock.readFile.mockImplementation(async (path: string) => {
+      const contents = files.get(filename(path));
+      if (!contents) {
+        throw new CloudStorageError(
+          '',
+          'ERR_READ_ERROR' as CloudStorageErrorCode,
+        );
+      }
+      return contents;
     });
-    expect(deleteStorageMock.unlink).toHaveBeenCalledTimes(1);
-    expect(deleteStorageMock.unlink).toHaveBeenCalledWith(
-      `BitPay Backups/${keyOld}`,
-    );
+    deleteStorageMock.unlink.mockImplementation(async (path: string) => {
+      files.delete(filename(path));
+    });
   });
 
-  it('reports when the key has no backup files', async () => {
-    deleteStorageMock.readdir.mockResolvedValue([
-      getCloudBackupFileName(200, 'bbbb2222'),
-    ]);
+  afterEach(() => {
+    Platform.OS = os;
+    GoogleSignin.getCurrentUser = originalGetCurrentUser;
+  });
 
-    await expect(deleteCloudBackupFiles('aaaa1111')).resolves.toBe(0);
+  it.each(['phrase', 'keyshare'])(
+    'removes only the original %s files for this key, oldest first',
+    async kind => {
+      const fileName =
+        kind === 'phrase' ? getCloudBackupFileName : getCloudKeyshareFileName;
+      const otherKind =
+        kind === 'phrase' ? getCloudKeyshareFileName : getCloudBackupFileName;
+      const first = fileName(100, 'aaaa1111');
+      const second = fileName(200, 'aaaa1111');
+      const keep = fileName(300, 'aaaa1111');
+      files.set(first, 'first');
+      files.set(second, 'second');
+      files.set(otherKind(200, 'aaaa1111'), 'other kind');
+      files.set(fileName(100, 'bbbb2222'), 'other key');
+      const snapshot = await snapshotCloudBackupFiles(keep, 'backup');
+      files.set(keep, 'backup');
+      files.set(fileName(400, 'aaaa1111'), 'later');
+      files.set(fileName(150, 'aaaa1111'), 'later with an older clock');
+
+      await expect(deleteCloudBackupFiles(snapshot)).resolves.toBe(2);
+
+      expect(deleteStorageMock.unlink.mock.calls.map(([path]) => path)).toEqual(
+        [`BitPay Backups/${first}`, `BitPay Backups/${second}`],
+      );
+    },
+  );
+
+  it.each(['phrase', 'keyshare'])(
+    'keeps the only remaining %s backup after another device rotates the password',
+    async kind => {
+      const fileName =
+        kind === 'phrase' ? getCloudBackupFileName : getCloudKeyshareFileName;
+      const keep = fileName(200, 'aaaa1111');
+      const latest = fileName(300, 'aaaa1111');
+      files.set(fileName(100, 'aaaa1111'), 'old');
+      const snapshot = await snapshotCloudBackupFiles(keep, 'first');
+      files.set(keep, 'first');
+      deleteStorageMock.unlink.mockRejectedValueOnce(
+        new CloudStorageError('', 'ERR_NETWORK_ERROR' as CloudStorageErrorCode),
+      );
+      await expect(deleteCloudBackupFiles(snapshot)).rejects.toMatchObject({
+        reason: 'network',
+      });
+      files.clear();
+      files.set(latest, 'latest');
+
+      await expect(deleteCloudBackupFiles(snapshot)).resolves.toBe(0);
+
+      expect(files.get(latest)).toBe('latest');
+      expect(deleteStorageMock.unlink).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([keyNew, keyOld])(
+    'stops if the contents of %s have changed',
+    async changed => {
+      const snapshot = await snapshotCloudBackupFiles(keyNew, 'new');
+      files.set(keyNew, 'new');
+      files.set(changed, 'replacement');
+
+      await expect(deleteCloudBackupFiles(snapshot)).rejects.toMatchObject({
+        reason: 'not_confirmed',
+      });
+      expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the previous backup when the replacement is missing', async () => {
+    const snapshot = await snapshotCloudBackupFiles(keyNew, 'new');
+
+    await expect(deleteCloudBackupFiles(snapshot)).rejects.toBeInstanceOf(
+      CloudBackupError,
+    );
     expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
   });
 
-  it('maps a failed delete to a cloud backup error', async () => {
-    deleteStorageMock.readdir.mockResolvedValue([
-      getCloudBackupFileName(100, 'aaaa1111'),
-    ]);
-    deleteStorageMock.unlink.mockRejectedValue(
-      new CloudStorageError('', 'ERR_NETWORK_ERROR' as CloudStorageErrorCode),
-    );
-
-    await expect(deleteCloudBackupFiles('aaaa1111')).rejects.toMatchObject({
-      reason: 'network',
+  it('stops if the replacement disappears during cleanup', async () => {
+    const second = getCloudBackupFileName(200, 'aaaa1111');
+    files.set(second, 'second');
+    const snapshot = await snapshotCloudBackupFiles(keyNew, 'new');
+    files.set(keyNew, 'new');
+    deleteStorageMock.unlink.mockImplementationOnce(async () => {
+      files.delete(keyOld);
+      files.delete(keyNew);
     });
+
+    await expect(deleteCloudBackupFiles(snapshot)).rejects.toBeInstanceOf(
+      CloudBackupError,
+    );
+    expect(deleteStorageMock.unlink).toHaveBeenCalledTimes(1);
+    expect(files.get(second)).toBe('second');
+  });
+
+  it('refuses to remove backups from a different Google account', async () => {
+    Platform.OS = 'android';
+    const getCurrentUser = jest.fn().mockReturnValue({user: {id: 'first'}});
+    GoogleSignin.getCurrentUser = getCurrentUser;
+    const snapshot = await snapshotCloudBackupFiles(keyNew, 'new');
+    files.set(keyNew, 'new');
+    getCurrentUser.mockReturnValue({user: {id: 'second'}});
+
+    await expect(deleteCloudBackupFiles(snapshot)).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+    expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
+  });
+
+  it('does not rotate over a backup dated after the new file', async () => {
+    files.set(keyNew, 'new');
+
+    await expect(
+      snapshotCloudBackupFiles(
+        getCloudBackupFileName(200, 'aaaa1111'),
+        'backup',
+      ),
+    ).rejects.toMatchObject({
+      reason: 'not_confirmed',
+    });
+    expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
+  });
+
+  it('reports when the key has no backup files', async () => {
+    files.clear();
+    const snapshot = await snapshotCloudBackupFiles(keyNew, 'new');
+    files.set(keyNew, 'new');
+
+    await expect(deleteCloudBackupFiles(snapshot)).resolves.toBe(0);
+    expect(deleteStorageMock.unlink).not.toHaveBeenCalled();
   });
 });
 

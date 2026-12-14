@@ -18,10 +18,20 @@ import {
   startMigrationMMKVStorage,
   startMigration,
   serverAssistedImport,
+  startImportFile,
   startImportMnemonic,
+  startImportTSSFile,
   startImportWithDerivationPath,
 } from './import';
 import {BwcProvider} from '../../../../lib/bwc';
+import {
+  buildKeyObj,
+  findMatchedKeyAndUpdate,
+  getKeyForImport,
+  getKeyToReplace,
+  getMatchedKey,
+} from '../../utils/wallet';
+import {successImport} from '../../wallet.actions';
 import {ongoingProcessManager} from '../../../../managers/OngoingProcessManager';
 import {logManager} from '../../../../managers/LogManager';
 
@@ -82,7 +92,9 @@ jest.mock('@react-navigation/native', () => {
 jest.mock('../../../../lib/bwc', () => {
   const instance = {
     getConstants: jest.fn(() => ({})),
+    getUtils: jest.fn(() => ({clearRequestPrivateKeyCache: jest.fn()})),
     createKey: jest.fn(),
+    createTssKey: jest.fn(),
     getClient: jest.fn(),
     getBitcore: jest.fn(() => ({})),
     getBitcoreCash: jest.fn(() => ({})),
@@ -116,24 +128,46 @@ jest.mock('../../../app/app.effects', () => ({
   subscribeEmailNotifications: jest.fn(() => () => Promise.resolve()),
 }));
 
+jest.mock('../../../../navigation/tabs/home/components/Wallet', () => ({
+  WALLET_DISPLAY_LIMIT: 5,
+}));
+
 // Wallet utils – fully mocked to avoid deep transitive imports
 jest.mock('../../utils/wallet', () => ({
-  buildKeyObj: jest.fn(({key, wallets}) => ({
-    id: 'test-key-id',
+  buildKeyObj: jest.fn(({key, keyName, wallets}) => ({
+    id: key?.id ?? 'readonly',
+    keyName,
     wallets,
     methods: key,
+    totalBalance: 0,
   })),
   buildMigrationKeyObj: jest.fn(() => ({id: 'migrated-key', wallets: []})),
-  buildWalletObj: jest.fn((cred: any) => cred),
+  buildWalletObj: jest.fn(cred => ({
+    ...cred,
+    id: cred.walletId,
+    keyId: cred.keyId ?? 'readonly',
+  })),
   findMatchedKeyAndUpdate: jest.fn(() => ({
     key: {id: 'k1'},
     wallets: [],
+    localWallets: [],
     keyName: undefined,
   })),
+  getKeyForImport: jest.fn(key => key),
+  getKeyToReplace: jest.fn(() => undefined),
   getMatchedKey: jest.fn(() => null),
   getReadOnlyKey: jest.fn(() => null),
+  getWalletsToKeep: jest.fn((localWallets, importedWallets) =>
+    jest
+      .requireActual('../../utils/wallet')
+      .getWalletsToKeep(localWallets, importedWallets),
+  ),
   isMatch: jest.fn(() => false),
-  isMatchedWallet: jest.fn(() => false),
+  isMatchedWallet: jest.fn((wallet, localWallets) =>
+    jest
+      .requireActual('../../utils/wallet')
+      .isMatchedWallet(wallet, localWallets),
+  ),
   mapAbbreviationAndName: jest.fn(() => () => ({
     currencyAbbreviation: 'btc',
     currencyName: 'Bitcoin',
@@ -365,7 +399,9 @@ describe('serverAssistedImport – progress queue', () => {
   let emitter: any;
   let show: jest.SpyInstance;
 
-  const wallet = (walletId: string) => ({credentials: {walletId}} as any);
+  const wallet = (walletId: string, copayerId?: string) => ({
+    credentials: {walletId, copayerId},
+  });
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -404,13 +440,25 @@ describe('serverAssistedImport – progress queue', () => {
   it('resolves on done without waiting for queued messages', async () => {
     const result = serverAssistedImport({words: 'w'});
     emitProgress();
-    emitter.emit('done', {key: {id: 'k'}, clients: [wallet('a'), wallet('a')]});
+    const first = wallet('a', 'c1');
+    const second = wallet('b', 'c2');
+    emitter.emit('done', {key: {id: 'k'}, clients: [first, first, second]});
 
     await expect(result).resolves.toEqual({
       key: {id: 'k'},
-      wallets: [wallet('a')],
+      wallets: [first, second],
     });
     expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects conflicting copayers before returning wallets to import or sync', async () => {
+    const result = serverAssistedImport({words: 'w'});
+    emitter.emit('done', {
+      key: {id: 'k'},
+      clients: [wallet('a', 'c1'), wallet('a', 'c2')],
+    });
+
+    await expect(result).rejects.toThrow('Copayer data mismatch');
   });
 
   it('shows no queued message after done, so the modal cannot reappear', async () => {
@@ -442,6 +490,12 @@ describe('serverAssistedImport – progress queue', () => {
   });
 });
 
+const makeImportWallet = (walletId: string, keyId: string) => ({
+  id: walletId,
+  keyId,
+  credentials: {walletId, keyId, copayerId: 'c1', coin: 'btc', chain: 'btc'},
+});
+
 describe('startImportMnemonic – key already on the phone', () => {
   const bwcImport = BwcProvider.API.serverAssistedImport as jest.Mock;
 
@@ -466,9 +520,669 @@ describe('startImportMnemonic – key already on the phone', () => {
 
     await store.dispatch(startImportMnemonic({words: 'w'}, {}));
 
+    expect(store.getState().WALLET.keys.k1.cloudBackupTimestamp).toBe(123);
+  });
+
+  it('rejects a phrase for another key when replacing the selected key', async () => {
+    bwcImport.mockImplementation((_opts, _clientOpts, events) =>
+      events.emit('done', {
+        key: {id: 'k1'},
+        clients: [{credentials: {walletId: 'a'}}],
+      }),
+    );
+    const initialState = configureTestStore({}).getState();
+    const keyA = {id: 'key-a', wallets: []};
+    const keyB = {id: 'k1', wallets: []};
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': keyA, k1: keyB},
+      },
+    } as any);
+
+    await expect(
+      store.dispatch(startImportMnemonic({words: 'w'}, {keyId: 'key-a'})),
+    ).rejects.toThrow('Incorrect recovery phrase');
+
+    expect(store.getState().WALLET.keys).toEqual({'key-a': keyA, k1: keyB});
+  });
+
+  it('keeps the key it replaces when the import fails', async () => {
+    bwcImport.mockImplementation((_opts, _clientOpts, events) =>
+      events.emit('done', {
+        key: {id: 'k1'},
+        clients: [{credentials: {walletId: 'a'}}],
+      }),
+    );
+    (getKeyToReplace as jest.Mock).mockReturnValueOnce({
+      id: 'key-a',
+      wallets: [],
+    });
+    (buildKeyObj as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('build failed');
+    });
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': {id: 'key-a', wallets: []}},
+      },
+    } as any);
+
+    await expect(
+      store.dispatch(startImportMnemonic({words: 'w'}, {keyId: 'key-a'})),
+    ).rejects.toThrow('build failed');
+    expect((store.getState() as any).WALLET.keys['key-a']).toBeDefined();
+  });
+
+  it('keeps the wallets of the local key that the server did not return', async () => {
+    const keyA = {
+      id: 'key-a',
+      keyName: 'Savings',
+      totalBalance: 75,
+      wallets: [makeImportWallet('w1', 'key-a')],
+    };
+    const keyB = {id: 'key-b', wallets: [makeImportWallet('wb', 'key-b')]};
+    const kept = makeImportWallet('wa', 'key-a');
+    const updatedKeyA = {...keyA, wallets: [...keyA.wallets, kept]};
+    let finishImport!: () => void;
+    bwcImport.mockImplementation((_opts, _clientOpts, events) => {
+      finishImport = () =>
+        events.emit('done', {
+          key: {id: 'k1'},
+          clients: [makeImportWallet('w1', 'k1')],
+        });
+    });
+    (getKeyToReplace as jest.Mock).mockImplementationOnce(
+      (_key, keys, keyId) => keys[keyId],
+    );
+    (findMatchedKeyAndUpdate as jest.Mock).mockImplementationOnce(
+      (_wallets, _key, _keys, keyToReplace) => ({
+        key: {id: keyToReplace.id},
+        wallets: [makeImportWallet('w1', keyToReplace.id)],
+        localWallets: keyToReplace.wallets.slice(1),
+        keyName: keyToReplace.keyName,
+      }),
+    );
+
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': keyA, 'key-b': keyB},
+        portfolioBalance: {current: 100, lastDay: 100, previous: 0},
+      },
+    } as any);
+
+    const result = store.dispatch(
+      startImportMnemonic({words: 'w'}, {keyId: 'key-a'}),
+    );
+    store.dispatch(successImport({key: updatedKeyA as any}));
+    finishImport();
+    const key = await result;
+
+    expect(key.id).toBe('key-a');
+    expect(key.keyName).toBe('Savings');
+    expect(key.wallets[0].keyId).toBe('key-a');
+    expect(key.wallets[0].credentials.keyId).toBe('key-a');
+    expect(key.wallets[1]).toBe(kept);
+    expect(store.getState().WALLET.keys['key-a']).toBe(key);
+    expect(store.getState().WALLET.keys['key-b']).toBe(keyB);
+    expect(store.getState().WALLET.portfolioBalance.current).toBe(100);
+  });
+});
+
+describe('startImportFile', () => {
+  const bwc = BwcProvider.getInstance() as any;
+  const file = JSON.stringify({
+    key: {},
+    credentials: {
+      walletId: 'w1',
+      copayerId: 'c1',
+      keyId: 'file-key',
+      n: 1,
+      coin: 'btc',
+      chain: 'btc',
+    },
+  });
+
+  beforeEach(() => {
+    bwc.createKey.mockReturnValue({
+      id: 'file-key',
+      fingerPrint: 'file-fp',
+      fingerPrintEDDSA: 'e',
+      isPrivKeyEncrypted: () => false,
+    });
+    bwc.getClient.mockReturnValue({
+      fromString(text: string) {
+        this.credentials = JSON.parse(text);
+      },
+    });
+  });
+
+  afterEach(() => {
+    bwc.createKey.mockReset();
+    bwc.getClient.mockReset();
+  });
+
+  it('adds the wallet to the key it belongs to, with that key’s name and cloud backup date', async () => {
+    const localKey = {
+      id: 'local-1',
+      keyName: 'Main',
+      wallets: [],
+      methods: {id: 'local-1'},
+      cloudBackupTimestamp: 100,
+    };
+    (getMatchedKey as jest.Mock).mockReturnValueOnce(localKey);
+    (getKeyForImport as jest.Mock).mockReturnValueOnce(localKey.methods);
+
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'local-1': localKey}},
+    } as any);
+    const key = await store.dispatch(startImportFile(file, {}));
+
+    expect(getKeyForImport).toHaveBeenLastCalledWith(
+      expect.objectContaining({id: 'file-key'}),
+      expect.any(Array),
+      undefined,
+      localKey,
+    );
+    expect(key.wallets[0].keyId).toBe('local-1');
+    expect(key.wallets[0].credentials.keyId).toBe('local-1');
+    expect(buildKeyObj).toHaveBeenLastCalledWith(
+      expect.objectContaining({keyName: 'Main'}),
+    );
+    expect(key.cloudBackupTimestamp).toBe(100);
+    expect(store.getState().WALLET.keys['local-1']).toBe(key);
+  });
+
+  it('imports the file into the key it replaces, with that key’s id and wallets', async () => {
+    const keyB = {
+      id: 'file-key',
+      wallets: [makeImportWallet('w1', 'file-key')],
+    };
+    const kept = makeImportWallet('wa', 'key-a');
+    const keyA = {
+      id: 'key-a',
+      totalBalance: 75,
+      hideKeyBalance: true,
+      evmAccountsInfo: {account: {name: 'Savings'}},
+      wallets: [
+        {
+          ...makeImportWallet('w1', 'key-a'),
+          walletName: 'Local',
+          hideWallet: true,
+          hideBalance: true,
+        },
+        kept,
+      ],
+    };
+    (getMatchedKey as jest.Mock).mockClear();
+    (getKeyToReplace as jest.Mock).mockImplementationOnce(
+      (_key, keys, keyId) => keys[keyId],
+    );
+    (getKeyForImport as jest.Mock).mockReturnValueOnce({id: 'key-a'});
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': keyA, 'file-key': keyB},
+        portfolioBalance: {current: 100, lastDay: 100, previous: 0},
+      },
+    } as any);
+
+    const observed = jest.fn();
+    store.subscribe(() => observed(store.getState().WALLET.keys['key-a']));
+    const key = await store.dispatch(startImportFile(file, {keyId: 'key-a'}));
+
+    expect(observed).not.toHaveBeenCalledWith(undefined);
+    expect(key).toMatchObject({
+      totalBalance: 75,
+      hideKeyBalance: true,
+      evmAccountsInfo: keyA.evmAccountsInfo,
+    });
+    expect(key.wallets[0]).toMatchObject({
+      walletName: 'Local',
+      hideWallet: true,
+      hideBalance: true,
+    });
+    expect(getMatchedKey).not.toHaveBeenCalled();
+    expect(getKeyForImport).toHaveBeenLastCalledWith(
+      expect.objectContaining({id: 'file-key'}),
+      expect.any(Array),
+      keyA,
+      undefined,
+    );
+    expect(key.id).toBe('key-a');
+    expect(key.wallets[0].id).toBe('w1');
+    expect(key.wallets[0].keyId).toBe('key-a');
+    expect(key.wallets[0].credentials.keyId).toBe('key-a');
+    expect(key.wallets[1]).toBe(kept);
+    expect(store.getState().WALLET.keys['key-a']).toBe(key);
+    expect(store.getState().WALLET.keys['file-key']).toBe(keyB);
+    expect(store.getState().WALLET.portfolioBalance.current).toBe(100);
+  });
+
+  it('rejects a file for another key when replacing the selected key', async () => {
+    const keyA = {id: 'key-a', wallets: []};
+    const keyB = {id: 'file-key', wallets: []};
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': keyA, 'file-key': keyB},
+      },
+    } as any);
+
+    await expect(
+      store.dispatch(startImportFile(file, {keyId: 'key-a'})),
+    ).rejects.toThrow('Could not update wallet');
+
+    expect(store.getState().WALLET.keys).toEqual({
+      'key-a': keyA,
+      'file-key': keyB,
+    });
+  });
+
+  it('preserves the passphrase flag and EDDSA key from a versionless wallet export', async () => {
+    const provider = jest
+      .requireActual('../../../../lib/bwc')
+      .BwcProvider.getInstance();
+    const original = provider.createKey({seedType: 'new', passphrase: 'extra'});
+    const backup = JSON.parse(file);
+    backup.key = original.toObj();
+    delete backup.key.version;
+    delete backup.key.fingerPrintEDDSA;
+    bwc.createKey.mockImplementation(provider.createKey);
+
+    const imported = await configureTestStore({}).dispatch<any>(
+      startImportFile(JSON.stringify(backup), {}),
+    );
+
+    expect(imported.methods.toObj()).toMatchObject({
+      mnemonicHasPassphrase: true,
+      fingerPrint: original.fingerPrint,
+      fingerPrintEDDSA: original.fingerPrintEDDSA,
+    });
+  });
+
+  it('rejects a file whose declared fingerprint does not match its private key', async () => {
+    const provider = jest
+      .requireActual('../../../../lib/bwc')
+      .BwcProvider.getInstance();
+    const original = provider.createKey({seedType: 'new'});
+    const backup = JSON.parse(file);
+    backup.key = {...original.toObj(), fingerPrint: 'invalid'};
+    bwc.createKey.mockImplementation(provider.createKey);
+    const store = configureTestStore({});
+
+    await expect(
+      store.dispatch(startImportFile(JSON.stringify(backup), {})),
+    ).rejects.toThrow();
+    expect(store.getState().WALLET.keys[original.id]).toBeUndefined();
+  });
+
+  it('derives the fingerprint for an older file before selecting the key to replace', async () => {
+    const fileKey = {
+      id: 'file-key',
+      fingerPrint: undefined as string | undefined,
+      fingerPrintEDDSA: 'e',
+      isPrivKeyEncrypted: () => false,
+      toObj: () => ({xPrivKey: 'legacy-key-material'}),
+      get() {
+        this.fingerPrint = 'legacy-fp';
+      },
+    };
+    bwc.createKey.mockReturnValueOnce(fileKey);
+    const keyA = {id: 'key-a', totalBalance: 0, wallets: []};
+    (getKeyToReplace as jest.Mock).mockImplementationOnce((key, keys) =>
+      key.fingerPrint === 'legacy-fp' ? keys['key-a'] : undefined,
+    );
+    (getKeyForImport as jest.Mock).mockReturnValueOnce({id: 'key-a'});
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'key-a': keyA}},
+    } as any);
+
+    const key = await store.dispatch(startImportFile(file, {keyId: 'key-a'}));
+
+    expect(store.getState().WALLET.keys['key-a']).toBe(key);
+  });
+
+  it('keeps the selected key if the file still needs a spending password', async () => {
+    bwc.createKey.mockReturnValueOnce({
+      id: 'file-key',
+      fingerPrint: 'file-fp',
+      fingerPrintEDDSA: 'e',
+      isPrivKeyEncrypted: () => true,
+    });
+    const keyA = {id: 'key-a', wallets: []};
+    (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'key-a': keyA}},
+    } as any);
+
+    await expect(
+      store.dispatch(startImportFile(file, {keyId: 'key-a'})),
+    ).rejects.toThrow('Could not update wallet');
+
+    expect(store.getState().WALLET.keys['key-a']).toBe(keyA);
+  });
+
+  it('keeps the local credentials if a replacement contains a different copayer for the same wallet', async () => {
+    const kept = makeImportWallet('w1', 'key-a');
+    kept.credentials.copayerId = 'c2';
+    const keyA = {id: 'key-a', wallets: [kept]};
+    (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'key-a': keyA}},
+    } as any);
+
+    await expect(
+      store.dispatch(startImportFile(file, {keyId: 'key-a'})),
+    ).rejects.toThrow('Copayer data mismatch');
+
+    expect(store.getState().WALLET.keys['key-a']).toBe(keyA);
+    expect(kept.credentials.copayerId).toBe('c2');
+  });
+
+  it('keeps the key it replaces when the import fails', async () => {
+    const keyA = {id: 'key-a', wallets: [], totalBalance: 75};
+    (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
+    (buildKeyObj as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('build failed');
+    });
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'key-a': keyA}},
+    } as any);
+
+    await expect(
+      store.dispatch(startImportFile(file, {keyId: 'key-a'})),
+    ).rejects.toThrow('build failed');
+    expect(store.getState().WALLET.keys['key-a']).toBe(keyA);
+  });
+});
+
+describe('startImportTSSFile', () => {
+  const bwc = BwcProvider.getInstance() as any;
+  const backup = JSON.stringify({
+    isTSS: true,
+    key: {},
+    credentials: [{walletId: 'w1'}],
+  });
+  const mockTssKey = (props = {}) => {
+    const tssKey = {
+      id: 'tss-1',
+      metadata: {},
+      keychain: {privateKeyShare: Buffer.from([1])},
+      ...props,
+    };
+    bwc.createTssKey.mockReturnValue(tssKey);
+    return tssKey;
+  };
+
+  beforeEach(() => {
+    bwc.getClient.mockReturnValue({
+      credentials: makeImportWallet('w1', 'tss-1').credentials,
+      openWallet: (_opts: unknown, cb: Function) => cb(null, {}),
+      getStatus: (_opts: unknown, cb: Function) => cb(null, {wallet: {}}),
+    });
+  });
+
+  it.each([{}, {privateKeyShare: 'unexpected share format'}])(
+    'keeps the selected TSS key if the file lacks a usable keyshare (%j)',
+    async keychain => {
+      mockTssKey({keychain});
+      const keyA = {id: 'key-a', totalBalance: 0, wallets: []};
+      (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
+      const initialState = configureTestStore({}).getState();
+      const store = configureTestStore({
+        WALLET: {...initialState.WALLET, keys: {'key-a': keyA}},
+      } as any);
+
+      await expect(
+        store.dispatch(startImportTSSFile(backup, {keyId: 'key-a'})),
+      ).rejects.toThrow('Invalid TSS backup file format.');
+
+      expect(store.getState().WALLET.keys['key-a']).toBe(keyA);
+      (getKeyToReplace as jest.Mock).mockReset();
+    },
+  );
+
+  afterEach(() => {
+    bwc.createTssKey.mockReset();
+    bwc.getClient.mockReset();
+  });
+
+  it.each(['openWallet', 'getStatus', 'empty status'])(
+    'does not import a partial backup when %s fails, and restores every wallet on retry',
+    async method => {
+      mockTssKey();
+      const store = configureTestStore({});
+      const credentials = ['w1', 'w2'].map(
+        id => makeImportWallet(id, 'tss-1').credentials,
+      );
+      const text = JSON.stringify({isTSS: true, key: {}, credentials});
+      let offline = true;
+      bwc.getClient.mockImplementation((raw: string) => {
+        const credential = JSON.parse(raw);
+        const fail = offline && credential.walletId === 'w2';
+        return {
+          credentials: credential,
+          openWallet: (_opts: unknown, cb: Function) =>
+            cb(
+              fail && method === 'openWallet' ? new Error('offline') : null,
+              {},
+            ),
+          getStatus: (_opts: unknown, cb: Function) =>
+            cb(
+              fail && method === 'getStatus' ? new Error('offline') : null,
+              fail && method === 'empty status' ? {} : {wallet: {}},
+            ),
+        };
+      });
+
+      await expect(store.dispatch(startImportTSSFile(text))).rejects.toThrow();
+      expect(store.getState().WALLET.keys['tss-1']).toBeUndefined();
+
+      offline = false;
+      const key = await store.dispatch(startImportTSSFile(text));
+      expect(key.wallets.map(wallet => wallet.id)).toEqual(['w1', 'w2']);
+    },
+  );
+
+  it('rejects different copayers of the same TSS wallet before saving any secrets', async () => {
+    mockTssKey();
+    const store = configureTestStore({});
+    const credentials = ['a', 'b'].map(copayerId => ({
+      ...makeImportWallet('w1', 'tss-1').credentials,
+      copayerId,
+    }));
+    bwc.getClient.mockImplementation((raw: string) => ({
+      credentials: JSON.parse(raw),
+      openWallet: (_opts: unknown, cb: Function) => cb(null, {}),
+      getStatus: (_opts: unknown, cb: Function) => cb(null, {wallet: {}}),
+    }));
+    const text = JSON.stringify({isTSS: true, key: {}, credentials});
+
+    await expect(store.dispatch(startImportTSSFile(text))).rejects.toThrow(
+      'Copayer data mismatch',
+    );
+    expect(store.getState().WALLET.keys['tss-1']).toBeUndefined();
     expect(
-      (store.getState() as any).WALLET.keys['test-key-id'].cloudBackupTimestamp,
-    ).toBe(123);
+      store.getState().WALLET_SECRETS.byKeyIdAndWalletId['tss-1'],
+    ).toBeUndefined();
+  });
+
+  it('keeps the cloud backup date of the TSS key it adds wallets to', async () => {
+    mockTssKey();
+    (getMatchedKey as jest.Mock).mockReturnValueOnce({
+      id: 'local-1',
+      keyName: 'Shared',
+      wallets: [],
+      methods: {id: 'local-1'},
+      cloudBackupTimestamp: 100,
+    });
+
+    const key = await configureTestStore({}).dispatch(
+      startImportTSSFile(backup),
+    );
+
+    expect(buildKeyObj).toHaveBeenLastCalledWith(
+      expect.objectContaining({keyName: 'Shared'}),
+    );
+    expect(key.cloudBackupTimestamp).toBe(100);
+  });
+
+  it('keeps the name and cloud backup date of the key it replaces to clear its encrypt password', async () => {
+    mockTssKey();
+    const keyA = {
+      id: 'key-a',
+      keyName: 'Savings',
+      wallets: [],
+      totalBalance: 0,
+      cloudBackupTimestamp: 100,
+    };
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'key-a': keyA}},
+    } as any);
+    (getKeyToReplace as jest.Mock).mockReturnValueOnce(keyA);
+    (getKeyForImport as jest.Mock).mockReturnValueOnce({id: 'key-a'});
+
+    const key = await store.dispatch(
+      startImportTSSFile(backup, {keyId: 'key-a'}),
+    );
+
+    expect(store.getState().WALLET.keys['key-a']).toBe(key);
+    expect(key.keyName).toBe('Savings');
+    expect(key.cloudBackupTimestamp).toBe(100);
+  });
+
+  it('keeps the key it replaces when the import fails', async () => {
+    mockTssKey();
+    (getKeyToReplace as jest.Mock).mockReturnValueOnce({
+      id: 'key-a',
+      keyName: 'Savings',
+      wallets: [],
+    });
+    (buildKeyObj as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('build failed');
+    });
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': {id: 'key-a', wallets: []}},
+      },
+    } as any);
+
+    await expect(
+      store.dispatch(startImportTSSFile(backup, {keyId: 'key-a'})),
+    ).rejects.toThrow('build failed');
+    expect((store.getState() as any).WALLET.keys['key-a']).toBeDefined();
+  });
+
+  it('imports the backup into the key it replaces, with that key’s id and wallets', async () => {
+    mockTssKey();
+    const keyB = {
+      id: 'tss-1',
+      wallets: [makeImportWallet('w1', 'tss-1')],
+    };
+    const kept = makeImportWallet('wa', 'key-a');
+    const keyA = {
+      id: 'key-a',
+      totalBalance: 75,
+      wallets: [makeImportWallet('w1', 'key-a'), kept],
+    };
+    (getMatchedKey as jest.Mock).mockClear();
+    (getKeyToReplace as jest.Mock).mockImplementationOnce(
+      (_key, keys, keyId) => keys[keyId],
+    );
+    (getKeyForImport as jest.Mock).mockReturnValueOnce({id: 'key-a'});
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': keyA, 'tss-1': keyB},
+        portfolioBalance: {current: 100, lastDay: 100, previous: 0},
+      },
+    } as any);
+
+    const key = await store.dispatch(
+      startImportTSSFile(backup, {keyId: 'key-a'}),
+    );
+
+    expect(getMatchedKey).not.toHaveBeenCalled();
+    expect(getKeyForImport).toHaveBeenLastCalledWith(
+      expect.objectContaining({id: 'tss-1'}),
+      expect.any(Array),
+      keyA,
+      undefined,
+    );
+    expect(key.id).toBe('key-a');
+    expect(key.wallets[0].id).toBe('w1');
+    expect(key.wallets[0].keyId).toBe('key-a');
+    expect(key.wallets[0].credentials.keyId).toBe('key-a');
+    expect(key.wallets[1]).toBe(kept);
+    expect(store.getState().WALLET.keys['key-a']).toBe(key);
+    expect(store.getState().WALLET.keys['tss-1']).toBe(keyB);
+    expect(store.getState().WALLET.portfolioBalance.current).toBe(100);
+  });
+
+  it('moves the new wallets of the backup to the key it adds them to, and leaves that key’s wallets as they are', async () => {
+    mockTssKey();
+    const localWallet = {
+      ...makeImportWallet('w2', 'local-1'),
+      walletName: 'Renamed',
+      hideWallet: true,
+    };
+    const before = JSON.parse(JSON.stringify(localWallet));
+    const localKey = {
+      id: 'local-1',
+      wallets: [localWallet],
+      methods: {id: 'local-1'},
+    };
+    (getMatchedKey as jest.Mock).mockReturnValueOnce(localKey);
+    (getKeyForImport as jest.Mock).mockReturnValueOnce(localKey.methods);
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {...initialState.WALLET, keys: {'local-1': localKey}},
+    } as any);
+
+    const key = await store.dispatch(startImportTSSFile(backup));
+
+    expect(key.wallets[0].keyId).toBe('local-1');
+    expect(key.wallets[0].credentials.keyId).toBe('local-1');
+    expect(key.wallets[1]).toBe(localWallet);
+    expect(localWallet).toEqual(before);
+    expect(store.getState().WALLET.keys['local-1']).toBe(key);
+  });
+
+  it('rejects a backup for another key when replacing the selected key', async () => {
+    mockTssKey();
+    const keyA = {id: 'key-a', wallets: []};
+    const keyB = {id: 'tss-1', wallets: []};
+    const initialState = configureTestStore({}).getState();
+    const store = configureTestStore({
+      WALLET: {
+        ...initialState.WALLET,
+        keys: {'key-a': keyA, 'tss-1': keyB},
+      },
+    } as any);
+
+    await expect(
+      store.dispatch(startImportTSSFile(backup, {keyId: 'key-a'})),
+    ).rejects.toThrow('Could not update wallet');
+
+    expect(store.getState().WALLET.keys).toEqual({
+      'key-a': keyA,
+      'tss-1': keyB,
+    });
   });
 });
 
@@ -501,6 +1215,30 @@ describe('startImportWithDerivationPath – logging', () => {
     JSON.stringify(
       Object.values(logManager).flatMap(fn => (fn as jest.Mock).mock.calls),
     );
+
+  it('rejects a different copayer of a wallet already on the same key', async () => {
+    const local = makeImportWallet('w1', 'k1');
+    const key = {id: 'k1', wallets: [local]};
+    const provider = BwcProvider.getInstance();
+    const wallet = makeImportWallet('w1', 'other');
+    wallet.credentials.copayerId = 'c2';
+    (provider.getClient as jest.Mock)
+      .mockReturnValueOnce({
+        fromString: jest.fn(),
+        credentials: wallet.credentials,
+      })
+      .mockReturnValueOnce({...wallet, openWallet: (cb: Function) => cb(null)});
+    createKey.mockReturnValueOnce({createCredentials: jest.fn()});
+    (getMatchedKey as jest.Mock).mockReturnValueOnce(key);
+    const store = configureTestStore({
+      WALLET: {...configureTestStore({}).getState().WALLET, keys: {k1: key}},
+    } as any);
+
+    await expect(
+      store.dispatch(startImportWithDerivationPath({words: phrase}, {...opts})),
+    ).rejects.toThrow('Copayer data mismatch');
+    expect(store.getState().WALLET.keys.k1.wallets).toEqual([local]);
+  });
 
   it('logs only the derivation fields for a recovery phrase', async () => {
     const store = configureTestStore({});

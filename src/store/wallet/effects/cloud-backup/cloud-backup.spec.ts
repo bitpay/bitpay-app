@@ -5,6 +5,7 @@ import {
   CloudBackupError,
   deleteCloudBackupFiles,
   saveCloudBackupFile,
+  snapshotCloudBackupFiles,
 } from '../../../../utils/cloud-backup/storage';
 import {startImportMnemonic} from '../import/import';
 import {
@@ -23,6 +24,7 @@ jest.mock('../../../../utils/cloud-backup/storage', () => ({
   ...jest.requireActual('../../../../utils/cloud-backup/storage'),
   connectToCloud: jest.fn(() => Promise.resolve()),
   saveCloudBackupFile: jest.fn(),
+  snapshotCloudBackupFiles: jest.fn(),
   deleteCloudBackupFiles: jest.fn(),
 }));
 
@@ -38,6 +40,7 @@ const key = {
 } as any;
 
 const mockSaveCloudBackupFile = saveCloudBackupFile as jest.Mock;
+const mockSnapshotCloudBackupFiles = snapshotCloudBackupFiles as jest.Mock;
 const mockDeleteCloudBackupFiles = deleteCloudBackupFiles as jest.Mock;
 
 const waitForSave = async () => {
@@ -81,6 +84,8 @@ describe('startCloudBackup', () => {
   ])(
     '%s the older backups of the key once the new one is saved, when revoking: %s',
     async (_action, revokeOlder) => {
+      const olderBackups = {files: [{name: 'old'}]};
+      mockSnapshotCloudBackupFiles.mockResolvedValue(olderBackups);
       mockSaveCloudBackupFile.mockResolvedValue(undefined);
       mockDeleteCloudBackupFiles.mockResolvedValue(1);
       const store = configureTestStore({WALLET: {keys: {[key.id]: key}}});
@@ -89,10 +94,21 @@ describe('startCloudBackup', () => {
         startCloudBackup({key, words, password, revokeOlder}),
       );
 
-      const [name] = mockSaveCloudBackupFile.mock.calls[0];
-      expect(mockDeleteCloudBackupFiles.mock.calls).toEqual(
-        revokeOlder ? [['abcd1234', name]] : [],
+      const [name, contents] = mockSaveCloudBackupFile.mock.calls[0];
+      expect(mockSnapshotCloudBackupFiles.mock.calls).toEqual(
+        revokeOlder ? [[name, contents]] : [],
       );
+      expect(mockDeleteCloudBackupFiles.mock.calls).toEqual(
+        revokeOlder ? [[olderBackups]] : [],
+      );
+      if (revokeOlder) {
+        expect(
+          mockSnapshotCloudBackupFiles.mock.invocationCallOrder[0],
+        ).toBeLessThan(mockSaveCloudBackupFile.mock.invocationCallOrder[0]);
+        expect(
+          mockSaveCloudBackupFile.mock.invocationCallOrder[0],
+        ).toBeLessThan(mockDeleteCloudBackupFiles.mock.invocationCallOrder[0]);
+      }
     },
   );
 
@@ -113,6 +129,7 @@ describe('startCloudBackup', () => {
   });
 
   it('does not remove older backups when the new one fails to save', async () => {
+    mockSnapshotCloudBackupFiles.mockResolvedValue({files: [{name: 'old'}]});
     mockSaveCloudBackupFile.mockRejectedValue(new CloudBackupError('network'));
     const store = configureTestStore({WALLET: {keys: {[key.id]: key}}});
 
@@ -195,6 +212,20 @@ describe('startRestoreRecoveryPhrase', () => {
         includeLegacyWallets: true,
         passphrase: 'phrase-pw',
       },
+    );
+  });
+
+  it('passes the selected key through when clearing its spending password', async () => {
+    mockStartImportMnemonic.mockReturnValue(() => Promise.resolve(key));
+    const store = configureTestStore({});
+
+    await store.dispatch(
+      startRestoreRecoveryPhrase(mnemonic, undefined, 'key-a'),
+    );
+
+    expect(mockStartImportMnemonic).toHaveBeenCalledWith(
+      {words: mnemonic},
+      expect.objectContaining({keyId: 'key-a'}),
     );
   });
 

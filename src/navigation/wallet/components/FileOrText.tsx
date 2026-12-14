@@ -277,6 +277,7 @@ const FileOrText = () => {
   const usePhrase = () => navigation.navigate(t('Phrase') as never);
   const {restoreBackup} = useCloudBackupRestore({
     context: route.params?.context,
+    targetKeyId: route.params?.keyId,
     onUsePhrase: usePhrase,
   });
 
@@ -439,7 +440,7 @@ const FileOrText = () => {
   const rejectPassword = () =>
     setPasswordError(t('Incorrect password, try again'));
 
-  const onSubmit = handleSubmit(async formData => {
+  const onSubmit = async (formData: FileOrTextFieldValues) => {
     if (locked) {
       return;
     }
@@ -487,7 +488,7 @@ const FileOrText = () => {
     } catch {}
 
     importWallet(decryptBackupText, opts);
-  });
+  };
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -782,7 +783,7 @@ const FileOrText = () => {
           buttonStyle={'primary'}
           state={importButtonState}
           disabled={locked}
-          onPress={onSubmit}>
+          onPress={() => handleSubmit(onSubmit)()}>
           {t('Import Wallet')}
         </Button>
       </ScrollView>

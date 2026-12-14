@@ -7,6 +7,10 @@ import {encryptCloudBackup} from '../../../utils/cloud-backup/codec';
 
 const mockDispatch = jest.fn();
 const mockRestoreBackup = jest.fn();
+const mockUseCloudBackupRestore = jest.fn((_opts: unknown) => ({
+  restoreBackup: mockRestoreBackup,
+}));
+const mockParams: {keyId?: string} = {};
 const mockNavigation = {
   addListener: jest.fn(() => jest.fn()),
   navigate: jest.fn(),
@@ -27,7 +31,7 @@ jest.mock('react-i18next', () => ({
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
-  useRoute: () => ({params: {}}),
+  useRoute: () => ({params: mockParams}),
 }));
 
 jest.mock('../../../utils/hooks', () => ({
@@ -46,7 +50,7 @@ jest.mock('../../../components/haptic-feedback/haptic', () => jest.fn());
 
 jest.mock('./CloudRestore', () => ({
   useBackupPasswordLockout: () => mockLockout,
-  useCloudBackupRestore: () => ({restoreBackup: mockRestoreBackup}),
+  useCloudBackupRestore: (opts: unknown) => mockUseCloudBackupRestore(opts),
 }));
 
 const password = 'Str0ng!Backup-Pw';
@@ -86,6 +90,7 @@ describe('FileOrText', () => {
   });
 
   afterEach(() => {
+    delete mockParams.keyId;
     jest.restoreAllMocks();
   });
 
@@ -163,6 +168,15 @@ describe('FileOrText', () => {
 
     expect(queryByText('Clipboard')).toBeNull();
     expect(getByText('Required')).toBeTruthy();
+  });
+
+  it('keeps the selected key when restoring a backup file to reset its spending password', () => {
+    mockParams.keyId = 'selected';
+    render(<FileOrText />);
+
+    expect(mockUseCloudBackupRestore).toHaveBeenCalledWith(
+      expect.objectContaining({targetKeyId: 'selected'}),
+    );
   });
 
   it('restores a pasted cloud backup with the password and the recovery phrase password', async () => {
