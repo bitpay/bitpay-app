@@ -93,7 +93,6 @@ import {
 } from '../../../../utils/helper-methods';
 import {useLogger} from '../../../../utils/hooks/useLogger';
 import {
-  GetName,
   GetPrecision,
   IsERCToken,
   IsEVMChain,
@@ -3592,24 +3591,16 @@ const SwapCryptoRoot: React.FC = () => {
     const warningMsg = dispatch(
       GetExcludedUtxosMessage(coin, chain, tokenAddress, sendMaxInfo),
     );
-    const fee = dispatch(SatToUnit(sendMaxInfo.fee, coin, chain, tokenAddress));
-
-    const msg =
-      t(
-        'Because you are sending the maximum amount contained in this wallet, the {{chain}} miner fee ({{fee}} {{coin}}) will be deducted from the total.',
-        {
-          chain: dispatch(GetName(chain, chain)) || chain.toUpperCase(),
-          fee,
-          coin: coin.toUpperCase(),
-        },
-      ) + `\n${warningMsg}`;
+    if (!warningMsg) {
+      return;
+    }
 
     await sleep(400);
     dispatch(
       showBottomNotificationModal({
         type: 'warning',
-        title: t('Miner Fee Notice'),
-        message: msg,
+        title: t('Warning'),
+        message: warningMsg,
         enableBackdropDismiss: true,
         actions: [
           {

@@ -2416,7 +2416,6 @@ export const buildBtcSpeedupTx =
           amount,
           recipient,
           inputs,
-          speedupFee: fee / unitToSatoshi,
           fee,
           context: 'speedupBtcReceive' as TransactionOptionsContext,
         });
