@@ -89,7 +89,30 @@ const allowedUrlPrefixes = [
 // Native code matches prefixes by scheme, host, port and path, so each prefix
 // must be a plain URL: https (http only for local development), no user info,
 // no query or fragment.
-const localDevelopmentHosts = ['localhost', '127.0.0.1', '10.0.2.2'];
+
+// Hosts reachable only from this machine or the local network: localhost,
+// mDNS (.local) names, loopback, and private IPv4 ranges, which include the
+// Android emulator host (10.0.2.2) and LAN addresses such as 192.168.x.x.
+const isLocalDevelopmentHost = hostname => {
+  if (
+    hostname === 'localhost' ||
+    hostname.endsWith('.local') ||
+    hostname === '[::1]'
+  ) {
+    return true;
+  }
+  // URL normalizes IPv4 hosts to dotted decimal.
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+    return false;
+  }
+  const [a, b] = hostname.split('.').map(Number);
+  return (
+    a === 127 ||
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+};
 
 const getPrefixError = prefix => {
   let url;
@@ -113,7 +136,7 @@ const getPrefixError = prefix => {
   if (
     url.protocol === 'http:' &&
     process.env.NODE_ENV === 'development' &&
-    localDevelopmentHosts.includes(url.hostname)
+    isLocalDevelopmentHost(url.hostname)
   ) {
     return null;
   }
