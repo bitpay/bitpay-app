@@ -1206,6 +1206,8 @@
   "No mainnet wallets found.": "Кошельки основной сети не найдены.",
   "No more wallets found...": "Другие кошельки не найдены...",
   "No offers": "Нет предложений",
+  "No offers are available for this swap.": "Для этого обмена нет доступных предложений.",
+  "No offers available": "Нет доступных предложений",
   "No pairing data received.": "Данные для сопряжения не получены.",
   "No password": "Пароль не задан",
   "No passwords needed for a faster, safer login": "Быстрый и безопасный вход без паролей",
