@@ -1899,9 +1899,10 @@ export const removeTxp = (wallet: Wallet, txp: TransactionProposal) => {
 const formatAmounts = (
   dispatch: any,
   wallet: any,
-  amount: number,
+  amount: number | string,
+  fullRequiredPrecision = false,
 ): {formatAvailableAmount: string; formatRequiredAmount: string} => {
-  const hasMoreThanSixDecimalDigits = (value: number): boolean => {
+  const hasMoreThanSixDecimalDigits = (value: number | string): boolean => {
     const decimalPart = value.toString().split('.')[1];
     return !!decimalPart && decimalPart.length > 6;
   };
@@ -1922,7 +1923,7 @@ const formatAmounts = (
       wallet.chain,
       wallet.tokenAddress,
       amount,
-      false,
+      fullRequiredPrecision,
     ),
   );
 
@@ -2086,18 +2087,29 @@ const processInsufficientFundsForFee = (
   const {wallet, amount} = tx;
   let toShowAmount = amount;
   let linkedWallet: Wallet | undefined;
-  if (IsERCToken(wallet.currencyAbbreviation, wallet.chain) && err.message) {
-    const match = err.message.match(/RequiredFee:\s*([0-9]+)/);
-    if (match && match[1]) {
-      toShowAmount = Number(match[1]);
-      linkedWallet = getFullLinkedWallet(keys[wallet.keyId], wallet);
+  if (IsERCToken(wallet.currencyAbbreviation, wallet.chain)) {
+    const match = err.message?.match(
+      /RequiredFee:\s*0*([1-9]\d*)(?=\.?(?:\s|$))/,
+    );
+    const key = keys[wallet.keyId];
+    if (match?.[1] && Number.isFinite(Number(match[1])) && key) {
+      toShowAmount = match[1];
+      linkedWallet = getFullLinkedWallet(key, wallet);
+    }
+    if (!linkedWallet) {
+      return CustomErrorMessage({
+        code: typeof errorCode === 'string' ? errorCode : undefined,
+        errMsg: BWCErrorMessage(err),
+        action: onDismiss,
+      });
     }
   }
 
   const {formatAvailableAmount, formatRequiredAmount} = formatAmounts(
     dispatch,
     linkedWallet ? linkedWallet : wallet,
-    Number(toShowAmount),
+    toShowAmount,
+    true,
   );
 
   const title =
@@ -2192,6 +2204,7 @@ export const handleCreateTxProposalError =
         case BWCErrorName.INSUFFICIENT_ARB_FEE:
         case BWCErrorName.INSUFFICIENT_OP_FEE:
         case BWCErrorName.INSUFFICIENT_BASE_FEE:
+        case BWCErrorName.INSUFFICIENT_SOL_FEE:
           return processInsufficientFundsForFee(
             proposalErrorProps,
             dispatch,
