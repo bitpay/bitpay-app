@@ -132,38 +132,45 @@ export const walletConnectV2approveSessionAuthenticateProposal =
           id,
           auths,
         });
-        if (!session) {
-          throw new Error('Session is undefined');
+        if (session) {
+          dispatch(
+            WalletConnectV2Actions.approveSessionProposal({
+              ...session,
+              pairingTopic,
+              proposalParams,
+              accounts: getNamespacesAccounts(session.namespaces),
+              chains: getNamespacesChains(session.namespaces),
+              verifyContext,
+            }),
+          );
         }
-        dispatch(
-          WalletConnectV2Actions.approveSessionProposal({
-            ...session,
-            pairingTopic,
-            proposalParams,
-            accounts: getNamespacesAccounts(session.namespaces),
-            chains: getNamespacesChains(session.namespaces),
-            verifyContext,
-          }),
-        );
         dispatch(sessionProposal());
         resolve();
       } catch (err) {
         if (RETRYABLE_SIGNING_ERRORS.includes(err)) {
           return reject(err);
         }
-        try {
-          await web3wallet.rejectSessionAuthenticate({
-            id,
-            reason: getSdkError('USER_REJECTED'),
-          });
-        } catch (rejectErr) {
-          const rejectErrMsg =
-            rejectErr instanceof Error
-              ? rejectErr.message
-              : JSON.stringify(rejectErr);
-          logManager.warn(
-            `[WC-V2/walletConnectV2approveSessionAuthenticateProposal]: could not reject session after approve failure: ${rejectErrMsg}`,
+        dispatch(sessionProposal());
+        const walletKitAlreadyAnswered =
+          err instanceof Error &&
+          err.message.startsWith(
+            getSdkError('SESSION_SETTLEMENT_FAILED').message,
           );
+        if (!walletKitAlreadyAnswered) {
+          try {
+            await web3wallet.rejectSessionAuthenticate({
+              id,
+              reason: getSdkError('USER_REJECTED'),
+            });
+          } catch (rejectErr) {
+            const rejectErrMsg =
+              rejectErr instanceof Error
+                ? rejectErr.message
+                : JSON.stringify(rejectErr);
+            logManager.warn(
+              `[WC-V2/walletConnectV2approveSessionAuthenticateProposal]: could not reject session after approve failure: ${rejectErrMsg}`,
+            );
+          }
         }
         const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
         logManager.error(
@@ -680,6 +687,13 @@ export const walletConnectV2ApproveCallRequest =
       const {topic, id} = request;
       let approved: JsonRpcResult<string> | undefined;
       try {
+        if (
+          !web3wallet
+            .getPendingSessionRequests()
+            .some(pendingRequest => pendingRequest.id === id)
+        ) {
+          throw new Error('This request has already been answered.');
+        }
         dispatch(assertAuthorizedSigner(request, wallet));
         approved = typeof response === 'function' ? await response() : response;
       } catch (err) {

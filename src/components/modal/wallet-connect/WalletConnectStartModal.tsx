@@ -505,7 +505,6 @@ const WalletConnectStartModalContentComponent = ({
             chains.push(chain);
           });
         });
-        // Remove duplicate values from chains array
         const uniqueChains = [...new Set(chains)];
         const namespaces: SessionTypes.Namespaces = buildApprovedNamespaces({
           proposal: params,
@@ -571,6 +570,10 @@ const WalletConnectStartModalContentComponent = ({
           title: t('Uh oh, something went wrong'),
           action: () => {
             setCustomErrorMessageData(undefined);
+            if (proposalData.authPayload) {
+              dispatch(dismissWalletConnectStartModal());
+              return;
+            }
             setButtonState(undefined);
           },
         }),

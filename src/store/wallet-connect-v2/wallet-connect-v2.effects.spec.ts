@@ -4,6 +4,7 @@ const mockRejectSessionAuthenticate = jest.fn(() => Promise.resolve());
 const mockRejectSession = jest.fn(() => Promise.resolve());
 const mockSimplePrompt = jest.fn();
 const mockGetActiveSessions = jest.fn(() => ({}));
+const mockGetPendingSessionRequests = jest.fn((): {id: number}[] => [{id: 1}]);
 const mockRespondSessionRequest = jest.fn(() => Promise.resolve());
 const mockEmitSessionEvent = jest.fn(() => Promise.resolve());
 const mockDisconnectSession = jest.fn(() => Promise.resolve());
@@ -23,6 +24,7 @@ jest.mock('@reown/walletkit', () => ({
         disconnectSession: mockDisconnectSession,
         emitSessionEvent: mockEmitSessionEvent,
         getActiveSessions: mockGetActiveSessions,
+        getPendingSessionRequests: mockGetPendingSessionRequests,
         on: jest.fn((event: string, handler: (event: any) => Promise<void>) => {
           eventHandlers[event] = handler;
         }),
@@ -505,6 +507,28 @@ describe('walletConnectV2ApproveCallRequest', () => {
       chainId,
     );
 
+  beforeEach(() => {
+    mockRespondSessionRequest.mockClear();
+  });
+
+  it('refuses to sign a request that was already answered', async () => {
+    const {dispatch} = makeStore([buildSession([`eip155:1:${ACCOUNT_A}`])]);
+    const send = jest.fn(() => Promise.resolve({} as any));
+    mockGetPendingSessionRequests.mockReturnValueOnce([]);
+
+    await expect(
+      dispatch(
+        walletConnectV2ApproveCallRequest(
+          typedDataRequest(ACCOUNT_A),
+          wallet(ACCOUNT_A),
+          send,
+        ),
+      ),
+    ).rejects.toThrow('already been answered');
+    expect(send).not.toHaveBeenCalled();
+    expect(mockRespondSessionRequest).not.toHaveBeenCalled();
+  });
+
   it('does not run a deferred response when the account is not authorized', async () => {
     const {dispatch} = makeStore([buildSession([`eip155:1:${ACCOUNT_A}`])]);
     const send = jest.fn(() => Promise.resolve({} as any));
@@ -693,10 +717,24 @@ describe('walletConnectV2ApproveCallRequest', () => {
   });
 
   it('answers the dApp with an error when the request cannot be signed', async () => {
-    const {dispatch, dispatched} = makeStore([
-      buildSession([`eip155:1:${ACCOUNT_A}`]),
-    ]);
-    mockRespondSessionRequest.mockClear();
+    const unreadableKeys = {
+      'key-1': {
+        isPrivKeyEncrypted: false,
+        properties: {
+          get xPrivKey(): string {
+            throw new Error('private key unavailable');
+          },
+        },
+      },
+    };
+    const {dispatch, dispatched, state} = makeStore(
+      [buildSession([`eip155:1:${ACCOUNT_A}`])],
+      unreadableKeys,
+    );
+    state.WALLET_CONNECT_V2.requests = [
+      {id: 1, topic: TOPIC},
+      {id: 2, topic: TOPIC},
+    ] as any;
 
     await expect(
       dispatch(
@@ -705,7 +743,7 @@ describe('walletConnectV2ApproveCallRequest', () => {
           wallet(ACCOUNT_A),
         ),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow('private key unavailable');
     expect(mockRespondSessionRequest).toHaveBeenCalledWith({
       response: {
         error: {code: -32603, message: 'Internal error'},
@@ -714,11 +752,10 @@ describe('walletConnectV2ApproveCallRequest', () => {
       },
       topic: TOPIC,
     });
-    expect(
-      dispatched.some(
-        ({type}) => type === WalletConnectV2ActionTypes.UPDATE_REQUESTS,
-      ),
-    ).toBe(true);
+    const updateRequests = dispatched.find(
+      ({type}) => type === WalletConnectV2ActionTypes.UPDATE_REQUESTS,
+    );
+    expect(updateRequests.payload.requests).toEqual([{id: 2, topic: TOPIC}]);
   });
 
   it('keeps the request pending when the user cancels the biometric prompt', async () => {
@@ -727,7 +764,6 @@ describe('walletConnectV2ApproveCallRequest', () => {
     ]);
     (state.APP as any).biometricLockActive = true;
     mockSimplePrompt.mockResolvedValueOnce({success: false});
-    mockRespondSessionRequest.mockClear();
 
     await expect(
       dispatch(
@@ -761,8 +797,15 @@ describe('walletConnectV2approveSessionAuthenticateProposal', () => {
     mockRejectSessionAuthenticate.mockClear();
   });
 
+  const clearsProposal = (dispatched: any[]) =>
+    dispatched.some(
+      ({type, payload}) =>
+        type === WalletConnectV2ActionTypes.SESSION_PROPOSAL &&
+        payload.proposal === undefined,
+    );
+
   it('rejects the authentication request when an account cannot sign', async () => {
-    const {dispatch} = makeStore();
+    const {dispatch, dispatched} = makeStore();
 
     await expect(
       dispatch(approveAuth(() => Promise.reject(new Error('cannot sign')))),
@@ -772,10 +815,11 @@ describe('walletConnectV2approveSessionAuthenticateProposal', () => {
       id: 7,
       reason: {message: 'USER_REJECTED'},
     });
+    expect(clearsProposal(dispatched)).toBe(true);
   });
 
   it('keeps the authentication request open when the password prompt is canceled', async () => {
-    const {dispatch} = makeStore();
+    const {dispatch, dispatched} = makeStore();
     const signNextChain = jest.fn();
 
     await expect(
@@ -786,6 +830,38 @@ describe('walletConnectV2approveSessionAuthenticateProposal', () => {
     expect(signNextChain).not.toHaveBeenCalled();
     expect(mockApproveSessionAuthenticate).not.toHaveBeenCalled();
     expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
+    expect(clearsProposal(dispatched)).toBe(false);
+  });
+
+  it('completes a sign-in that grants no session', async () => {
+    const {dispatch, dispatched} = makeStore();
+
+    await dispatch(approveAuth(() => Promise.resolve({} as any)));
+
+    expect(mockApproveSessionAuthenticate).toHaveBeenCalledWith({
+      auths: [{}],
+      id: 7,
+    });
+    expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
+    expect(
+      dispatched.some(
+        ({type}) => type === WalletConnectV2ActionTypes.SESSION_APPROVAL,
+      ),
+    ).toBe(false);
+    expect(clearsProposal(dispatched)).toBe(true);
+  });
+
+  it('does not reject again a sign-in the sdk already answered', async () => {
+    const {dispatch, dispatched} = makeStore();
+    mockApproveSessionAuthenticate.mockRejectedValueOnce(
+      new Error('SESSION_SETTLEMENT_FAILED Signature verification failed'),
+    );
+
+    await expect(
+      dispatch(approveAuth(() => Promise.resolve({} as any))),
+    ).rejects.toThrow('Signature verification failed');
+    expect(mockRejectSessionAuthenticate).not.toHaveBeenCalled();
+    expect(clearsProposal(dispatched)).toBe(true);
   });
 });
 
