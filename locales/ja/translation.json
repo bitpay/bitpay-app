@@ -1192,6 +1192,8 @@
   "No mainnet wallets found.": "メインネットのウォレットが見つかりません。",
   "No more wallets found...": "ほかのウォレットは見つかりませんでした...",
   "No offers": "オファーなし",
+  "No offers are available for this swap.": "このスワップで利用可能なオファーはありません。",
+  "No offers available": "利用可能なオファーはありません",
   "No pairing data received.": "ペアリングデータを受信していません。",
   "No password": "パスワードがありません",
   "No passwords needed for a faster, safer login": "パスワード不要で、より速く安全にログイン",

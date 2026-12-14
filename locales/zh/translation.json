@@ -1192,6 +1192,8 @@
   "No mainnet wallets found.": "未找到主网钱包。",
   "No more wallets found...": "未找到更多钱包…",
   "No offers": "没有报价",
+  "No offers are available for this swap.": "此兑换暂无可用报价。",
+  "No offers available": "暂无可用报价",
   "No pairing data received.": "未收到配对数据。",
   "No password": "没有密码",
   "No passwords needed for a faster, safer login": "无需密码，登录更快、更安全",

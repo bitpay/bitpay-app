@@ -1209,6 +1209,8 @@
   "No mainnet wallets found.": "Aucun portefeuille mainnet trouvé.",
   "No more wallets found...": "Aucun autre portefeuille trouvé...",
   "No offers": "Aucune offre",
+  "No offers are available for this swap.": "Aucune offre n’est disponible pour cet échange.",
+  "No offers available": "Aucune offre disponible",
   "No pairing data received.": "Aucune donnée d'appairage reçue.",
   "No password": "Aucun mot de passe",
   "No passwords needed for a faster, safer login": "Une connexion plus rapide et plus sûre, sans mot de passe",
