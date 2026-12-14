@@ -38,6 +38,10 @@ import {SlateDark, White} from '../../../styles/colors';
 import {sleep} from '../../../utils/helper-methods';
 import {withErrorFallback} from '../TabScreenErrorFallback';
 import TabContainer from '../TabContainer';
+import {
+  NativeTabsScrollViewMarker,
+  useNativeTabsScrollToTop,
+} from '../nativeTabBarInsets';
 import {isEuCountry} from '../../../store/location/location.effects';
 
 export enum ShopTabs {
@@ -191,6 +195,7 @@ const ShopHome: React.FC<
   // Lists inside the tab navigator read the offset to mount rows on demand.
   const scrollSignal = useMemo(createScrollSignal, []);
   useScrollToTop(scrollViewRef);
+  useNativeTabsScrollToTop(scrollViewRef);
 
   const availableGiftCards = useMemo(
     () =>
@@ -334,69 +339,73 @@ const ShopHome: React.FC<
       <HeaderContainer>
         <HeaderTitle>{t('Pay with Crypto')}</HeaderTitle>
       </HeaderContainer>
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={e => scrollSignal.set(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={100}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        onScrollBeginDrag={Keyboard.dismiss}
-        refreshControl={
-          user ? (
-            <RefreshControl
-              tintColor={theme.dark ? White : SlateDark}
-              refreshing={refreshing}
-              onRefresh={async () => {
-                setRefreshing(true);
-                await Promise.all([
-                  dispatch(ShopEffects.startSyncGiftCards()),
-                  sleep(600),
-                ]);
-                setRefreshing(false);
-              }}
-            />
-          ) : undefined
-        }>
-        <ShopScrollContext.Provider value={scrollSignal}>
-          <ShopInnerContainer>
-            {isEuLocation ? (
-              <GeoBlockedMessage />
-            ) : (
-              <Tab.Navigator
-                style={{
-                  height: scrollViewHeight,
+      <NativeTabsScrollViewMarker>
+        <ScrollView
+          ref={scrollViewRef}
+          // Lets UIKit inset the content by the native tab bar (iOS only)
+          contentInsetAdjustmentBehavior="automatic"
+          onScroll={e => scrollSignal.set(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={100}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={Keyboard.dismiss}
+          refreshControl={
+            user ? (
+              <RefreshControl
+                tintColor={theme.dark ? White : SlateDark}
+                refreshing={refreshing}
+                onRefresh={async () => {
+                  setRefreshing(true);
+                  await Promise.all([
+                    dispatch(ShopEffects.startSyncGiftCards()),
+                    sleep(600),
+                  ]);
+                  setRefreshing(false);
                 }}
-                screenOptions={ScreenOptions({
-                  fontSize: 16,
-                  marginHorizontal: 5,
-                  numTabs: 2,
-                  tabWidth: 120,
-                  langAdjustments: true,
-                })}
-                screenListeners={{
-                  tabPress: tab => {
-                    if (tab.target) {
-                      setActiveTab(
-                        tab.target.includes(ShopTabs.GIFT_CARDS)
-                          ? ShopTabs.GIFT_CARDS
-                          : ShopTabs.SHOP_ONLINE,
-                      );
-                    }
-                  },
-                }}>
-                <Tab.Screen
-                  name={t('Gift Cards')}
-                  component={memoizedGiftCardCatalog}
-                />
-                <Tab.Screen
-                  name={t('Shop Online')}
-                  component={memoizedShopOnline}
-                />
-              </Tab.Navigator>
-            )}
-          </ShopInnerContainer>
-        </ShopScrollContext.Provider>
-      </ScrollView>
+              />
+            ) : undefined
+          }>
+          <ShopScrollContext.Provider value={scrollSignal}>
+            <ShopInnerContainer>
+              {isEuLocation ? (
+                <GeoBlockedMessage />
+              ) : (
+                <Tab.Navigator
+                  style={{
+                    height: scrollViewHeight,
+                  }}
+                  screenOptions={ScreenOptions({
+                    fontSize: 16,
+                    marginHorizontal: 5,
+                    numTabs: 2,
+                    tabWidth: 120,
+                    langAdjustments: true,
+                  })}
+                  screenListeners={{
+                    tabPress: tab => {
+                      if (tab.target) {
+                        setActiveTab(
+                          tab.target.includes(ShopTabs.GIFT_CARDS)
+                            ? ShopTabs.GIFT_CARDS
+                            : ShopTabs.SHOP_ONLINE,
+                        );
+                      }
+                    },
+                  }}>
+                  <Tab.Screen
+                    name={t('Gift Cards')}
+                    component={memoizedGiftCardCatalog}
+                  />
+                  <Tab.Screen
+                    name={t('Shop Online')}
+                    component={memoizedShopOnline}
+                  />
+                </Tab.Navigator>
+              )}
+            </ShopInnerContainer>
+          </ShopScrollContext.Provider>
+        </ScrollView>
+      </NativeTabsScrollViewMarker>
     </TabContainer>
   );
 };
