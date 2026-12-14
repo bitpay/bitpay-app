@@ -6,7 +6,11 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from '../../safe-area/SafeAreaView';
-import {WebView, WebViewNavigation} from 'react-native-webview';
+import {
+  WebView,
+  WebViewMessageEvent,
+  WebViewNavigation,
+} from 'react-native-webview';
 import CookieManager from '@preeternal/react-native-cookie-manager';
 import {useTranslation} from 'react-i18next';
 import {IS_ANDROID} from '../../../constants';
@@ -19,7 +23,11 @@ import {
   cloudflareChallengeManager,
   CloudflareChallengeState,
 } from '../../../managers/CloudflareChallengeManager';
-import {challengeOriginFor} from '../../../utils/cloudflare';
+import {
+  CHALLENGE_PAGE_PROBE_SCRIPT,
+  challengeOriginFor,
+  readChallengePageProbe,
+} from '../../../utils/cloudflare';
 
 // Cookie Cloudflare sets once a challenge is cleared.
 const CLEARANCE_COOKIE = 'cf_clearance';
@@ -28,6 +36,12 @@ const CLEARANCE_COOKIE = 'cf_clearance';
 // Turnstile can set the cookie without a navigation event, so load callbacks
 // alone aren't a reliable success signal.
 const CLEARANCE_POLL_MS = 1000;
+
+// How long a loaded page that isn't a challenge stays up before the modal
+// settles on its own. Long enough for the clearance poll to run at least once
+// and for iOS to copy a fresh cf_clearance from the WebView into the shared
+// cookie store, which happens asynchronously.
+const NO_CHALLENGE_GRACE_MS = 1500;
 
 const styles = StyleSheet.create({
   container: {
@@ -80,6 +94,19 @@ const CloudflareChallengeModal: React.FC = () => {
   // must not read as success — only a new value counts. `undefined` means the
   // snapshot hasn't been taken yet, so success checks hold off.
   const priorClearance = useRef<string | null | undefined>(undefined);
+  const webViewRef = useRef<WebView>(null);
+  // Whether a challenge page has loaded during this presentation. Only used to
+  // say in the log why the modal settled.
+  const sawChallenge = useRef(false);
+  // Pending settle after a page that isn't a challenge loaded.
+  const noChallengeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearNoChallengeTimer = useCallback(() => {
+    if (noChallengeTimer.current) {
+      clearTimeout(noChallengeTimer.current);
+      noChallengeTimer.current = null;
+    }
+  }, []);
 
   useEffect(() => cloudflareChallengeManager.subscribe(setState), []);
 
@@ -89,20 +116,27 @@ const CloudflareChallengeModal: React.FC = () => {
   // challenge, leaving the user with nothing to solve.
   const origin = displayUrl ? challengeOriginFor(displayUrl) : null;
 
-  const finish = useCallback((solved: boolean) => {
-    if (settled.current) {
-      return;
-    }
-    settled.current = true;
-    cloudflareChallengeManager.resolve(solved);
-  }, []);
+  const finish = useCallback(
+    (solved: boolean) => {
+      if (settled.current) {
+        return;
+      }
+      settled.current = true;
+      clearNoChallengeTimer();
+      cloudflareChallengeManager.resolve(solved);
+    },
+    [clearNoChallengeTimer],
+  );
 
   useEffect(() => {
     if (!state.isVisible) {
+      clearNoChallengeTimer();
       return;
     }
 
     settled.current = false;
+    sawChallenge.current = false;
+    clearNoChallengeTimer();
     setLoading(true);
 
     const nextOrigin = state.url ? challengeOriginFor(state.url) : null;
@@ -128,7 +162,9 @@ const CloudflareChallengeModal: React.FC = () => {
       .catch(() => {
         priorClearance.current = null;
       });
-  }, [state.isVisible, state.url, finish]);
+  }, [state.isVisible, state.url, finish, clearNoChallengeTimer]);
+
+  useEffect(() => clearNoChallengeTimer, [clearNoChallengeTimer]);
 
   /**
    * Cloudflare clears a challenge by setting a fresh `cf_clearance`. On iOS the
@@ -160,6 +196,52 @@ const CloudflareChallengeModal: React.FC = () => {
     const poll = setInterval(checkCleared, CLEARANCE_POLL_MS);
     return () => clearInterval(poll);
   }, [state.isVisible, checkCleared]);
+
+  /**
+   * Result of CHALLENGE_PAGE_PROBE_SCRIPT for the page that just loaded.
+   *
+   * The only success signal is a fresh cf_clearance, which never comes when
+   * there is nothing to solve: Cloudflare can challenge the app's POST yet
+   * serve the WebView's GET of the same URL directly (a plain 401 for
+   * /auth/login). A page that isn't a challenge therefore settles the modal as
+   * cleared, so the caller retries once instead of waiting on the timeout. If
+   * the retry is challenged again, the caller shows its friendly error, since
+   * retries never present a second time. The same path covers the page
+   * Cloudflare redirects to once the user passes a challenge.
+   */
+  const onMessage = useCallback(
+    (event: WebViewMessageEvent) => {
+      const {data, url} = event.nativeEvent;
+      if (settled.current || !origin || challengeOriginFor(url) !== origin) {
+        return;
+      }
+      const isChallenge = readChallengePageProbe(data);
+      if (isChallenge === null) {
+        return;
+      }
+      if (isChallenge) {
+        sawChallenge.current = true;
+        clearNoChallengeTimer();
+        return;
+      }
+      if (noChallengeTimer.current) {
+        return;
+      }
+      noChallengeTimer.current = setTimeout(() => {
+        noChallengeTimer.current = null;
+        if (settled.current) {
+          return;
+        }
+        logManager.info(
+          sawChallenge.current
+            ? '[Cloudflare] Challenge passed without a new clearance cookie; continuing.'
+            : '[Cloudflare] No challenge to solve in the WebView; retrying the request.',
+        );
+        finish(true);
+      }, NO_CHALLENGE_GRACE_MS);
+    },
+    [origin, finish, clearNoChallengeTimer],
+  );
 
   const onNavigationStateChange = useCallback(
     (nav: WebViewNavigation) => {
@@ -214,6 +296,7 @@ const CloudflareChallengeModal: React.FC = () => {
           </View>
 
           <WebView
+            ref={webViewRef}
             source={{uri: displayUrl}}
             // iOS: write to the cookie store fetch/axios read from.
             sharedCookiesEnabled={true}
@@ -227,11 +310,18 @@ const CloudflareChallengeModal: React.FC = () => {
             // No userAgent override on purpose. Cloudflare scores the UA against
             // the TLS/HTTP2 fingerprint, so claiming to be Safari from a WebView
             // makes a challenge likelier to fail, not likelier to clear.
-            onLoadStart={() => setLoading(true)}
+            onLoadStart={() => {
+              setLoading(true);
+              // A new navigation supersedes the last page's probe result: the
+              // challenge page reloads itself while it is being solved.
+              clearNoChallengeTimer();
+            }}
             onLoadEnd={() => {
               setLoading(false);
               checkCleared();
+              webViewRef.current?.injectJavaScript(CHALLENGE_PAGE_PROBE_SCRIPT);
             }}
+            onMessage={onMessage}
             onNavigationStateChange={onNavigationStateChange}
             onError={syntheticEvent => {
               const {nativeEvent} = syntheticEvent;

@@ -6,6 +6,7 @@ import {
   isCloudflareChallengeBody,
   isCloudflareChallengeError,
   looksLikeHtml,
+  readChallengePageProbe,
   safeErrorMessage,
 } from './cloudflare';
 
@@ -189,5 +190,60 @@ describe('challengeOriginFor', () => {
 
   it('returns null for a malformed URL', () => {
     expect(challengeOriginFor('not-a-url')).toBeNull();
+  });
+});
+
+describe('readChallengePageProbe', () => {
+  const probe = (fields: Record<string, unknown>) =>
+    JSON.stringify({type: 'cf-challenge-page-probe', ...fields});
+
+  it('reads a page that defines the challenge options as a challenge', () => {
+    expect(
+      readChallengePageProbe(probe({hasChallengeOptions: true, html: ''})),
+    ).toBe(true);
+  });
+
+  it('reads the interstitial markup as a challenge', () => {
+    expect(
+      readChallengePageProbe(
+        probe({hasChallengeOptions: false, html: CHALLENGE_HTML}),
+      ),
+    ).toBe(true);
+  });
+
+  it('reads the plain 401 the login route serves to a GET as no challenge', () => {
+    expect(
+      readChallengePageProbe(
+        probe({
+          hasChallengeOptions: false,
+          html: '<html><head></head><body><pre>Unauthorized</pre></body></html>',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('does not mistake the JavaScript Detections script for a challenge', () => {
+    const html =
+      '<html><head></head><body>Hello<script>' +
+      "window.__CF$cv$params={r:'abc',t:'def'};var a=document.createElement('script');" +
+      "a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';" +
+      '</script></body></html>';
+    expect(
+      readChallengePageProbe(probe({hasChallengeOptions: false, html})),
+    ).toBe(false);
+  });
+
+  it('treats a missing html field as no challenge', () => {
+    expect(readChallengePageProbe(probe({hasChallengeOptions: false}))).toBe(
+      false,
+    );
+  });
+
+  it('ignores messages that are not probe results', () => {
+    expect(
+      readChallengePageProbe(JSON.stringify({type: 'other', html: ''})),
+    ).toBeNull();
+    expect(readChallengePageProbe('not json')).toBeNull();
+    expect(readChallengePageProbe('null')).toBeNull();
   });
 });

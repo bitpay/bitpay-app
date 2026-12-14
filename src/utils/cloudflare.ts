@@ -135,10 +135,62 @@ export const safeErrorMessage = (body: unknown, fallback: string): string => {
   return fallback;
 };
 
+// Markers only the challenge interstitial itself carries. Narrower than
+// CHALLENGE_BODY_MARKERS on purpose: Cloudflare's JavaScript Detections inject
+// a /cdn-cgi/challenge-platform script into ordinary HTML pages, and such a
+// page must not read as a challenge still waiting on the user.
+const CHALLENGE_PAGE_MARKERS = [
+  'challenges.cloudflare.com',
+  'cf_chl_opt',
+  '__cf_chl',
+  'cf-browser-verification',
+];
+
+const CHALLENGE_PAGE_PROBE = 'cf-challenge-page-probe';
+
 /**
- * The origin to load in the challenge WebView. Cloudflare scopes `cf_clearance`
- * to the host, and the challenged path is often a POST-only API route, so the
- * interstitial is solved against the origin root instead.
+ * Injected into the challenge WebView after each page load. Reports whether the
+ * loaded page is a Cloudflare challenge, so the modal can tell "waiting on the
+ * user" apart from "there is nothing to solve": Cloudflare may challenge the
+ * app's POST but serve the WebView's GET of the same URL without a challenge.
+ */
+export const CHALLENGE_PAGE_PROBE_SCRIPT = `(function () {
+  try {
+    var root = document.documentElement;
+    window.ReactNativeWebView.postMessage(JSON.stringify({
+      type: '${CHALLENGE_PAGE_PROBE}',
+      hasChallengeOptions: typeof window._cf_chl_opt !== 'undefined',
+      html: root ? root.outerHTML.slice(0, 50000) : '',
+    }));
+  } catch (e) {}
+})();
+true;`;
+
+/**
+ * Reads a message posted by CHALLENGE_PAGE_PROBE_SCRIPT. Returns whether the
+ * page is a challenge, or null when the message isn't a probe result.
+ */
+export const readChallengePageProbe = (data: string): boolean | null => {
+  let message: any;
+  try {
+    message = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (message?.type !== CHALLENGE_PAGE_PROBE) {
+    return null;
+  }
+  if (message.hasChallengeOptions === true) {
+    return true;
+  }
+  const html =
+    typeof message.html === 'string' ? message.html.toLowerCase() : '';
+  return CHALLENGE_PAGE_MARKERS.some(marker => html.includes(marker));
+};
+
+/**
+ * The origin a challenged URL belongs to. Cloudflare scopes `cf_clearance` to
+ * the host, so the challenge WebView reads clearance against this origin.
  */
 export const challengeOriginFor = (url: string): string | null => {
   try {
