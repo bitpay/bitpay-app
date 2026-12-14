@@ -452,7 +452,7 @@ const KeySettings = () => {
             )
           : cloudBackupTimestamp
           ? t(
-              'This removes it from this phone. You can restore it from your backup.',
+              'Before deleting this key from your phone, make sure you can open your backup and have any required recovery phrase password.',
             )
           : t(
               'This removes it from this phone. You can restore it with your recovery phrase.',

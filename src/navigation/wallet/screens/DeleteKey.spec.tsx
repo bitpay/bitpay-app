@@ -128,15 +128,9 @@ describe('DeleteKey', () => {
     });
   });
 
-  it.each([
-    [
-      1,
-      '{{keyName}} was removed from this phone. Your {{cloudName}} backup is still there if you need it.',
-    ],
-    [undefined, '{{keyName}} has been removed from this phone.'],
-  ])(
-    'mentions the cloud backup only when the key has one (cloudBackupTimestamp %s)',
-    async (cloudBackupTimestamp, message) => {
+  it.each([1, undefined])(
+    'confirms only local removal with cloudBackupTimestamp %s',
+    async cloudBackupTimestamp => {
       mockState.WALLET.keys['key-1'].cloudBackupTimestamp =
         cloudBackupTimestamp;
       mockRoute.params = {keyId: 'key-1', confirmed: true};
@@ -145,7 +139,9 @@ describe('DeleteKey', () => {
       await act(() => Promise.resolve());
 
       expect(mockResultView).toHaveBeenLastCalledWith(
-        expect.objectContaining({message}),
+        expect.objectContaining({
+          message: '{{keyName}} has been removed from this phone.',
+        }),
       );
     },
   );

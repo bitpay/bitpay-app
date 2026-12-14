@@ -246,6 +246,7 @@
   "Be careful. Until it confirms, the transaction could be replaced/redirected by the sender. You can try to speed it up by using a higher fee": "Tenha cuidado. Até estar confirmada, a transação poderá ser substituída/redirecionada pelo remetente. Pode tentar acelerá-la, utilizando uma taxa mais elevada",
   "Because no single person holds a full key, there is no single point of failure. Even if one device is compromised, your funds stay incredibly safe.": "Como nenhuma pessoa possui a chave completa, não há um único ponto de falha. Mesmo que um dispositivo seja comprometido, seus fundos permanecem protegidos.",
   "Because your encrypted password is not stored by BitPay, there is no way to reset it.": "Como sua senha de criptografia não é armazenada pela BitPay, não há como redefini-la.",
+  "Before deleting this key from your phone, make sure you can open your backup and have any required recovery phrase password.": "Antes de remover esta chave do seu celular, verifique se você consegue abrir o backup e se tem a senha da frase de recuperação, caso ela seja necessária.",
   "Below Minimum Amount": "Abaixo do montante mínimo",
   "Below are the available coins/tokens that you can sell from. If you are not able to see some of your wallets, remember that your key must be backed up and have funds not locked due to pending transactions.": "Abaixo estão as moedas e os tokens disponíveis para venda. Se alguma carteira não aparecer, lembre-se de que a chave precisa ter backup e fundos que não estejam bloqueados por transações pendentes.",
   "Beta": "Beta",
