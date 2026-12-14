@@ -98,6 +98,9 @@ final class AllowedUrlPrefixMatcher {
             if (scheme == null || host == null || host.isEmpty()) {
                 return null;
             }
+            if (host.startsWith("[") && host.endsWith("]")) {
+                host = host.substring(1, host.length() - 1);
+            }
             if (uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
                 return null;
             }

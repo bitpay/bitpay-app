@@ -44,4 +44,12 @@ public class AllowedUrlPrefixInterceptorTest {
         assertFalse(allowed("http://bitpay.com/"));
         assertFalse(allowed("https://bitpay.com:8443/"));
     }
+
+    @Test
+    public void matchesIpv6Hosts() {
+        AllowedUrlPrefixMatcher ipv6 = new AllowedUrlPrefixMatcher("http://[::1]:3232/bws/api");
+        assertTrue(AllowedUrlPrefixInterceptor.isAllowed(ipv6, HttpUrl.get("http://[::1]:3232/bws/api/v1")));
+        assertFalse(AllowedUrlPrefixInterceptor.isAllowed(ipv6, HttpUrl.get("http://[::1]:3233/bws/api")));
+        assertFalse(AllowedUrlPrefixInterceptor.isAllowed(ipv6, HttpUrl.get("http://[::2]:3232/bws/api")));
+    }
 }
