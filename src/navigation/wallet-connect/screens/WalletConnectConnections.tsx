@@ -1,4 +1,4 @@
-import {useNavigation, useRoute, useTheme} from '@react-navigation/native';
+import {useNavigation, useRoute} from '@react-navigation/native';
 import React, {useCallback, useEffect, useLayoutEffect, useState} from 'react';
 import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
 import {
@@ -11,7 +11,8 @@ import {
   InfoTitle,
   TextAlign,
 } from '../../../components/styled/Text';
-import {NeutralSlate, SlateDark, Placeholder} from '../../../styles/colors';
+import {CautionBright} from '../../../styles/colors';
+import {useTheme as useStyledTheme} from '../../../contexts';
 import GhostSvg from '../../../../assets/img/ghost-straight-face.svg';
 import AddConnection from '../../../components/add/Add';
 import {HeaderTitle} from '../styled/WalletConnectText';
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
     height: 10,
     right: 0,
     top: 1,
-    backgroundColor: '#ff647c',
+    backgroundColor: CautionBright,
   },
 });
 
@@ -103,14 +104,14 @@ const AccountSettingsContainer = ({
   activeOpacity?: number;
   onPress?: () => void;
 }) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <TouchableOpacity
       activeOpacity={activeOpacity}
       onPress={onPress}
       style={[
         styles.accountSettingsContainer,
-        {backgroundColor: theme.dark ? SlateDark : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
       ]}>
       {children}
     </TouchableOpacity>
@@ -126,7 +127,7 @@ export type WalletConnectConnectionsParamList = {
 const WalletConnectConnections = () => {
   const {t} = useTranslation();
   const navigation = useNavigation();
-  const theme = useTheme();
+  const theme = useStyledTheme();
   const route = useRoute();
   const [showSessionOptions, setShowSessionOptions] = useState(false);
   const [imageError, setImageError] = useState({});
@@ -142,7 +143,7 @@ const WalletConnectConnections = () => {
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
 
   const [searchVal, setSearchVal] = useState('');
-  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
+  const placeHolderTextColor = theme.colors.textPlaceholder;
 
   const selectedChainFilterOption = useAppSelector(({APP}) =>
     ignoreGlobalListContextList.includes('walletconnect')
@@ -298,7 +299,10 @@ const WalletConnectConnections = () => {
                         {filteredRequests && filteredRequests.length ? (
                           <Badge />
                         ) : null}
-                        <BaseText ellipsizeMode="tail" numberOfLines={1}>
+                        <BaseText
+                          ellipsizeMode="tail"
+                          numberOfLines={1}
+                          style={{color: theme.colors.textOnSubtle}}>
                           {account.accountName}
                         </BaseText>
                       </AccountSettingsContainer>

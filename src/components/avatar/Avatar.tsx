@@ -2,7 +2,7 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import * as Svg from 'react-native-svg';
 import {useTheme} from '../../contexts';
-import {Action, LinkBlue, Midnight, White} from '../../styles/colors';
+import {Action, Blue400, Midnight, White} from '../../styles/colors';
 import {BaseText} from '../styled/Text';
 import ProfileIcon from './ProfileIcon';
 
@@ -58,7 +58,7 @@ const Initials: React.FC<InitialsProps> = ({
           <BaseText
             style={[
               styles.initialsText,
-              {color: theme.dark ? White : LinkBlue},
+              {color: theme.dark ? White : Blue400},
             ]}>
             {(initials || '').substring(0, 2)}
           </BaseText>
@@ -74,7 +74,7 @@ const Initials: React.FC<InitialsProps> = ({
           />
           <Svg.Text
             id="initials-text"
-            fill={LinkBlue}
+            fill={Blue400}
             fontSize="11"
             fontWeight="600"
             x="12"

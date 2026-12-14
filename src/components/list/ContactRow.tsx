@@ -3,7 +3,6 @@ import {StyleSheet, TouchableHighlight, View} from 'react-native';
 import {useTheme} from '../../contexts';
 import {Column} from '../styled/Containers';
 import {H5, ListItemSubText} from '../styled/Text';
-import {GhostWhite} from '../../styles/colors';
 import AngleRight from '../../../assets/img/angle-right.svg';
 import ContactIcon from '../../navigation/tabs/contacts/components/ContactIcon';
 import {getCurrencyAbbreviation} from '../../utils/helper-methods';
@@ -51,7 +50,7 @@ interface Props {
 
 const ContactRow = ({contact, onPress}: Props) => {
   const theme = useTheme();
-  const underlayColor = theme.dark ? '#121212' : GhostWhite;
+  const underlayColor = theme.colors.bgPressed;
   const {coin: _coin, name, email, address, chain, tokenAddress} = contact;
   const coin = getCurrencyAbbreviation(_coin, chain);
   return (

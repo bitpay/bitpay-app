@@ -209,7 +209,11 @@ import {
 } from '../../../constants/currencies';
 import {BWCErrorMessage} from '../../../constants/BWCError';
 import {BitpaySupportedTokenOptsByAddress} from '../../../constants/tokens';
-import {useOngoingProcess, useTokenContext} from '../../../contexts';
+import {
+  useOngoingProcess,
+  useTheme as useStyledTheme,
+  useTokenContext,
+} from '../../../contexts';
 import {logManager} from '../../../managers/LogManager';
 import {ExternalServicesScreens} from '../../services/ExternalServicesGroup';
 import {AllocationDonutLegendCard} from '../../tabs/home/components/AllocationSection';
@@ -445,9 +449,16 @@ const LockedBalanceContainer: React.FC<TouchableOpacityProps> = ({
   <TouchableOpacity style={[styles.lockedBalanceContainer, style]} {...props} />
 );
 
-const Description: React.FC<React.ComponentProps<typeof BaseText>> = props => (
-  <BaseText {...props} style={[styles.description, props.style]} />
-);
+// "Total Locked Balance" label: table label color (textSecondary).
+const Description: React.FC<React.ComponentProps<typeof BaseText>> = props => {
+  const {colors} = useStyledTheme();
+  return (
+    <BaseText
+      {...props}
+      style={[styles.description, {color: colors.textSecondary}, props.style]}
+    />
+  );
+};
 
 const TailContainer: React.FC<{children?: React.ReactNode}> = ({children}) => (
   <View style={styles.tailContainer}>{children}</View>

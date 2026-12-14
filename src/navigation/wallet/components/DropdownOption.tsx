@@ -3,7 +3,6 @@ import {useTranslation} from 'react-i18next';
 import {StyleSheet, Text, TextProps} from 'react-native';
 import {useTheme} from '../../../contexts';
 import {Wallet} from '../../../store/wallet/wallet.models';
-import {Feather} from '../../../styles/colors';
 import {
   ActiveOpacity,
   Column,
@@ -13,8 +12,6 @@ import {
 import {H5} from '../../../components/styled/Text';
 import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {
-  BalanceCode,
-  BalanceCodeContainer,
   HeaderImg,
   Img,
   RemainingAssetsLabel,
@@ -74,7 +71,7 @@ export const OptionContainer: React.FC<TouchableOpacityProps> = ({
     <TouchableOpacity
       style={[
         styles.optionContainer,
-        {backgroundColor: theme.dark ? '#343434' : Feather},
+        {backgroundColor: theme.colors.bgSubtleOnSheet},
         style,
       ]}
       {...rest}
@@ -129,10 +126,7 @@ const DropdownOption = ({
   const walletInfo = _wallets.slice(0, WALLET_DISPLAY_LIMIT);
   const remainingWalletCount = getRemainingWalletCount(_wallets);
 
-  const {amount, code} = formatFiatAmountObj(
-    totalBalance,
-    defaultAltCurrencyIsoCode,
-  );
+  const {amount} = formatFiatAmountObj(totalBalance, defaultAltCurrencyIsoCode);
 
   return (
     <OptionContainer
@@ -165,14 +159,7 @@ const DropdownOption = ({
         {!hideKeyBalance ? (
           <>
             <Row style={{alignItems: 'center', justifyContent: 'flex-end'}}>
-              <Balance>
-                {amount}
-                {code ? (
-                  <BalanceCodeContainer>
-                    <BalanceCode>{code}</BalanceCode>
-                  </BalanceCodeContainer>
-                ) : null}
-              </Balance>
+              <Balance>{amount}</Balance>
               <AngleRight style={{marginLeft: 10}} />
             </Row>
           </>

@@ -18,7 +18,6 @@ import {
   OptionDescription,
   OptionTitle,
 } from '../../../components/styled/Text';
-import {Action, LightBlue, Midnight, White} from '../../../styles/colors';
 import AngleRight from '../../../../assets/img/angle-right.svg';
 
 const styles = StyleSheet.create({
@@ -62,12 +61,9 @@ const SharedWalletTypeOption = ({isTSS}: {isTSS?: boolean}) => {
       <View style={styles.optionContent}>
         {isTSS ? (
           <View
-            style={[
-              styles.badge,
-              {backgroundColor: theme.dark ? Midnight : LightBlue},
-            ]}>
+            style={[styles.badge, {backgroundColor: theme.colors.bgHighlight}]}>
             <BaseText
-              style={[styles.badgeText, {color: theme.dark ? White : Action}]}>
+              style={[styles.badgeText, {color: theme.colors.textOnHighlight}]}>
               {t('Beta')}
             </BaseText>
           </View>

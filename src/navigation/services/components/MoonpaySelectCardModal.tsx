@@ -7,14 +7,6 @@ import {TouchableOpacity} from '../../../components/base/TouchableOpacity';
 import PaymentMethodIcon from '../../../components/icons/payment-methods/payment-methods';
 import {ModalHeaderText} from '../buy-crypto/styled/BuyCryptoModals';
 import {
-  Action,
-  Black,
-  LightBlack,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
-import {
   getMoonpayCardBrandLabel,
   getMoonpayCardUnavailableReason,
 } from '../buy-crypto/utils/moonpay-utils';
@@ -77,7 +69,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   addCardText: {
-    color: Action,
     fontWeight: '500',
   },
 });
@@ -94,10 +85,10 @@ function MoonpaySelectCardModal({
   onAddCard,
 }: MoonpaySelectCardModalProps) {
   const {t} = useTranslation();
-  const {dark} = useTheme();
+  const {colors} = useTheme();
 
   return (
-    <View style={[styles.container, {backgroundColor: dark ? Black : White}]}>
+    <View style={[styles.container, {backgroundColor: colors.bgSheet}]}>
       <ModalHeaderText style={styles.header}>
         {t('MoonPay linked cards')}
       </ModalHeaderText>
@@ -114,7 +105,12 @@ function MoonpaySelectCardModal({
               style={[
                 styles.cardRow,
                 {
-                  borderColor: selected ? Action : dark ? SlateDark : Slate30,
+                  borderColor: selected
+                    ? colors.borderSelected
+                    : colors.borderDefault,
+                  backgroundColor: selected
+                    ? colors.bgHighlight
+                    : 'transparent',
                   opacity: disabled ? 0.5 : 1,
                 },
               ]}
@@ -122,7 +118,7 @@ function MoonpaySelectCardModal({
               <View
                 style={[
                   styles.cardIconCircle,
-                  {backgroundColor: dark ? LightBlack : '#f0f0f0'},
+                  {backgroundColor: colors.bgSubtleOnSheet},
                 ]}>
                 <PaymentMethodIcon
                   paymentMethodId={
@@ -135,14 +131,11 @@ function MoonpaySelectCardModal({
               </View>
               <View style={styles.cardTexts}>
                 <BaseText
-                  style={[styles.cardLabel, {color: dark ? White : Black}]}>
+                  style={[styles.cardLabel, {color: colors.textPrimary}]}>
                   {getMoonpayCardBrandLabel(card.brand) + ' •••• ' + card.last4}
                 </BaseText>
                 <BaseText
-                  style={[
-                    styles.cardSubLabel,
-                    {color: dark ? Slate30 : SlateDark},
-                  ]}>
+                  style={[styles.cardSubLabel, {color: colors.textSecondary}]}>
                   {disabled && unavailableReason
                     ? unavailableReason
                     : t('Expires') +
@@ -157,12 +150,11 @@ function MoonpaySelectCardModal({
         })}
       </ScrollView>
       <TouchableOpacity
-        style={[
-          styles.addCardRow,
-          {borderTopColor: dark ? SlateDark : Slate30},
-        ]}
+        style={[styles.addCardRow, {borderTopColor: colors.borderDefault}]}
         onPress={onAddCard}>
-        <BaseText style={styles.addCardText}>{t('Add a new card')}</BaseText>
+        <BaseText style={[styles.addCardText, {color: colors.textLink}]}>
+          {t('Add a new card')}
+        </BaseText>
       </TouchableOpacity>
     </View>
   );

@@ -6,7 +6,6 @@ import {
 } from '../../../../components/safe-area/SafeAreaView';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import SelectorArrowRight from '../../../../../assets/img/selector-arrow-right.svg';
-import {Black, SlateDark, White, Slate} from '../../../../styles/colors';
 import {BaseText, H7} from '../../../../components/styled/Text';
 import {useTheme} from '../../../../contexts';
 import ChangellyLogo from '../../../../components/icons/external-services/changelly/changelly-logo';
@@ -31,7 +30,6 @@ const styles = StyleSheet.create({
     height: 41,
     width: 41,
     borderRadius: 50,
-    backgroundColor: '#9ba3ae33',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -65,7 +63,8 @@ const ChangellyPoliciesContainer: React.FC<
       edges={ALL_EDGES}
       style={[
         styles.changellyPoliciesContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        // Fills the screen, so it uses the screen color (like AmountModal).
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}
@@ -80,9 +79,19 @@ const ModalHeader: React.FC<React.ComponentProps<typeof View>> = ({
 
 const CloseModalButton: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
-> = ({style, ...rest}) => (
-  <TouchableOpacity style={[styles.closeModalButton, style]} {...rest} />
-);
+> = ({style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.closeModalButton,
+        {backgroundColor: theme.colors.bgSubtle},
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 const PoliciesContainer: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
@@ -96,7 +105,7 @@ const PoliciesText: React.FC<React.ComponentProps<typeof BaseText>> = ({
 }) => {
   const theme = useTheme();
   return (
-    <BaseText style={[{color: theme.dark ? White : Black}, style]} {...rest} />
+    <BaseText style={[{color: theme.colors.textPrimary}, style]} {...rest} />
   );
 };
 
@@ -117,11 +126,7 @@ const ProviderLabel: React.FC<React.ComponentProps<typeof H7>> = ({
   const theme = useTheme();
   return (
     <H7
-      style={[
-        styles.providerLabel,
-        {color: theme.dark ? White : SlateDark},
-        style,
-      ]}
+      style={[styles.providerLabel, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -154,7 +159,7 @@ const ChangellyPoliciesModal: React.FC<ChangellyPoliciesModalProps> = ({
               {...{
                 width: 20,
                 height: 20,
-                color: theme.dark ? White : Black,
+                color: theme.colors.iconDefault,
               }}
             />
           </CloseModalButton>
@@ -173,7 +178,7 @@ const ChangellyPoliciesModal: React.FC<ChangellyPoliciesModalProps> = ({
               {...{
                 width: 13,
                 height: 13,
-                color: theme.dark ? White : Slate,
+                color: theme.colors.iconDefault,
               }}
             />
           </ArrowContainer>
@@ -191,7 +196,7 @@ const ChangellyPoliciesModal: React.FC<ChangellyPoliciesModalProps> = ({
               {...{
                 width: 13,
                 height: 13,
-                color: theme.dark ? White : Slate,
+                color: theme.colors.iconDefault,
               }}
             />
           </ArrowContainer>
@@ -207,7 +212,7 @@ const ChangellyPoliciesModal: React.FC<ChangellyPoliciesModalProps> = ({
               {...{
                 width: 13,
                 height: 13,
-                color: theme.dark ? White : Slate,
+                color: theme.colors.iconDefault,
               }}
             />
           </ArrowContainer>

@@ -6,7 +6,7 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import type {SharedValue} from 'react-native-reanimated';
-import {Action, LuckySevens} from '../../styles/colors';
+import {useTheme} from '../../contexts';
 
 const PaginationItem: React.FC<{
   index: number;
@@ -15,6 +15,7 @@ const PaginationItem: React.FC<{
   isRotate?: boolean;
 }> = props => {
   const {animValue, index, length, isRotate} = props;
+  const theme = useTheme();
   const width = 10;
 
   const animStyle = useAnimatedStyle(() => {
@@ -43,7 +44,7 @@ const PaginationItem: React.FC<{
     <View
       testID={`pagination-button-${index}`}
       style={{
-        backgroundColor: LuckySevens,
+        backgroundColor: theme.colors.controlOff,
         width,
         height: width,
         borderRadius: 50,
@@ -59,7 +60,7 @@ const PaginationItem: React.FC<{
         style={[
           {
             borderRadius: 50,
-            backgroundColor: Action,
+            backgroundColor: theme.colors.controlOn,
             flex: 1,
           },
           animStyle,

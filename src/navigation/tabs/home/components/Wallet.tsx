@@ -5,15 +5,6 @@ import HomeCard from '../../../../components/home-card/HomeCard';
 import {StatusTag} from '../../../../components/backup/BackupCards';
 import {BaseText} from '../../../../components/styled/Text';
 import {Wallet} from '../../../../store/wallet/wallet.models';
-import {
-  Black,
-  CharcoalBlack,
-  LightBlack,
-  NeutralSlate,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../../styles/colors';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
 import {
   formatFiatAmount,
@@ -23,7 +14,6 @@ import {getRemainingWalletCount} from '../../../../store/wallet/utils/wallet';
 import {
   ActiveOpacity,
   Column,
-  Row,
   ScreenGutter,
 } from '../../../../components/styled/Containers';
 import {HomeCarouselLayoutType} from '../../../../store/app/app.models';
@@ -80,18 +70,6 @@ const walletStyles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0,
     marginLeft: 5,
-  },
-  balanceContainer: {
-    flexDirection: 'row',
-    gap: 6,
-    marginTop: 4,
-  },
-  balanceCode: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  balanceCodeContainer: {
-    paddingLeft: 2,
   },
   supportedNetworkIconContainer: {
     borderWidth: 1,
@@ -172,16 +150,8 @@ export const ListCard: React.FC<
       style={[
         walletStyles.listCard,
         {
-          borderColor: theme.dark
-            ? !outlineStyle
-              ? LightBlack
-              : SlateDark
-            : Slate30,
-          backgroundColor: theme.dark
-            ? !outlineStyle
-              ? CharcoalBlack
-              : 'none'
-            : White,
+          borderColor: theme.colors.borderDefault,
+          backgroundColor: outlineStyle ? 'transparent' : theme.colors.bgCard,
         },
         outlineStyle
           ? {
@@ -219,36 +189,13 @@ export const RemainingAssetsLabel: React.FC<
     <BaseText
       style={[
         walletStyles.remainingAssetsLabel,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
     />
   );
 };
-
-export const BalanceContainer: React.FC<{children?: React.ReactNode}> = ({
-  children,
-}) => <View style={walletStyles.balanceContainer}>{children}</View>;
-
-export const BalanceCode: React.FC<{children?: React.ReactNode}> = ({
-  children,
-}) => {
-  const theme = useTheme();
-  return (
-    <BaseText
-      style={[
-        walletStyles.balanceCode,
-        {color: theme.dark ? NeutralSlate : SlateDark},
-      ]}>
-      {children}
-    </BaseText>
-  );
-};
-
-export const BalanceCodeContainer: React.FC<{children?: React.ReactNode}> = ({
-  children,
-}) => <View style={walletStyles.balanceCodeContainer}>{children}</View>;
 
 export const SupportedNetworkIconContainer: React.FC<
   React.ComponentProps<typeof View>
@@ -258,7 +205,7 @@ export const SupportedNetworkIconContainer: React.FC<
     <View
       style={[
         walletStyles.supportedNetworkIconContainer,
-        {borderColor: theme.dark ? LightBlack : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -303,8 +250,7 @@ const FooterContainer: React.FC<{children?: React.ReactNode}> = ({
 const KeyName: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
-    <BaseText
-      style={[walletStyles.keyName, {color: theme.dark ? White : Black}]}>
+    <BaseText style={[walletStyles.keyName, {color: theme.colors.textPrimary}]}>
       {children}
     </BaseText>
   );
@@ -345,7 +291,7 @@ const ListBalance: React.FC<{
     <BaseText
       style={[
         walletStyles.listBalance,
-        {color: theme.dark ? White : Black},
+        {color: theme.colors.textPrimary},
         stacked && {textAlign: 'left'},
       ]}>
       {children}
@@ -426,7 +372,7 @@ const WalletCardComponent: React.FC<WalletCardComponentProps> = ({
           <ListLeftColumn>
             {needsBackup && !pendingTssSession ? (
               <NeedBackupRow>
-                <StatusTag>{t('Backup Required')}</StatusTag>
+                <StatusTag tone="warning">{t('Backup Required')}</StatusTag>
               </NeedBackupRow>
             ) : (
               <ListIconRow>

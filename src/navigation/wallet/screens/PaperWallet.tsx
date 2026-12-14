@@ -14,15 +14,6 @@ import {
 } from '../../../utils/helper-methods';
 import {showBottomNotificationModal} from '../../../store/app/app.actions';
 import {BaseText} from '../../../components/styled/Text';
-import {
-  Action,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-  Slate,
-  Black,
-} from '../../../styles/colors';
 import {BwcProvider} from '../../../lib/bwc';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {Wallet} from '../../../store/wallet/wallet.models';
@@ -119,7 +110,7 @@ const GlobalSelectContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.globalSelectContainer,
-        {backgroundColor: theme.dark ? Black : White},
+        {backgroundColor: theme.colors.bgScreen},
         style,
       ]}
       {...rest}
@@ -135,7 +126,7 @@ const PaperWalletItemCard: React.FC<
     <TouchableOpacity
       style={[
         styles.paperWalletItemCard,
-        {borderColor: theme.dark ? LightBlack : '#eaeaea'},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -150,7 +141,7 @@ const DataText: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.dataText, {color: theme.dark ? White : SlateDark}, style]}
+      style={[styles.dataText, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -175,7 +166,7 @@ const PaperWalletItemTitle: React.FC<React.ComponentProps<typeof Text>> = ({
     <Text
       style={[
         styles.paperWalletItemTitle,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -197,7 +188,7 @@ const SelectedOptionContainer: React.FC<React.ComponentProps<typeof View>> = ({
     <View
       style={[
         styles.selectedOptionContainer,
-        {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
         style,
       ]}
       {...rest}
@@ -214,7 +205,7 @@ const SelectedOptionText: React.FC<React.ComponentProps<typeof BaseText>> = ({
     <BaseText
       style={[
         styles.selectedOptionText,
-        {color: theme.dark ? White : SlateDark},
+        {color: theme.colors.textOnSubtle},
         style,
       ]}
       {...rest}
@@ -683,16 +674,17 @@ const PaperWallet: React.FC<PaperWalletProps> = ({navigation, route}) => {
           </PaperWalletItemTitle>
           {!selectedWallet && (
             <ActionsContainer>
-              <SelectedOptionContainer style={{backgroundColor: Action}}>
+              <SelectedOptionContainer
+                style={{backgroundColor: theme.colors.bgAction}}>
                 <SelectedOptionText
-                  style={{color: White}}
+                  style={{color: theme.colors.textOnAction}}
                   numberOfLines={1}
                   ellipsizeMode={'tail'}>
                   {t('Select Destination')}
                 </SelectedOptionText>
                 <ArrowContainer>
                   <SelectorArrowDown
-                    {...{width: 13, height: 13, color: White}}
+                    {...{width: 13, height: 13, color: theme.colors.iconOnFill}}
                   />
                 </ArrowContainer>
               </SelectedOptionContainer>
@@ -725,7 +717,7 @@ const PaperWallet: React.FC<PaperWalletProps> = ({navigation, route}) => {
                     {...{
                       width: 13,
                       height: 13,
-                      color: theme.dark ? White : SlateDark,
+                      color: theme.colors.iconDefault,
                     }}
                   />
                 </ArrowContainer>
@@ -741,7 +733,7 @@ const PaperWallet: React.FC<PaperWalletProps> = ({navigation, route}) => {
                     {...{
                       width: 13,
                       height: 13,
-                      color: theme.dark ? White : Slate,
+                      color: theme.colors.iconDefault,
                     }}
                   />
                 </ArrowContainer>

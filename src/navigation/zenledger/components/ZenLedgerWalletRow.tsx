@@ -119,7 +119,7 @@ const ZenLedgerWalletRow = ({
         <BalanceColumn>
           <SendToPillContainer>
             <PillContainer>
-              <PillText accent={'action'}>
+              <PillText>
                 {receiveAddress && formatCryptoAddress(receiveAddress)}
               </PillText>
             </PillContainer>

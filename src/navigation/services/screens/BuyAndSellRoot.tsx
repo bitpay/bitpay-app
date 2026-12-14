@@ -257,6 +257,7 @@ import {SellCryptoActions} from '../../../store/sell-crypto';
 import {GetProtocolPrefixAddress} from '../../../store/wallet/utils/wallet';
 import {useTheme} from '../../../contexts';
 import Modal from 'react-native-modal';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import {
   ActivityIndicator,
   Platform,
@@ -557,8 +558,8 @@ const WebViewModalHeader: React.FC<ViewProps & {topInset: number}> = ({
         styles.webViewModalHeader,
         {
           marginTop: topInset,
-          backgroundColor: theme.dark ? '#1a1a1a' : '#f8f8f8',
-          borderBottomColor: theme.dark ? '#333' : '#ddd',
+          backgroundColor: theme.colors.bgSubtle,
+          borderBottomColor: theme.colors.borderDefault,
         },
         style,
       ]}
@@ -578,7 +579,7 @@ const WebViewCloseText: React.FC<TextProps> = ({style, ...rest}) => {
     <BaseText
       style={[
         styles.webViewCloseText,
-        {color: theme.dark ? '#ccc' : '#333'},
+        {color: theme.colors.iconDefault},
         style,
       ]}
       {...rest}
@@ -5003,7 +5004,8 @@ const BuyAndSellRoot = ({
         deviceHeight={HEIGHT}
         deviceWidth={WIDTH}
         backdropTransitionOutTiming={0}
-        backdropOpacity={0.85}
+        backdropOpacity={BACKDROP_OPACITY}
+        backdropColor={theme.colors.bgOverlay}
         useNativeDriverForBackdrop={true}
         useNativeDriver={true}
         animationIn={'fadeInUp'}

@@ -11,12 +11,7 @@ import {
   HeaderTitle,
   Paragraph,
 } from '../../../../components/styled/Text';
-import {
-  useIsFocused,
-  useNavigation,
-  useRoute,
-  useTheme,
-} from '@react-navigation/native';
+import {useIsFocused, useNavigation, useRoute} from '@react-navigation/native';
 import {
   ActiveOpacity,
   ScreenGutter,
@@ -26,15 +21,6 @@ import {
 import ScanSvg from '../../../../../assets/img/onboarding/scan.svg';
 import SendLightSvg from '../../../../../assets/img/send-icon-light.svg';
 import ContactsSvg from '../../../../../assets/img/tab-icons/contacts.svg';
-import {
-  LightBlack,
-  LightBlue,
-  Midnight,
-  NeutralSlate,
-  SlateDark,
-  White,
-  Placeholder,
-} from '../../../../styles/colors';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../../WalletGroup';
 import {Effect, RootState} from '../../../../store';
@@ -96,7 +82,10 @@ import {getCurrencyCodeFromCoinAndChain} from '../../../bitpay-id/utils/bitpay-i
 import {Analytics} from '../../../../store/analytics/analytics.effects';
 import {URL} from '../../../../constants';
 import {keyBackupRequired} from '../../../../navigation/tabs/home/components/Crypto';
-import {useOngoingProcess} from '../../../../contexts';
+import {
+  useOngoingProcess,
+  useTheme as useStyledTheme,
+} from '../../../../contexts';
 import {logManager} from '../../../../managers/LogManager';
 import {openExternalUrl} from '../../../../store/app/app.effects';
 import {
@@ -140,12 +129,12 @@ const styles = StyleSheet.create({
 export const ContactTitleContainer: React.FC<
   React.ComponentProps<typeof View>
 > = ({style, ...props}) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <View
       style={[
         styles.contactTitleContainer,
-        {borderBottomColor: theme.dark ? LightBlack : LightBlue},
+        {borderBottomColor: theme.colors.borderDefault},
         style,
       ]}
       {...props}
@@ -157,14 +146,10 @@ export const ContactTitle: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...props
 }) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <BaseText
-      style={[
-        styles.contactTitle,
-        {color: theme.dark ? White : SlateDark},
-        style,
-      ]}
+      style={[styles.contactTitle, {color: theme.colors.textSecondary}, style]}
       {...props}
     />
   );
@@ -185,7 +170,7 @@ export const SendToEmailRow = ({
   onPress: () => void;
 }) => {
   const {t} = useTranslation();
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <TouchableOpacity
       testID="send-to-email-send-button"
@@ -196,7 +181,7 @@ export const SendToEmailRow = ({
         <View
           style={[
             styles.emailIconContainer,
-            {backgroundColor: theme.dark ? Midnight : '#EDF0FE'},
+            {backgroundColor: theme.colors.bgHighlight},
           ]}>
           <SendLightSvg />
         </View>
@@ -249,8 +234,8 @@ const SendToContent = ({wallet}: {wallet: Wallet}) => {
     ({APP}) => APP.defaultAltCurrency.isoCode,
   );
   const hideAllBalances = useAppSelector(({APP}) => APP.hideAllBalances);
-  const theme = useTheme();
-  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
+  const theme = useStyledTheme();
+  const placeHolderTextColor = theme.colors.textPlaceholder;
   const [searchInput, setSearchInput] = useState('');
   const [walletSearchInput, setWalletSearchInput] = useState('');
   const [showWalletOptions, setShowWalletOptions] = useState(false);

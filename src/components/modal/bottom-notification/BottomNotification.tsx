@@ -7,16 +7,6 @@ import {BaseText, fontFamily, H4} from '../../styled/Text';
 import {useDispatch, useSelector, useStore} from 'react-redux';
 import {AppActions} from '../../../store/app';
 import {RootState} from '../../../store';
-import {
-  Black,
-  Caution,
-  LightBlack,
-  LinkBlue,
-  NotificationPrimary,
-  Slate,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
 import haptic from '../../haptic-feedback/haptic';
 import SuccessSvg from '../../../../assets/img/success.svg';
 import InfoSvg from '../../../../assets/img/info.svg';
@@ -25,7 +15,7 @@ import ErrorSvg from '../../../../assets/img/error.svg';
 import QuestionSvg from '../../../../assets/img/question.svg';
 import WaitSvg from '../../../../assets/img/wait.svg';
 import {sleep} from '../../../utils/helper-methods';
-import {useTheme} from '@react-navigation/native';
+import {useTheme} from '../../../contexts';
 import Markdown from 'react-native-markdown-display';
 import {resetBottomNotificationModalConfig} from '../../../store/app/app.actions';
 import {TouchableOpacity} from '../../base/TouchableOpacity';
@@ -128,7 +118,7 @@ export const BottomNotificationHr: React.FC<
     <View
       style={[
         styles.bottomNotificationHr,
-        {borderBottomColor: theme.dark ? SlateDark : '#ebebeb'},
+        {borderBottomColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -142,16 +132,13 @@ export const BottomNotificationCta: React.FC<
   >
 > = ({primary, destructive, style, ...rest}) => {
   const theme = useTheme();
-  const dark = theme.dark;
+  // Main action reads as a link, a destructive one as danger text, and the
+  // other action as quieter secondary text, in both modes.
   const color = destructive
-    ? Caution
-    : dark
-    ? primary
-      ? LinkBlue
-      : Slate
+    ? theme.colors.textDanger
     : primary
-    ? NotificationPrimary
-    : Black;
+    ? theme.colors.textLink
+    : theme.colors.textSecondary;
   return (
     <BaseText
       style={[styles.bottomNotificationCta, {color}, style]}
@@ -209,13 +196,13 @@ const BottomNotificationContent = React.memo(() => {
   const markdownStyle = useMemo(
     () => ({
       body: {
-        color: theme.colors.text,
+        color: theme.colors.textPrimary,
         fontFamily,
         fontSize: 16,
         lineHeight: 24,
       },
     }),
-    [theme.colors.text],
+    [theme.colors.textPrimary],
   );
 
   const iconElement = useMemo(() => notificationType[type || 'info'], [type]);
@@ -262,13 +249,13 @@ const BottomNotificationContent = React.memo(() => {
       isVisible={isVisible}
       onModalHide={handleModalHide}
       onBackdropPress={handleBackdropPress}
-      backgroundColor={theme.dark ? LightBlack : White}>
+      backgroundColor={theme.colors.bgSheet}>
       <ScrollView
         testID="bottom-notification-content"
         style={[
           styles.bottomNotificationContainer,
           {
-            backgroundColor: theme.dark ? LightBlack : White,
+            backgroundColor: theme.colors.bgSheet,
             maxHeight: height - insets.top - insets.bottom - 20,
           },
         ]}

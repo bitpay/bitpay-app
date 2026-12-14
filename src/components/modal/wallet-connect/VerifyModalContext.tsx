@@ -33,7 +33,6 @@ const styles = StyleSheet.create({
     height: 40,
     width: 40,
     borderRadius: 50,
-    backgroundColor: '#9ba3ae33',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -144,11 +143,15 @@ const VerifyContextModal = ({
         <_WalletSelectMenuHeaderContainer
           style={styles.walletSelectMenuHeaderContainer}>
           <TouchableOpacity
-            style={styles.closeModalButton}
+            style={[
+              styles.closeModalButton,
+              {backgroundColor: theme.colors.bgSubtleOnSheet},
+            ]}
             onPress={closeModal}>
+            {/* One solid circle (the button's); Back draws no circle of its own. */}
             <Back
-              color={theme.dark ? 'white' : 'black'}
-              background={'rgba(255, 255, 255, 0.2)'}
+              color={theme.colors.iconDefault}
+              background={'transparent'}
               opacity={1}
             />
           </TouchableOpacity>
@@ -181,8 +184,12 @@ const VerifyContextModal = ({
               <UriContainerTouchable
                 onPress={() => dispatch(openUrlWithInAppBrowser(peerUrl))}>
                 <UriContainer>
-                  <Link style={{fontSize: 12}}>{peerUrl}</Link>
-                  <ExternalLinkSvg width={12} />
+                  {/* Link text and arrow share the link role (readable on the
+                      subtle fill in dark mode). */}
+                  <Link style={{fontSize: 12, color: theme.colors.textLink}}>
+                    {peerUrl}
+                  </Link>
+                  <ExternalLinkSvg width={12} color={theme.colors.textLink} />
                 </UriContainer>
               </UriContainerTouchable>
             )}

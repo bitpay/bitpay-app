@@ -1,7 +1,6 @@
 import React from 'react';
 import {useTheme} from '../../../contexts';
 import {Svg, Path} from 'react-native-svg';
-import {BitPayTheme} from '../../../themes/bitpay';
 
 const LinksSvg: React.FC<{color: string}> = ({color}) => {
   return (
@@ -32,9 +31,10 @@ const LinksSvg: React.FC<{color: string}> = ({color}) => {
 };
 
 const LinkIcon = () => {
-  const theme = useTheme() as BitPayTheme;
+  const theme = useTheme();
 
-  return <LinksSvg color={theme.colors.link} />;
+  // Same color as the link text it sits next to.
+  return <LinksSvg color={theme.colors.textLink} />;
 };
 
 export default LinkIcon;

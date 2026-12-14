@@ -3,7 +3,8 @@ import {StyleSheet, View} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {BaseText} from '../styled/Text';
 import {useBackupColors} from './colors';
-import {Caution, Success, Warning} from '../../styles/colors';
+import {Caution, Warning} from '../../styles/colors';
+import {useTheme} from '../../contexts';
 import {isCommonWeakPassword, isLowEntropy} from '../../utils/password';
 
 const styles = StyleSheet.create({
@@ -40,8 +41,16 @@ export const getPasswordStrength = (value: string) => {
 export const PasswordStrength = ({value}: {value: string}) => {
   const {t} = useTranslation();
   const colors = useBackupColors();
+  const theme = useTheme();
   const {level, tooEasy, missing} = getPasswordStrength(value);
-  const tone = [colors.progressTrack, Caution, Warning, Success][level];
+  const tone = [
+    colors.progressTrack,
+    Caution,
+    Warning,
+    theme.colors.iconSuccess,
+  ][level];
+  // Strong: the bar uses the success fill and the label the success text.
+  const labelColor = level === 3 ? theme.colors.textSuccess : tone;
   const labels = ['', t('Weak'), t('Fair'), t('Strong')];
   const requirementLabels: Record<Requirement, string> = {
     length: t('8+ characters'),
@@ -71,7 +80,7 @@ export const PasswordStrength = ({value}: {value: string}) => {
         <BaseText
           style={[
             styles.label,
-            {color: level ? tone : colors.textDescription},
+            {color: level ? labelColor : colors.textDescription},
           ]}>
           {labels[level]}
         </BaseText>

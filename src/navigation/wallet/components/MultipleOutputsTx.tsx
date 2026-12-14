@@ -8,17 +8,12 @@ import {GetContactName} from '../../../store/wallet/effects/transactions/transac
 import {StyleSheet} from 'react-native';
 import {useTheme} from '../../../contexts';
 import {ActiveOpacity, Hr} from '../../../components/styled/Containers';
-import {H7} from '../../../components/styled/Text';
+import {DetailLabel, H7} from '../../../components/styled/Text';
 import CardSvg from '../../../../assets/img/wallet/transactions/card.svg';
 import {CurrencyListIcons} from '../../../constants/SupportedCurrencyOptions';
 import DefaultSvg from '../../../../assets/img/currencies/default.svg';
 import SendToPill from './SendToPill';
-import {
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
+import {LightBlack, NeutralSlate} from '../../../styles/colors';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {useAppDispatch} from '../../../utils/hooks';
 import CopiedSvg from '../../../../assets/img/copied-success.svg';
@@ -36,6 +31,7 @@ import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {BitpaySupportedTokenOptsByAddress} from '../../../constants/tokens';
 import ContactIcon from '../../tabs/contacts/components/ContactIcon';
 import {
+  ConfirmSubText,
   DetailColumn,
   DetailContainer,
   DetailRow,
@@ -261,9 +257,9 @@ const MultipleOutputsTx = ({
       <DetailContainer>
         <DetailRow>
           {['sent', 'moved'].includes(tx.action) ? (
-            <H7>{t('Sent to')}</H7>
+            <DetailLabel>{t('Sent to')}</DetailLabel>
           ) : (
-            <H7>{t('Sending to')}</H7>
+            <DetailLabel>{t('Sending to')}</DetailLabel>
           )}
 
           <DetailColumn>
@@ -373,7 +369,10 @@ const MultipleOutputsTx = ({
                         : output.amountStr}
                     </H7>
                     {output.alternativeAmountStr ? (
-                      <H7>{output.alternativeAmountStr}</H7>
+                      // Fiat under the amount: supporting text.
+                      <ConfirmSubText>
+                        {output.alternativeAmountStr}
+                      </ConfirmSubText>
                     ) : null}
                   </DetailColumn>
                 </View>
@@ -381,7 +380,8 @@ const MultipleOutputsTx = ({
                 {output.message ? (
                   <View style={styles.multiOptionsMessageContainer}>
                     <H7
-                      style={{color: theme.dark ? White : SlateDark}}
+                      // Note under a recipient: supporting text.
+                      style={{color: theme.colors.textSecondary}}
                       numberOfLines={2}
                       ellipsizeMode={'tail'}>
                       {output.message}

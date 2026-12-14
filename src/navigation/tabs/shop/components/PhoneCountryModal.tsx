@@ -11,7 +11,6 @@ import {
   SectionContainer,
 } from './styled/ShopTabComponents';
 import {CloseSvg} from '../components/svg/ShopTabSvgs';
-import {Action, Cloud, LightBlack} from '../../../../styles/colors';
 import RemoteImage from './RemoteImage';
 import {useTranslation} from 'react-i18next';
 import {ActiveOpacity} from '../../../../components/styled/Containers';
@@ -47,7 +46,6 @@ const styles = StyleSheet.create({
   },
   countryCode: {
     fontWeight: '500',
-    color: Action,
   },
   searchContainer: {
     paddingBottom: 5,
@@ -62,7 +60,7 @@ const ModalHeader = ({style, ...rest}: React.ComponentProps<typeof View>) => {
     <View
       style={[
         styles.modalHeader,
-        {backgroundColor: theme.colors.background},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -83,7 +81,7 @@ const CountryItem = ({style, ...rest}: React.ComponentProps<typeof View>) => {
     <View
       style={[
         styles.countryItem,
-        {borderBottomColor: theme.dark ? LightBlack : Cloud},
+        {borderBottomColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -101,9 +99,16 @@ const CountryName = ({
 const CountryCode = ({
   style,
   ...rest
-}: React.ComponentProps<typeof BaseText>) => (
-  <BaseText style={[styles.countryCode, style]} {...rest} />
-);
+}: React.ComponentProps<typeof BaseText>) => {
+  const theme = useTheme();
+  return (
+    <BaseText
+      // The dialing code beside a country name: supporting text, not a link.
+      style={[styles.countryCode, {color: theme.colors.textSecondary}, style]}
+      {...rest}
+    />
+  );
+};
 
 const SearchContainer = ({
   style,
@@ -114,7 +119,7 @@ const SearchContainer = ({
     <SectionContainer
       style={[
         styles.searchContainer,
-        {backgroundColor: theme.colors.background},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -144,11 +149,13 @@ const PhoneCountryModal = ({
       animationType="slide"
       onRequestClose={() => onClose()}
       style={{
-        backgroundColor: theme.colors.background,
+        backgroundColor: theme.colors.bgSheet,
         paddingHorizontal: horizontalPadding,
       }}>
       <ModalHeader>
-        <NavIconButtonContainer onPress={() => onClose()}>
+        <NavIconButtonContainer
+          style={{backgroundColor: theme.colors.bgSubtleOnSheet}}
+          onPress={() => onClose()}>
           <CloseSvg theme={theme} />
         </NavIconButtonContainer>
         <ModalTitle>{t('Select Country')}</ModalTitle>
@@ -174,11 +181,11 @@ const PhoneCountryModal = ({
       </SearchContainer>
       <FlatList
         style={{
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.bgSheet,
         }}
         contentContainerStyle={{
           padding: horizontalPadding,
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.bgSheet,
         }}
         data={searchResults}
         renderItem={({item: countryCode}: {item: PhoneCountryCode}) => (

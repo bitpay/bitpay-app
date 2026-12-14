@@ -4,13 +4,13 @@ import {useTheme} from '../../../contexts';
 import {BaseText} from '../../../components/styled/Text';
 import SheetModal from '../../../components/modal/base/sheet/SheetModal';
 import {SheetContainer} from '../../../components/styled/Containers';
-import {Black, White, Success, Caution, Warning} from '../../../styles/colors';
 import {ScrollView, Text} from 'react-native';
 import {
   ALL_EDGES,
   SafeAreaView,
 } from '../../../components/safe-area/SafeAreaView';
 import Button from '../../../components/button/Button';
+import Banner from '../../../components/banner/Banner';
 import {WalletRowProps} from '../../../components/list/WalletRow';
 import LockSvg from '../../../../assets/img/wallet/balance/lock.svg';
 import SigmaSvg from '../../../../assets/img/wallet/balance/sigma.svg';
@@ -40,6 +40,9 @@ const styles = StyleSheet.create({
   modalHeaderRight: {
     position: 'absolute',
     right: 0,
+  },
+  warningBanner: {
+    marginBottom: 10,
   },
   labelTip: {
     borderRadius: 8,
@@ -72,17 +75,9 @@ const styles = StyleSheet.create({
   },
 });
 
-const LabelTipBgColor = (type: string | undefined, dark: boolean) => {
-  switch (type) {
-    case 'warn':
-      return dark ? 'rgba(56, 56, 56, 0.8)' : '#fff7f2';
-    case 'info':
-      return dark ? 'rgba(56, 56, 56, 0.8)' : '#eff1f8';
-  }
-};
-
+// Neutral box for the notes that explain the balance. The one caution ("All
+// of your wallet balance...") uses the amber warning Banner instead.
 const LabelTip: React.FC<{type?: string; children?: React.ReactNode}> = ({
-  type,
   children,
 }) => {
   const theme = useTheme();
@@ -90,7 +85,7 @@ const LabelTip: React.FC<{type?: string; children?: React.ReactNode}> = ({
     <View
       style={[
         styles.labelTip,
-        {backgroundColor: LabelTipBgColor(type, theme.dark)},
+        {backgroundColor: theme.colors.bgSubtleOnSheet},
       ]}>
       {children}
     </View>
@@ -100,10 +95,7 @@ const LabelTip: React.FC<{type?: string; children?: React.ReactNode}> = ({
 const LabelTipText: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
-    <BaseText
-      style={{color: theme.dark ? 'rgba(255, 255, 255, 0.6)' : '#4a4a4a'}}>
-      {children}
-    </BaseText>
+    <BaseText style={{color: theme.colors.textSecondary}}>{children}</BaseText>
   );
 };
 
@@ -115,16 +107,16 @@ const CryptoBalance: React.FC<{type?: string; children?: React.ReactNode}> = ({
   let color;
   switch (type) {
     case 'success':
-      color = Success;
+      color = theme.colors.textSuccess;
       break;
     case 'warn':
-      color = Warning;
+      color = theme.colors.textWarning;
       break;
     case 'caution':
-      color = Caution;
+      color = theme.colors.textDanger;
       break;
     default:
-      color = theme.dark ? White : Black;
+      color = theme.colors.textPrimary;
   }
   return (
     <BaseText style={[styles.cryptoBalance, {color}]}>{children}</BaseText>
@@ -134,11 +126,7 @@ const CryptoBalance: React.FC<{type?: string; children?: React.ReactNode}> = ({
 const FiatBalance: React.FC<{children?: React.ReactNode}> = ({children}) => {
   const theme = useTheme();
   return (
-    <BaseText
-      style={[
-        styles.fiatBalance,
-        {color: theme.dark ? 'rgba(255, 255, 255, 0.6)' : '#4a4a4a'},
-      ]}>
+    <BaseText style={[styles.fiatBalance, {color: theme.colors.textSecondary}]}>
       {children}
     </BaseText>
   );
@@ -153,15 +141,14 @@ interface Props {
 const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
   const {t} = useTranslation();
   const theme = useTheme();
+  // Row labels (Total, Available, …) in the secondary color; values stay
+  // primary or their status color.
+  const labelColor = {color: theme.colors.textSecondary};
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
   const isTestnet = wallet.network === 'testnet';
   return (
     <SheetModal isVisible={isVisible} onBackdropPress={closeModal}>
-      <SheetContainer
-        style={[
-          styles.balanceDetailsContainer,
-          {backgroundColor: theme.dark ? Black : White},
-        ]}>
+      <SheetContainer style={styles.balanceDetailsContainer}>
         <SafeAreaView style={{height: '100%'}} edges={ALL_EDGES}>
           <View style={styles.modalHeader}>
             <BaseText style={styles.modalHeaderText}>
@@ -178,23 +165,25 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             </View>
           </View>
           <ScrollView showsVerticalScrollIndicator={false}>
-            <LabelTip type="warn">
-              <LabelTipText>
-                {t(
+            <View style={styles.warningBanner}>
+              <Banner
+                type="warning"
+                hasBackgroundColor
+                description={t(
                   'All of your wallet balance may not be available for immediate spending.',
                   {
                     currencyName: wallet.currencyName,
                   },
                 )}
-              </LabelTipText>
-            </LabelTip>
+              />
+            </View>
 
             {wallet.currencyAbbreviation.toLowerCase() === 'xrp' ? (
               <>
                 <View style={styles.row}>
                   <View style={styles.rowLabelContainer}>
                     <LockSvg width={30} height={20} />
-                    <BaseText style={styles.rowLabel}>
+                    <BaseText style={[styles.rowLabel, labelColor]}>
                       {t('XRP Locked Balance')}
                     </BaseText>
                   </View>
@@ -232,7 +221,7 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
                 <View style={styles.row}>
                   <View style={styles.rowLabelContainer}>
                     <LockSvg width={30} height={20} />
-                    <BaseText style={styles.rowLabel}>
+                    <BaseText style={[styles.rowLabel, labelColor]}>
                       {t('SOL Locked Balance')}
                     </BaseText>
                   </View>
@@ -268,7 +257,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <SigmaSvg width={30} height={20} />
-                <BaseText style={styles.rowLabel}>{t('Total')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Total')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance>
@@ -306,7 +297,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <CheckmarkSvg width={30} height={30} />
-                <BaseText style={styles.rowLabel}>{t('Available')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Available')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance type="success">
@@ -335,7 +328,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <ConfirmingSvg width={30} height={18} />
-                <BaseText style={styles.rowLabel}>{t('Confirming')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Confirming')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance type="warn">
@@ -365,7 +360,9 @@ const BalanceDetailsModal = ({isVisible, closeModal, wallet}: Props) => {
             <View style={styles.row}>
               <View style={styles.rowLabelContainer}>
                 <LockSvg width={30} height={20} />
-                <BaseText style={styles.rowLabel}>{t('Locked')}</BaseText>
+                <BaseText style={[styles.rowLabel, labelColor]}>
+                  {t('Locked')}
+                </BaseText>
               </View>
               <View style={styles.balanceContainer}>
                 <CryptoBalance type="caution">

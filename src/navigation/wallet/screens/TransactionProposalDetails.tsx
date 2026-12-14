@@ -1,4 +1,5 @@
 import {
+  DetailLabel,
   BaseText,
   H7,
   H6,
@@ -85,6 +86,7 @@ import {
   TSSSigningProgress,
 } from '../../../store/wallet/wallet.models';
 import {
+  ConfirmSubText,
   DetailColumn,
   DetailContainer,
   DetailRow,
@@ -145,7 +147,6 @@ const styles = StyleSheet.create({
   },
   txDescriptionMsgText: {
     fontSize: 16,
-    color: '#9b9bab',
     marginTop: 10,
     justifyContent: 'flex-start',
   },
@@ -265,14 +266,22 @@ const TxDescriptionMsgContainer = ({style, ...rest}: ViewProps) => (
   <View style={[styles.txDescriptionMsgContainer, style]} {...rest} />
 );
 
+// The description / merchant message is a value (label above it): primary text.
 const TxDescriptionMsgText = React.forwardRef<Text, TextProps>(
-  ({style, ...rest}, ref) => (
-    <BaseText
-      ref={ref}
-      style={[styles.txDescriptionMsgText, style]}
-      {...rest}
-    />
-  ),
+  ({style, ...rest}, ref) => {
+    const theme = useTheme();
+    return (
+      <BaseText
+        ref={ref}
+        style={[
+          styles.txDescriptionMsgText,
+          {color: theme.colors.textPrimary},
+          style,
+        ]}
+        {...rest}
+      />
+    );
+  },
 );
 
 const TimelineList = ({actions}: {actions: TxActions[]}) => {
@@ -334,6 +343,7 @@ const TransactionProposalDetails = () => {
   // a fresh Date each render). Memoizing would freeze those time-dependent
   // values. Also writes the module-level `countDown` interval handle.
   'use no memo';
+  const theme = useTheme();
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
   const logger = useLogger();
@@ -931,7 +941,7 @@ const TransactionProposalDetails = () => {
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Nonce')}</H7>
+                  <DetailLabel>{t('Nonce')}</DetailLabel>
                   <H7>{txp.nonce}</H7>
                 </DetailRow>
               </DetailContainer>
@@ -943,11 +953,12 @@ const TransactionProposalDetails = () => {
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Miner fee')}</H7>
+                  <DetailLabel>{t('Miner fee')}</DetailLabel>
                   <DetailColumn>
                     <H6>{txp.feeStr}</H6>
+                    {/* Lines under the fee value: supporting text, as on the confirm screen. */}
                     {!isTestnet ? (
-                      <H7>
+                      <ConfirmSubText>
                         {txp.feeFiatStr}{' '}
                         {txp.feeRateStr
                           ? '(' +
@@ -956,9 +967,11 @@ const TransactionProposalDetails = () => {
                             t('of total amount') +
                             ')'
                           : null}
-                      </H7>
+                      </ConfirmSubText>
                     ) : (
-                      <SubTitle>{t('Test Only - No Value')}</SubTitle>
+                      <SubTitle style={{color: theme.colors.textSecondary}}>
+                        {t('Test Only - No Value')}
+                      </SubTitle>
                     )}
                   </DetailColumn>
                 </DetailRow>
@@ -984,7 +997,7 @@ const TransactionProposalDetails = () => {
           <>
             <DetailContainer>
               <DetailRow>
-                <H7>{t('Sending from')}</H7>
+                <DetailLabel>{t('Sending from')}</DetailLabel>
                 <SendToPillContainer>
                   <SendToPill
                     icon={
@@ -1014,7 +1027,7 @@ const TransactionProposalDetails = () => {
             <>
               <DetailContainer>
                 <DetailRow>
-                  <H7>{t('Created by')}</H7>
+                  <DetailLabel>{t('Created by')}</DetailLabel>
                   <H7>{txp.creatorName}</H7>
                 </DetailRow>
               </DetailContainer>
@@ -1024,7 +1037,7 @@ const TransactionProposalDetails = () => {
 
           <DetailContainer>
             <DetailRow>
-              <H7>{t('Date')}</H7>
+              <DetailLabel>{t('Date')}</DetailLabel>
               <H7>
                 {GetAmFormatDate((txp.ts || txp.createdOn || txp.time) * 1000)}
               </H7>
@@ -1037,7 +1050,7 @@ const TransactionProposalDetails = () => {
           (!payProDetails || payProDetails.memo !== txp.message) ? (
             <>
               <TxDescriptionMsgContainer>
-                <H7>{t('Tx Description')}</H7>
+                <DetailLabel>{t('Tx Description')}</DetailLabel>
                 <TxDescriptionMsgText>{txp.message}</TxDescriptionMsgText>
               </TxDescriptionMsgContainer>
               <Hr />
@@ -1053,7 +1066,7 @@ const TransactionProposalDetails = () => {
               {paymentExpired ? (
                 <DetailContainer>
                   <DetailRow>
-                    <H7>{t('Expired')}</H7>
+                    <DetailLabel>{t('Expired')}</DetailLabel>
                     <H7>
                       {GetAmTimeAgo(new Date(payProDetails.expires).getTime())}
                     </H7>
@@ -1062,7 +1075,7 @@ const TransactionProposalDetails = () => {
               ) : (
                 <DetailContainer>
                   <DetailRow>
-                    <H7>{t('Expires')}</H7>
+                    <DetailLabel>{t('Expires')}</DetailLabel>
                     <H7>{remainingTimeStr}</H7>
                   </DetailRow>
                 </DetailContainer>
@@ -1072,7 +1085,7 @@ const TransactionProposalDetails = () => {
                 <>
                   <Hr />
                   <TxDescriptionMsgContainer>
-                    <H7>{t('Merchant Message')}</H7>
+                    <DetailLabel>{t('Merchant Message')}</DetailLabel>
                     <TxDescriptionMsgText>
                       {payProDetails.memo}
                     </TxDescriptionMsgText>

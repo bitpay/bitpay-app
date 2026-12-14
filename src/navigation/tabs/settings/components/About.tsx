@@ -31,7 +31,6 @@ import {
 } from '../../../../utils/sessionLogs';
 import {useTheme} from '../../../../contexts';
 import {BaseText} from '../../../../components/styled/Text';
-import {Action, Air, Midnight, White} from '../../../../styles/colors';
 
 interface LinkSetting {
   key: string;
@@ -57,7 +56,7 @@ const styles = StyleSheet.create({
 
 const InfoPill = ({children}: React.PropsWithChildren) => {
   const theme = useTheme();
-  const backgroundColor = theme.dark ? Midnight : Air;
+  const backgroundColor = theme.colors.bgHighlight;
 
   return (
     <View
@@ -66,7 +65,7 @@ const InfoPill = ({children}: React.PropsWithChildren) => {
         {backgroundColor, borderColor: backgroundColor},
       ]}>
       <BaseText
-        style={[styles.infoPillText, {color: theme.dark ? White : Action}]}>
+        style={[styles.infoPillText, {color: theme.colors.textOnHighlight}]}>
         {children}
       </BaseText>
     </View>

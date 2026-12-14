@@ -6,7 +6,6 @@ import MinusSvg from '../../../../../assets/img/minus.svg';
 import PlusSvg from '../../../../../assets/img/plus.svg';
 import {BaseText} from '../../../../components/styled/Text';
 import {CardConfig} from '../../../../store/shop/shop.models';
-import {Action, BitPay} from '../../../../styles/colors';
 import {formatFiatAmount} from '../../../../utils/helper-methods';
 import {ActiveOpacity} from '../../../../components/styled/Containers';
 
@@ -46,7 +45,7 @@ const ChangeDenomButton = ({
     <View
       style={[
         styles.changeDenomButton,
-        {borderColor: theme.dark ? Action : BitPay},
+        {borderColor: theme.colors.borderSelected},
         style,
       ]}
       {...rest}
@@ -61,11 +60,7 @@ const SelectedAmount = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.selectedAmount,
-        {color: theme.dark ? Action : BitPay},
-        style,
-      ]}
+      style={[styles.selectedAmount, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -80,6 +75,7 @@ export default ({
   selectedIndex: number;
   onChange: (value: number) => void;
 }) => {
+  const theme = useTheme();
   const amounts = cardConfig.supportedAmounts as number[];
   return (
     <Selector>
@@ -90,7 +86,7 @@ export default ({
           onChange(newSelectedIndex);
         }}>
         <ChangeDenomButton style={{opacity: selectedIndex > 0 ? 1 : 0}}>
-          <MinusSvg />
+          <MinusSvg color={theme.colors.iconAccent} />
         </ChangeDenomButton>
       </TouchableOpacity>
       <SelectedAmount>
@@ -110,7 +106,7 @@ export default ({
         }}>
         <ChangeDenomButton
           style={{opacity: selectedIndex < amounts.length - 1 ? 1 : 0}}>
-          <PlusSvg />
+          <PlusSvg color={theme.colors.iconAccent} />
         </ChangeDenomButton>
       </TouchableOpacity>
     </Selector>

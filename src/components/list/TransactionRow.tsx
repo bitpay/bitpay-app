@@ -128,7 +128,7 @@ const TransactionRow = ({
       {!!description && (
         <View style={styles.descriptionContainer}>
           <BaseText
-            style={[styles.description, {color: theme.colors.text}]}
+            style={[styles.description, {color: theme.colors.textPrimary}]}
             numberOfLines={stacked ? undefined : details ? 2 : 1}
             ellipsizeMode={'tail'}>
             {description}
@@ -148,7 +148,7 @@ const TransactionRow = ({
             style={[
               styles.value,
               stacked && styles.valueStacked,
-              {color: theme.colors.text},
+              {color: theme.colors.textPrimary},
             ]}>
             {value}
           </BaseText>

@@ -1,14 +1,15 @@
 import React from 'react';
 import {Path, Svg} from 'react-native-svg';
 import {useTheme} from '../../../../contexts';
-import {Slate, SlateDark} from '../../../../styles/colors';
 
 const ChevronDown: React.FC<{width?: number; height?: number}> = ({
   width = 9,
   height = 5,
 }) => {
   const theme = useTheme();
-  const fillColor = theme.dark ? Slate : SlateDark;
+  // Inside the pill, the arrow matches the pill's text (icons in a pill use
+  // the text color).
+  const fillColor = theme.colors.textPrimary;
 
   return (
     <Svg width={width} height={height} viewBox="0 0 9 5" fill="none">

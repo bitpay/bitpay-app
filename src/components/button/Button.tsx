@@ -10,24 +10,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useTheme} from '../../contexts';
 import {StyleProp, StyleSheet, TextStyle, View, ViewStyle} from 'react-native';
-import {
-  Action,
-  Air,
-  Caution,
-  Caution50,
-  Caution60,
-  Disabled,
-  DisabledDark,
-  DisabledText,
-  DisabledTextDark,
-  LightBlack,
-  Midnight,
-  NeutralSlate,
-  SlateDark,
-  Success,
-  White,
-  Caution70,
-} from '../../styles/colors';
 import Haptic from '../haptic-feedback/haptic';
 import {ActiveOpacity} from '../styled/Containers';
 import {BaseText} from '../styled/Text';
@@ -177,18 +159,18 @@ const getButtonContentBackground = ({
   backgroundColor,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (disabled) {
-    return theme.dark ? DisabledDark : Disabled;
+    return theme.colors.bgDisabled;
   }
   if (secondary) {
     return 'transparent';
   }
   if (danger) {
-    return outline ? 'transparent' : theme.dark ? Caution50 : Caution60;
+    return outline ? 'transparent' : theme.colors.bgDanger;
   }
   if (backgroundColor) {
     return backgroundColor;
   }
-  return Action;
+  return theme.colors.bgAction;
 };
 
 const getButtonContentBorderColor = ({
@@ -200,18 +182,18 @@ const getButtonContentBorderColor = ({
   backgroundColor,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (disabled) {
-    return theme.dark ? DisabledDark : Disabled;
+    return theme.colors.bgDisabled;
   }
   if (secondary) {
-    return backgroundColor || Action;
+    return backgroundColor || theme.colors.borderSelected;
   }
   if (danger) {
-    return outline ? (theme.dark ? Caution50 : Caution60) : 'transparent';
+    return outline ? theme.colors.borderDanger : 'transparent';
   }
   if (backgroundColor) {
     return backgroundColor;
   }
-  return Action;
+  return theme.colors.bgAction;
 };
 
 const ButtonContent: React.FC<ButtonOptionProps> = ({
@@ -263,21 +245,15 @@ const getButtonTextColor = ({
   theme,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (disabled) {
-    return theme.dark ? DisabledTextDark : DisabledText;
+    return theme.colors.textDisabled;
   }
   if (secondary) {
-    return theme?.dark ? theme.colors.text : Action;
+    return theme.colors.textLink;
   }
   if (danger) {
-    return outline
-      ? theme.dark
-        ? Caution50
-        : Caution60
-      : theme.dark
-      ? Caution70
-      : White;
+    return outline ? theme.colors.textDanger : theme.colors.textOnDanger;
   }
-  return White;
+  return theme.colors.textOnAction;
 };
 
 const ButtonText: React.FC<ButtonOptionProps> = ({
@@ -367,18 +343,23 @@ const getPillBackground = ({
   disabled,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (secondary) {
-    return outline ? 'transparent' : theme?.dark ? Midnight : Air;
+    return outline ? 'transparent' : theme.colors.bgHighlight;
   }
   if (cancel) {
-    return theme?.dark ? LightBlack : NeutralSlate;
+    // The sheet-safe subtle fill: in dark mode bgSubtle matches the sheet
+    // color, so the pill shape would disappear inside a sheet.
+    return theme.colors.bgSubtleOnSheet;
   }
+  // A red pill sits in a row of same-size pills, so it gets the same weight as
+  // its neighbors: a red tint with red text (like the default pill's blue
+  // tint). Solid red with white text is only for the main danger button.
   if (danger) {
-    return outline ? 'transparent' : theme.dark ? Caution50 : Caution60;
+    return outline ? 'transparent' : theme.colors.bgDangerTint;
   }
   if (action) {
-    return disabled ? (theme.dark ? DisabledDark : Disabled) : Action;
+    return disabled ? theme.colors.bgDisabled : theme.colors.bgAction;
   }
-  return theme?.dark ? Midnight : Air;
+  return theme.colors.bgHighlight;
 };
 
 const getPillBorderColor = ({
@@ -389,15 +370,15 @@ const getPillBorderColor = ({
   theme,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (danger) {
-    return outline ? (theme.dark ? Caution50 : Caution60) : 'transparent';
+    return outline ? theme.colors.borderDanger : 'transparent';
   }
   if (secondary) {
-    return outline ? (theme?.dark ? White : Action) : 'transparent';
+    return outline ? theme.colors.borderSelected : 'transparent';
   }
   if (cancel) {
-    return theme?.dark ? LightBlack : NeutralSlate;
+    return theme.colors.bgSubtleOnSheet;
   }
-  return theme?.dark ? Midnight : Air;
+  return theme.colors.bgHighlight;
 };
 
 const PillContent: React.FC<ButtonOptionProps> = ({
@@ -443,35 +424,27 @@ const getPillTextColor = ({
   cancel,
   theme,
   danger,
-  outline,
   action,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (disabled) {
-    return theme.dark ? DisabledTextDark : DisabledText;
+    return theme.colors.textDisabled;
   }
   if (cancel) {
-    return theme?.dark ? White : SlateDark;
+    return theme.colors.textOnSubtle;
   }
   if (action) {
-    return White;
+    return theme.colors.textOnAction;
   }
   if (danger) {
-    return outline
-      ? theme.dark
-        ? Caution50
-        : Caution60
-      : theme.dark
-      ? Caution70
-      : White;
+    return theme.colors.textDanger;
   }
-  return theme?.dark ? White : Action;
+  return theme.colors.textOnHighlight;
 };
 
 const PillText: React.FC<ButtonOptionProps> = ({
   disabled,
   cancel,
   danger,
-  outline,
   action,
   children,
 }) => {
@@ -487,7 +460,6 @@ const PillText: React.FC<ButtonOptionProps> = ({
             cancel,
             theme,
             danger,
-            outline,
             action,
           }),
         },
@@ -507,15 +479,12 @@ const getLinkTextColor = ({
   theme,
 }: ButtonOptionProps & {theme: BitPayTheme}): string => {
   if (disabled) {
-    return DisabledDark;
+    return theme.colors.textDisabled;
   }
   if (danger) {
-    return theme.dark ? Caution50 : Caution60;
+    return theme.colors.textDanger;
   }
-  if (theme?.dark) {
-    return theme.colors.text;
-  }
-  return Action;
+  return theme.colors.textLink;
 };
 
 const LinkText: React.FC<ButtonOptionProps> = ({
@@ -556,10 +525,20 @@ const Button: React.FC<React.PropsWithChildren<ButtonProps>> = props => {
     icon,
     testID,
   } = props;
+  const theme = useTheme();
   const secondary = buttonStyle === 'secondary';
   const outline = buttonOutline;
   const cancel = buttonStyle === 'cancel';
   const danger = buttonStyle === 'danger';
+
+  // The loading spinner takes the color of the label it replaces, so it shows
+  // on every fill (white on blue, red on pink, blue on pale blue or white).
+  const spinnerColor =
+    buttonType === 'pill'
+      ? getPillTextColor({disabled, cancel, theme, danger, outline, action})
+      : buttonType === 'link'
+      ? getLinkTextColor({disabled, danger, theme})
+      : getButtonTextColor({danger, disabled, secondary, outline, theme});
 
   const isLoading = state === 'loading';
   const isSuccess = state === 'success';
@@ -676,33 +655,28 @@ const Button: React.FC<React.PropsWithChildren<ButtonProps>> = props => {
       </ButtonTypeContainer>
 
       {isLoading ? (
-        <ButtonOverlay
-          isVisible
-          buttonStyle={buttonStyle}
-          buttonType={buttonType}>
-          <ButtonSpinner buttonStyle={buttonStyle} />
+        <ButtonOverlay isVisible buttonType={buttonType}>
+          <ButtonSpinner color={spinnerColor} />
         </ButtonOverlay>
       ) : null}
 
       {isSuccess ? (
         <ButtonOverlay
           isVisible
-          buttonStyle={buttonStyle}
           buttonType={buttonType}
-          backgroundColor={Success}
+          backgroundColor={theme.colors.iconSuccess}
           animate>
-          <Icons.Check buttonStyle={buttonStyle} />
+          <Icons.Check />
         </ButtonOverlay>
       ) : null}
 
       {isFailure ? (
         <ButtonOverlay
           isVisible
-          buttonStyle={buttonStyle}
           buttonType={buttonType}
-          backgroundColor={Caution}
+          backgroundColor={theme.colors.iconDanger}
           animate>
-          <Icons.Close buttonStyle={buttonStyle} />
+          <Icons.Close />
         </ButtonOverlay>
       ) : null}
     </ButtonContainer>

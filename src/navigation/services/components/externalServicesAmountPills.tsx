@@ -1,14 +1,6 @@
 import React, {memo} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../../../contexts';
-import {
-  Action,
-  DisabledTextDark,
-  LightBlack,
-  NeutralSlate,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
 import {HEIGHT, ScreenGutter} from '../../../components/styled/Containers';
 import {BaseText} from '../../../components/styled/Text';
 import {useTranslation} from 'react-i18next';
@@ -82,11 +74,11 @@ const AmountPill: React.FC<
       style={[
         styles.amountPill,
         {
-          backgroundColor: isSelected
-            ? Action
-            : theme.dark
-            ? LightBlack
-            : NeutralSlate,
+          backgroundColor: disabled
+            ? theme.colors.bgDisabled
+            : isSelected
+            ? theme.colors.bgAction
+            : theme.colors.bgSubtle,
           minWidth: showMaxPill && !hideFiatPills ? '23%' : '31%',
           maxWidth: showMaxPill && !hideFiatPills ? 187 : 250,
           minHeight: isSmallScreen ? 30 : 46,
@@ -120,12 +112,10 @@ const AmountPillText: React.FC<
           fontSize: isSmallScreen ? 14 : 20,
           lineHeight: isSmallScreen ? 18 : 30,
           color: disabled
-            ? DisabledTextDark
+            ? theme.colors.textDisabled
             : isSelected
-            ? White
-            : theme.dark
-            ? White
-            : SlateDark,
+            ? theme.colors.textOnAction
+            : theme.colors.textOnSubtle,
         },
         style,
       ]}

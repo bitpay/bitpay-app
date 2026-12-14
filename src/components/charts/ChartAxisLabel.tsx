@@ -10,7 +10,6 @@ import {BaseText} from '../styled/Text';
 import {formatFiatAmount} from '../../utils/helper-methods';
 import {HIDDEN_BALANCE_MASK} from '../../utils/hideBalances';
 import {useAppSelector} from '../../utils/hooks';
-import {Slate30, SlateDark} from '../../styles/colors';
 import {isNumberSharedValue, type NumberSharedValue} from './sharedValueGuards';
 import {getChartAxisLabelTranslateX} from './chartLayout';
 
@@ -149,7 +148,7 @@ const ChartAxisLabel = ({
     opacity.set(withTiming(1, {duration: 800}));
   }, [opacity]);
 
-  const labelColor = textColor ?? (theme.dark ? Slate30 : SlateDark);
+  const labelColor = textColor ?? theme.colors.textSecondary;
 
   const contentOpacityIsSharedValue = isNumberSharedValue(contentOpacity);
   const sharedContentOpacity = contentOpacityIsSharedValue

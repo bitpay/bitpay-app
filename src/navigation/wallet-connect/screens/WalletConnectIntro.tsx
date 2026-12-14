@@ -1,9 +1,4 @@
-import {
-  RouteProp,
-  useNavigation,
-  useRoute,
-  useTheme,
-} from '@react-navigation/native';
+import {RouteProp, useNavigation, useRoute} from '@react-navigation/native';
 import React, {useCallback, useState} from 'react';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
@@ -30,8 +25,7 @@ import {
   SearchInput,
 } from '../../../components/styled/Containers';
 import ScanSvg from '../../../../assets/img/onboarding/scan.svg';
-import {NeutralSlate, Placeholder} from '../../../styles/colors';
-import {useOngoingProcess} from '../../../contexts';
+import {useOngoingProcess, useTheme} from '../../../contexts';
 
 export type WalletConnectIntroParamList = {
   uri?: string;
@@ -50,7 +44,7 @@ const WalletConnectIntro = () => {
   const navigation = useNavigation();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
   const theme = useTheme();
-  const placeHolderTextColor = theme.dark ? NeutralSlate : Placeholder;
+  const placeHolderTextColor = theme.colors.textPlaceholder;
 
   // version 2
   // value unused; selector kept so the screen still re-renders when the proposal changes

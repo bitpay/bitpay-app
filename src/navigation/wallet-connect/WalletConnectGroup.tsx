@@ -1,5 +1,6 @@
 import React from 'react';
-import {Theme, useTheme} from '@react-navigation/native';
+import {Theme} from '@react-navigation/native';
+import {useTheme} from '../../contexts';
 import {View, ViewProps, StyleSheet} from 'react-native';
 import {HeaderTitle} from '../../components/styled/Text';
 import WalletConnectIntro, {
@@ -46,7 +47,7 @@ const WalletConnectHeaderTitle = ({style, ...rest}: ViewProps) => {
     <View
       style={[
         styles.walletConnectHeaderTitle,
-        {borderColor: theme.colors.border},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}

@@ -32,14 +32,6 @@ import {
 import {Controller, useForm, useWatch} from 'react-hook-form';
 import {yupResolver} from '@hookform/resolvers/yup';
 import yup from '../../../lib/yup';
-import {
-  LightBlack,
-  LuckySevens,
-  NeutralSlate,
-  Slate,
-  SlateDark,
-  White,
-} from '../../../styles/colors';
 import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
 import {
   CurrencyListIcons,
@@ -138,7 +130,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '500',
-    opacity: 0.75,
     marginBottom: 6,
   },
   associateWalletName: {
@@ -187,7 +178,7 @@ const AssociatedWallet: React.FC<TouchableOpacityProps> = ({
     <TouchableOpacity
       style={[
         styles.associatedWallet,
-        {borderColor: theme.dark ? LuckySevens : Slate},
+        {borderColor: theme.colors.borderInput},
         style,
       ]}
       {...props}
@@ -203,7 +194,7 @@ const AssociatedAccountNoTouchable: React.FC<{
     <View
       style={[
         styles.associatedAccountNoTouchable,
-        {borderColor: theme.dark ? LuckySevens : Slate},
+        {borderColor: theme.colors.borderInput},
       ]}>
       {children}
     </View>
@@ -215,11 +206,7 @@ const Label: React.FC<React.ComponentProps<typeof BaseText>> = props => {
   return (
     <BaseText
       {...props}
-      style={[
-        styles.label,
-        {color: theme.dark ? White : LightBlack},
-        props.style,
-      ]}
+      style={[styles.label, {color: theme.colors.textSecondary}, props.style]}
     />
   );
 };
@@ -262,7 +249,7 @@ export const AddPillContainer: React.FC<{children?: React.ReactNode}> = ({
     <View
       style={[
         styles.addPillContainer,
-        {backgroundColor: theme.dark ? SlateDark : NeutralSlate},
+        {backgroundColor: theme.colors.bgSubtle},
       ]}>
       {children}
     </View>
@@ -289,6 +276,7 @@ const AddCustomToken = ({
   WalletScreens.ADD_CUSTOM_TOKEN
 >) => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const dispatch = useAppDispatch();
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
   const {tokenOptionsByAddress: _tokenOptionsByAddress} = useTokenContext();
@@ -793,7 +781,7 @@ const AddCustomToken = ({
                           img={CurrencyListIcons[chain]}
                           size={20}
                         />
-                        <PillText accent={'action'}>
+                        <PillText>
                           {formatCryptoAddress(associatedWallet.receiveAddress)}
                         </PillText>
                       </AddPillContainer>
@@ -845,6 +833,7 @@ const AddCustomToken = ({
               <View key={wallet.id} style={styles.associatedAccountContainer}>
                 <AssociatedWallet
                   activeOpacity={ActiveOpacity}
+                  style={{borderColor: theme.colors.borderDefault}}
                   onPress={() => selectParentWallet(wallet)}>
                   <Row style={{alignItems: 'center'}}>
                     <CurrencyImage img={CurrencyListIcons[chain]} size={30} />

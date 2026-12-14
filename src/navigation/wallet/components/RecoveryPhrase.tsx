@@ -3,9 +3,6 @@ import {useTheme} from '../../../contexts';
 import {
   Action,
   Caution,
-  LightBlack,
-  LuckySevens,
-  NeutralSlate,
   SlateDark,
   Warning,
   White,
@@ -209,12 +206,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     lineHeight: 18,
-    top: 0,
-    left: 20,
-  },
-  currencySelectorContainer: {
-    marginVertical: 20,
-    position: 'relative',
+    marginBottom: 6,
   },
   currencyContainer: {
     paddingHorizontal: 20,
@@ -228,7 +220,6 @@ const styles = StyleSheet.create({
     fontStyle: 'normal',
     fontWeight: '500',
     marginLeft: 10,
-    color: '#9ba3ae',
   },
   currencySelectionModalContainer: {
     padding: 15,
@@ -429,19 +420,11 @@ const Label = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
   return (
     <BaseText
       ref={ref}
-      style={[
-        styles.label,
-        {color: theme && theme.dark ? theme.colors.text : SlateDark},
-        style,
-      ]}
+      style={[styles.label, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
 });
-
-const CurrencySelectorContainer = ({style, ...rest}: ViewProps) => (
-  <View style={[styles.currencySelectorContainer, style]} {...rest} />
-);
 
 const CurrencyContainer: React.FC<
   React.ComponentProps<typeof TouchableOpacity>
@@ -451,9 +434,10 @@ const CurrencyContainer: React.FC<
     <TouchableOpacity
       style={[
         styles.currencyContainer,
+        // Same colors as BoxInput (the DERIVATION PATH field below).
         {
-          backgroundColor: theme.dark ? LightBlack : NeutralSlate,
-          borderColor: theme.dark ? LightBlack : NeutralSlate,
+          backgroundColor: theme.colors.bgScreen,
+          borderColor: theme.colors.borderInput,
         },
         style,
       ]}
@@ -528,7 +512,7 @@ const CurrencySubTitle = React.forwardRef<Text, TextProps>(
         ref={ref}
         style={[
           styles.currencySubTitle,
-          {color: theme.dark ? LuckySevens : SlateDark},
+          {color: theme.colors.textSecondary},
           style,
         ]}
         {...rest}
@@ -1656,7 +1640,7 @@ const RecoveryPhrase = () => {
               )}
               {showAdvancedOptions && derivationPathEnabled && (
                 <AdvancedOptions>
-                  <CurrencySelectorContainer>
+                  <InputContainer>
                     <Label>{t('CURRENCY')}</Label>
                     <CurrencyContainer
                       testID="currency-container"
@@ -1689,7 +1673,7 @@ const RecoveryPhrase = () => {
                         <Icons.DownToggle />
                       </Row>
                     </CurrencyContainer>
-                  </CurrencySelectorContainer>
+                  </InputContainer>
                 </AdvancedOptions>
               )}
               <SheetModal

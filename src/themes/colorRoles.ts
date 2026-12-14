@@ -9,6 +9,7 @@ import {
   Blue400,
   Blue500,
   Blue700,
+  Blue800,
   Blue900,
   CharcoalBlack,
   Disabled,
@@ -24,7 +25,6 @@ import {
   LightBlack,
   LuckySevens,
   NeutralSlate,
-  Overlay,
   Pewter,
   Placeholder,
   Red100,
@@ -54,8 +54,8 @@ import {
  * - buttons with white text: 700 in both modes
  * - soft danger button in dark mode: Red300 fill, Red800 text. Icons on it
  *   use textOnDanger too (iconOnFill, White, is 1.95:1 there).
- * - exception, Home quick actions: Blue700 circles in light mode and Blue900
- *   (a dark tint) in dark mode, with a White icon (8.1:1 and 14.7:1); the label
+ * - exception, Home quick actions: Blue700 circles in light mode and Blue800
+ *   in dark mode, with a White icon (8.1:1 and 10.5:1); the label
  *   under each circle is Blue900 in light mode.
  *
  * colorRoles.spec.ts checks the pairs listed there: text 4.5:1 and icons,
@@ -79,7 +79,13 @@ export type ColorRoles = {
   bgHighlight: string;
   bgQuickAction: string;
   bgAction: string;
+  // Darker blue on top of bgAction: the swipe-to-send thumb and its fill.
+  // Blue800 in both modes, with a white logo (iconOnFill).
+  bgActionStrong: string;
   bgDanger: string;
+  // Success fill behind white text (Payment Sent): 700 in both modes, as for
+  // any fill with white text.
+  bgSuccess: string;
   bgDangerTint: string;
   bgSuccessTint: string;
   bgWarningTint: string;
@@ -87,6 +93,7 @@ export type ColorRoles = {
   bgSkeleton: string;
   // A row or card while it is being pressed (shows on screen, card and sheet).
   bgPressed: string;
+  // The dim behind dialogs and sheets, used at BACKDROP_OPACITY (60%).
   bgOverlay: string;
   // Text
   textPrimary: string;
@@ -112,6 +119,11 @@ export type ColorRoles = {
   borderFocus: string;
   borderSelected: string;
   borderDanger: string;
+  // Divider lines inside a bgHighlight (selected) card: on the blue tint the
+  // standard divider all but disappears in light mode (1.04:1), so light uses
+  // one gray darker (Slate, 2.1:1); dark keeps the standard divider (1.7:1).
+  // Decorative.
+  borderOnHighlight: string;
   // Controls (on/off switches). Both states need 3:1 against the background.
   controlOn: string;
   controlOff: string;
@@ -139,14 +151,16 @@ export const LightColorRoles: ColorRoles = {
   bgHighlight: Blue100,
   bgQuickAction: Blue700,
   bgAction: Blue700,
+  bgActionStrong: Blue800,
   bgDanger: Red700,
+  bgSuccess: Green700,
   bgDangerTint: Red100,
   bgSuccessTint: Green100,
   bgWarningTint: Amber100,
   bgDisabled: Disabled,
   bgSkeleton: Slate30,
   bgPressed: NeutralSlate,
-  bgOverlay: Overlay,
+  bgOverlay: Black,
   textPrimary: Black,
   textSecondary: SlateDark,
   textPlaceholder: Placeholder,
@@ -167,6 +181,7 @@ export const LightColorRoles: ColorRoles = {
   borderFocus: Blue700,
   borderSelected: Blue700,
   borderDanger: Red700,
+  borderOnHighlight: Slate,
   controlOn: Blue700,
   controlOff: LuckySevens,
   iconDefault: SlateDark,
@@ -186,21 +201,26 @@ export const DarkColorRoles: ColorRoles = {
   bgSubtle: LightBlack,
   bgSubtleOnSheet: Graphite,
   bgHighlight: Blue900,
-  bgQuickAction: Blue900,
+  // Brighter than Blue900 so the circles show on the gray sheet and active
+  // vs disabled is clear.
+  bgQuickAction: Blue800,
   bgAction: Blue700,
+  bgActionStrong: Blue800,
   bgDanger: Red300,
+  bgSuccess: Green700,
   bgDangerTint: Red900,
   bgSuccessTint: Green900,
   bgWarningTint: Amber900,
   bgDisabled: DisabledDark,
   bgSkeleton: Graphite,
   bgPressed: Graphite,
-  bgOverlay: Overlay,
+  bgOverlay: Black,
   textPrimary: White,
   textSecondary: Slate30,
   textPlaceholder: Slate,
   textLink: Blue400,
-  textOnHighlight: White,
+  // Blue pill text matches its icon (light blue on the navy tint).
+  textOnHighlight: Blue400,
   textOnAction: White,
   textOnDanger: Red800,
   textDanger: Red400,
@@ -216,6 +236,7 @@ export const DarkColorRoles: ColorRoles = {
   borderFocus: Blue400,
   borderSelected: Blue400,
   borderDanger: Red400,
+  borderOnHighlight: SlateDark,
   controlOn: Blue500,
   controlOff: Pewter,
   iconDefault: Slate,

@@ -1,21 +1,13 @@
 import React from 'react';
 import {Path, Svg} from 'react-native-svg';
 import {useTheme} from '../../../../contexts';
-import {Action, LinkBlue, Slate, SlateDark} from '../../../../styles/colors';
 
 const ChevronRightSvg: React.FC<{
   width?: number;
   height?: number;
-  gray?: boolean;
-}> = ({width = 6, height = 10, gray}) => {
+}> = ({width = 6, height = 10}) => {
   const theme = useTheme();
-  const fillColor = gray
-    ? theme.dark
-      ? Slate
-      : SlateDark
-    : theme.dark
-    ? LinkBlue
-    : Action;
+  const fillColor = theme.colors.iconDefault;
 
   return (
     <Svg width={width} height={height} viewBox="0 0 6 10" fill="none">

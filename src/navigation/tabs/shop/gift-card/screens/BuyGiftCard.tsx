@@ -25,14 +25,7 @@ import {
   horizontalPadding,
 } from '../../components/styled/ShopTabComponents';
 import {BoostSvg} from '../../components/svg/ShopTabSvgs';
-import {
-  Black,
-  Feather,
-  LightBlack,
-  Slate30,
-  SlateDark,
-  White,
-} from '../../../../../styles/colors';
+import {Feather, SlateDark, White} from '../../../../../styles/colors';
 import Button from '../../../../../components/button/Button';
 import FooterButtonContainer from '../../../../../components/footer/FooterButtonContainer';
 import GiftCardDenomSelector from '../../components/GiftCardDenomSelector';
@@ -47,7 +40,7 @@ import {
   hasVisibleBoost,
   hasVisibleDiscount,
 } from '../../../../../lib/gift-cards/gift-card';
-import {useNavigation, useTheme} from '@react-navigation/native';
+import {useNavigation} from '@react-navigation/native';
 import {AppActions} from '../../../../../store/app';
 import GiftCardDiscountText from '../../components/GiftCardDiscountText';
 import {formatFiatAmount, sleep} from '../../../../../utils/helper-methods';
@@ -143,7 +136,7 @@ const AmountSublabel = ({
     <View
       style={[
         styles.amountSublabel,
-        {borderColor: theme.dark ? LightBlack : Slate30},
+        {borderColor: theme.colors.borderDefault},
         style,
       ]}
       {...rest}
@@ -252,11 +245,7 @@ const BoostPill = ({style, ...rest}: React.ComponentProps<typeof View>) => {
   const theme = useStyledTheme();
   return (
     <View
-      style={[
-        styles.boostPill,
-        {backgroundColor: theme.dark ? LightBlack : White},
-        style,
-      ]}
+      style={[styles.boostPill, {backgroundColor: theme.colors.bgSheet}, style]}
       {...rest}
     />
   );
@@ -272,7 +261,7 @@ const BuyGiftCard = ({
   const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
   const navigator = useNavigation();
-  const theme = useTheme();
+  const theme = useStyledTheme();
   const {cardConfig} = route.params;
   const user = useAppSelector(
     ({APP, BITPAY_ID}) => BITPAY_ID.user[APP.network],
@@ -548,7 +537,7 @@ const BuyGiftCard = ({
                 <BoostSvg />
                 <GiftCardDiscountText
                   cardConfig={cardConfig}
-                  color={theme.dark ? White : Black}
+                  color={theme.colors.textPrimary}
                   fontWeight={400}
                 />
               </BoostPill>

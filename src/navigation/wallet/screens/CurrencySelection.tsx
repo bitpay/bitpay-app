@@ -47,7 +47,6 @@ import {Analytics} from '../../../store/analytics/analytics.effects';
 import {useOngoingProcess} from '../../../contexts';
 import {logManager} from '../../../managers/LogManager';
 import {startCreateKey} from '../../../store/wallet/effects';
-import {SlateDark, White} from '../../../styles/colors';
 import {IsEVMChain, IsUtxoChain} from '../../../store/wallet/utils/currency';
 import AllNetworkSvg from '../../../../assets/img/all-networks.svg';
 
@@ -129,11 +128,7 @@ const SectionHeader: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.sectionHeader,
-        {color: theme.dark ? White : SlateDark},
-        style,
-      ]}
+      style={[styles.sectionHeader, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );

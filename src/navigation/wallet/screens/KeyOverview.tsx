@@ -134,7 +134,11 @@ import {
 import {BitpaySupportedTokenOptsByAddress} from '../../../constants/tokens';
 import {BWCErrorMessage} from '../../../constants/BWCError';
 import ArchaxFooter from '../../../components/archax/archax-footer';
-import {useOngoingProcess, useTokenContext} from '../../../contexts';
+import {
+  useOngoingProcess,
+  useTheme as useStyledTheme,
+  useTokenContext,
+} from '../../../contexts';
 import BalanceHistoryChart from '../../../components/charts/BalanceHistoryChart';
 import BalanceChartLoadingPlaceholder from '../../../components/charts/BalanceChartLoadingPlaceholder';
 import BalanceHeaderSupplement from '../../../components/charts/BalanceHeaderSupplement';
@@ -335,12 +339,12 @@ export const KeyToggle: React.FC<
 export const KeyDropdown: React.FC<
   React.ComponentProps<typeof SafeAreaView>
 > = ({style, ...rest}) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <SafeAreaView
       style={[
         styles.keyDropdown,
-        {backgroundColor: theme.dark ? LightBlack : White},
+        {backgroundColor: theme.colors.bgSheet},
         style,
       ]}
       {...rest}
@@ -496,12 +500,12 @@ const AllocationLabel: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
 }) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <BaseText
       style={[
         styles.allocationLabel,
-        {color: theme.dark ? Slate30 : SlateDark},
+        {color: theme.colors.textSecondary},
         style,
       ]}
       {...rest}
@@ -513,10 +517,10 @@ const AllocationValue: React.FC<React.ComponentProps<typeof BaseText>> = ({
   style,
   ...rest
 }) => {
-  const theme = useTheme();
+  const theme = useStyledTheme();
   return (
     <BaseText
-      style={[styles.allocationValue, {color: theme.colors.text}, style]}
+      style={[styles.allocationValue, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );
@@ -2002,7 +2006,7 @@ const KeyOverview = () => {
                         keyId: id,
                       })
                     }>
-                    <ChevronRightSvg width={13} height={19} gray />
+                    <ChevronRightSvg width={13} height={19} />
                   </AllocationHeaderAction>
                 </AllocationHeader>
               }

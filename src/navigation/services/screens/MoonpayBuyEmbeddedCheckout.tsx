@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import Modal from 'react-native-modal';
+import {BACKDROP_OPACITY} from '../../../components/modal/base/backdrop';
 import {
   useTheme,
   RouteProp,
@@ -462,8 +463,8 @@ const WebViewModalHeader: React.FC<ViewProps & {topInset: number}> = ({
         styles.webViewModalHeader,
         {
           marginTop: topInset,
-          backgroundColor: theme.dark ? '#1a1a1a' : '#f8f8f8',
-          borderBottomColor: theme.dark ? '#333' : '#ddd',
+          backgroundColor: theme.colors.bgSubtle,
+          borderBottomColor: theme.colors.borderDefault,
         },
         style,
       ]}
@@ -488,7 +489,7 @@ const WebViewCloseText = React.forwardRef<
       ref={ref}
       style={[
         styles.webViewCloseText,
-        {color: theme.dark ? '#ccc' : '#333'},
+        {color: theme.colors.iconDefault},
         style,
       ]}
       {...rest}
@@ -531,6 +532,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
   const theme = useTheme();
+  const overlayColor = useStyledTheme().colors.bgOverlay;
   const insets = useSafeAreaInsets();
   const locationData = useAppSelector(({LOCATION}) => LOCATION.locationData);
   const network = useAppSelector(({APP}) => APP.network);
@@ -2139,7 +2141,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
           deviceHeight={HEIGHT}
           deviceWidth={WIDTH}
           backdropTransitionOutTiming={0}
-          backdropOpacity={0.85}
+          backdropOpacity={BACKDROP_OPACITY}
+          backdropColor={overlayColor}
           useNativeDriverForBackdrop={true}
           useNativeDriver={true}
           animationIn={'fadeInUp'}
@@ -2235,7 +2238,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
           deviceHeight={HEIGHT}
           deviceWidth={WIDTH}
           backdropTransitionOutTiming={0}
-          backdropOpacity={0.85}
+          backdropOpacity={BACKDROP_OPACITY}
+          backdropColor={overlayColor}
           useNativeDriverForBackdrop={true}
           useNativeDriver={true}
           animationIn={'fadeInUp'}

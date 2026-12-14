@@ -1,12 +1,6 @@
 import React, {ReactElement, useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {useTheme} from '../../../contexts';
-import {
-  BitPay,
-  LightBlack,
-  LightBlue,
-  NeutralSlate,
-} from '../../../styles/colors';
 import {H7} from '../../../components/styled/Text';
 import ArrowDownSvg from '../../../../assets/img/chevron-down.svg';
 import ArrowUpSvg from '../../../../assets/img/chevron-up.svg';
@@ -58,11 +52,10 @@ export const PillContainer = React.forwardRef<
       style={state => [
         styles.pillContainer,
         {
-          backgroundColor: theme.dark
-            ? LightBlack
-            : accent === 'action'
-            ? LightBlue
-            : NeutralSlate,
+          backgroundColor:
+            accent === 'action'
+              ? theme.colors.bgHighlight
+              : theme.colors.bgSubtle,
           minHeight: (height ? height : 37) as any,
         },
         typeof style === 'function' ? style(state) : style,
@@ -87,7 +80,12 @@ export const PillText = React.forwardRef<
       ref={ref}
       style={[
         styles.pillText,
-        !theme.dark && accent === 'action' ? {color: BitPay} : null,
+        {
+          color:
+            accent === 'action'
+              ? theme.colors.textOnHighlight
+              : theme.colors.textOnSubtle,
+        },
         style,
       ]}
       {...rest}
@@ -111,7 +109,12 @@ const SendToPill = ({
   accent,
   height,
 }: Props) => {
+  const theme = useTheme();
   const [toggleArrow, setToggleArrow] = useState(false);
+  const arrowColor =
+    accent === 'action'
+      ? theme.colors.textOnHighlight
+      : theme.colors.textOnSubtle;
   const _onPress = () => {
     setToggleArrow(!toggleArrow);
     if (onPress) {
@@ -132,9 +135,9 @@ const SendToPill = ({
       {dropDown ? (
         <ArrowContainer>
           {toggleArrow ? (
-            <ArrowUpSvg width={12} height={12} />
+            <ArrowUpSvg width={12} height={12} color={arrowColor} />
           ) : (
-            <ArrowDownSvg width={12} height={12} />
+            <ArrowDownSvg width={12} height={12} color={arrowColor} />
           )}
         </ArrowContainer>
       ) : null}

@@ -4,14 +4,6 @@ import {useTheme} from '../../contexts';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {ActiveOpacity} from '../styled/Containers';
 import {BaseText} from '../styled/Text';
-import {
-  Action,
-  LightBlue,
-  LinkBlue,
-  Midnight,
-  Slate30,
-  SlateDark,
-} from '../../styles/colors';
 
 export type TimeframeSelectorOption<T extends string> = {
   value: T;
@@ -86,10 +78,11 @@ export const TimeframeSelector = <T extends string>({
               style={[
                 styles.timeframePill,
                 {
+                  // Selected period uses the tint, not solid blue: the pills
+                  // sit right above the Buy/Swap/Receive buttons, and solid
+                  // blue would make the selected period read as a button.
                   backgroundColor: active
-                    ? theme.dark
-                      ? Midnight
-                      : LightBlue
+                    ? theme.colors.bgHighlight
                     : 'transparent',
                 },
               ]}
@@ -102,12 +95,8 @@ export const TimeframeSelector = <T extends string>({
                   styles.timeframeText,
                   {
                     color: active
-                      ? theme.dark
-                        ? LinkBlue
-                        : Action
-                      : theme.dark
-                      ? Slate30
-                      : SlateDark,
+                      ? theme.colors.textOnHighlight
+                      : theme.colors.textSecondary,
                   },
                 ]}>
                 {opt.label}

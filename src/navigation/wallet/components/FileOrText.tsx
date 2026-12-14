@@ -686,7 +686,7 @@ const FileOrText = () => {
                     <BaseText
                       style={[
                         styles.fileChipText,
-                        {color: theme.dark ? LinkBlue : Action},
+                        {color: theme.colors.textLink},
                       ]}
                       numberOfLines={1}
                       ellipsizeMode="tail">
@@ -726,7 +726,7 @@ const FileOrText = () => {
                   <BaseText
                     style={[
                       styles.pasteContainerText,
-                      {color: theme.dark ? LinkBlue : Action},
+                      {color: theme.colors.textLink},
                     ]}>
                     {t('Paste')}
                   </BaseText>

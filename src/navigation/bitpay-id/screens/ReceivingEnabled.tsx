@@ -10,7 +10,6 @@ import {
   Paragraph,
   TextAlign,
 } from '../../../components/styled/Text';
-import {Action, White} from '../../../styles/colors';
 import {useAppSelector} from '../../../utils/hooks';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {BitpayIdGroupParamList, BitpayIdScreens} from '../BitpayIdGroup';
@@ -68,7 +67,7 @@ const EmailContainer = ({style, ...rest}: ViewProps) => {
       style={[
         styles.emailContainer,
         {
-          backgroundColor: `rgba(34, 64, 196, ${theme.dark ? 0.35 : 0.05})`,
+          backgroundColor: theme.colors.bgHighlight,
         },
         style,
       ]}
@@ -82,7 +81,7 @@ const EmailText = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
   return (
     <BaseText
       ref={ref}
-      style={[styles.emailText, {color: theme.dark ? White : Action}, style]}
+      style={[styles.emailText, {color: theme.colors.textOnHighlight}, style]}
       {...rest}
     />
   );

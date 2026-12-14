@@ -18,15 +18,6 @@ import {
   SheetContainer,
   SheetParams,
 } from '../../../components/styled/Containers';
-import {
-  Black,
-  Slate,
-  Slate30,
-  White,
-  SlateDark,
-  Feather,
-  LightBlack,
-} from '../../../styles/colors';
 import {sleep} from '../../../utils/helper-methods';
 import {
   TouchableOpacity,
@@ -119,26 +110,28 @@ const OptionContainer: React.FC<
   TouchableOpacityProps &
     SheetParams & {
       cardStyle?: boolean;
-      dark: boolean;
       style?: StyleProp<ViewStyle>;
     }
-> = ({placement, cardStyle, dark, style, ...rest}) => (
-  <TouchableOpacity
-    style={[
-      styles.optionContainer,
-      cardStyle
-        ? [
-            styles.optionContainerCard,
-            {backgroundColor: dark ? LightBlack : Feather},
-          ]
-        : placement === 'top'
-        ? styles.optionContainerTop
-        : styles.optionContainerBottom,
-      style,
-    ]}
-    {...rest}
-  />
-);
+> = ({placement, cardStyle, style, ...rest}) => {
+  const theme = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.optionContainer,
+        cardStyle
+          ? [
+              styles.optionContainerCard,
+              {backgroundColor: theme.colors.bgSubtleOnSheet},
+            ]
+          : placement === 'top'
+          ? styles.optionContainerTop
+          : styles.optionContainerBottom,
+        style,
+      ]}
+      {...rest}
+    />
+  );
+};
 
 export interface Option {
   img?: ReactElement;
@@ -149,6 +142,7 @@ export interface Option {
   onPress: () => void;
   optionElement?: any;
   showChevron?: boolean;
+  destructive?: boolean;
 }
 
 type SheetPlacement = 'top' | 'bottom';
@@ -198,7 +192,7 @@ const OptionsSheet = ({
             ]}>
             {onBack ? (
               <TouchableOpacity onPress={onBack}>
-                <Back opacity={1} />
+                <Back opacity={1} background={theme.colors.bgSubtleOnSheet} />
               </TouchableOpacity>
             ) : (
               <View style={styles.optionsHeaderPlaceholder} />
@@ -225,6 +219,7 @@ const OptionsSheet = ({
                 onPress,
                 optionElement,
                 showChevron,
+                destructive,
               },
               index,
             ) => {
@@ -233,7 +228,6 @@ const OptionsSheet = ({
                   style={index === 0 && sheetPlacement === 'top' && topStyles}
                   placement={sheetPlacement}
                   cardStyle={cardStyle}
-                  dark={theme.dark}
                   key={index}
                   activeOpacity={ActiveOpacity}
                   onPress={async () => {
@@ -265,7 +259,11 @@ const OptionsSheet = ({
                             style={[
                               styles.optionTitleText,
                               cardStyle && styles.optionTitleTextCard,
-                              {color: theme.dark ? White : Black},
+                              {
+                                color: destructive
+                                  ? theme.colors.textDanger
+                                  : theme.colors.textPrimary,
+                              },
                             ]}>
                             {optionTitle}
                           </BaseText>
@@ -275,13 +273,9 @@ const OptionsSheet = ({
                             styles.optionDescriptionText,
                             cardStyle && styles.optionDescriptionTextCard,
                             {
-                              color: cardStyle
-                                ? theme.dark
-                                  ? Slate30
-                                  : SlateDark
-                                : theme.dark
-                                ? Slate
-                                : Black,
+                              color: optionTitle
+                                ? theme.colors.textSecondary
+                                : theme.colors.textPrimary,
                             },
                           ]}>
                           {description}

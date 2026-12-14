@@ -19,7 +19,8 @@ import {
 } from '../../styles/colors';
 
 export const useBackupColors = () => {
-  const {dark} = useTheme();
+  const theme = useTheme();
+  const {dark} = theme;
   return {
     dark,
     textPrimary: dark ? White : Black,
@@ -27,8 +28,10 @@ export const useBackupColors = () => {
     surfaceAccent: dark ? Midnight : LightBlue,
     surfaceSuccess: Success25,
     surfaceCard: dark ? LightBlack : White,
-    surfacePill: dark ? Midnight : Air,
-    textPill: dark ? White : Action,
+    // Blue text only on the blue tint: same pair as bgHighlight + textOnHighlight
+    // (the All Networks pill), not on a light gray.
+    surfacePill: theme.colors.bgHighlight,
+    textPill: theme.colors.textOnHighlight,
     rowSelectedBg: dark ? Midnight : LightBlue,
     rowSelectedBorder: dark ? '#2240C440' : Action,
     textDescription: dark ? Air : SlateDark,
@@ -46,7 +49,6 @@ export const useBackupColors = () => {
     borderCard: dark ? LightBlack : Slate30,
     gain: '#004D27',
     progressTrack: Grey,
-    keyCardBg: dark ? '#111111' : White,
     screenBg: dark ? Black : White,
   };
 };

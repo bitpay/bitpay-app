@@ -1,10 +1,9 @@
 import React from 'react';
 import {Color, Path, Svg} from 'react-native-svg';
 import {useTheme} from '../../contexts';
-import {White, Action, SlateDark} from '../../styles/colors';
 
 interface PlusProps {
-  color: Color | null | undefined;
+  color: Color;
   opacity: number | undefined;
 }
 
@@ -14,7 +13,7 @@ interface Props {
 }
 
 const Plus: React.FC<PlusProps> = ({color}) => {
-  const fill = color || SlateDark;
+  const fill = color;
   return (
     <Svg width="10px" height="10px" viewBox="0 0 16 16">
       <Path stroke={fill} strokeWidth={3} d="M16,8 L0,8" id="Shape" />
@@ -25,7 +24,8 @@ const Plus: React.FC<PlusProps> = ({color}) => {
 
 const PlusIcon = ({color, opacity}: Props) => {
   const theme = useTheme();
-  const themedColor = theme.dark ? White : Action;
+  // Sits on the blue tint (bgHighlight) of the multisig counter buttons.
+  const themedColor = theme.colors.iconAccent;
 
   return <Plus color={color || themedColor} opacity={opacity} />;
 };

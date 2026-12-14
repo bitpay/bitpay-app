@@ -428,11 +428,7 @@ const StatLabel: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[
-        styles.statLabel,
-        {color: theme.dark ? Slate30 : SlateDark},
-        style,
-      ]}
+      style={[styles.statLabel, {color: theme.colors.textSecondary}, style]}
       {...rest}
     />
   );
@@ -445,7 +441,7 @@ const StatValue: React.FC<React.ComponentProps<typeof BaseText>> = ({
   const theme = useTheme();
   return (
     <BaseText
-      style={[styles.statValue, {color: theme.colors.text}, style]}
+      style={[styles.statValue, {color: theme.colors.textPrimary}, style]}
       {...rest}
     />
   );

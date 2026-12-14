@@ -9,7 +9,6 @@ import {
   SheetContainer,
   SheetParams,
 } from '../../../../components/styled/Containers';
-import {Action, LightBlack, LinkBlue, White} from '../../../../styles/colors';
 import {horizontalPadding} from './styled/ShopTabComponents';
 import {sleep} from '../../../../utils/helper-methods';
 import {
@@ -36,7 +35,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: 1,
     borderRadius: 50,
     marginRight: 10,
     marginBottom: 12,
@@ -95,8 +94,14 @@ const Pill = ({
     <View
       style={[
         styles.pill,
-        {borderColor: theme.dark ? LinkBlue : Action},
-        selected ? {backgroundColor: theme.dark ? LinkBlue : Action} : null,
+        // Same pairs as the Button pills: blue outline + blue text, or a
+        // filled blue pill with white text when selected.
+        {
+          borderColor: selected
+            ? theme.colors.bgAction
+            : theme.colors.borderSelected,
+        },
+        selected ? {backgroundColor: theme.colors.bgAction} : null,
         style,
       ]}
       {...rest}
@@ -115,13 +120,7 @@ const PillText = ({
       style={[
         styles.pillText,
         {
-          color: selected
-            ? theme.dark
-              ? LightBlack
-              : White
-            : theme.dark
-            ? White
-            : Action,
+          color: selected ? theme.colors.textOnAction : theme.colors.textLink,
         },
         style,
       ]}

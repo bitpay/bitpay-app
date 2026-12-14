@@ -3,7 +3,6 @@ import {useTranslation} from 'react-i18next';
 import {View} from 'react-native';
 import {RoundedCheckbox} from 'react-native-rounded-checkbox';
 import Check from '../../../assets/img/check.svg';
-import {Action, SlateDark, Slate} from '../../styles/colors';
 import {useTheme} from '../../contexts';
 
 interface Props {
@@ -34,10 +33,8 @@ const Border: React.FC<BorderProps & React.ComponentProps<typeof View>> = ({
   const borderColor = disabled
     ? 'transparent'
     : checked
-    ? Action
-    : theme?.dark
-    ? Slate
-    : SlateDark;
+    ? theme.colors.controlOn
+    : theme.colors.iconDefault;
   return (
     <View
       style={[
@@ -90,10 +87,12 @@ const Checkbox: React.FC<Props> = ({
     <RoundedCheckbox
       onPress={() => !disabled && onPress()}
       active={checked}
+      // Disabled boxes use the disabled fill; without a color the library
+      // falls back to a bright #f0f0f0, even in dark mode.
       uncheckedColor={
-        !disabled ? (theme.dark ? SlateDark : '#E5E5F2') : undefined
+        disabled ? theme.colors.bgDisabled : theme.colors.bgSubtle
       }
-      checkedColor={Action}
+      checkedColor={theme.colors.controlOn}
       innerStyle={{
         ...baseStyles,
       }}

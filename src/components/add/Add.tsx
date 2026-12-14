@@ -2,10 +2,9 @@ import React from 'react';
 import {View} from 'react-native';
 import {Circle, Color, G, Svg, Rect} from 'react-native-svg';
 import {useTheme} from '../../contexts';
-import {LightBlack, NeutralSlate, SlateDark, White} from '../../styles/colors';
 
 interface AddSvgProps {
-  color: Color | null | undefined;
+  color: Color;
   background: Color | undefined;
   opacity: number | undefined;
 }
@@ -17,7 +16,7 @@ interface Props {
 }
 
 const AddSvg: React.FC<AddSvgProps> = ({color, background, opacity}) => {
-  const fill = color || SlateDark;
+  const fill = color;
   const backgroundFill = background;
   const circleOpacity = opacity || 0.100000001;
   return (
@@ -77,8 +76,8 @@ const AddSvg: React.FC<AddSvgProps> = ({color, background, opacity}) => {
 
 const Add = ({color, background, opacity}: Props) => {
   const theme = useTheme();
-  const themedColor = theme.dark ? White : null;
-  const themedBackground = theme.dark ? LightBlack : NeutralSlate;
+  const themedColor = theme.colors.iconDefault;
+  const themedBackground = theme.colors.bgSubtle;
 
   return (
     <View>
