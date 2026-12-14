@@ -23,7 +23,12 @@ import {
 import {checkEncryptPassword} from '../../utils/wallet';
 import {broadcastTx, checkBiometricForSending, getTx} from '../send/send';
 import {BWCErrorName, getErrorName} from '../../../../constants/BWCError';
-import {pushSignaturesWithPayProFallback} from '../paypro/paypro';
+import {
+  isEvmProposal,
+  passesLegacyPayProCheck,
+  pushSignaturesWithPayProFallback,
+  withTimeout,
+} from '../paypro/paypro';
 import {requestDklsWorkerMount} from '../../../../dkls/DklsWorker';
 import {assertDeviceIntegrityForSensitiveAction} from '../../../../utils/deviceIntegrity';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -639,8 +644,18 @@ export const startTSSSigning =
           throw new Error('Key is not a TSS key');
         }
 
+        const {Verifier} = BwcProvider.API;
+        const paypro = txp.payProUrl
+          ? await withTimeout(wallet.getPayProV2(txp as any))
+          : undefined;
         if (
-          !BwcProvider.API.Verifier.checkTxProposal(wallet.credentials, txp, {})
+          !Verifier.checkTxProposal(wallet.credentials, txp, {paypro}) &&
+          !(
+            isEvmProposal(txp) &&
+            Array.isArray(paypro?.instructions) &&
+            passesLegacyPayProCheck(txp, paypro.instructions) &&
+            Verifier.checkTxProposal(wallet.credentials, txp, {})
+          )
         ) {
           throw new Error(BWCErrorName.SERVER_COMPROMISED);
         }

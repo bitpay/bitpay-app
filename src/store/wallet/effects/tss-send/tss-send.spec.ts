@@ -1477,7 +1477,7 @@ describe('startTSSSigning', () => {
 
   it('rejects with SERVER_COMPROMISED before signing a proposal that fails verification', async () => {
     const store = configureTestStore();
-    const wallet = makeTssWallet();
+    const wallet = makeTssWallet({getPayProV2: jest.fn()});
     const key = makeTssKeyObj({wallets: [wallet]});
     const txp = makeTxp();
     const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
@@ -1489,7 +1489,106 @@ describe('startTSSSigning', () => {
       ),
     ).rejects.toThrow('SERVER_COMPROMISED');
 
+    expect(checkTxProposal).toHaveBeenCalledTimes(1);
     expect(checkTxProposal).toHaveBeenCalledWith(wallet.credentials, txp, {});
+    expect(wallet.getPayProV2).not.toHaveBeenCalled();
+    expect(tssSignInstances).toHaveLength(0);
+  });
+
+  it('checks a PayPro proposal against its invoice before signing', async () => {
+    const store = configureTestStore();
+    const paypro = {instructions: [{toAddress: '0xInvoice', amount: 1000}]};
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockResolvedValue(paypro),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({payProUrl: 'https://bitpay.com/i/abc', amount: 1000});
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(wallet.getPayProV2).toHaveBeenCalledWith(txp);
+    expect(checkTxProposal).toHaveBeenCalledWith(wallet.credentials, txp, {
+      paypro,
+    });
+    driveToComplete(tssSignInstances[0]);
+    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
+  });
+
+  it('rejects with SERVER_COMPROMISED before signing a non-EVM PayPro proposal that does not match its invoice', async () => {
+    const store = configureTestStore();
+    const paypro = {instructions: [{amount: 1000}]};
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockResolvedValue(paypro),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({
+      chain: 'btc',
+      payProUrl: 'https://bitpay.com/i/abc',
+      amount: 1000,
+    });
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+    checkTxProposal.mockReturnValueOnce(false);
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+      ),
+    ).rejects.toThrow('SERVER_COMPROMISED');
+
+    expect(checkTxProposal).toHaveBeenCalledTimes(1);
+    expect(tssSignInstances).toHaveLength(0);
+  });
+
+  it('signs an EVM PayPro proposal that fails the invoice check when its total matches the invoice', async () => {
+    const store = configureTestStore();
+    const paypro = {instructions: [{amount: 1000}]};
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockResolvedValue(paypro),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({payProUrl: 'https://bitpay.com/i/abc', amount: 1000});
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+    checkTxProposal.mockReturnValueOnce(false);
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(checkTxProposal).toHaveBeenCalledTimes(2);
+    expect(checkTxProposal).toHaveBeenLastCalledWith(
+      wallet.credentials,
+      txp,
+      {},
+    );
+    driveToComplete(tssSignInstances[0]);
+    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
+  });
+
+  it('rejects with the invoice error before signing when the invoice of a PayPro proposal cannot be fetched', async () => {
+    const store = configureTestStore();
+    const invoiceErr = Object.assign(
+      new Error('The invoice is not available'),
+      {name: 'bwc.ErrorINVOICE_NOT_AVAILABLE'},
+    );
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockRejectedValue(invoiceErr),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({payProUrl: 'https://bitpay.com/i/abc', amount: 1000});
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+      ),
+    ).rejects.toBe(invoiceErr);
+
+    expect(checkTxProposal).not.toHaveBeenCalled();
     expect(tssSignInstances).toHaveLength(0);
   });
 
