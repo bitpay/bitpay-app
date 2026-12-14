@@ -250,8 +250,11 @@ const isMoonpayEmbeddedStatusSettled = (
 export const waitForMoonpayEmbeddedCheck = (
   timeoutMs: number,
 ): Promise<MoonpayEmbeddedCheckStatus | undefined> => {
+  // termsAcceptanceRequired is checked again because the customer may have
+  // accepted the terms on MoonPay's website since the last check.
   const needsRecheck =
     _moonpayEmbeddedStatus === 'error' ||
+    _moonpayEmbeddedStatus === 'termsAcceptanceRequired' ||
     (_moonpayEmbeddedStatus === 'active' &&
       !isMoonpayEmbeddedCredentialsValid());
   if (needsRecheck) {
