@@ -1,16 +1,7 @@
 #import "AllowedUrlPrefixProtocol.h"
 #import "AllowedUrlPrefixMatcher.h"
 
-/**
- * Blocks requests whose URL doesn't match the AllowedUrlPrefixes Info.plist
- * entry. canInitWithRequest: returns YES for the requests to block, so this
- * protocol takes them over and fails them in startLoading.
- *
- * Redirects are covered too: URLSession checks the protocol classes again for
- * every redirect hop, so a redirect to a non-allowed URL is blocked.
- *
- * Fails closed: if the Info.plist entry is missing, every request is blocked.
- */
+// canInitWithRequest: returns YES for the requests to block; startLoading fails them.
 @implementation AllowedUrlPrefixProtocol
 
 + (AllowedUrlPrefixMatcher *)matcher

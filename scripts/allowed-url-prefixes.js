@@ -104,6 +104,16 @@ const getPrefixError = prefix => {
   if (url.username || url.password) {
     return 'must not include user info';
   }
+  // OkHttp canonicalizes IPv6 hosts and turns IPv4-mapped ones into IPv4.
+  if (url.hostname.startsWith('[::ffff:')) {
+    return 'must use the IPv4 address instead of an IPv4-mapped IPv6 address';
+  }
+  if (
+    url.hostname.startsWith('[') &&
+    !prefix.toLowerCase().startsWith(`${url.protocol}//${url.hostname}`)
+  ) {
+    return `must write the IPv6 host as ${url.hostname}`;
+  }
   if (url.search || url.hash || prefix.includes('?') || prefix.includes('#')) {
     return 'must not include a query or fragment';
   }

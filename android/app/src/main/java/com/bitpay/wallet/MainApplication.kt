@@ -47,8 +47,8 @@ class MainApplication : Application(), ReactApplication {
         OkHttpClientProvider.setOkHttpClientFactory(UserAgentClientFactory(context))
 
         // Set custom networking module
+        val allowedUrlPrefixInterceptor by lazy { AllowedUrlPrefixInterceptor(context) }
         NetworkingModule.setCustomClientBuilder { builder ->
-            val allowedUrlPrefixInterceptor = AllowedUrlPrefixInterceptor(context)
             builder.addInterceptor(allowedUrlPrefixInterceptor)
             // Network interceptors run on every redirect hop, so redirects to
             // non-allowed URLs are blocked as well.
