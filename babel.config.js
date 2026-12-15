@@ -8,7 +8,7 @@ const isTest = NODE_ENV === 'test';
 // React Compiler is being rolled out incrementally: only files under these
 // directories (relative to the project root, forward slashes, trailing slash)
 // are compiled. To widen the rollout, add a directory here AND to
-// REACT_COMPILER_DIRS in .eslintrc.js so the compiler lint rules are enforced
+// REACT_COMPILER_DIRS in eslint.config.js so the compiler lint rules are enforced
 // as errors there too.
 const REACT_COMPILER_DIRS = ['src/components/list/', 'src/navigation/wallet/'];
 
