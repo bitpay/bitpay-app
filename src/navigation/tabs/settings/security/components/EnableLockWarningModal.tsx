@@ -161,7 +161,8 @@ const EnableLockWarningModal: React.FC<EnableLockWarningModalProps> = ({
                 backgroundColor={Action}
                 borderRadius={8}
                 height={50}
-                style={{minWidth: 154}}>
+                style={{minWidth: 154}}
+                touchableLibrary={'react-native'}>
                 {t('I understand')}
               </Button>
             </View>

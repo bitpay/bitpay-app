@@ -1,5 +1,11 @@
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {useTranslation} from 'react-i18next';
 import {SafeAreaView, StyleSheet} from 'react-native';
 import Amount from '../../../components/amount/Amount';
@@ -90,8 +96,18 @@ const AmountScreen: React.FC<
   NativeStackScreenProps<WalletGroupParamList, WalletScreens.AMOUNT>
 > = ({navigation, route}) => {
   const {t} = useTranslation();
-  const [buttonState, setButtonState] = useState<ButtonState>();
+  const [buttonState, _setButtonState] = useState<ButtonState>();
   const [showWalletOptions, setShowWalletOptions] = useState(false);
+  const [isSendMax, setIsSendMax] = useState(false);
+
+  // A failed send-max attempt releases the send-max lock so the user can
+  // retry or type an amount; handled here rather than in an effect.
+  const setButtonState = useCallback((state: ButtonState) => {
+    _setButtonState(state);
+    if (state === 'failed') {
+      setIsSendMax(false);
+    }
+  }, []);
 
   const {
     wallet,
@@ -108,10 +124,18 @@ const AmountScreen: React.FC<
   } = route.params || {};
 
   const onSendMaxPressed = () => {
+    setIsSendMax(true);
     return onAmountSelected?.('', setButtonState, {sendMax: true});
   };
   const onSendMaxPressedRef = useRef(onSendMaxPressed);
-  onSendMaxPressedRef.current = onSendMaxPressed;
+  useLayoutEffect(() => {
+    onSendMaxPressedRef.current = onSendMaxPressed;
+  });
+
+  useEffect(
+    () => navigation.addListener('focus', () => setIsSendMax(false)),
+    [navigation],
+  );
 
   const getHeaderRight = useCallback(
     () => (
@@ -119,6 +143,7 @@ const AmountScreen: React.FC<
         <Button
           buttonType="pill"
           buttonStyle="cancel"
+          disabled={isSendMax}
           onPress={() => onSendMaxPressedRef.current()}
           style={{marginRight: chain && IsUtxoChain(chain) && wallet ? 10 : 0}}>
           {t('Send Max')}
@@ -132,7 +157,7 @@ const AmountScreen: React.FC<
         )}
       </HeaderContainer>
     ),
-    [chain, sendTo?.address, t, wallet],
+    [chain, isSendMax, sendTo?.address, t, wallet],
   );
 
   const assetOptions: Array<Option> =
@@ -168,6 +193,7 @@ const AmountScreen: React.FC<
       <WalletScreenContainer hasHeaderTitle={!!headerTitle}>
         <Amount
           buttonState={buttonState}
+          isSendMax={isSendMax}
           context={context}
           cryptoCurrencyAbbreviation={cryptoCurrencyAbbreviation}
           customAmountSublabel={customAmountSublabel}
