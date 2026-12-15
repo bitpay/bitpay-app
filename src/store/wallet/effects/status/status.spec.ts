@@ -14,7 +14,7 @@
 import configureTestStore from '@test/store';
 import {Network} from '../../../../constants';
 import {applyMiddleware, combineReducers, createStore, Middleware} from 'redux';
-import thunk from 'redux-thunk';
+import {thunk} from 'redux-thunk';
 import {walletReducer} from '../../wallet.reducer';
 import {walletSecretsReducer} from '../../../wallet-secrets/wallet-secrets.reducer';
 import {successCreateKey} from '../../wallet.actions';
@@ -1293,6 +1293,7 @@ describe('updateWalletStatus', () => {
           APP: () => ({defaultAltCurrency: {isoCode: 'USD'}}),
           RATE: () => ({rates: {}, lastDayRates: {}}),
         }),
+        undefined,
         applyMiddleware(thunk, recordActions),
       );
       store.dispatch(successCreateKey({key}));
