@@ -188,7 +188,7 @@ export class BitPayIdApi {
     const config = {
       headers: {
         'content-type': 'application/json',
-        'x-identity': this.identity.pub,
+        'x-identity': this.identity.pub as string,
         'x-signature': signature.toString('hex'),
       },
     };

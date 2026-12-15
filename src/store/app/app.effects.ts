@@ -478,8 +478,8 @@ const fetchInitialUserData = (): Effect<void> => async (dispatch, getState) => {
   } catch (err: any) {
     if (isAxiosError(err)) {
       logManager.error(`${err.name}: ${err.message}`);
-      logManager.error(err.config.url);
-      logManager.error(JSON.stringify(err.config.data || {}));
+      logManager.error(err.config?.url);
+      logManager.error(JSON.stringify(err.config?.data || {}));
     } else if (err instanceof Error) {
       logManager.error(`${err.name}: ${err.message}`);
     } else {
