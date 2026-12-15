@@ -1493,10 +1493,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-config (1.5.0):
-    - react-native-config/App (= 1.5.0)
-  - react-native-config/App (1.5.0):
-    - React-Core
   - react-native-document-picker (9.3.1):
     - hermes-engine
     - RCTRequired
@@ -2524,7 +2520,7 @@ PODS:
     - ReactNativeDependencies
     - Sentry/HybridSDK (= 8.58.0)
     - Yoga
-  - RNShare (11.1.0):
+  - RNShare (12.3.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2745,7 +2741,6 @@ DEPENDENCIES:
   - "react-native-blur (from `../node_modules/@react-native-community/blur`)"
   - react-native-cloud-storage (from `../node_modules/react-native-cloud-storage`)
   - "react-native-compat (from `../node_modules/@walletconnect/react-native-compat`)"
-  - react-native-config (from `../node_modules/react-native-config`)
   - react-native-document-picker (from `../node_modules/react-native-document-picker`)
   - react-native-get-random-values (from `../node_modules/react-native-get-random-values`)
   - react-native-in-app-review (from `../node_modules/react-native-in-app-review`)
@@ -2971,8 +2966,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-cloud-storage"
   react-native-compat:
     :path: "../node_modules/@walletconnect/react-native-compat"
-  react-native-config:
-    :path: "../node_modules/react-native-config"
   react-native-document-picker:
     :path: "../node_modules/react-native-document-picker"
   react-native-get-random-values:
@@ -3214,7 +3207,6 @@ SPEC CHECKSUMS:
   react-native-blur: 8fade3c195ce83cfa6578e3e77b01bbcf935a8e1
   react-native-cloud-storage: 5765521b167cbba62eee2137fd11d85898736f8b
   react-native-compat: 21163c6f153dd8e93c356a789cea68e2337caa69
-  react-native-config: 5330c8258265c1e5fdb8c009d2cabd6badd96727
   react-native-document-picker: 374d1b6b9f135b8f6d14857828446a4a42365f76
   react-native-get-random-values: 21325b2244dfa6b58878f51f9aa42821e7ba3d06
   react-native-in-app-review: ae45cc55e168a3b78eea9eea031ca57dccd7eb5a
@@ -3294,7 +3286,7 @@ SPEC CHECKSUMS:
   RNReanimated: 7dde9b7b1c4eea6dc8edade25db1942593feb0ba
   RNScreens: 2b9596ab195e431f33241a94b71cfed0fcd63073
   RNSentry: b1c527a870d8bff8a756dd5f87b4f247755da5c2
-  RNShare: 73a75192bfbae7d68a100699487efd43c8edad23
+  RNShare: 37c39d6a2efce42f492bc3d346b81f43cfc698a7
   RNSVG: df7b2c0679ac7b9a668af6c6b40e2c6cb4df88f5
   RNWorklets: 0f21cfc67d4ac5dcd085805b89236cc626a038f6
   SDWebImage: a7f831e1a65eb5e285e3fb046a23fcfbf08e696d
