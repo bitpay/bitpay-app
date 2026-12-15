@@ -250,7 +250,6 @@ export function getActivationFee(
 }
 
 export interface PhoneCountryCode {
-  emoji: string;
   phone: string;
   name: string;
   countryCode: string;
@@ -259,30 +258,19 @@ export interface PhoneCountryCode {
 export function getPhoneCountryCodes(
   allowedPhoneCountries?: string[],
 ): PhoneCountryCode[] {
-  const countryCodes = Object.keys(countries);
-  const countryList = Object.values(countries);
-  const countryListWithCodes = countryList
-    .map((country, index) => ({
-      ...country,
-      countryCode: countryCodes[index],
-    }))
-    .filter(country =>
+  return Object.entries(countries)
+    .filter(([countryCode]) =>
       allowedPhoneCountries
-        ? allowedPhoneCountries.includes(country.countryCode)
+        ? allowedPhoneCountries.includes(countryCode)
         : true,
-    );
-  const countriesWithMultiplePhoneCodes = countryListWithCodes
-    .filter(country => country.phone.includes(','))
-    .map(country => {
-      const codes = country.phone.split(',');
-      return codes.map(code => ({...country, phone: code}));
-    });
-  const countriesWithSinglePhoneCode = countryListWithCodes.filter(
-    country => !country.phone.includes(','),
-  );
-  const multiplePhoneCodesFlattened = countriesWithMultiplePhoneCodes.flat();
-  return countriesWithSinglePhoneCode
-    .concat(multiplePhoneCodesFlattened)
+    )
+    .flatMap(([countryCode, country]) =>
+      country.phone.map(phone => ({
+        name: country.name,
+        phone: `${phone}`,
+        countryCode,
+      })),
+    )
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .filter(country => country.name !== 'Antarctica');
 }
