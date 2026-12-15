@@ -1,4 +1,10 @@
-import React, {useState, useEffect, useCallback, useLayoutEffect} from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList, WalletScreens} from '../../../WalletGroup';
@@ -93,6 +99,8 @@ import {RootStacks} from '../../../../../Root';
 import {useOngoingProcess, usePaymentSent} from '../../../../../contexts';
 import TSSProgressTracker from '../../../components/TSSProgressTracker';
 import {useTSSCallbacks} from '../../../../../utils/hooks/useTSSCalbacks';
+import {logManager} from '../../../../../managers/LogManager';
+import {getTxpRecipientAddress, isTxpSentToRecipient} from './confirm.utils';
 
 const styles = StyleSheet.create({
   verticalPadding: {
@@ -246,6 +254,24 @@ const Confirm = () => {
     recipient?.destinationTag || _destinationTag,
   );
   const [memo, setMemo] = useState<string | undefined>();
+  const [syncedParams, setSyncedParams] = useState({txp: _txp, txDetails});
+  if (syncedParams.txp !== _txp || syncedParams.txDetails !== txDetails) {
+    setSyncedParams({txp: _txp, txDetails});
+    setTxp(_txp);
+    setFee(_fee);
+    setTotal(_total);
+    setSubTotal(_subTotal);
+    setGasPrice(_gasPrice);
+    setGasLimit(_gasLimit);
+    setNonce(_nonce);
+    setDestinationTag(recipient?.destinationTag || _destinationTag);
+    setMemo(undefined);
+  }
+  const latestTxpRef = useRef(_txp);
+  useLayoutEffect(() => {
+    latestTxpRef.current = _txp;
+  }, [_txp]);
+  const isCurrentProposal = () => latestTxpRef.current === _txp;
   const {currencyAbbreviation, chain, tokenAddress} = wallet;
   const feeOptions = GetFeeOptions(chain);
   const {unitDecimals} =
@@ -344,6 +370,10 @@ const Confirm = () => {
           ...newOpts,
         }),
       );
+      if (!isCurrentProposal()) {
+        hideOngoingProcess();
+        return;
+      }
 
       setTxp(newTxp);
       setFee(_txDetails.fee);
@@ -376,6 +406,12 @@ const Confirm = () => {
 
   const startSendingPayment = async () => {
     try {
+      if (!isTxpSentToRecipient({txp, recipient, recipientList, context})) {
+        logManager.error(
+          `[Confirm] Blocked signing: the proposal does not pay the recipient shown (chain: ${txp.chain}, context: ${context})`,
+        );
+        throw new Error(t('Could not build transaction'));
+      }
       await dispatch(
         startSendPayment({
           txp,
@@ -529,18 +565,22 @@ const Confirm = () => {
     });
   }
 
+  const recipientFullAddress =
+    (!recipientList && !speedup && getTxpRecipientAddress(txp)) ||
+    sendingTo.recipientFullAddress;
+
   if (recipient.type === 'contact') {
     recipientData = {
       recipientName: recipient.name,
       recipientAddress: sendingTo.recipientAddress,
-      recipientFullAddress: sendingTo.recipientFullAddress,
+      recipientFullAddress,
       img: recipient.type,
       recipientChain: recipient.chain,
       recipientType: recipient.type,
       recipientTokenAddress: recipient.tokenAddress,
     };
   } else {
-    recipientData = sendingTo;
+    recipientData = {...sendingTo, recipientFullAddress};
   }
 
   return (
@@ -732,7 +772,11 @@ const Confirm = () => {
             {txp ? (
               <TxDescription
                 txDescription={txp.message || message || ''}
-                onChange={newMessage => setTxp({...txp, message: newMessage})}
+                onChange={newMessage => {
+                  if (isCurrentProposal()) {
+                    setTxp(prev => ({...prev, message: newMessage}));
+                  }
+                }}
               />
             ) : null}
             <Amount

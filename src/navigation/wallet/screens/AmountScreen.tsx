@@ -1,3 +1,4 @@
+import {usePreventRemove} from '@react-navigation/native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import React, {
   useCallback,
@@ -98,6 +99,21 @@ const AmountScreen: React.FC<
 > = ({navigation, route}) => {
   const {t} = useTranslation();
   const [buttonState, setButtonState] = useState<ButtonState>();
+  const busyRef = useRef(false);
+  const updateButtonState = useCallback((state: ButtonState) => {
+    busyRef.current = !!state;
+    setButtonState(state);
+  }, []);
+  usePreventRemove(!!buttonState, () => {});
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', event => {
+        if (busyRef.current) {
+          event.preventDefault();
+        }
+      }),
+    [navigation],
+  );
   const [showWalletOptions, setShowWalletOptions] = useState(false);
   const [isSendMax, setIsSendMax] = useState(false);
 
@@ -116,8 +132,11 @@ const AmountScreen: React.FC<
   } = route.params || {};
 
   const onSendMaxPressed = () => {
+    if (busyRef.current) {
+      return;
+    }
     setIsSendMax(true);
-    return onAmountSelected?.('', setButtonState, {sendMax: true});
+    return onAmountSelected?.('', updateButtonState, {sendMax: true});
   };
   const onSendMaxPressedRef = useRef(onSendMaxPressed);
   useLayoutEffect(() => {
@@ -141,7 +160,7 @@ const AmountScreen: React.FC<
         <Button
           buttonType="pill"
           buttonStyle="cancel"
-          disabled={isSendMax}
+          disabled={isSendMax || !!buttonState}
           onPress={() => onSendMaxPressedRef.current()}
           style={{marginRight: chain && IsUtxoChain(chain) && wallet ? 10 : 0}}>
           {t('Send Max')}
@@ -155,7 +174,7 @@ const AmountScreen: React.FC<
         )}
       </HeaderContainer>
     ),
-    [chain, isSendMax, sendTo?.address, t, wallet],
+    [buttonState, chain, isSendMax, sendTo?.address, t, wallet],
   );
 
   const assetOptions: Array<Option> =
@@ -168,6 +187,9 @@ const AmountScreen: React.FC<
               "Choose which inputs you'd like to use to send crypto.",
             ),
             onPress: () => {
+              if (busyRef.current) {
+                return;
+              }
               navigation.navigate('SendToOptions', {
                 title: t('Select Inputs'),
                 wallet,
@@ -199,7 +221,10 @@ const AmountScreen: React.FC<
           chain={chain}
           tokenAddress={tokenAddress}
           onSubmit={amt => {
-            onAmountSelected?.(amt.toString(), setButtonState);
+            if (busyRef.current) {
+              return;
+            }
+            onAmountSelected?.(amt.toString(), updateButtonState);
           }}
         />
         <OptionsSheet
