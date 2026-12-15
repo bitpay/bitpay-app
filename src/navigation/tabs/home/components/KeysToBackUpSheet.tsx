@@ -1,5 +1,10 @@
-import React from 'react';
-import {ScrollView, StyleSheet, useWindowDimensions} from 'react-native';
+import React, {useMemo} from 'react';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
@@ -14,6 +19,11 @@ import {LightBlack, White} from '../../../../styles/colors';
 import {useTheme} from '../../../../contexts';
 import {Key} from '../../../../store/wallet/wallet.models';
 import {filterTestnetWallets} from '../../../../store/wallet/utils/testnet';
+import {
+  getCloudBackupKeys,
+  openKeyBackup,
+} from '../../../../store/app/app.effects';
+import {useAppSelector} from '../../../../utils/hooks';
 
 const styles = StyleSheet.create({
   container: {
@@ -33,11 +43,13 @@ const styles = StyleSheet.create({
 });
 
 export const KeysToBackUpSheet = ({
+  title,
   isVisible,
   keys,
   onClose,
   onSelectKey,
 }: {
+  title?: string;
   isVisible: boolean;
   keys: Key[];
   onClose: () => void;
@@ -67,7 +79,9 @@ export const KeysToBackUpSheet = ({
           paddingTop: 30,
           paddingBottom: Math.max(30, insets.bottom),
         }}>
-        <BaseText style={styles.title}>{t('Choose a Key to Back Up')}</BaseText>
+        <BaseText style={styles.title}>
+          {title ?? t('Choose a Key to Back Up')}
+        </BaseText>
         {keys.map((key, i) => {
           const select = () => {
             onClose();
@@ -84,9 +98,11 @@ export const KeysToBackUpSheet = ({
                   buttonType={'pill'}
                   style={styles.walletCount}
                   onPress={select}>
-                  {t('{{count}} wallet', {
-                    count: filterTestnetWallets(key.wallets).length,
-                  })}
+                  {key.cloudBackupTimestamp
+                    ? t('Completed')
+                    : t('{{count}} wallet', {
+                        count: filterTestnetWallets(key.wallets).length,
+                      })}
                 </Button>
               </Setting>
               {i < keys.length - 1 ? <Hr /> : null}
@@ -95,5 +111,28 @@ export const KeysToBackUpSheet = ({
         })}
       </ScrollView>
     </SheetModal>
+  );
+};
+
+export const CloudBackupKeysSheet = ({
+  isVisible,
+  onClose,
+}: {
+  isVisible: boolean;
+  onClose: () => void;
+}) => {
+  const {t} = useTranslation();
+  const keys = useAppSelector(({WALLET}) => WALLET.keys);
+  const cloudBackupKeys = useMemo(() => getCloudBackupKeys(keys), [keys]);
+  return (
+    <KeysToBackUpSheet
+      title={t('{{cloudName}} Backup', {
+        cloudName: Platform.OS === 'ios' ? 'iCloud' : 'Google Drive',
+      })}
+      isVisible={isVisible}
+      keys={cloudBackupKeys}
+      onClose={onClose}
+      onSelectKey={openKeyBackup}
+    />
   );
 };

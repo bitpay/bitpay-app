@@ -80,6 +80,7 @@ export type TabsStackParamList = {
   Home:
     | {
         currencyAbbreviation?: string;
+        chooseCloudBackupKey?: boolean;
       }
     | undefined;
   Shop: NavigatorScreenParams<ShopStackParamList> | undefined;

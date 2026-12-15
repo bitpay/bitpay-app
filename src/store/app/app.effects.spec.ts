@@ -111,10 +111,14 @@ jest.mock('../../constants/currencies', () => ({
 jest.mock('@react-navigation/native', () => ({
   getStateFromPath: jest.fn(),
 }));
-jest.mock('../../navigation/tabs/TabsStack', () => ({TabsScreens: {}}));
+jest.mock('../../navigation/tabs/TabsStack', () => ({
+  TabsScreens: {HOME: 'Home'},
+}));
 jest.mock('../../navigation/wallet/WalletGroup', () => ({
   WalletScreens: {
     ACCOUNT_DETAILS: 'AccountDetails',
+    BACKUP_ONBOARDING: 'BackupOnboarding',
+    BACKUP_SHARED_KEY: 'BackupSharedKey',
     WALLET_DETAILS: 'WalletDetails',
   },
 }));
@@ -140,7 +144,7 @@ jest.mock('../../components/styled/Containers', () => ({isNotMobile: false}));
 
 jest.mock('../../Root', () => ({
   navigationRef: {isReady: jest.fn(() => true), navigate: jest.fn()},
-  RootStacks: {},
+  RootStacks: {TABS: 'Tabs'},
 }));
 jest.mock('../../navigation/NavigationService', () => ({
   navigationRef: {isReady: jest.fn(() => true), navigate: jest.fn()},
@@ -244,6 +248,9 @@ jest.mock('../wallet/effects/send/send', () => ({
   receiveCrypto: jest.fn(),
   sendCrypto: jest.fn(),
 }));
+jest.mock('../wallet/effects/tss-send/tss-send', () => ({
+  isTSSKey: jest.fn(() => false),
+}));
 
 jest.mock('../contact/contact.actions', () => ({
   setContactBridgeUsdcMigrationComplete: jest.fn(() => ({
@@ -344,6 +351,7 @@ jest.mock('../../utils/sessionLogs', () => ({
 }));
 
 import {
+  getCloudBackupKeys,
   handleBwsEvent,
   incomingLink,
   movePushNotificationsSubscription,
@@ -366,6 +374,7 @@ import {
   getAllWalletClients,
 } from '../wallet/utils/wallet';
 import {startUpdateWalletStatus} from '../wallet/effects/status/status';
+import {isTSSKey} from '../wallet/effects/tss-send/tss-send';
 import {migrateWalletSecrets} from '../wallet-secrets/wallet-secrets.effects';
 import {flushPersistor} from '../persistor';
 import {
@@ -971,6 +980,86 @@ describe('incomingLink', () => {
         'AccountDetails',
         expect.anything(),
       );
+    });
+  });
+
+  describe('cloud-backup', () => {
+    const phraseKey = (id: string, overrides = {}) => ({
+      id,
+      wallets: [{}],
+      properties: {mnemonicEncrypted: 'encrypted'},
+      ...overrides,
+    });
+
+    const runCloudBackupLink = (keys: Record<string, unknown>) =>
+      runIncomingLink(
+        'bitpay://cloud-backup',
+        () => ({...makeDeeplinkState(), WALLET: {keys}} as any),
+      );
+
+    beforeEach(() => {
+      (isTSSKey as jest.Mock).mockReturnValue(false);
+    });
+
+    it('opens the backup of the only key that can be backed up to the cloud', async () => {
+      const handled = await runCloudBackupLink({
+        'key-1': phraseKey('key-1', {backupComplete: true}),
+        'read-only': phraseKey('read-only', {isReadOnly: true}),
+        'no-phrase': phraseKey('no-phrase', {properties: {}}),
+        'pending-tss': phraseKey('pending-tss', {
+          wallets: [{pendingTssSession: true}],
+        }),
+      });
+
+      expect(handled).toBe(true);
+      expect(navigationRef.navigate).toHaveBeenCalledTimes(1);
+      expect(navigationRef.navigate).toHaveBeenCalledWith('BackupOnboarding', {
+        keyId: 'key-1',
+        context: 'home',
+      });
+    });
+
+    it('opens the keyshare backup when the only key is a TSS key', async () => {
+      (isTSSKey as jest.Mock).mockReturnValue(true);
+      const tssKey = phraseKey('tss-key', {properties: {}});
+
+      await runCloudBackupLink({'tss-key': tssKey});
+
+      expect(navigationRef.navigate).toHaveBeenCalledWith('BackupSharedKey', {
+        context: 'backupExistingTSSKey',
+        key: tssKey,
+      });
+    });
+
+    it('asks which key to back up when several keys can be backed up', async () => {
+      await runCloudBackupLink({
+        'key-1': phraseKey('key-1'),
+        'key-2': phraseKey('key-2'),
+      });
+
+      expect(navigationRef.navigate).toHaveBeenCalledWith(
+        'Tabs',
+        {screen: 'Home', params: {chooseCloudBackupKey: true}},
+        {pop: true},
+      );
+    });
+
+    it('does not navigate when no key can be backed up to the cloud', async () => {
+      const handled = await runCloudBackupLink({
+        'read-only': phraseKey('read-only', {isReadOnly: true}),
+      });
+
+      expect(handled).toBe(true);
+      expect(navigationRef.navigate).not.toHaveBeenCalled();
+    });
+
+    it('lists the keys not yet backed up to the cloud first', () => {
+      const backedUp = phraseKey('backed-up', {cloudBackupTimestamp: 1});
+      const pending = phraseKey('pending');
+
+      expect(
+        getCloudBackupKeys({'backed-up': backedUp, pending} as any),
+      ).toEqual([pending, backedUp]);
     });
   });
 });

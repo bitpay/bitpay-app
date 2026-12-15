@@ -75,6 +75,7 @@ import {HISTORIC_RATES_CACHE_DURATION} from '../../../constants/wallet';
 import SecurePasskeyBannerGate from './components/SecurePasskeyBannerGate';
 import KycBannerGate from './components/KycBannerGate';
 import BackupBannerGate from './components/BackupBannerGate';
+import {CloudBackupKeysSheet} from './components/KeysToBackUpSheet';
 import {
   isOnboardingKeyPending,
   showOnboardingKeyPendingToast,
@@ -459,7 +460,7 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
   perfMarkOnce('bp_home_render');
   useEffect(() => perfMarkOnce('bp_home_commit'), []);
   const dispatch = useAppDispatch();
-  const {currencyAbbreviation} = route.params || {};
+  const {currencyAbbreviation, chooseCloudBackupKey} = route.params || {};
   const theme = useTheme();
   const isHomeFocused = useIsFocused();
   const [refreshing, setRefreshing] = useState(false);
@@ -574,6 +575,10 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
       ?.navigate('TransactionProposalNotifications', {});
   }, [navigation]);
 
+  const closeCloudBackupKeys = useCallback(() => {
+    navigation.setParams({chooseCloudBackupKey: undefined});
+  }, [navigation]);
+
   useEffect(() => {
     if (keyMigrationFailure && !keyMigrationFailureModalHasBeenShown) {
       dispatch(setShowKeyMigrationFailureModal(true));
@@ -587,7 +592,8 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
       !kycModalDismissed &&
       isHomeFocused &&
       !appLocked &&
-      !kycModalShown
+      !kycModalShown &&
+      chooseCloudBackupKey !== true
     ) {
       const timer = setTimeout(
         () => dispatch(setShowKycGetVerifiedModal(true)),
@@ -602,6 +608,7 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
     isHomeFocused,
     appLocked,
     kycModalShown,
+    chooseCloudBackupKey,
   ]);
 
   const scrollViewRef = useRef<ScrollView>(null);
@@ -861,7 +868,17 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
                 </HomeSection>
               ) : null}
 
-              <BackupBannerGate active={isHomeFocused && !appLocked} />
+              <BackupBannerGate
+                active={
+                  isHomeFocused && !appLocked && chooseCloudBackupKey !== true
+                }
+              />
+              <CloudBackupKeysSheet
+                isVisible={
+                  chooseCloudBackupKey === true && isHomeFocused && !appLocked
+                }
+                onClose={closeCloudBackupKeys}
+              />
 
               {/* ////////////////////////////// MARKETING */}
               <PerformanceProfiler
