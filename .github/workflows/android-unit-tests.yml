@@ -4,10 +4,16 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'patches/**'
       - '.github/workflows/android-unit-tests.yml'
   pull_request:
     paths:
       - 'android/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'patches/**'
       - '.github/workflows/android-unit-tests.yml'
 
 jobs:
