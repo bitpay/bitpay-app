@@ -61,7 +61,7 @@ class GraphQlApi {
   request<T = any>(params: GqlQueryParams<any>) {
     const config = {
       headers: {
-        'x-identity': this.identity.pub,
+        'x-identity': this.identity.pub as string,
         'x-signature': this.sign(params),
       },
     };
