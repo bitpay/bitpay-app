@@ -440,8 +440,15 @@ export const rampSellGetStatusColor = (status: RampSellOrderStatus): string => {
   }
 };
 
-// Host of a Ramp checkout frame (https, ramp.network or a subdomain), or
-// undefined for anything else
+// ramp-network.org is Ramp's testing environment (app.dev.ramp-network.org)
+const RAMP_CHECKOUT_DOMAINS = [
+  'ramp.network',
+  'rampnetwork.com',
+  'ramp-network.org',
+];
+
+// Host of a Ramp checkout frame (https, one of RAMP_CHECKOUT_DOMAINS or a
+// subdomain), or undefined for anything else
 export const getRampCheckoutHost = (url: unknown): string | undefined => {
   if (typeof url !== 'string') {
     return undefined;
@@ -449,9 +456,10 @@ export const getRampCheckoutHost = (url: unknown): string | undefined => {
   try {
     const {protocol, hostname} = new URL(url);
     const host = hostname.toLowerCase();
-    return protocol === 'https:' && /(^|\.)ramp\.network$/.test(host)
-      ? host
-      : undefined;
+    const isRampDomain = RAMP_CHECKOUT_DOMAINS.some(
+      domain => host === domain || host.endsWith(`.${domain}`),
+    );
+    return protocol === 'https:' && isRampDomain ? host : undefined;
   } catch {
     return undefined;
   }
