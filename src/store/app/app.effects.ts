@@ -155,6 +155,7 @@ import {
 } from '../wallet/effects/currencies/currencies';
 import {WalletKitTypes} from '@reown/walletkit';
 import {Key, Wallet} from '../wallet/wallet.models';
+import {isTSSKey} from '../wallet/effects/tss-send/tss-send';
 import {AppDispatch} from '../../utils/hooks';
 import {isNotMobile} from '../../components/styled/Containers';
 import {SettingsScreens} from '../../navigation/tabs/settings/SettingsGroup';
@@ -1346,6 +1347,34 @@ export const incomingShopLink =
 export const TOKEN_WALLET_LOOKUP_TIMEOUT = 3000;
 export const TOKEN_WALLET_LOOKUP_INTERVAL = 500;
 
+export const getCloudBackupKeys = (keys: Record<string, Key>): Key[] =>
+  Object.values(keys)
+    .filter(
+      key =>
+        !key.isReadOnly &&
+        !key.wallets.some(wallet => wallet.pendingTssSession) &&
+        (isTSSKey(key) ||
+          !!(key.properties?.mnemonic || key.properties?.mnemonicEncrypted)),
+    )
+    .sort(
+      (a, b) =>
+        Number(!!a.cloudBackupTimestamp) - Number(!!b.cloudBackupTimestamp),
+    );
+
+export const openKeyBackup = (key: Key) => {
+  if (isTSSKey(key)) {
+    navigationRef.navigate(WalletScreens.BACKUP_SHARED_KEY, {
+      context: 'backupExistingTSSKey',
+      key,
+    });
+    return;
+  }
+  navigationRef.navigate(WalletScreens.BACKUP_ONBOARDING, {
+    keyId: key.id,
+    context: 'home',
+  });
+};
+
 export const incomingLink =
   (url: string): Effect<boolean> =>
   (dispatch, getState) => {
@@ -1487,6 +1516,22 @@ export const incomingLink =
     } else if (pathSegments[0] === 'push-opt-in') {
       handler = () => {
         navigationRef.navigate(NotificationsSettingsScreens.PUSH_NOTIFICATIONS);
+      };
+    } else if (pathSegments[0] === 'cloud-backup') {
+      handler = () => {
+        const keys = getCloudBackupKeys(getState().WALLET.keys);
+        if (keys.length > 1) {
+          navigationRef.navigate(
+            RootStacks.TABS,
+            {
+              screen: TabsScreens.HOME,
+              params: {chooseCloudBackupKey: true},
+            },
+            {pop: true},
+          );
+        } else if (keys.length === 1) {
+          openKeyBackup(keys[0]);
+        }
       };
     }
 
