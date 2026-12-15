@@ -37,6 +37,7 @@ jest.mock('../../../moralis/moralis.effects', () => ({
 
 import configureTestStore from '@test/store';
 import {processSwapRequest} from '../../../../utils/helper-methods';
+import {getERC20TokenPrice} from '../../../moralis/moralis.effects';
 import {
   buildTransactionProposal,
   buildTxDetails,
@@ -273,6 +274,20 @@ describe('a transaction requested over walletConnect', () => {
       const summary = await summarize(event);
       const details = await buildDetails({...event, ...summary});
 
+      expect(summary.swapFromCurrencyAbbreviation).toBe('usdc');
+      expect(summary.unknownContractCall).toBeUndefined();
+      expect(details.subTotal.cryptoAmount).toBe('100.00 USDC');
+    });
+
+    it('shows the token amount when the price of the token it pays with cannot be fetched', async () => {
+      (getERC20TokenPrice as jest.Mock).mockReturnValueOnce(() =>
+        Promise.reject(new Error('price unavailable')),
+      );
+      const event = tokenPayEvent(USDC);
+      const summary = await summarize(event);
+      const details = await buildDetails({...event, ...summary});
+
+      expect(summary.transactionDataName).toBe('PAY');
       expect(summary.swapFromCurrencyAbbreviation).toBe('usdc');
       expect(summary.unknownContractCall).toBeUndefined();
       expect(details.subTotal.cryptoAmount).toBe('100.00 USDC');

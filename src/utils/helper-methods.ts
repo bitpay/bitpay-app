@@ -1548,8 +1548,8 @@ const handlePayTransaction = async (
     senderTokenPrice = (
       await dispatch(
         getERC20TokenPrice({address: senderContractAddress, chain}),
-      )
-    ).usdPrice;
+      ).catch(() => undefined)
+    )?.usdPrice;
   }
 
   const formattedTokenAddress = addTokenChainSuffix(
