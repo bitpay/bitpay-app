@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* eslint-env node */
+/* global Buffer */
 
 /**
  * generate-dkls-vendor.js
