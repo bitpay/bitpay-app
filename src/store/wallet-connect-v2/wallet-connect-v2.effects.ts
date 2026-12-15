@@ -3,6 +3,7 @@ import {
   WC_SUPPORTED_CHAINS,
   EIP155_SIGNING_METHODS,
   EIP155_METHODS_NOT_INTERACTION_NEEDED,
+  EIP155_TYPED_DATA_METHODS,
   WcSupportedChain,
   WALLETCONNECT_V2_METADATA,
   WALLET_CONNECT_SUPPORTED_CHAINS,
@@ -574,12 +575,23 @@ export const walletConnectV2SubscribeToEvents =
     );
   };
 
-const parseAndFormatChainId = (chainId: string) => {
-  const parsedChainId = chainId.startsWith('0x')
-    ? parseInt(chainId, 16)
-    : parseInt(chainId, 10);
+export const declaresRequestedChain = (request: WCV2RequestType): boolean => {
+  const {method, params} = request.params.request;
+  try {
+    const declaredChainId = EIP155_TYPED_DATA_METHODS.includes(method)
+      ? getTypedDataPayload(request).domain.chainId
+      : params?.[0]?.chainId;
 
-  return `eip155:${parsedChainId}`;
+    if (declaredChainId === undefined || declaredChainId === null) {
+      return true;
+    }
+    return (
+      `eip155:${ethers.BigNumber.from(declaredChainId).toString()}` ===
+      request.params.chainId
+    );
+  } catch {
+    return false;
+  }
 };
 
 const getNamespacesAccounts = (
@@ -615,7 +627,6 @@ const assertAuthorizedSigner =
     const {chainId} = request.params;
     const walletAddress = wallet.receiveAddress;
     const requestAddress = getAddressFrom(request);
-    const declaredChainId = request.params.request.params?.[0]?.chainId;
     const supportedChain = WALLET_CONNECT_SUPPORTED_CHAINS[chainId];
     const sessionV2: WCV2SessionType | undefined =
       getState().WALLET_CONNECT_V2.sessions.find(
@@ -630,8 +641,7 @@ const assertAuthorizedSigner =
       !!supportedChain &&
       wallet.chain === supportedChain.chain &&
       wallet.network === supportedChain.network &&
-      (declaredChainId === undefined ||
-        parseAndFormatChainId(String(declaredChainId)) === chainId);
+      declaresRequestedChain(request);
 
     if (
       !walletAddress ||
@@ -891,11 +901,17 @@ const approveWCRequest =
   dispatch => {
     return new Promise(async (resolve, reject) => {
       try {
+        const {params, id} = requestEvent;
+        const {chainId, request} = params;
+        if (
+          request.method === SOLANA_SIGNING_METHODS.SIGN_MESSAGE &&
+          isSolanaTransactionMessage(bs58.decode(request.params.message))
+        ) {
+          throw new Error('A transaction cannot be signed as a message');
+        }
         const privKey = (await dispatch<any>(getPrivKey(wallet))) as string;
         const privKeyBuffer = Buffer.from(privKey, 'hex');
         const signer = new ethers.Wallet(privKeyBuffer);
-        const {params, id} = requestEvent;
-        const {chainId, request} = params;
         const cwcSolTransaction = await BWC.getCore().Transactions.get({
           chain: 'SOL',
         });
@@ -984,8 +1000,9 @@ const approveWCRequest =
             break;
 
           case SOLANA_SIGNING_METHODS.SIGN_MESSAGE:
+            const sol_message = bs58.decode(request.params.message);
             const sol_signedMessage = await cwcSolTransaction.signMessage({
-              messageBytes: bs58.decode(request.params.message),
+              messageBytes: sol_message,
               key: {privKey: bs58.encode(privKeyBuffer)},
             });
             resolve(
@@ -1215,15 +1232,55 @@ export const getTypedDataPayload = (request: WCV2RequestType) => {
 export const getSignParamsData = (params: string[]): any =>
   params.find(param => !utils.isAddress(param));
 
+const SIGNED_TRANSACTION_FIELDS = [
+  'accessList',
+  'data',
+  'from',
+  'gasPrice',
+  'maxFeePerGas',
+  'maxPriorityFeePerGas',
+  'nonce',
+  'to',
+  'value',
+];
+
 // a transaction without chainId is signed pre-EIP-155 and replays on any chain, so
 // the authorized chain is always the one that ends up in the signature
 export const getSignedTransaction = (request: WCV2RequestType) => {
   const {chainId} = request.params;
+  const transaction = request.params.request.params[0];
+
+  if (
+    transaction.input !== undefined &&
+    transaction.input !== transaction.data
+  ) {
+    throw new Error('Unsupported transaction field: input');
+  }
+
+  const type =
+    transaction.type ??
+    (transaction.maxFeePerGas != null ||
+    transaction.maxPriorityFeePerGas != null
+      ? 2
+      : undefined);
 
   return {
-    ...request.params.request.params[0],
+    ...Object.fromEntries(
+      SIGNED_TRANSACTION_FIELDS.filter(
+        field => transaction[field] !== undefined,
+      ).map(field => [field, transaction[field]]),
+    ),
+    gasLimit: transaction.gasLimit ?? transaction.gas,
+    type: type == null ? undefined : ethers.BigNumber.from(type).toNumber(),
     chainId: WC_SUPPORTED_CHAINS[chainId as WcSupportedChain]?.chainId,
   };
+};
+
+export const getSignedTransactionFields = (request: WCV2RequestType) => {
+  const transaction = getSignedTransaction(request);
+  delete transaction.from;
+
+  return utils.parseTransaction(utils.serializeTransaction(transaction));
 };
 
 export const getSignedMessage = (request: WCV2RequestType) => {
@@ -1236,6 +1293,15 @@ export const getSignedMessage = (request: WCV2RequestType) => {
   }
 
   return convertHexToUtf8(message);
+};
+
+export const isSolanaTransactionMessage = (messageBytes: Uint8Array) => {
+  try {
+    getCompiledTransactionMessageDecoder().decode(messageBytes);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const getSignTypedDataParamsData = (params: string[]) => {

@@ -1012,6 +1012,18 @@ const parseStandardTokenTransactionData = (data?: string) => {
   return {};
 };
 
+export const getTokenPayment = (data?: string) => {
+  const {transactionData} = parseStandardTokenTransactionData(data);
+  if (transactionData?.name !== 'pay') {
+    return undefined;
+  }
+  const [amount, , , , , , , , tokenAddress] = transactionData.args;
+  if (tokenAddress === ethers.constants.AddressZero) {
+    return undefined;
+  }
+  return {amount: amount.toString(), tokenAddress};
+};
+
 const SOLANA_TRANSFER_SOL = 'transferSol';
 const SOLANA_TRANSFER_CHECKED_TOKEN = 'transferCheckedToken';
 
@@ -1361,6 +1373,7 @@ export const processSwapRequest =
           defaultAltCurrency,
           allRates,
           from,
+          value,
         );
         return transaction;
       }
@@ -1486,7 +1499,10 @@ const handleDefaultTransaction = async (
   logManager.debug(`processing ${transactionDataName} transaction`);
   const wallet = Object.values(keys).flatMap(key =>
     key.wallets.filter(
-      w => isSameAddress(w.receiveAddress, senderAddress) && w.chain === chain,
+      w =>
+        isSameAddress(w.receiveAddress, senderAddress) &&
+        w.chain === chain &&
+        !IsERCToken(w.currencyAbbreviation, w.chain),
     ),
   )[0];
   const {currencyAbbreviation} = wallet; // this is the "gas" wallet
@@ -1510,16 +1526,19 @@ const handlePayTransaction = async (
   defaultAltCurrency: AltCurrenciesRowProps,
   allRates: Rates,
   senderAddress: string,
+  value?: unknown,
 ) => {
   logManager.debug('processing pay transaction');
 
   const [valueBN, , , , , , , , tokenContract] = transactionData.args;
 
-  const swapAmount = valueBN.toString();
   const senderContractAddress = tokenContract;
   const recipientAddress = senderAddress;
   const isMainChainAddress =
     senderContractAddress === ethers.constants.AddressZero;
+  const swapAmount = isMainChainAddress
+    ? getTransactionValue(value) || '0'
+    : valueBN.toString();
   let senderTokenPrice;
 
   if (isMainChainAddress) {
@@ -1529,8 +1548,8 @@ const handlePayTransaction = async (
     senderTokenPrice = (
       await dispatch(
         getERC20TokenPrice({address: senderContractAddress, chain}),
-      )
-    ).usdPrice;
+      ).catch(() => undefined)
+    )?.usdPrice;
   }
 
   const formattedTokenAddress = addTokenChainSuffix(
@@ -1541,6 +1560,9 @@ const handlePayTransaction = async (
   const swapFromCurrencyAbbreviation =
     tokenOptions[formattedTokenAddress]?.symbol.toLowerCase() ||
     BitpaySupportedCoins[chain].coin.toLowerCase();
+
+  const unknownContractCall =
+    !isMainChainAddress && !tokenOptions[formattedTokenAddress];
 
   const swapFormatAmount = await dispatch(
     FormatAmount(
@@ -1579,6 +1601,7 @@ const handlePayTransaction = async (
     senderContractAddress,
     recipientAddress,
     senderTokenPrice,
+    ...(unknownContractCall ? {unknownContractCall} : {}),
   };
 };
 
