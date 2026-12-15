@@ -77,6 +77,10 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     width: '100%',
   },
+  swapRecoveryContainer: {
+    marginHorizontal: 15,
+    marginBottom: 20,
+  },
   itemDivisor: {
     borderBottomWidth: 1,
   },
@@ -329,6 +333,12 @@ export const OfferContainer: React.FC<ViewProps & {isModal?: boolean}> = ({
   style,
   ...rest
 }) => <View style={[styles.offerContainer, style]} {...rest} />;
+
+// Replaces the slide when the quote expired or the checkout failed before signing
+export const SwapRecoveryContainer: React.FC<ViewProps> = ({
+  style,
+  ...rest
+}) => <View style={[styles.swapRecoveryContainer, style]} {...rest} />;
 
 export const ItemDivisor: React.FC<ViewProps> = ({style, ...rest}) => {
   const theme = useTheme();

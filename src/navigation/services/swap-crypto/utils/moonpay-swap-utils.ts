@@ -14,6 +14,11 @@ import {
 import {Key, Wallet} from '../../../../store/wallet/wallet.models';
 import {getErrorName} from '../../../../constants/BWCError';
 import {Status} from './thorswap-utils';
+import {
+  SwapErrorKind,
+  classifySwapError,
+  getSwapErrorUserMessage,
+} from './swap-error-recovery';
 
 export const moonpaySwapEnv: MoonpaySwapEnv = __DEV__
   ? 'sandbox'
@@ -215,6 +220,43 @@ export const moonpaySwapToUnitAmount = (
   payment: Pick<MoonpaySwapPaymentData, 'amount' | 'decimals'>,
 ): number => Number(payment.amount) / 10 ** payment.decimals;
 
+const toUsdAmount = (value: unknown): number =>
+  typeof value === 'number'
+    ? value
+    : typeof value === 'string' && value.trim() !== ''
+    ? Number(value)
+    : NaN;
+
+// Fiat value of what the swap pays out, priced from the From side so it can be
+// compared with the sent value. Both sides' toFiat use the app's cached rates,
+// which can be minutes old. A stablecoin's cached rate is effectively its live
+// price, so when the To coin is one, a From coin that had moved since the last
+// refresh showed a receive value above the sent value. Two volatile coins both
+// lag, and the gap is only the difference between their moves. MoonPay's own
+// USD values for both sides give the share of the sent value that survives the
+// swap, fees included. undefined when either USD value is missing or unusable,
+// or when MoonPay values the payout above the send (no swap pays out more than
+// it takes in): the caller falls back to toFiat
+export const getMoonpaySwapReceiveFiat = (
+  fromFiat: number,
+  data: Pick<MoonpaySwapQuoteData, 'amountIn' | 'amountOut'>,
+): number | undefined => {
+  const usdIn = toUsdAmount(data.amountIn?.usdAmount);
+  const usdOut = toUsdAmount(data.amountOut?.usdAmount);
+  if (
+    !Number.isFinite(fromFiat) ||
+    fromFiat <= 0 ||
+    !Number.isFinite(usdIn) ||
+    !Number.isFinite(usdOut) ||
+    usdIn <= 0 ||
+    usdOut <= 0 ||
+    usdOut > usdIn
+  ) {
+    return undefined;
+  }
+  return fromFiat * (usdOut / usdIn);
+};
+
 // BWS returns the ERC-20 allowance as a JSON number, so anything above 2^53 has
 // already been rounded to the nearest double. Keep that double's exact integer
 export const parseMoonpayAllowance = (value: unknown): bigint | undefined => {
@@ -241,6 +283,23 @@ export const moonpayAllowanceCovers = (
     return allowance >= required;
   }
   return Number(allowance) >= Number(required);
+};
+
+// An ERC-20 swap waiting on its token approval has no proposal yet, so no
+// txData. Until there is one, the screen shows what the parked quote knows,
+// as long as it is still the quote for the current pair, amount and offer
+export const getMoonpaySwapShownTxData = <T, Q>(
+  txData: T | undefined,
+  pendingApproval: {checkoutKey: string; quote: Q} | undefined,
+  offerKey: string | undefined,
+  checkoutKey: string,
+): T | Q | undefined => {
+  if (txData) {
+    return txData;
+  }
+  return offerKey === 'moonpay' && pendingApproval?.checkoutKey === checkoutKey
+    ? pendingApproval.quote
+    : undefined;
 };
 
 export const MOONPAY_SWAP_ERROR = 'MOONPAY_SWAP_ERROR';
@@ -278,10 +337,32 @@ export const getMoonpaySwapError = (err: any): MoonpaySwapError | undefined => {
   return {code: data.code, message: err.message, details};
 };
 
+// What a swaps.xyz error is about, for the recovery the swap screen offers
+export const getMoonpaySwapErrorKind = (
+  error: MoonpaySwapError,
+): SwapErrorKind => {
+  switch (error.code) {
+    case 'AMOUNT_TOO_LOW':
+    case 'AMOUNT_TOO_HIGH':
+      return 'amountOutOfRange';
+    case 'NO_AVAILABLE_ROUTE':
+    case 'UNSUPPORTED_NETWORK':
+    case 'UNSUPPORTED_NETWORK_PAIR':
+    case 'UNSUPPORTED_NETWORK_TOKEN_PAIR':
+      return 'pairUnavailable';
+    case 'INSUFFICIENT_LIQUIDITY':
+      return 'unknown';
+    default:
+      return classifySwapError(error.message);
+  }
+};
+
+// Translated text only: the swaps.xyz wording goes to the logs, never on screen
 export const getMoonpaySwapErrorMessage = (
   error: MoonpaySwapError,
   coinFrom?: string,
 ): string => {
+  const offerError = t('Could not get crypto offer. Please try again later.');
   switch (error.code) {
     case 'AMOUNT_TOO_LOW':
       return error.details?.minAmount && coinFrom
@@ -289,22 +370,26 @@ export const getMoonpaySwapErrorMessage = (
             min: error.details.minAmount,
             coin: coinFrom.toUpperCase(),
           })
-        : error.message;
+        : t(
+            "This amount is outside the partner's limits. Try a different amount.",
+          );
     case 'AMOUNT_TOO_HIGH':
       return error.details?.maxAmount && coinFrom
         ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
             max: error.details.maxAmount,
             coin: coinFrom.toUpperCase(),
           })
-        : error.message;
+        : t(
+            "This amount is outside the partner's limits. Try a different amount.",
+          );
     case 'NO_AVAILABLE_ROUTE':
     case 'INSUFFICIENT_LIQUIDITY':
     case 'UNSUPPORTED_NETWORK':
     case 'UNSUPPORTED_NETWORK_PAIR':
     case 'UNSUPPORTED_NETWORK_TOKEN_PAIR':
-      return t('Could not get crypto offer. Please try again later.');
+      return offerError;
     default:
-      return error.message || t('Unknown Error');
+      return getSwapErrorUserMessage(error.message, offerError);
   }
 };
 

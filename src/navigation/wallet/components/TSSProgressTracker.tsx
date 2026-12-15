@@ -182,6 +182,8 @@ interface TSSProgressTrackerProps {
   copayers: TSSCopayer[];
   isModalVisible?: boolean;
   onModalVisibilityChange?: (visible: boolean) => void;
+  // Fires once the progress sheet has finished closing
+  onModalHide?: () => void;
   wallet?: Wallet;
   onCopayersInitialized?: (copayers: TSSCopayer[]) => void;
   hideTracker?: boolean;
@@ -199,6 +201,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
   wallet,
   onCopayersInitialized,
   onModalVisibilityChange,
+  onModalHide,
   hideTracker,
   context,
   txpCreatorId,
@@ -489,6 +492,7 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
       <SheetModal
         isVisible={isModalVisible}
         onBackdropPress={handleClose}
+        onModalHide={onModalHide}
         modalLibrary="bottom-sheet">
         <View style={styles.modalContainer}>
           <View style={styles.header}>

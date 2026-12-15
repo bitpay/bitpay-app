@@ -19,6 +19,10 @@ jest.mock('../../../../managers/TokenManager', () => ({
   tokenManager: {getTokenOptions: () => ({tokenOptionsByAddress: {}})},
 }));
 
+jest.mock('../../../moralis/moralis.effects', () => ({
+  getERC20TokenPrice: () => async () => ({usdPrice: 1}),
+}));
+
 const mockStartTSSSigning = jest.fn();
 jest.mock('../tss-send/tss-send', () => ({
   ...jest.requireActual('../tss-send/tss-send'),
@@ -48,6 +52,7 @@ import * as Root from '../../../../Root';
 import * as PayPro from '../paypro/paypro';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
+import {InvoiceAbi} from '../../../../navigation/wallet-connect/constants/abis/abi-invoice';
 import {Request} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/request';
 import {Wallet} from '../../wallet.models';
 
@@ -200,6 +205,43 @@ describe('a transaction requested over walletConnect', () => {
       ]);
     },
   );
+
+  it('sends the dapp value, not the token amount, for an invoice pay() in a token', async () => {
+    const dai = '0x6b175474e89094c44da98b954eedeac495271d0f';
+    const hundredDai = ethers.utils.parseUnits('100', 18).toString();
+    const data = new ethers.utils.Interface(
+      InvoiceAbi as any,
+    ).encodeFunctionData('pay', [
+      hundredDai,
+      1,
+      1900000000,
+      '0x' + '00'.repeat(32),
+      '0x' + '11'.repeat(32),
+      27,
+      '0x' + '22'.repeat(32),
+      '0x' + '33'.repeat(32),
+      dai,
+    ]);
+    const event = {...buildRequest(), id: 1, topic: 'topic-1'};
+    event.params.request.params[0].data = data;
+    event.params.request.params[0].value = '0x0';
+
+    const summary = await walletDispatch(processSwapRequest(event));
+    const txp: any = await dispatch(
+      buildTransactionProposal({
+        chain: 'eth',
+        context: 'walletConnect',
+        currency: 'eth',
+        request: {...event, ...summary},
+        toAddress: ACCOUNT_B,
+      } as any),
+    );
+
+    expect(summary.transactionDataName).toBe('PAY');
+    expect(summary.swapAmount).toBe(hundredDai);
+    expect(txp.amount).toBe(0);
+    expect(txp.outputs[0].amount).toBe(0);
+  });
 });
 
 describe('buildTransactionProposal for walletConnect', () => {
@@ -211,7 +253,17 @@ describe('buildTransactionProposal for walletConnect', () => {
   });
 
   it('builds a zero amount proposal when the request carries none', async () => {
-    const txp: any = await buildProposal(undefined);
+    const request = buildRequest(undefined);
+    delete request.params.request.params[0].value;
+    const txp: any = await dispatch(
+      buildTransactionProposal({
+        chain: 'eth',
+        context: 'walletConnect',
+        currency: 'eth',
+        request,
+        toAddress: ACCOUNT_B,
+      } as any),
+    );
 
     expect(txp.amount).toBe(0);
     expect(txp.outputs[0].amount).toBe(0);

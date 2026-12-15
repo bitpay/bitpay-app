@@ -51,7 +51,7 @@ type SearchResult = 'noBackups' | 'icloudOff' | 'signIn' | 'offline' | 'other';
 type SearchState =
   | {status: 'searching'}
   | {status: 'found'; groups: CloudBackupGroup[]}
-  | {status: 'result'; result: SearchResult};
+  | {status: 'result'; result: SearchResult; chooseAccountOnRetry?: boolean};
 
 const styles = StyleSheet.create({
   container: {flex: 1},
@@ -112,8 +112,10 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
       setPicked(undefined);
       setBusy(isIOS);
       dispatch(Analytics.track('Cloud Restore Started', {source: 'cloud'}));
+      let chooseAccountOnRetry = chooseAccount;
       try {
         await connectToCloud({chooseAccount});
+        chooseAccountOnRetry = false;
         setBusy(true);
         const groups = await listCloudBackups();
         dispatch(
@@ -142,6 +144,7 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
         } else {
           setSearch({
             status: 'result',
+            chooseAccountOnRetry,
             result:
               reason === 'network'
                 ? 'offline'
@@ -187,7 +190,10 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
   );
 
   if (search.status === 'result') {
-    const retry = {primary: t('Try Again'), onPrimary: () => searchCloud()};
+    const retry = {
+      primary: t('Try Again'),
+      onPrimary: () => searchCloud(search.chooseAccountOnRetry),
+    };
     const results: Record<
       SearchResult,
       {

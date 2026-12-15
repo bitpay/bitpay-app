@@ -42,6 +42,7 @@ import {
   getOrCreateAssociatedTokenAddress,
   getRateByCurrencyName,
   getSolanaATAs,
+  getTransactionValue,
   sleep,
   SolanaTokenData,
   toggleTSSModal,
@@ -515,6 +516,20 @@ export const getInvoiceEffectiveRate =
 /*
  * UI formatted details for confirm view
  * */
+// The native value a WalletConnect EVM request sends is the dapp's own
+// params[0].value. swapAmount is what the request is about, which for an
+// invoice pay() in a token is the token amount, not ETH.
+const getWalletConnectNativeAmount = (
+  chain: string | undefined,
+  swapAmount: string | undefined,
+  params: any[] | undefined,
+): number => {
+  if (chain && IsSVMChain(chain)) {
+    return Number(swapAmount) || 0;
+  }
+  return Number(getTransactionValue(params?.[0]?.value)) || 0;
+};
+
 export const buildTxDetails =
   ({
     proposal,
@@ -568,7 +583,11 @@ export const buildTxDetails =
         data = params[0]?.data;
         chain = swapFromChain;
         coin = swapFromCurrencyAbbreviation;
-        amount = Number(swapAmount) || 0;
+        amount = getWalletConnectNativeAmount(
+          swapFromChain,
+          swapAmount,
+          params,
+        );
         if (!IsSVMChain(swapFromChain!)) {
           gasLimit =
             (params[0]?.gasLimit && parseInt(params[0]?.gasLimit, 16)) ||
@@ -1151,7 +1170,11 @@ export const buildTransactionProposal =
               txp.nonce = params[0]?.nonce && parseInt(params[0]?.nonce, 16);
               txp.chain = swapFromChain;
               txp.coin = swapFromCurrencyAbbreviation;
-              txp.amount = Number(swapAmount) || 0;
+              txp.amount = getWalletConnectNativeAmount(
+                swapFromChain,
+                swapAmount,
+                params,
+              );
               let gasLimit;
               if (!IsSVMChain(swapFromChain!)) {
                 gasLimit =
@@ -1188,7 +1211,7 @@ export const buildTransactionProposal =
               txp.feeLevel = undefined;
               txp.outputs.push({
                 toAddress: tx.toAddress,
-                amount: Number(swapAmount) || 0,
+                amount: txp.amount,
                 message: tx.description,
                 data: params[0]?.data,
                 gasLimit,

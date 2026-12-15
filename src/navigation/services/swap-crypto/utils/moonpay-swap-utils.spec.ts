@@ -1,10 +1,12 @@
 import {
   getChainFromMoonpaySwapChainId,
   getMoonpaySwapActionMismatch,
+  getMoonpaySwapShownTxData,
   getMoonpaySwapSourceTokenFee,
   getEstimatedTimeStrFromSeconds,
   getMoonpaySwapChainId,
   getMoonpaySwapError,
+  getMoonpaySwapErrorKind,
   getMoonpaySwapErrorMessage,
   getMoonpaySwapStatusWallet,
   getMoonpaySwapTokenAddress,
@@ -16,6 +18,7 @@ import {
   moonpaySwapGetStatusColor,
   moonpaySwapGetStatusDetails,
   moonpaySwapToUnitAmount,
+  getMoonpaySwapReceiveFiat,
   moonpayAllowanceCovers,
   parseMoonpayAllowance,
 } from './moonpay-swap-utils';
@@ -273,6 +276,49 @@ describe('moonpay-swap-utils', () => {
     });
   });
 
+  describe('getMoonpaySwapShownTxData', () => {
+    const key = 'usdc-wallet|eth-wallet|5|moonpay';
+    const quote = {
+      totalExchangeFee: 0.07,
+      totalExchangeFeeFiat: '$0.07',
+      totalExchangeFeeCoin: 'usdc',
+    };
+    const pending = {checkoutKey: key, quote};
+
+    it('shows the parked quote while the approval is pending', () => {
+      expect(
+        getMoonpaySwapShownTxData(undefined, pending, 'moonpay', key),
+      ).toBe(quote);
+    });
+
+    it('drops the parked quote once the amount, wallets or offer change', () => {
+      expect(
+        getMoonpaySwapShownTxData(
+          undefined,
+          pending,
+          'moonpay',
+          'usdc-wallet|eth-wallet|6|moonpay',
+        ),
+      ).toBeUndefined();
+      expect(
+        getMoonpaySwapShownTxData(undefined, pending, 'changelly', key),
+      ).toBeUndefined();
+    });
+
+    it('shows nothing when no approval is parked', () => {
+      expect(
+        getMoonpaySwapShownTxData(undefined, undefined, 'moonpay', key),
+      ).toBeUndefined();
+    });
+
+    it('prefers the real txData once the proposal exists', () => {
+      const txData = {minerFee: 21000, totalExchangeFee: 0.07};
+      expect(getMoonpaySwapShownTxData(txData, pending, 'moonpay', key)).toBe(
+        txData,
+      );
+    });
+  });
+
   describe('getMoonpaySwapSourceTokenFee', () => {
     const usdc = {
       chainId: 8453,
@@ -447,10 +493,47 @@ describe('moonpay-swap-utils', () => {
       );
     });
 
-    it('falls back to the swaps.xyz message without a minimum', () => {
+    it('falls back to the limits message without a minimum', () => {
+      // The swaps.xyz wording stays in the logs, never on screen
       expect(
         getMoonpaySwapErrorMessage({...tooLow.error, details: {}}, 'btc'),
-      ).toBe('The amount is below the minimum for this swap');
+      ).toBe(
+        "This amount is outside the partner's limits. Try a different amount.",
+      );
+    });
+
+    it('maps unknown codes through the swap classifier, not the raw text', () => {
+      expect(
+        getMoonpaySwapErrorMessage({
+          code: 'SOMETHING_NEW',
+          message: 'Internal error XYZ-123',
+        } as any),
+      ).toBe('Could not get crypto offer. Please try again later.');
+      expect(
+        getMoonpaySwapErrorMessage({
+          code: 'SOMETHING_NEW',
+          message: 'Insufficient balance',
+        } as any),
+      ).toBe('Insufficient funds');
+    });
+
+    it('gives each code a recovery kind', () => {
+      expect(getMoonpaySwapErrorKind(tooLow.error)).toBe('amountOutOfRange');
+      expect(
+        getMoonpaySwapErrorKind({code: 'NO_AVAILABLE_ROUTE', message: ''}),
+      ).toBe('pairUnavailable');
+      expect(
+        getMoonpaySwapErrorKind({
+          code: 'INSUFFICIENT_LIQUIDITY',
+          message: 'Insufficient funds',
+        } as any),
+      ).toBe('unknown');
+      expect(
+        getMoonpaySwapErrorKind({
+          code: 'SOMETHING_NEW',
+          message: 'Insufficient balance',
+        } as any),
+      ).toBe('insufficientFunds');
     });
 
     it('shows a generic message for missing routes', () => {
@@ -539,5 +622,66 @@ describe('moonpayAllowanceCovers', () => {
     expect(moonpayAllowanceCovers(fromBws, BigInt('5000000000000000000'))).toBe(
       true,
     );
+  });
+});
+
+describe('getMoonpaySwapReceiveFiat', () => {
+  const quote = (usdIn: unknown, usdOut: unknown) =>
+    ({
+      amountIn: {usdAmount: usdIn},
+      amountOut: {usdAmount: usdOut},
+    } as any);
+
+  it('prices the receive side from the From value and MoonPay USD ratio', () => {
+    // From shows $100.00 on a stale BTC rate; MoonPay values the send at
+    // $96.00 and the receive at $95.04: the receive keeps 99% of the From value
+    expect(getMoonpaySwapReceiveFiat(100, quote(96, 95.04))).toBeCloseTo(
+      99,
+      10,
+    );
+  });
+
+  it('never shows more than the From value', () => {
+    expect(getMoonpaySwapReceiveFiat(250, quote(260, 257.4))!).toBeLessThan(
+      250,
+    );
+  });
+
+  it('returns undefined when MoonPay values the payout above the send', () => {
+    expect(getMoonpaySwapReceiveFiat(100, quote(50, 50.01))).toBeUndefined();
+  });
+
+  it('keeps the full From value when MoonPay values both sides the same', () => {
+    expect(getMoonpaySwapReceiveFiat(100, quote(50, 50))).toBe(100);
+  });
+
+  it('keeps working outside USD, since only the ratio is used', () => {
+    expect(getMoonpaySwapReceiveFiat(90, quote(100, 98))).toBeCloseTo(88.2, 10);
+  });
+
+  it('accepts numeric strings', () => {
+    expect(getMoonpaySwapReceiveFiat(100, quote('50', '49'))).toBeCloseTo(
+      98,
+      10,
+    );
+  });
+
+  it.each([
+    ['missing in', quote(undefined, 10)],
+    ['missing out', quote(10, undefined)],
+    ['null out', quote(10, null)],
+    ['zero in', quote(0, 10)],
+    ['zero out', quote(10, 0)],
+    ['negative', quote(-1, 10)],
+    ['empty string', quote('', 10)],
+    ['not a number', quote('abc', 10)],
+    ['no amounts', {} as any],
+  ])('returns undefined when the USD values are unusable (%s)', (_, data) => {
+    expect(getMoonpaySwapReceiveFiat(100, data)).toBeUndefined();
+  });
+
+  it('returns undefined when there is no From value to scale', () => {
+    expect(getMoonpaySwapReceiveFiat(0, quote(10, 9))).toBeUndefined();
+    expect(getMoonpaySwapReceiveFiat(NaN, quote(10, 9))).toBeUndefined();
   });
 });

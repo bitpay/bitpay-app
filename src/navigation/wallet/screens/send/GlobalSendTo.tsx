@@ -1,4 +1,11 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import {
@@ -91,7 +98,9 @@ const GlobalSendTo = () => {
   };
 
   const goToRecipientRef = useRef(goToRecipient);
-  goToRecipientRef.current = goToRecipient;
+  useLayoutEffect(() => {
+    goToRecipientRef.current = goToRecipient;
+  });
 
   const debouncedValidateSearchInput = useDebouncedSendToValidation(text => {
     const data = text.trim();

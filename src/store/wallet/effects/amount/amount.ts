@@ -212,33 +212,6 @@ export const FormatAmount =
     return formatAmountDecimals(amount, fullPrecision);
   };
 
-// How wallet balances show a decimal amount: at most six places, cut not rounded, trailing zeros
-// dropped, at least two shown, thousands grouped
-export const formatAmountDecimals = (
-  amount: string,
-  fullPrecision?: boolean,
-): string => {
-  const [whole, fraction = ''] = amount.split('.');
-  const decimals = fullPrecision
-    ? fraction
-    : fraction.slice(0, 6).replace(/0+$/, '');
-  const shownWhole = whole === '-0' && !decimals ? '0' : whole;
-  return `${ethers.utils.commify(shownWhole)}.${decimals.padEnd(2, '0')}`;
-};
-
-// The same for an amount already in whole units, such as a saved swap's amountTo. A number is
-// written out in full first, so 1e-7 doesn't reach the formatter as exponent notation
-export const formatDisplayAmount = (amount: number | string): string => {
-  const str =
-    typeof amount === 'number'
-      ? amount.toLocaleString('en-US', {
-          useGrouping: false,
-          maximumFractionDigits: 20,
-        })
-      : String(amount).trim();
-  return /^-?\d+(\.\d*)?$/.test(str) ? formatAmountDecimals(str) : str;
-};
-
 // Rounds (half up) an already formatted amount like "1,234.567891 USDC" to
 // two decimals ("1,234.57 USDC"). A non-zero amount that would round to
 // 0.00 keeps its original precision so it is never shown as zero.
@@ -270,6 +243,33 @@ export const RoundAmountStrToTwoDecimals = (amountStr: string): string => {
   return [rounded, ...unitParts].join(' ');
 };
 
+// How wallet balances show a decimal amount: at most six places, cut not rounded, trailing zeros
+// dropped, at least two shown, thousands grouped
+export const formatAmountDecimals = (
+  amount: string,
+  fullPrecision?: boolean,
+): string => {
+  const [whole, fraction = ''] = amount.split('.');
+  const decimals = fullPrecision
+    ? fraction
+    : fraction.slice(0, 6).replace(/0+$/, '');
+  const shownWhole = whole === '-0' && !decimals ? '0' : whole;
+  return `${ethers.utils.commify(shownWhole)}.${decimals.padEnd(2, '0')}`;
+};
+
+// The same for an amount already in whole units, such as a saved swap's amountTo. A number is
+// written out in full first, so 1e-7 doesn't reach the formatter as exponent notation
+export const formatDisplayAmount = (amount: number | string): string => {
+  const str =
+    typeof amount === 'number'
+      ? amount.toLocaleString('en-US', {
+          useGrouping: false,
+          maximumFractionDigits: 20,
+        })
+      : String(amount).trim();
+  return /^-?\d+(\.\d*)?$/.test(str) ? formatAmountDecimals(str) : str;
+};
+
 export const SatToUnit =
   (
     amount: number,
@@ -287,6 +287,39 @@ export const SatToUnit =
       spendableAmount = parseFloat((amount * satToUnit).toFixed(unitDecimals));
     }
     return spendableAmount;
+  };
+
+// For text the user reads: a plain decimal, never scientific notation.
+// A Number such as 2.6180343e-8 prints with an exponent; toFixed does not
+// below 1e21, so pad to the coin's decimals and drop the trailing zeros.
+export const formatUnitAmount = (
+  amount: number | undefined,
+  unitDecimals: number | undefined,
+): string => {
+  if (amount === undefined || !Number.isFinite(amount)) {
+    return '';
+  }
+  if (!isValidUnitDecimals(unitDecimals) || unitDecimals > 100) {
+    return String(amount);
+  }
+  const fixed = amount.toFixed(unitDecimals);
+  return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
+};
+
+export const SatToUnitString =
+  (
+    amount: number,
+    currencyAbbreviation: string,
+    chain: string,
+    tokenAddress: string | undefined,
+  ): Effect<string> =>
+  dispatch => {
+    const {unitDecimals} =
+      dispatch(GetPrecision(currencyAbbreviation, chain, tokenAddress)) || {};
+    return formatUnitAmount(
+      dispatch(SatToUnit(amount, currencyAbbreviation, chain, tokenAddress)),
+      unitDecimals,
+    );
   };
 
 export const GetExcludedUtxosMessage =

@@ -185,7 +185,7 @@ const MoonpaySwapDetails: React.FC = () => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sets the status text for the saved swap on mount
     updateStatusDescription();
     getStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sets the initial status and polls it once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount to set the initial status and fetch the latest swap status; later refreshes go through onRefresh
   }, []);
 
   useEffect(() => {
