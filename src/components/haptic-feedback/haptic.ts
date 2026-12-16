@@ -7,6 +7,6 @@ const options = {
   ignoreAndroidSystemSettings: false,
 };
 
-export default (feedbackType: HapticFeedbackTypes) => {
+export default (feedbackType: keyof typeof HapticFeedbackTypes) => {
   ReactNativeHapticFeedback.trigger(feedbackType, options);
 };
