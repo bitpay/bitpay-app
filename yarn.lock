@@ -3087,10 +3087,10 @@
   dependencies:
     merge-options "^3.0.4"
 
-"@react-native-clipboard/clipboard@1.11.2":
-  version "1.11.2"
-  resolved "https://registry.yarnpkg.com/@react-native-clipboard/clipboard/-/clipboard-1.11.2.tgz#e826d0336b34e67294aaffa6878308900bc7d197"
-  integrity sha512-bHyZVW62TuleiZsXNHS1Pv16fWc0fh8O9WvBzl4h2fykqZRW9a+Pv/RGTH56E3X2PqzHP38K5go8zmCZUoIsoQ==
+"@react-native-clipboard/clipboard@1.17.2":
+  version "1.17.2"
+  resolved "https://registry.yarnpkg.com/@react-native-clipboard/clipboard/-/clipboard-1.17.2.tgz#e21f0026d3c2aefa846b599f918d2eb3f116a379"
+  integrity sha512-QiV/YmV/6rY7g4P9iBVn6Pk8FPmxN69JeEevmoeci/QPEak33GxyfstuUCjxrL1D7Wm83emLfzXIoEuII+9AHg==
 
 "@react-native-community/blur@4.4.1":
   version "4.4.1"
@@ -3285,15 +3285,15 @@
     prompts "^2.4.2"
     semver "^7.5.2"
 
-"@react-native-community/netinfo@11.4.1":
-  version "11.4.1"
-  resolved "https://registry.yarnpkg.com/@react-native-community/netinfo/-/netinfo-11.4.1.tgz#a3c247aceab35f75dd0aa4bfa85d2be5a4508688"
-  integrity sha512-B0BYAkghz3Q2V09BF88RA601XursIEA111tnc2JOaN7axJWmNefmfjZqw/KdSxKZp7CZUuPpjBmz/WCR9uaHYg==
+"@react-native-community/netinfo@12.0.1":
+  version "12.0.1"
+  resolved "https://registry.yarnpkg.com/@react-native-community/netinfo/-/netinfo-12.0.1.tgz#fec75f4093c27778479d8927b4f51f133b8a13a4"
+  integrity sha512-P/3caXIvfYSJG8AWJVefukg+ZGRPs+M4Lp3pNJtgcTYoJxCjWrKQGNnCkj/Cz//zWa/avGed0i/wzm0T8vV2IQ==
 
-"@react-native-community/slider@5.0.1":
-  version "5.0.1"
-  resolved "https://registry.yarnpkg.com/@react-native-community/slider/-/slider-5.0.1.tgz#478789e526af31e0660c6f49fa5c5429d8d4287b"
-  integrity sha512-K3JRWkIW4wQ79YJ6+BPZzp1SamoikxfPRw7Yw4B4PElEQmqZFrmH9M5LxvIo460/3QSrZF/wCgi3qizJt7g/iw==
+"@react-native-community/slider@5.2.2":
+  version "5.2.2"
+  resolved "https://registry.yarnpkg.com/@react-native-community/slider/-/slider-5.2.2.tgz#3b6696a497201227fd7866f8792dda90850c99c2"
+  integrity sha512-KdWURcFqHZ/nvQwt9S7P2PHBREl83GZeflWZU1VpR/qJ+lF/mdiOBZshJQztE2hBDgW5iBIrRb3RY9uAie5k/w==
 
 "@react-native-google-signin/google-signin@17.0.0":
   version "17.0.0"
@@ -4748,10 +4748,10 @@
     detectincognitojs "1.3.5"
     fingerprintjs2 "2.1.0"
 
-"@sumsub/react-native-mobilesdk-module@1.45.1":
-  version "1.45.1"
-  resolved "https://registry.yarnpkg.com/@sumsub/react-native-mobilesdk-module/-/react-native-mobilesdk-module-1.45.1.tgz#01d42ff8c4001e397315b5efff4bb8a810ce85e6"
-  integrity sha512-m+6mVwMR19l5tk2dEG+84sfTB/Flw+0NlesHNwJVHYYUglcHswLNRZVdAET1N4jFnGFm3q1PC3/aiTN8LBtNqg==
+"@sumsub/react-native-mobilesdk-module@1.47.1":
+  version "1.47.1"
+  resolved "https://registry.yarnpkg.com/@sumsub/react-native-mobilesdk-module/-/react-native-mobilesdk-module-1.47.1.tgz#cf4d75bd74e3348193a413c6d560fca992f10002"
+  integrity sha512-obo9b8Mk0vXWtcaMJrES8H9Xs+zPyDPTWE83Dkx3rgWoTI4fBQn80rXXIL6HgGzwGwkWKKiUpSLs0hFC45pvZw==
 
 "@svgr/babel-plugin-add-jsx-attribute@8.0.0":
   version "8.0.0"
@@ -13378,15 +13378,15 @@ react-native-haptic-feedback@1.14.0:
   resolved "https://registry.yarnpkg.com/react-native-haptic-feedback/-/react-native-haptic-feedback-1.14.0.tgz#b50f49dedda4980b3c37c5780823f753cf3ee717"
   integrity sha512-dSXZ6gAzl+W/L7BPjOpnT0bx0cgQiSr0sB3DjyDJbGIdVr4ISaktZC6gC9xYFTv2kMq0+KtbKi+dpd0WtxYZMw==
 
-react-native-in-app-review@4.3.1:
-  version "4.3.1"
-  resolved "https://registry.yarnpkg.com/react-native-in-app-review/-/react-native-in-app-review-4.3.1.tgz#9b30b91a411c4ebbfbe8df1a5f1948c0e98cfe21"
-  integrity sha512-bqCodp9rFZ544uwOw5GxobWPJYRn3n5d1nXkVnLXIy/Kg3zkJw36iz6041fPxt8j5mxv4C6F/30L4a4zwYuScg==
+react-native-in-app-review@4.4.2:
+  version "4.4.2"
+  resolved "https://registry.yarnpkg.com/react-native-in-app-review/-/react-native-in-app-review-4.4.2.tgz#eaa908cdc7adee26158903a0e6f22ca6af415f7b"
+  integrity sha512-iUoZnP4cgpbiNMLpqPgK40AcT7xluJhlwEPKFEfcCZsWT4MzGygS8p1dxf6e1NH/LUgUEtjsZQ8ka/SbF1pE8Q==
 
-react-native-inappbrowser-reborn@3.7.0:
-  version "3.7.0"
-  resolved "https://registry.yarnpkg.com/react-native-inappbrowser-reborn/-/react-native-inappbrowser-reborn-3.7.0.tgz#849a43c3c7da22b65147649fe596836bcb494083"
-  integrity sha512-Ia53jYNtFcbNaX5W3QfOmN25I7bcvuDiQmSY5zABXjy4+WI20bPc9ua09li55F8yDCjv3C99jX6vKms68mBV7g==
+react-native-inappbrowser-reborn@3.7.1:
+  version "3.7.1"
+  resolved "https://registry.yarnpkg.com/react-native-inappbrowser-reborn/-/react-native-inappbrowser-reborn-3.7.1.tgz#d402430ad44df6e0aeb0fcbb1fb54c555d4467ed"
+  integrity sha512-4HSomJzElAqzJs5ORQmYY79fBQ/33WRQ1tScyHaREfvpLpZfoMX1moopGaytXGmakmYmR9RaYWOYZaZr9bZoOw==
   dependencies:
     invariant "^2.2.4"
     opencollective-postinstall "^2.0.3"
@@ -13524,10 +13524,10 @@ react-native-performance@6.0.0:
   resolved "https://registry.yarnpkg.com/react-native-performance/-/react-native-performance-6.0.0.tgz#66b7060ea8629a5675b0ae20602433040ce25541"
   integrity sha512-Sca75O8jhqXAnNbqvINnrw248Kv9cIwoGxToD8u2uX+BrkAxxXS+YhClEV5L3JdiOpdNCO1MJ5R9bgs2VkNpFg==
 
-react-native-permissions@5.4.2:
-  version "5.4.2"
-  resolved "https://registry.yarnpkg.com/react-native-permissions/-/react-native-permissions-5.4.2.tgz#206c0e440cff2ce047514995457bd73a9924fd8b"
-  integrity sha512-XNMoG1fxrB9q73MLn/ZfTaP7pS8qPu0KWypbeFKVTvoR+JJ3O7uedMOTH/mts9bTG+GKhShOoZ+k0CR63q9jwA==
+react-native-permissions@5.7.1:
+  version "5.7.1"
+  resolved "https://registry.yarnpkg.com/react-native-permissions/-/react-native-permissions-5.7.1.tgz#ba42a4de3b43153f0efc89959569ec07583f2a44"
+  integrity sha512-iZA5tnoztqelQrjB/PCnu6WbmdJbY7Li6bofhubQMBgxVzKT84bmhP6MgfJkFol67VFlYRsWby77xK1Qtrdecg==
 
 react-native-print@0.11.0:
   version "0.11.0"
@@ -13622,10 +13622,10 @@ react-native-reorderable-list@^0.16.2:
   resolved "https://registry.yarnpkg.com/react-native-reorderable-list/-/react-native-reorderable-list-0.16.2.tgz#732063edd51097494613d53a03a3229dddb97f4b"
   integrity sha512-+MwIpFj9HZQl/oko/hgqolvMUIYrRyFWu88YTNnmzguEsTS2C+MslUu3rN9tKe+BlHfqSlgRYSbHZeBlnsSYBw==
 
-react-native-restart@0.0.27:
-  version "0.0.27"
-  resolved "https://registry.yarnpkg.com/react-native-restart/-/react-native-restart-0.0.27.tgz#43aa8210312c9dfa5ec7bd4b2f35238ad7972b19"
-  integrity sha512-8KScVICrXwcTSJ1rjWkqVTHyEKQIttm5AIMGSK1QG1+RS5owYlE4z/1DykOTdWfVl9l16FIk0w9Xzk9ZO6jxlA==
+react-native-restart@0.0.30:
+  version "0.0.30"
+  resolved "https://registry.yarnpkg.com/react-native-restart/-/react-native-restart-0.0.30.tgz#eea3ef444a9db2f25b2cc8bc4dbc2038fa324789"
+  integrity sha512-nyivfqnF+n8ur2L/91Z0Adtvfr2bv5xlQvPh6GmCHzvjAJbi1tHC6T5GKuy/1HcN/O5AiaSHJ1RqWOl2/FE5ew==
 
 react-native-rounded-checkbox@0.3.3:
   version "0.3.3"
@@ -13690,10 +13690,10 @@ react-native-svg-transformer@1.5.3:
     "@svgr/plugin-svgo" "^8.1.0"
     path-dirname "^1.0.2"
 
-react-native-svg@15.15.5:
-  version "15.15.5"
-  resolved "https://registry.yarnpkg.com/react-native-svg/-/react-native-svg-15.15.5.tgz#822805c14481b8ec16d5fbac1e3ce2b27a5509d7"
-  integrity sha512-L4go5jA+GWutdJ/JucuN20cjAbMg1HmMtAP+wZ+3JLCf6Jd0bhXQHxciRP/AQm/FlrIEZwkMcHNZP+FXAiic0w==
+react-native-svg@15.16.2:
+  version "15.16.2"
+  resolved "https://registry.yarnpkg.com/react-native-svg/-/react-native-svg-15.16.2.tgz#ec531bdd8873162e8d109cf47b5ae14c17509035"
+  integrity sha512-rmTypF/Sdmy71MUUdKLgwSe2YgjWHbSLmM1+r1/QY24zpwVI5NMrbljs27zmXyy+tYAMtq6VnUuNwmnjNF71Tw==
   dependencies:
     css-select "^5.1.0"
     css-tree "^1.1.3"
