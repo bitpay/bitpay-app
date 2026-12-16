@@ -118,7 +118,7 @@ PODS:
   - MixpanelReactNative (3.3.0):
     - Mixpanel-swift (= 5.2.0)
     - React-Core
-  - NitroFetch (1.6.3):
+  - NitroFetch (1.11.0):
     - hermes-engine
     - NitroModules
     - RCTRequired
@@ -142,7 +142,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - NitroModules (0.36.5):
+  - NitroModules (0.37.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1715,7 +1715,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-skia (2.6.8):
+  - react-native-skia (2.13.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3225,8 +3225,8 @@ SPEC CHECKSUMS:
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
   Mixpanel-swift: de454db5987bf6f601106520a44663fc556e8cfa
   MixpanelReactNative: e6b7c6c37e88263744c9a5d46a1f05d209b68348
-  NitroFetch: 34521b31e9ded769233f492795eaa8abdfdf5420
-  NitroModules: 2f128db01817d491b7cf8c0b60c3816c50566f9b
+  NitroFetch: 8076d63780d58a0eb99db916a1910859a74cc54d
+  NitroModules: 4b6506d00a07ada096156747f690e261748ea541
   QuickCrypto: 95698a771ecfc395453178dfa181c4d6101855e0
   RCT-Folly: d173e541eeb78cad5c81011c1bbf62d5b86b9778
   RCTDeprecation: 1dce662386078170e119b89c1600db1b6e3d42f6
@@ -3290,7 +3290,7 @@ SPEC CHECKSUMS:
   react-native-render-html: 984dfe2294163d04bf5fe25d7c9f122e60e05ebe
   react-native-restart: 38c7174ca9bfd2d3c2764abf79f18143651b21bd
   react-native-safe-area-context: ceeff92fa28a075a0afd140f5ccf903b3d438823
-  react-native-skia: e05dba7a2c6a2336ef4ad1d82b1962920944221c
+  react-native-skia: e9bfe65eea9f24f3805e2ac1492488c60508acd2
   react-native-slider: 052ff60f11d85e0557aef63186e0a14f373809a7
   react-native-ssl-public-key-pinning: 4eb6e0b8b0579ea00a2d5c1ab695f15800fc4cfe
   react-native-text-input-mask: 36a546b378fadd2efe1b7484a859d34bc2c80395
