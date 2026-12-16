@@ -37,10 +37,10 @@ const plugins = [
   // React 19 (imports `react/compiler-runtime`).
   ['babel-plugin-react-compiler', {sources: isReactCompilerSource}],
   'babel-plugin-transform-import-meta',
-  '@babel/plugin-proposal-export-namespace-from',
+  '@babel/plugin-transform-export-namespace-from',
   '@babel/plugin-transform-shorthand-properties',
-  '@babel/plugin-proposal-optional-chaining',
-  '@babel/plugin-proposal-nullish-coalescing-operator',
+  '@babel/plugin-transform-optional-chaining',
+  '@babel/plugin-transform-nullish-coalescing-operator',
   '@babel/plugin-transform-template-literals',
   // In test env, @env is handled by Jest's moduleNameMapper so the dotenv
   // babel plugin is skipped (it requires .env files that are gitignored).

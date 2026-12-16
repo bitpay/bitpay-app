@@ -1,6 +1,6 @@
 import {WIDTH} from '../../../../components/styled/Containers';
 import React, {useMemo} from 'react';
-import RenderHTML, {MixedStyleDeclaration} from 'react-native-render-html';
+import RenderHTML, {MixedStyleDeclaration} from '@native-html/render';
 import {horizontalPadding} from './styled/ShopTabComponents';
 import {useTheme} from '../../../../contexts';
 
