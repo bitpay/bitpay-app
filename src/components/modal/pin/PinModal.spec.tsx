@@ -83,7 +83,7 @@ const enterPin = async (screen: ReturnType<typeof mount>, pin: string) => {
 
 // The delete key is the last key on the keypad.
 const longPressDelete = (screen: ReturnType<typeof mount>) => {
-  const keys = screen.container.findAll(
+  const keys = screen.UNSAFE_root.findAll(
     node => typeof node.props.onLongPress === 'function',
   );
   fireEvent(keys[keys.length - 1], 'longPress');
