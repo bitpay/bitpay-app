@@ -1,6 +1,6 @@
 import {useTheme} from '../../contexts';
 import React from 'react';
-import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../safe-area/SafeAreaView';
 import CloseModal from '../../../assets/img/close-modal-icon.svg';
@@ -51,10 +51,10 @@ type AmountModalProps = AmountProps & {
   onSendMaxPressed?: () => any;
 };
 
-const AmountModalContainerHOC = gestureHandlerRootHOC(
-  (props: React.PropsWithChildren) => {
-    const theme = useTheme();
-    return (
+const AmountModalContainer = (props: React.PropsWithChildren) => {
+  const theme = useTheme();
+  return (
+    <GestureHandlerRootView>
       <SafeAreaView
         style={{
           backgroundColor: theme.dark ? Black : White,
@@ -63,9 +63,9 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
         }}>
         {props.children}
       </SafeAreaView>
-    );
-  },
-);
+    </GestureHandlerRootView>
+  );
+};
 
 const AmountModal: React.FC<AmountModalProps> = props => {
   const {
@@ -86,7 +86,7 @@ const AmountModal: React.FC<AmountModalProps> = props => {
       isVisible={isVisible}
       onBackdropPress={onClose}
       fullscreen>
-      <AmountModalContainerHOC>
+      <AmountModalContainer>
         {showArchaxBanner && <ArchaxBanner isSmallScreen={isNarrowHeight} />}
         <View style={styles.modalHeader}>
           <TouchableOpacity
@@ -123,7 +123,7 @@ const AmountModal: React.FC<AmountModalProps> = props => {
           isModal={true}
           reduceTopGap={showArchaxBanner}
         />
-      </AmountModalContainerHOC>
+      </AmountModalContainer>
     </SheetModal>
   );
 };
