@@ -3056,10 +3056,10 @@ const BuyAndSellRoot = ({
       }
 
       // No onboarding in the stack — normal navigate
-      return CommonActions.navigate({
-        name: ExternalServicesScreens.MOONPAY_BUY_EMBEDDED_CHECKOUT,
-        params: checkoutParams,
-      });
+      return CommonActions.navigate(
+        ExternalServicesScreens.MOONPAY_BUY_EMBEDDED_CHECKOUT,
+        checkoutParams,
+      );
     });
 
     setOpeningBrowser(false);
@@ -3745,7 +3745,7 @@ const BuyAndSellRoot = ({
             r.name !== ExternalServicesScreens.TRANSAK_BUY_HEADLESS_KYC,
         );
         if (routes.length === state.routes.length) {
-          return CommonActions.navigate(screen);
+          return CommonActions.navigate(screen.name, screen.params);
         }
         const newRoutes = [...routes, screen];
         return CommonActions.reset({
