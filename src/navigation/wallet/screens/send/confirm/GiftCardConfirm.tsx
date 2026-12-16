@@ -101,7 +101,7 @@ const GiftCardHeader = ({
 }: {
   amount: number;
   cardConfig: CardConfig;
-}): JSX.Element | null => {
+}): React.JSX.Element | null => {
   const {t} = useTranslation();
   const boostedAmount = getBoostedAmount(cardConfig, amount);
   return (

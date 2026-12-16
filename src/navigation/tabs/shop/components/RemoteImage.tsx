@@ -8,7 +8,7 @@ interface ImageParams {
   borderRadius?: number;
   height: number;
   width?: number;
-  fallbackComponent?: () => JSX.Element;
+  fallbackComponent?: () => React.JSX.Element;
 }
 
 const ImageContainer = ({

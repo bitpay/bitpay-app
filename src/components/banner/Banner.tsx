@@ -66,7 +66,7 @@ interface BannerProps {
   description?: string;
   type: string;
   link?: {onPress: () => void; text: string};
-  transComponent?: JSX.Element;
+  transComponent?: React.JSX.Element;
   height?: number;
   hasBackgroundColor?: boolean;
   icon?: React.FC<SvgProps> | null;

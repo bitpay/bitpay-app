@@ -9,7 +9,7 @@ import ProfileIcon from './ProfileIcon';
 export interface AvatarProps {
   size: number;
   initials?: string;
-  badge?: () => JSX.Element | null;
+  badge?: () => React.JSX.Element | null;
   bright?: boolean;
 }
 
