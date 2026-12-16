@@ -271,8 +271,8 @@ export default ({
     const yPos = numActiveGiftCards
       ? activeGiftCardsHeight
       : purchasedGiftCards.length
-      ? 270
-      : 100;
+        ? 270
+        : 100;
     return yPos;
   };
 

@@ -105,8 +105,8 @@ const unwrap = <T>(response: any): T => {
     body?.error && typeof body.error === 'object'
       ? body.error
       : typeof body?.statusCode === 'number' && body.statusCode >= 400
-      ? body
-      : undefined;
+        ? body
+        : undefined;
   if (error) {
     throw new TransakHeadlessError(
       typeof error.message === 'string' ? error.message : 'Unknown error',

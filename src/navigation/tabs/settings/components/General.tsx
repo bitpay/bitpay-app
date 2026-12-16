@@ -153,8 +153,8 @@ const General: React.FC<Props> = ({navigation}) => {
           colorScheme === 'light'
             ? t('Light Mode')
             : colorScheme === 'dark'
-            ? t('Dark Mode')
-            : t('System Default'),
+              ? t('Dark Mode')
+              : t('System Default'),
         navigationTarget: 'Theme',
       },
       {

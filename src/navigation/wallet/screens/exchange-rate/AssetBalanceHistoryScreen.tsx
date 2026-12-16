@@ -32,8 +32,7 @@ type AssetBalanceHistoryScreenProps = {
 type AssetChartChangeRow = ChangeRowData | undefined;
 
 type AssetDisplayedAnalysisPoint =
-  | BalanceChartCallbackAnalysisPoint
-  | undefined;
+  BalanceChartCallbackAnalysisPoint | undefined;
 
 const AssetBalanceChartSection = React.memo(
   ({
@@ -210,8 +209,8 @@ const AssetBalanceHistoryScreen = ({
   const selectedAssetBalanceToDisplay = !shared.hasWalletsForAsset
     ? undefined
     : selectionActive && displayedSummary.source === 'chart'
-    ? displayedSummary.assetBalance ?? shared.assetTotalFiatBalance
-    : shared.assetTotalFiatBalance;
+      ? (displayedSummary.assetBalance ?? shared.assetTotalFiatBalance)
+      : shared.assetTotalFiatBalance;
 
   const changeRow = portfolioChartsEnabled
     ? displayedSummary.changeRow

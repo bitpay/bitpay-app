@@ -2,7 +2,7 @@ import {CurrencyOpts} from '../../../constants/currencies';
 import {findTokenByCoinAndChain} from './token-lookup';
 
 const token = (coin: string, chain: string, logoURI: string) =>
-  ({coin, chain, logoURI} as unknown as CurrencyOpts);
+  ({coin, chain, logoURI}) as unknown as CurrencyOpts;
 
 // The behaviour being replaced, kept here as the oracle.
 const linearFind = (

@@ -24,7 +24,7 @@ const BaseModal: React.FC<BaseModalProps> = props => {
       ({
         ...ReactNativeModal.defaultProps,
         ...props,
-      } as ModalProps & ModalPropsEx),
+      }) as ModalProps & ModalPropsEx,
     [props],
   );
 

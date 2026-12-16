@@ -70,7 +70,7 @@ const ContactIcon: React.FC<ContactIconProps> = ({
         ...BitpaySupportedTokenOptsByAddress,
         ..._tokenOptionsByAddress,
         ...customTokenOptionsByAddress,
-      } as {[key in string]: Token}),
+      }) as {[key in string]: Token},
     [_tokenOptionsByAddress, customTokenOptionsByAddress],
   );
   const foundToken =
@@ -89,8 +89,8 @@ const ContactIcon: React.FC<ContactIconProps> = ({
     (CurrencyListIcons[coin]
       ? CurrencyListIcons[coin]
       : foundToken && foundToken?.logoURI
-      ? (foundToken?.logoURI as string)
-      : '');
+        ? (foundToken?.logoURI as string)
+        : '');
 
   const coinBadge = img ? (
     <CoinBadgeContainer size={size}>

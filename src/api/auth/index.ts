@@ -180,13 +180,16 @@ export const AuthApi = {
       const pairingParams = pairingUrl
         .split('?')[1]
         .split('&')
-        .reduce((paramMap, kvp) => {
-          const [k, v] = kvp.split('=');
+        .reduce(
+          (paramMap, kvp) => {
+            const [k, v] = kvp.split('=');
 
-          paramMap[k] = v;
+            paramMap[k] = v;
 
-          return paramMap;
-        }, {} as {[k: string]: string});
+            return paramMap;
+          },
+          {} as {[k: string]: string},
+        );
 
       return pairingParams.secret;
     } catch (err) {

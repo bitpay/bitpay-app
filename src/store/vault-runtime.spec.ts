@@ -207,7 +207,7 @@ jest.mock('react-native-keychain', () => ({
     const entry = mockCredentials.get(service);
     return entry && mockReadBackFailure
       ? {...entry, password: 'wrong'}
-      : entry ?? false;
+      : (entry ?? false);
   },
   setGenericPassword: async (
     username: string,

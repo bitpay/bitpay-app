@@ -8,7 +8,7 @@ const freshState = (): WalletConnectV2State =>
   walletConnectV2Reducer(undefined, {type: '@@INIT'} as any);
 
 const makeSession = (topic: string, accounts: string[] = []) =>
-  ({accounts, topic} as any);
+  ({accounts, topic}) as any;
 
 describe('walletConnectV2Reducer', () => {
   it('starts with no sessions, requests or proposal', () => {

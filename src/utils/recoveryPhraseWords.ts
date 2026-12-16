@@ -107,7 +107,7 @@ export const autocorrectRecoveryWords = (
     return {words, invalid: words.map(() => false)};
   }
   const corrected = words.map(word =>
-    word.trim() ? correctRecoveryWord(word) ?? word : word,
+    word.trim() ? (correctRecoveryWord(word) ?? word) : word,
   );
   return {
     words: corrected,

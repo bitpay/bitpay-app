@@ -85,8 +85,8 @@ const Back = ({
         stackNavigation
           ? {paddingLeft: 15}
           : Platform.OS === 'android'
-          ? {paddingTop: 6}
-          : null,
+            ? {paddingTop: 6}
+            : null,
       ]}>
       <BackSvg
         color={color || themedColor}

@@ -3,7 +3,7 @@ import type {WalletRowProps} from './WalletRow';
 import {buildVirtualizedAssetsByChainSections} from './assetsByChainSections';
 
 const makeWallet = (id: string, chain = 'eth') =>
-  ({id, chain} as WalletRowProps);
+  ({id, chain}) as WalletRowProps;
 
 const makeAccountItem = (
   chain: string,

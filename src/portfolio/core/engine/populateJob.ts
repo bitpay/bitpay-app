@@ -59,11 +59,7 @@ export type PortfolioPopulateJobStartParams = {
 };
 
 export type PortfolioPopulateJobState =
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'cancelled'
-  | 'failed';
+  'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
 
 export type PortfolioPopulateJobStatus = PortfolioPopulateProgress & {
   jobId: string;

@@ -280,8 +280,8 @@ export const portfolioReducer = (
       )
         ? action.payload.lastFullPopulateCompletedAt
         : isFiniteTimestamp(state.lastFullPopulateCompletedAt)
-        ? state.lastFullPopulateCompletedAt
-        : null;
+          ? state.lastFullPopulateCompletedAt
+          : null;
       return {
         ...state,
         lastPopulatedAt: finishedAt,

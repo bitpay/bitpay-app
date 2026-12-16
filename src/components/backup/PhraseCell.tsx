@@ -5,13 +5,7 @@ import {useBackupColors} from './colors';
 import {Caution} from '../../styles/colors';
 
 export type PhraseCellTone =
-  | 'word'
-  | 'hidden'
-  | 'blank'
-  | 'active'
-  | 'filled'
-  | 'right'
-  | 'wrong';
+  'word' | 'hidden' | 'blank' | 'active' | 'filled' | 'right' | 'wrong';
 
 const styles = StyleSheet.create({
   cell: {

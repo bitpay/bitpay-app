@@ -938,14 +938,14 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
               {min, max, coin},
             )
           : min && amountFrom < min
-          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
-              min,
-              coin,
-            })
-          : t('The maximum amount for this swap is {{max}} {{coin}}.', {
-              max,
-              coin,
-            });
+            ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+                min,
+                coin,
+              })
+            : t('The maximum amount for this swap is {{max}} {{coin}}.', {
+                max,
+                coin,
+              });
       clearMoonpayQuote();
       setFinishedMoonpay(true);
       return;
@@ -1245,16 +1245,16 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         maxWalletAmount && amountFrom > maxWalletAmount
           ? t('Insufficient funds')
           : swapLimits.minAmount && amountFrom < swapLimits.minAmount
-          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
-              min: swapLimits.minAmount,
-              coin,
-            })
-          : swapLimits.maxAmount && amountFrom > swapLimits.maxAmount
-          ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
-              max: swapLimits.maxAmount,
-              coin,
-            })
-          : undefined;
+            ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+                min: swapLimits.minAmount,
+                coin,
+              })
+            : swapLimits.maxAmount && amountFrom > swapLimits.maxAmount
+              ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
+                  max: swapLimits.maxAmount,
+                  coin,
+                })
+              : undefined;
       if (outOfRangeMsg) {
         setOfferWarnMsg(outOfRangeMsg);
         setSelectedOffer(undefined);

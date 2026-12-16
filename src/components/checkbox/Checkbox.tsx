@@ -34,10 +34,10 @@ const Border: React.FC<BorderProps & React.ComponentProps<typeof View>> = ({
   const borderColor = disabled
     ? 'transparent'
     : checked
-    ? Action
-    : theme?.dark
-    ? Slate
-    : SlateDark;
+      ? Action
+      : theme?.dark
+        ? Slate
+        : SlateDark;
   return (
     <View
       style={[

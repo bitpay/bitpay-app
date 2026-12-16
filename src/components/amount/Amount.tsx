@@ -348,15 +348,15 @@ const Amount: React.FC<AmountProps> = ({
     const cryptoAmount = !primaryIsFiat
       ? _val
       : val === 0
-      ? '0'
-      : dispatch(
-          ParseAmount(
-            val / rate,
-            cryptoCurrencyAbbreviation.toLowerCase(),
-            chain,
-            tokenAddress,
-          ),
-        ).amount;
+        ? '0'
+        : dispatch(
+            ParseAmount(
+              val / rate,
+              cryptoCurrencyAbbreviation.toLowerCase(),
+              chain,
+              tokenAddress,
+            ),
+          ).amount;
 
     const fiatAmount = formatFiatAmount(val * rate, fiatCurrency, {
       currencyDisplay: 'symbol',
@@ -524,8 +524,8 @@ const Amount: React.FC<AmountProps> = ({
                 ? -40
                 : 0
               : reduceTopGap && isModal
-              ? -10
-              : 0,
+                ? -10
+                : 0,
           },
         ]}>
         <AmountHeroContainer isSmallScreen={_isSmallScreen}>

@@ -25,10 +25,7 @@ import {
 } from '../../../../../store/shop/shop.models';
 
 export type BillStatusString =
-  | 'dueSoon'
-  | 'dueLater'
-  | 'complete'
-  | 'processing';
+  'dueSoon' | 'dueLater' | 'complete' | 'processing';
 interface BillStatusProps {
   account: BillPayAccount;
   payment?: BillPayment;

@@ -51,8 +51,8 @@ const CustomHeader: React.FC<HeaderProps> = ({navigation, back, options}) => {
     options.headerTitle !== undefined
       ? options.headerTitle
       : options.title !== undefined
-      ? options.title
-      : options.route?.name;
+        ? options.title
+        : options.route?.name;
 
   const paddingTop = !showArchaxBanner ? insets.top : 0;
 

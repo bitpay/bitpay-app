@@ -68,7 +68,7 @@ const walletFactory = () =>
     id: 'wallet-1',
     chain: 'btc',
     currencyAbbreviation: 'btc',
-  } as any);
+  }) as any;
 
 const HookHarness = ({
   wallets,
@@ -279,11 +279,9 @@ describe('usePortfolioRuntimeQuery', () => {
 
   it('keeps compatible in-flight refresh results during populate-style refresh churn', async () => {
     let resolveFirst:
-      | ((value: {quoteCurrency: string; revision: string}) => void)
-      | undefined;
+      ((value: {quoteCurrency: string; revision: string}) => void) | undefined;
     let resolveSecond:
-      | ((value: {quoteCurrency: string; revision: string}) => void)
-      | undefined;
+      ((value: {quoteCurrency: string; revision: string}) => void) | undefined;
 
     execute
       .mockImplementationOnce(
@@ -350,11 +348,9 @@ describe('usePortfolioRuntimeQuery', () => {
 
   it('does not let an older refresh overwrite a newer compatible result', async () => {
     let resolveFirst:
-      | ((value: {quoteCurrency: string; revision: string}) => void)
-      | undefined;
+      ((value: {quoteCurrency: string; revision: string}) => void) | undefined;
     let resolveSecond:
-      | ((value: {quoteCurrency: string; revision: string}) => void)
-      | undefined;
+      ((value: {quoteCurrency: string; revision: string}) => void) | undefined;
 
     execute
       .mockImplementationOnce(

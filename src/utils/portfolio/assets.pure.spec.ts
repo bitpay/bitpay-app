@@ -152,7 +152,7 @@ const makeWallet = (
   id: string,
   network = 'livenet',
   currencyAbbreviation = 'btc',
-) => ({id, network, currencyAbbreviation} as any);
+) => ({id, network, currencyAbbreviation}) as any;
 
 // ─── sortAssetRowItemsByHasRate ────────────────────────────────────────────────
 
@@ -682,7 +682,7 @@ describe('getLegacyPercentageDifferenceFromTotals', () => {
 // ─── getVisibleKeysFromKeys ───────────────────────────────────────────────────
 
 describe('getVisibleKeysFromKeys', () => {
-  const makeKey = (id: string, wallets: any[] = []) => ({id, wallets} as any);
+  const makeKey = (id: string, wallets: any[] = []) => ({id, wallets}) as any;
 
   it('returns empty array when keys is undefined', () => {
     expect(getVisibleKeysFromKeys(undefined)).toEqual([]);
@@ -744,7 +744,7 @@ describe('getVisibleKeysFromKeys', () => {
 
 describe('getVisibleWalletsFromKeys', () => {
   const makeKeyWithWallets = (id: string, wallets: any[]) =>
-    ({id, wallets} as any);
+    ({id, wallets}) as any;
 
   it('returns empty array when keys is undefined', () => {
     expect(getVisibleWalletsFromKeys(undefined)).toEqual([]);

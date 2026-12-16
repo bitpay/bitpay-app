@@ -105,14 +105,14 @@ export const StatusTag = ({
     tone === 'on'
       ? colors.surfaceSuccess
       : tone === 'rec'
-      ? colors.surfaceAccent
-      : 'transparent';
+        ? colors.surfaceAccent
+        : 'transparent';
   const color =
     tone === 'on'
       ? colors.gain
       : tone === 'rec'
-      ? colors.textLink
-      : colors.tagText;
+        ? colors.textLink
+        : colors.tagText;
   return (
     <View
       style={[
@@ -218,8 +218,8 @@ export const AdvancedMethods = ({
       ? ChevronUpDark
       : ChevronUpLight
     : colors.dark
-    ? ChevronDownDark
-    : ChevronDownLight;
+      ? ChevronDownDark
+      : ChevronDownLight;
   return (
     <View style={[styles.accordion, {backgroundColor: colors.surfaceMuted}]}>
       <Pressable

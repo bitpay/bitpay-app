@@ -148,9 +148,7 @@ export interface RampSellTransactionDetails {
 }
 
 export type RampSellEventType =
-  | 'OFFRAMP_SALE_CREATED'
-  | 'SEND_CRYPTO'
-  | 'WIDGET_CONFIG_DONE';
+  'OFFRAMP_SALE_CREATED' | 'SEND_CRYPTO' | 'WIDGET_CONFIG_DONE';
 
 export interface RampSellCreatedEventPayload {
   sale: {

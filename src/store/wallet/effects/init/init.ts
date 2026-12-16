@@ -108,8 +108,7 @@ export const clearWalletStoreInitPromiseForTests = (): void => {
 };
 
 export const getActiveWalletStoreInitPromise = ():
-  | Promise<WalletStoreInitResult>
-  | undefined => activeWalletStoreInitPromise;
+  Promise<WalletStoreInitResult> | undefined => activeWalletStoreInitPromise;
 
 export const startWalletStoreInit =
   (): Effect<Promise<WalletStoreInitResult>> =>

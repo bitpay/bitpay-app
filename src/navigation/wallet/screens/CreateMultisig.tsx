@@ -329,8 +329,8 @@ const SigningRuleButton: React.FC<
               ? DisabledDark
               : Disabled
             : theme.dark
-            ? Midnight
-            : LightBlue,
+              ? Midnight
+              : LightBlue,
         },
         style,
       ]}

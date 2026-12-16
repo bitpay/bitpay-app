@@ -254,7 +254,7 @@
     "jest-svg-transformer": "^1.0.0",
     "jest-transform-stub": "^2.0.0",
     "patch-package": "6.4.7",
-    "prettier": "2.8.8",
+    "prettier": "3.10.3",
     "react-dom": "17.0.1",
     "react-native-clean-project": "3.6.7",
     "react-native-dotenv": "3.3.0",

@@ -874,11 +874,11 @@ export function resolvePnlAnalysisPreloadWindow(args: {
   const baselineMs = getBaselineMs(args.timeframe, nowMs);
   const desiredStart =
     args.timeframe === 'ALL'
-      ? (typeof args.firstNonZeroTs === 'number' &&
+      ? ((typeof args.firstNonZeroTs === 'number' &&
         Number.isFinite(args.firstNonZeroTs)
           ? args.firstNonZeroTs
-          : null) ?? overlapStart
-      : baselineMs ?? overlapStart;
+          : null) ?? overlapStart)
+      : (baselineMs ?? overlapStart);
 
   const startTs = Math.max(overlapStart, desiredStart);
   const historicalEndTs = Math.max(startTs, Math.min(overlapEnd, nowMs));
@@ -1006,12 +1006,12 @@ function buildAnalysisContext(args: {
   const timeline = timelineMatchesResolvedWindow
     ? resolved.timeline
     : typeof args.startTs === 'number' &&
-      Number.isFinite(args.startTs) &&
-      typeof args.endTs === 'number' &&
-      Number.isFinite(args.endTs) &&
-      args.endTs >= args.startTs
-    ? buildEvenTimeline(args.startTs, args.endTs, maxPoints)
-    : resolved.timeline;
+        Number.isFinite(args.startTs) &&
+        typeof args.endTs === 'number' &&
+        Number.isFinite(args.endTs) &&
+        args.endTs >= args.startTs
+      ? buildEvenTimeline(args.startTs, args.endTs, maxPoints)
+      : resolved.timeline;
   if (!timeline.length) {
     throw new Error('Failed to build analysis timeline.');
   }
@@ -1863,8 +1863,7 @@ export async function buildPnlAnalysisChartSeriesFromStreamed(
     let totalBasis = 0;
     let totalCryptoAtomicForPoint = 0n;
     let totalCryptoCreds:
-      | (typeof walletMetas)[number]['credentials']
-      | undefined;
+      (typeof walletMetas)[number]['credentials'] | undefined;
     let totalCryptoUnitDecimals: number | undefined;
 
     const driverRate = getAnalysisRateAtTimestamp({

@@ -94,8 +94,8 @@ const RangeDateSelector = ({onPress}: Props) => {
                         ? White
                         : Action
                       : theme.dark
-                      ? NeutralSlate
-                      : LightBlack,
+                        ? NeutralSlate
+                        : LightBlack,
                   },
                 ]}>
                 {titleCasing(label)}

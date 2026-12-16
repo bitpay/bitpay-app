@@ -1742,9 +1742,7 @@ export const publishAndSignMultipleProposals =
         }
         // Process transactions with a nonce sequentially
         const resultsWithNonce: (
-          | Partial<TransactionProposal>
-          | void
-          | Error
+          Partial<TransactionProposal> | void | Error
         )[] = [];
         const nonceTxs = txps.filter(txp => {
           const hasAssignedNonce = txp.nonce !== undefined; // BWS already set a nonce (normal flow)

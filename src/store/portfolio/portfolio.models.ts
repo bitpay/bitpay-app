@@ -37,8 +37,7 @@ interface BasePortfolioQuarantineMarker {
   message: string;
 }
 
-export interface ExcessiveBalanceMismatchMarker
-  extends BasePortfolioQuarantineMarker {
+export interface ExcessiveBalanceMismatchMarker extends BasePortfolioQuarantineMarker {
   reason: 'excessive_balance_mismatch';
   computedAtomic: string;
   liveAtomic: string;
@@ -47,8 +46,7 @@ export interface ExcessiveBalanceMismatchMarker
   threshold: number;
 }
 
-export interface ZeroBalanceTokenMissingIndexMarker
-  extends BasePortfolioQuarantineMarker {
+export interface ZeroBalanceTokenMissingIndexMarker extends BasePortfolioQuarantineMarker {
   reason: 'zero_balance_token_missing_index';
   tokenAddress: string;
   liveAtomic: '0';
@@ -56,8 +54,7 @@ export interface ZeroBalanceTokenMissingIndexMarker
 }
 
 export type PortfolioQuarantineMarker =
-  | ExcessiveBalanceMismatchMarker
-  | ZeroBalanceTokenMissingIndexMarker;
+  ExcessiveBalanceMismatchMarker | ZeroBalanceTokenMissingIndexMarker;
 
 export interface PortfolioPopulateStatus {
   inProgress: boolean;

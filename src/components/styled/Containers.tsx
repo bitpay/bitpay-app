@@ -1512,12 +1512,12 @@ export const TSSStepIndicator = React.forwardRef<
       ? '#2240C440'
       : LightBlue
     : completed
-    ? dark
-      ? '#004D27'
-      : Success25
-    : dark
-    ? '#2A2A2A'
-    : '#F5F5F5';
+      ? dark
+        ? '#004D27'
+        : Success25
+      : dark
+        ? '#2A2A2A'
+        : '#F5F5F5';
   return (
     <View
       ref={ref}
@@ -1543,8 +1543,8 @@ export const TSSStepConnector = React.forwardRef<
       ? '#004D27'
       : Success25
     : dark
-    ? '#2A2A2A'
-    : '#F5F5F5';
+      ? '#2A2A2A'
+      : '#F5F5F5';
   return (
     <View
       ref={ref}

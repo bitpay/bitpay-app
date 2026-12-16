@@ -39,7 +39,7 @@ export const createStackScreenOptions = (
     headerTitleAlign: 'center' as const,
     contentStyle: {paddingBottom},
     header: (props: any) => <CustomHeader {...props} />,
-  } as const);
+  }) as const;
 
 export const useStackScreenOptions = (theme: HeaderTheme) => {
   const paddingBottom = useContentPaddingBottom();

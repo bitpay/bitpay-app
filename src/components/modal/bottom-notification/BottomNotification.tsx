@@ -146,12 +146,12 @@ export const BottomNotificationCta: React.FC<
   const color = destructive
     ? Caution
     : dark
-    ? primary
-      ? LinkBlue
-      : Slate
-    : primary
-    ? NotificationPrimary
-    : Black;
+      ? primary
+        ? LinkBlue
+        : Slate
+      : primary
+        ? NotificationPrimary
+        : Black;
   return (
     <BaseText
       style={[styles.bottomNotificationCta, {color}, style]}

@@ -619,8 +619,8 @@ const ExportTSSWallet = () => {
     const routes = !key.backupComplete
       ? [...baseRoutes]
       : IsVMChain(key.wallets[0].chain)
-      ? [...baseRoutes, AccountDetailsRoute]
-      : [...baseRoutes, walletDetailsRoute];
+        ? [...baseRoutes, AccountDetailsRoute]
+        : [...baseRoutes, walletDetailsRoute];
 
     navigation.dispatch(
       CommonActions.reset({

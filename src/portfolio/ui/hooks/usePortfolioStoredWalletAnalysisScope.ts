@@ -110,8 +110,8 @@ export function usePortfolioStoredWalletAnalysisScope(args: {
   const asOfMs = useMemo(
     () =>
       enabled
-        ? resolveCurrentRatesAsOfMs({ratesUpdatedAt, rates}) ??
-          fallbackAsOfMsRef.current
+        ? (resolveCurrentRatesAsOfMs({ratesUpdatedAt, rates}) ??
+          fallbackAsOfMsRef.current)
         : fallbackAsOfMsRef.current,
     [enabled, rates, ratesUpdatedAt],
   );

@@ -2564,8 +2564,7 @@ const handleSardineUri =
       res,
     )!;
     const paymentMethod = getParameterByName('paymentMethod', res) as
-      | PaymentMethodKey
-      | undefined;
+      PaymentMethodKey | undefined;
 
     const newData: SardinePaymentData = {
       address,
@@ -2802,8 +2801,7 @@ const handleTransakUri =
 
     const order_id = getParameterByName('orderId', res);
     const status = getParameterByName('status', res) as
-      | TransakStatusKey
-      | undefined;
+      TransakStatusKey | undefined;
 
     const stateParams: TransakIncomingData = {
       transakExternalId,

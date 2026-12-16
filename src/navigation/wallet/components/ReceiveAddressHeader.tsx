@@ -132,8 +132,8 @@ const BchHeaderActionText: React.FC<
           color: isActive
             ? theme.colors.text
             : theme.dark
-            ? NeutralSlate
-            : SlateDark,
+              ? NeutralSlate
+              : SlateDark,
         },
         style,
       ]}

@@ -186,10 +186,10 @@ const PayBill = ({
   const initialSelectedAmount = account[account.type].nextPaymentMinimumAmount
     ? 'nextPaymentMinimumAmount'
     : account[account.type].lastStatementBalance
-    ? 'lastStatementBalance'
-    : account[account.type].lastStatementBalance
-    ? 'balance'
-    : 'other';
+      ? 'lastStatementBalance'
+      : account[account.type].lastStatementBalance
+        ? 'balance'
+        : 'other';
   const [selectedAmount, setSelectedAmount] = useState(initialSelectedAmount);
 
   const baseEventParams = getBillAccountEventParams(account);

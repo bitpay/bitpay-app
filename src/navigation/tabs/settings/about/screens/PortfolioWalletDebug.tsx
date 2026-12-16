@@ -701,14 +701,14 @@ const PortfolioWalletDebug = ({route}: PortfolioWalletDebugScreenProps) => {
               debugTrace: nextPopulateTrace || lastDebugPopulate.debugTrace,
             }
           : nextPopulateTrace
-          ? {
-              capturedAtMs: Date.now(),
-              snapshotDebugMode: nextPopulateTrace.snapshotDebugMode,
-              beforeIndex: null,
-              afterIndex: nextIndex || null,
-              debugTrace: nextPopulateTrace,
-            }
-          : undefined,
+            ? {
+                capturedAtMs: Date.now(),
+                snapshotDebugMode: nextPopulateTrace.snapshotDebugMode,
+                beforeIndex: null,
+                afterIndex: nextIndex || null,
+                debugTrace: nextPopulateTrace,
+              }
+            : undefined,
         snapshots: Array.isArray(nextSnapshots) ? nextSnapshots : [],
       });
       const txCount = txPages.reduce(
@@ -1189,55 +1189,55 @@ const PortfolioWalletDebug = ({route}: PortfolioWalletDebugScreenProps) => {
           {!wallet
             ? 'Wallet not found in current Redux wallet state'
             : !latestSnapshot
-            ? 'No latest snapshot available to compare'
-            : liveRecomputedMismatch?.error
-            ? `Unable to recompute mismatch: ${liveRecomputedMismatch.error}`
-            : [
-                `populateLogicStatus: ${
-                  liveRecomputedMismatch?.hasPopulateMismatch
-                    ? 'mismatch'
-                    : 'match'
-                }`,
-                `walletDetailsStatus: ${
-                  liveRecomputedMismatch?.hasWalletDetailsMismatch
-                    ? 'mismatch'
-                    : 'match'
-                }`,
-                `unitDecimals: ${liveRecomputedMismatch?.unitDecimals ?? '—'}`,
-                `snapshotAtomic: ${
-                  liveRecomputedMismatch?.snapshotAtomic || '—'
-                }`,
-                `snapshotUnitsHeld: ${
-                  liveRecomputedMismatch?.snapshotUnitsHeld || '—'
-                }`,
-                `populateLogicCurrentWalletAtomicBalance: ${
-                  liveRecomputedMismatch?.populateLogicCurrentWalletAtomicBalance ||
-                  '—'
-                }`,
-                `populateLogicCurrentWalletBalance: ${
-                  liveRecomputedMismatch?.populateLogicCurrentWalletBalance ||
-                  '—'
-                }`,
-                `walletDetailsCurrentWalletAtomicBalance: ${
-                  liveRecomputedMismatch?.walletDetailsCurrentWalletAtomicBalance ||
-                  '—'
-                }`,
-                `walletDetailsCurrentWalletBalance: ${
-                  liveRecomputedMismatch?.walletDetailsCurrentWalletBalance ||
-                  '—'
-                }`,
-                `populateLogicDelta: ${
-                  liveRecomputedMismatch?.populateLogicDelta || '—'
-                }`,
-                `walletDetailsDelta: ${
-                  liveRecomputedMismatch?.walletDetailsDelta || '—'
-                }`,
-                `populateLogicMatchesWalletDetails: ${
-                  liveRecomputedMismatch?.populateLogicMatchesWalletDetails
-                    ? 'yes'
-                    : 'no'
-                }`,
-              ].join('\n')}
+              ? 'No latest snapshot available to compare'
+              : liveRecomputedMismatch?.error
+                ? `Unable to recompute mismatch: ${liveRecomputedMismatch.error}`
+                : [
+                    `populateLogicStatus: ${
+                      liveRecomputedMismatch?.hasPopulateMismatch
+                        ? 'mismatch'
+                        : 'match'
+                    }`,
+                    `walletDetailsStatus: ${
+                      liveRecomputedMismatch?.hasWalletDetailsMismatch
+                        ? 'mismatch'
+                        : 'match'
+                    }`,
+                    `unitDecimals: ${liveRecomputedMismatch?.unitDecimals ?? '—'}`,
+                    `snapshotAtomic: ${
+                      liveRecomputedMismatch?.snapshotAtomic || '—'
+                    }`,
+                    `snapshotUnitsHeld: ${
+                      liveRecomputedMismatch?.snapshotUnitsHeld || '—'
+                    }`,
+                    `populateLogicCurrentWalletAtomicBalance: ${
+                      liveRecomputedMismatch?.populateLogicCurrentWalletAtomicBalance ||
+                      '—'
+                    }`,
+                    `populateLogicCurrentWalletBalance: ${
+                      liveRecomputedMismatch?.populateLogicCurrentWalletBalance ||
+                      '—'
+                    }`,
+                    `walletDetailsCurrentWalletAtomicBalance: ${
+                      liveRecomputedMismatch?.walletDetailsCurrentWalletAtomicBalance ||
+                      '—'
+                    }`,
+                    `walletDetailsCurrentWalletBalance: ${
+                      liveRecomputedMismatch?.walletDetailsCurrentWalletBalance ||
+                      '—'
+                    }`,
+                    `populateLogicDelta: ${
+                      liveRecomputedMismatch?.populateLogicDelta || '—'
+                    }`,
+                    `walletDetailsDelta: ${
+                      liveRecomputedMismatch?.walletDetailsDelta || '—'
+                    }`,
+                    `populateLogicMatchesWalletDetails: ${
+                      liveRecomputedMismatch?.populateLogicMatchesWalletDetails
+                        ? 'yes'
+                        : 'no'
+                    }`,
+                  ].join('\n')}
         </SectionText>
 
         <SectionTitle>{t('Harness balance diagnostic')}</SectionTitle>

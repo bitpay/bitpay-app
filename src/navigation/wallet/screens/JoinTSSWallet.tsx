@@ -414,14 +414,14 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
                   'The wallet creation timed out. This session is no longer valid — please ask the creator to start a new wallet.',
                 )
               : err.message === 'CEREMONY_STUCK'
-              ? t(
-                  'Session out of sync with the server. This can happen if a device was restarted during the ceremony — please ask the creator to start a new wallet.',
-                )
-              : err.message === 'CEREMONY_VERSION_MISMATCH'
-              ? t(
-                  'A co-signer is running an incompatible app version. Everyone must update to the same version — please ask the creator to start a new wallet.',
-                )
-              : err.message || t('Failed to resume ceremony');
+                ? t(
+                    'Session out of sync with the server. This can happen if a device was restarted during the ceremony — please ask the creator to start a new wallet.',
+                  )
+                : err.message === 'CEREMONY_VERSION_MISMATCH'
+                  ? t(
+                      'A co-signer is running an incompatible app version. Everyone must update to the same version — please ask the creator to start a new wallet.',
+                    )
+                  : err.message || t('Failed to resume ceremony');
           dispatch(
             showBottomNotificationModal({
               type: 'error',
@@ -523,14 +523,14 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
               'Session out of sync with the server. This can happen if a device was restarted during the ceremony — please ask the creator to start a new wallet.',
             )
           : err.message === 'CEREMONY_TIMEOUT'
-          ? t(
-              'The wallet creation timed out. This session is no longer valid — please ask the creator to start a new wallet.',
-            )
-          : err.message === 'CEREMONY_VERSION_MISMATCH'
-          ? t(
-              'A co-signer is running an incompatible app version. Everyone must update to the same version — please ask the creator to start a new wallet.',
-            )
-          : t('Failed to join wallet. Please try again.');
+            ? t(
+                'The wallet creation timed out. This session is no longer valid — please ask the creator to start a new wallet.',
+              )
+            : err.message === 'CEREMONY_VERSION_MISMATCH'
+              ? t(
+                  'A co-signer is running an incompatible app version. Everyone must update to the same version — please ask the creator to start a new wallet.',
+                )
+              : t('Failed to join wallet. Please try again.');
       setJoinError(joinErrMsg);
     }
   };
@@ -614,8 +614,8 @@ const JoinTSSWallet: React.FC<Props> = ({navigation, route}) => {
         currentStep === 2
           ? () => <HeaderBackButton onPress={() => setCurrentStep(1)} />
           : currentStep === 3
-          ? () => null
-          : undefined,
+            ? () => null
+            : undefined,
       headerRight: showMenu
         ? () => <Settings onPress={() => setShowOptions(true)} />
         : undefined,

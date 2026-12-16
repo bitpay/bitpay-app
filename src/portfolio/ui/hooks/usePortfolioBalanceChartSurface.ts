@@ -89,7 +89,7 @@ export function usePortfolioBalanceChartSurface(args: {
     canUseChartDrivenState &&
     (typeof selectedBalance === 'number' ||
       typeof displayedBalance === 'number')
-      ? selectedBalance ?? displayedBalance
+      ? (selectedBalance ?? displayedBalance)
       : undefined;
   const displayedTopBalance =
     typeof chartDrivenBalance === 'number'

@@ -6,8 +6,7 @@ import {SwapCryptoPrefetchedData} from './swap-crypto.models';
 let _prefetchedSwapData: SwapCryptoPrefetchedData | undefined;
 
 export const getSwapCryptoPrefetchedData = ():
-  | SwapCryptoPrefetchedData
-  | undefined => _prefetchedSwapData;
+  SwapCryptoPrefetchedData | undefined => _prefetchedSwapData;
 
 export const setSwapCryptoPrefetchedData = (
   data: SwapCryptoPrefetchedData,

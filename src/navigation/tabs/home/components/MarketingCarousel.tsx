@@ -527,8 +527,8 @@ const Dot: React.FC<
           backgroundColor: active
             ? Action
             : theme.dark
-            ? LightBlack
-            : NeutralSlate,
+              ? LightBlack
+              : NeutralSlate,
         },
         style,
       ]}

@@ -46,8 +46,7 @@ const AGREEMENT_ACTION: {[method in TransakHeadlessPaymentMethod]: string} = {
 };
 
 export type TransakHeadlessDisclaimerSegment =
-  | string
-  | {text: string; url: string};
+  string | {text: string; url: string};
 
 const styles = StyleSheet.create({
   aboveButton: {

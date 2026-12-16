@@ -1,6 +1,6 @@
 import {getChartedWalletIds, getUnchartedWallets} from './getUnchartedWallets';
 
-const wallet = (id: string, fiat: number) => ({id, balance: {fiat}} as any);
+const wallet = (id: string, fiat: number) => ({id, balance: {fiat}}) as any;
 
 describe('getUnchartedWallets', () => {
   it('lists wallets with a balance the chart did not draw, largest first', () => {

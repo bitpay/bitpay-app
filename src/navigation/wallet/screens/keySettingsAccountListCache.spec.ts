@@ -35,7 +35,7 @@ const makeKey = ({
         hideAccount: false,
       },
     },
-  } as any);
+  }) as any;
 
 describe('keySettingsAccountListCache', () => {
   it('isolates the cached list by key', () => {

@@ -20,7 +20,7 @@ const buildRequest = (method: string, params: any, topic = TOPIC) =>
     id: 1,
     params: {chainId: 'eip155:1', request: {method, params}},
     topic,
-  } as any);
+  }) as any;
 
 describe('getSessionAddresses', () => {
   it('strips the chain prefix from each account', () => {

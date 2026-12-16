@@ -61,7 +61,7 @@ const makeWallet = (overrides: Partial<Wallet> = {}): Wallet =>
     isScanning: false,
     transactionHistory: undefined,
     ...overrides,
-  } as unknown as Wallet);
+  }) as unknown as Wallet;
 
 /** Build a minimal Key stub */
 const makeKey = (overrides: Partial<Key> = {}): Key => ({

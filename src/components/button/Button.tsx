@@ -42,11 +42,7 @@ import type {BitPayTheme} from '../../themes/bitpay';
 
 export type ButtonState = 'loading' | 'success' | 'failed' | null | undefined;
 export type ButtonStyle =
-  | 'primary'
-  | 'secondary'
-  | 'cancel'
-  | 'danger'
-  | undefined;
+  'primary' | 'secondary' | 'cancel' | 'danger' | undefined;
 export type ButtonType = 'button' | 'link' | 'pill' | undefined;
 
 interface ButtonProps extends BaseButtonProps {
@@ -149,8 +145,8 @@ const ButtonContainer: React.FC<
     (buttonType === 'link'
       ? LINK_RADIUS
       : buttonType === 'pill'
-      ? PILL_RADIUS
-      : BUTTON_RADIUS);
+        ? PILL_RADIUS
+        : BUTTON_RADIUS);
   return (
     <TouchableOpacity
       style={[
@@ -274,8 +270,8 @@ const getButtonTextColor = ({
         ? Caution50
         : Caution60
       : theme.dark
-      ? Caution70
-      : White;
+        ? Caution70
+        : White;
   }
   return White;
 };
@@ -461,8 +457,8 @@ const getPillTextColor = ({
         ? Caution50
         : Caution60
       : theme.dark
-      ? Caution70
-      : White;
+        ? Caution70
+        : White;
   }
   return theme?.dark ? White : Action;
 };

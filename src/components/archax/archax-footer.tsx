@@ -29,8 +29,8 @@ const ArchaxFooter: React.FC<ArchaxFooterProps> = ({
         matchParentWidth
           ? styles.matchParent
           : isSmallScreen
-          ? styles.smallMargins
-          : styles.regularMargins,
+            ? styles.smallMargins
+            : styles.regularMargins,
       ]}>
       <SubText style={{textAlign: 'center'}}>
         This Financial Promotion has been approved by Archax LTD on March 17,

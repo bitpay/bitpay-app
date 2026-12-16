@@ -564,8 +564,8 @@ export const SelectedOptionContainer: React.FC<
           backgroundColor: noBackground
             ? 'transparent'
             : theme.dark
-            ? LightBlack
-            : NeutralSlate,
+              ? LightBlack
+              : NeutralSlate,
           opacity: disabled ? 0.2 : 1,
         },
         style,

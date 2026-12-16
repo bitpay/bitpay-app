@@ -58,9 +58,7 @@ type CurrencySelectionScreenProps = NativeStackScreenProps<
 
 type CurrencySelectionContextWithoutKey = 'onboarding' | 'createNewKey';
 type CurrencySelectionContextWithKey =
-  | 'addWalletMultisig'
-  | 'addTSSWalletMultisig'
-  | 'addUtxoWallet';
+  'addWalletMultisig' | 'addTSSWalletMultisig' | 'addUtxoWallet';
 
 export type CurrencySelectionParamList =
   | {

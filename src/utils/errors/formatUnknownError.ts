@@ -56,8 +56,8 @@ export const formatUnknownError = (
       err instanceof Error
         ? err.message || err.name
         : typeof err === 'string'
-        ? err
-        : safeStringify(err) ?? String(err);
+          ? err
+          : (safeStringify(err) ?? String(err));
 
     return truncate(message || 'Unknown error', maxLength);
   } catch {

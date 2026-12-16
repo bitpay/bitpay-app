@@ -26,7 +26,7 @@ const makeState = ({
   ({
     APP: {network: appNetwork},
     WALLET: {keys: {key1: {wallets}}, showTestnetWallets},
-  } as any);
+  }) as any;
 
 afterEach(() => syncTestnetWalletsVisibility(makeState()));
 
