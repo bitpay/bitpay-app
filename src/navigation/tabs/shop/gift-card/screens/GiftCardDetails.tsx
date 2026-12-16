@@ -9,8 +9,8 @@ import {
 import {shareNative} from '../../../../../utils/share';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import RNPrint from 'react-native-print';
-import RenderHtml from 'react-native-render-html';
-import TimeAgo from 'react-native-timeago';
+import RenderHtml from '@native-html/render';
+import moment from 'moment';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../../../components/safe-area/SafeAreaView';
@@ -541,14 +541,14 @@ const GiftCardDetails = ({
                   </>
                 ) : (
                   <Paragraph style={{marginBottom: 30}}>
-                    {t('Created')} <TimeAgo time={giftCard.date} />
+                    {t('Created')} {moment(giftCard.date).fromNow()}
                   </Paragraph>
                 )}
               </ClaimCodeBox>
             ) : null}
             {giftCard.pin || defaultClaimCodeType === 'link' ? (
               <Paragraph style={{marginTop: 15}}>
-                {t('Created')} <TimeAgo time={giftCard.date} />
+                {t('Created')} {moment(giftCard.date).fromNow()}
               </Paragraph>
             ) : null}
             {!giftCard.archived || defaultClaimCodeType === 'link' ? (
@@ -659,7 +659,7 @@ const GiftCardDetails = ({
         )}
         {giftCard.status === 'PENDING' ? (
           <Paragraph style={{marginTop: 15}}>
-            {t('Created')} <TimeAgo time={giftCard.date} />
+            {t('Created')} {moment(giftCard.date).fromNow()}
           </Paragraph>
         ) : null}
         <GiftCardTerms terms={cardConfig.terms} />
