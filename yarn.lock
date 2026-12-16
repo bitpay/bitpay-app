@@ -1471,10 +1471,10 @@
     "@bitgo/sdk-lib-mpc" "^10.15.0"
     "@bitpay-labs/bitcore-lib" "^11.11.2"
 
-"@bitpay-labs/bitcore-wallet-client@11.11.9":
-  version "11.11.9"
-  resolved "https://registry.yarnpkg.com/@bitpay-labs/bitcore-wallet-client/-/bitcore-wallet-client-11.11.9.tgz#fd73f5d3d38c4f50dc7e56b748d54e23773d566f"
-  integrity sha512-HYsEXJpkQ03HSHCdAdohDiaix0mNULPd/Mz0ztlFJE+Y0O+rTwYJf8HEmlA7CAUKcSAKX9IqkOFq3SjJZJX71A==
+"@bitpay-labs/bitcore-wallet-client@11.11.10":
+  version "11.11.10"
+  resolved "https://registry.yarnpkg.com/@bitpay-labs/bitcore-wallet-client/-/bitcore-wallet-client-11.11.10.tgz#a2ebaf65f660a578dd265ab40aa5ea16a5b146e4"
+  integrity sha512-ibGn72fMTllje614GNtbbs8q+/t2fDSf032k0GfPOcOuYPCOmkOGjk+MOC6SjX6I4w+TVSJsFAqgl/roVyCZ1g==
   dependencies:
     "@bitpay-labs/bitcore-mnemonic" "^11.11.2"
     "@bitpay-labs/bitcore-tss" "^11.11.5"
@@ -1488,7 +1488,7 @@
     request-promise "^4.2.4"
     sjcl "1.0.9"
     superagent "5.2.2"
-    typescript "5.7.3"
+    typescript "5.9.3"
     uuid "^11.1.0"
 
 "@bitpay-labs/crypto-wallet-core@^11.11.5":
@@ -15759,10 +15759,10 @@ typeforce@^1.11.5:
   resolved "https://registry.yarnpkg.com/typeforce/-/typeforce-1.18.0.tgz#d7416a2c5845e085034d70fcc5b6cc4a90edbfdc"
   integrity sha512-7uc1O8h1M1g0rArakJdf0uLRSSgFcYexrVoKo+bzJd32gd4gDy2L/Z+8/FjPnU9ydY3pEnVPtr9FyscYY60K1g==
 
-typescript@5.7.3:
-  version "5.7.3"
-  resolved "https://registry.yarnpkg.com/typescript/-/typescript-5.7.3.tgz#919b44a7dbb8583a9b856d162be24a54bf80073e"
-  integrity sha512-84MVSjMEHP+FQRPy3pX9sTVV/INIex71s9TL2Gm5FG/WG1SqXeKyZ0k7/blY/4FdOzI12CBy1vGc4og/eus0fw==
+typescript@5.9.3:
+  version "5.9.3"
+  resolved "https://registry.yarnpkg.com/typescript/-/typescript-5.9.3.tgz#5b4f59e15310ab17a216f5d6cf53ee476ede670f"
+  integrity sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==
 
 typescript@6.0.3:
   version "6.0.3"
