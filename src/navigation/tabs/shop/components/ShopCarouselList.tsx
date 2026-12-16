@@ -66,7 +66,7 @@ export default ({
   onItemPress,
 }: {
   items: ShopCarouselItem[];
-  itemComponent: (item: ShopCarouselItem, index: number) => JSX.Element;
+  itemComponent: (item: ShopCarouselItem, index: number) => React.JSX.Element;
   itemWidth?: number;
   itemHeight: number;
   itemWidthInLastSlide?: number;

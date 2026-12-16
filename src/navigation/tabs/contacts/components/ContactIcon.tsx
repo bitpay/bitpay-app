@@ -22,7 +22,7 @@ interface ContactIconProps {
   name?: string;
   coin?: string;
   chain?: string;
-  badge?: JSX.Element;
+  badge?: React.JSX.Element;
   tokenAddress?: string;
   address?: string;
 }

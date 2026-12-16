@@ -232,8 +232,8 @@ interface BoxInputProps extends TextInputProps {
   onFocus?: () => void;
   onBlur?: () => void;
   onSearch?: (...args: any[]) => any;
-  prefix?: () => JSX.Element;
-  suffix?: () => JSX.Element;
+  prefix?: () => React.JSX.Element;
+  suffix?: () => React.JSX.Element;
   error?: any;
   type?: InputType;
   disabled?: boolean;
