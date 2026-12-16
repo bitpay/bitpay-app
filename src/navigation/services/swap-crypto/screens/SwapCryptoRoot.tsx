@@ -1390,6 +1390,11 @@ const SwapCryptoRoot: React.FC = () => {
           reasonForFailure: opts?.reason || 'unknown',
           errorMsg: opts?.errorMsgLog || 'unknown',
           amountFrom: amountFrom || '',
+          amountTo: selectedOffer?.amountReceiving || '',
+          ...getSwapUsdAmounts(
+            amountFrom,
+            Number(selectedOffer?.amountReceiving),
+          ),
           fromCoin:
             fromWalletSelected?.currencyAbbreviation?.toLowerCase() || '',
           fromChain: fromWalletSelected?.chain?.toLowerCase() || '',
@@ -2192,6 +2197,11 @@ const SwapCryptoRoot: React.FC = () => {
           context: 'SwapCryptoRoot - ChangellyCheckout',
           reasonForFailure: 'Time to make the payment expired',
           amountFrom: amountFrom || '',
+          amountTo: selectedOffer?.amountReceiving || '',
+          ...getSwapUsdAmounts(
+            amountFrom,
+            Number(selectedOffer?.amountReceiving),
+          ),
           fromCoin:
             fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
           fromChain: fromWalletSelected.chain?.toLowerCase() || '',
