@@ -46,7 +46,6 @@ import {IS_ANDROID} from '../../../constants';
 import {sleep} from '../../../utils/helper-methods';
 import {shareFile} from '../../../utils/share';
 import {CustomErrorMessage} from '../components/ErrorMessages';
-import Blur from '../../../components/blur/Blur';
 import {useBackupColors} from '../../../components/backup/colors';
 import {EyeGlyph, PrintGlyph} from '../../../components/backup/glyphs';
 import {BackupMethodCard} from '../../../components/backup/BackupCards';
@@ -306,7 +305,7 @@ const RecoveryPhrase = ({navigation, route}: RecoveryPhraseScreenProps) => {
           ),
         );
       }}
-      style={styles.reveal}>
+      style={[styles.reveal, {backgroundColor: `${colors.surfaceMuted}F7`}]}>
       <EyeGlyph color={colors.textPrimary} />
       <BaseText style={styles.revealTitle}>{t('Tap to reveal')}</BaseText>
       <BaseText
@@ -392,12 +391,7 @@ const RecoveryPhrase = ({navigation, route}: RecoveryPhraseScreenProps) => {
               </View>
             ))}
           </View>
-          {revealed ? null : (
-            <>
-              <Blur />
-              {revealButton}
-            </>
-          )}
+          {revealed ? null : revealButton}
         </View>
         {isBackup && revealed ? (
           <Button
