@@ -14,8 +14,8 @@ const ChevronRightSvg: React.FC<{
       ? Slate
       : SlateDark
     : theme.dark
-    ? LinkBlue
-    : Action;
+      ? LinkBlue
+      : Action;
 
   return (
     <Svg width={width} height={height} viewBox="0 0 6 10" fill="none">

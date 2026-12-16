@@ -277,9 +277,9 @@ describe('getTransakHeadlessConnectionWallet', () => {
       id,
       credentials: {},
       isComplete: () => complete,
-    } as unknown as Wallet);
+    }) as unknown as Wallet;
   const makeKey = (wallets: Wallet[], backupComplete = true): Key =>
-    ({wallets, backupComplete} as unknown as Key);
+    ({wallets, backupComplete}) as unknown as Key;
 
   it('returns the first complete wallet of a backed up key', () => {
     expect(

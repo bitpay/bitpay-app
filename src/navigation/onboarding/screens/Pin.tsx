@@ -120,8 +120,8 @@ const PinScreen = ({
     biometryType === BiometryTypes.FaceID
       ? t('Enable Face ID')
       : biometryType === BiometryTypes.TouchID
-      ? t('Enable Touch ID')
-      : t('Enable Biometrics');
+        ? t('Enable Touch ID')
+        : t('Enable Biometrics');
 
   return (
     <SafeAreaView

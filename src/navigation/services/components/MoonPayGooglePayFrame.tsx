@@ -165,8 +165,7 @@ export const MoonPayGooglePayFrame = forwardRef<
           }
           case 'unsupported': {
             const payload = data.payload as
-              | {code?: string; message?: string}
-              | undefined;
+              {code?: string; message?: string} | undefined;
             onUnsupported?.({
               source: 'unsupportedEvent',
               code: payload?.code,

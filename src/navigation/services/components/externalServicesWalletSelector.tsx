@@ -673,12 +673,10 @@ const ExternalServicesWalletSelector: React.FC<
     } else if (createNewWalletData) {
       try {
         if (createNewWalletData.key?.isPrivKeyEncrypted) {
-          if (
-            !(
-              createNewWalletData.currency?.isToken &&
-              createNewWalletData.associatedWallet
-            )
-          ) {
+          if (!(
+            createNewWalletData.currency?.isToken &&
+            createNewWalletData.associatedWallet
+          )) {
             logger.debug('Key is Encrypted. Trying to decrypt...');
             await sleep(500);
             const password = await dispatch(
@@ -852,8 +850,8 @@ const ExternalServicesWalletSelector: React.FC<
               context === 'buyCrypto'
                 ? 'buy'
                 : context === 'sellCrypto'
-                ? 'sell'
-                : undefined
+                  ? 'sell'
+                  : undefined
             }
             livenetOnly={!__DEV__}
             useAsModal={true}

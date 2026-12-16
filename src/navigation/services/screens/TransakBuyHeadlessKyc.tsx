@@ -122,8 +122,8 @@ const ThemedText = React.forwardRef<
       ? Slate30
       : SlateDark
     : theme.dark
-    ? White
-    : Black;
+      ? White
+      : Black;
   return <BaseText ref={ref} style={[{color}, style]} {...rest} />;
 });
 ThemedText.displayName = 'ThemedText';

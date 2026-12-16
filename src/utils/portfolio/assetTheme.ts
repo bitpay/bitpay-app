@@ -24,14 +24,17 @@ const solidTheme = (color: string): AssetTheme => ({
 
 const tokenThemeByCoin: {[key in string]: AssetTheme} = Object.values(
   BitpaySupportedTokens,
-).reduce((acc, token) => {
-  const coinKey = normalize(token.coin);
-  const color = token.theme?.coinColor;
-  if (coinKey && color && !acc[coinKey]) {
-    acc[coinKey] = solidTheme(color);
-  }
-  return acc;
-}, {} as {[key in string]: AssetTheme});
+).reduce(
+  (acc, token) => {
+    const coinKey = normalize(token.coin);
+    const color = token.theme?.coinColor;
+    if (coinKey && color && !acc[coinKey]) {
+      acc[coinKey] = solidTheme(color);
+    }
+    return acc;
+  },
+  {} as {[key in string]: AssetTheme},
+);
 
 export const getAssetTheme = (args: AssetThemeArgs): AssetTheme | undefined => {
   const chain = normalize(args.chain);

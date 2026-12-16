@@ -136,8 +136,8 @@ const UpdateKeyOrWalletName: React.FC<UpdateKeyOrWalletNameScreenProps> = ({
                   context === 'key'
                     ? t('My Key')
                     : context === 'wallet'
-                    ? t('My Wallet')
-                    : t('My Account')
+                      ? t('My Wallet')
+                      : t('My Account')
                 }
                 label={context.toUpperCase() + t(' NAME')}
                 onBlur={onBlur}

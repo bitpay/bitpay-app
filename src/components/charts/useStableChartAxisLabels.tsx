@@ -16,9 +16,7 @@ export type StableChartAxisLabelPayload = {
 };
 
 type GetStableChartAxisLabelPayload = () =>
-  | StableChartAxisLabelPayload
-  | null
-  | undefined;
+  StableChartAxisLabelPayload | null | undefined;
 
 export const useStableChartAxisLabels = (args: {
   getMinPayload: GetStableChartAxisLabelPayload;

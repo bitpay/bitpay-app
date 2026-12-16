@@ -3,12 +3,7 @@
 export type MoonpaySwapEnv = 'sandbox' | 'production';
 
 export type MoonpaySwapVmId =
-  | 'evm'
-  | 'solana'
-  | 'alt-vm'
-  | 'hypercore'
-  | 'tron'
-  | 'ton';
+  'evm' | 'solana' | 'alt-vm' | 'hypercore' | 'tron' | 'ton';
 
 export type MoonpaySwapDirection = 'exact-amount-in' | 'exact-amount-out';
 
@@ -72,8 +67,7 @@ export interface MoonpaySwapQuoteRequestData {
   refundTo?: string;
 }
 
-export interface MoonpaySwapActionRequestData
-  extends MoonpaySwapQuoteRequestData {
+export interface MoonpaySwapActionRequestData extends MoonpaySwapQuoteRequestData {
   sender: string;
   recipient?: string;
   slippage: number;

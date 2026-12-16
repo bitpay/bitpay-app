@@ -970,9 +970,8 @@ const approveWCRequest =
               )}`,
             );
             const connectedWallet = signer.connect(provider);
-            const {hash} = await connectedWallet.sendTransaction(
-              sendTransaction,
-            );
+            const {hash} =
+              await connectedWallet.sendTransaction(sendTransaction);
             resolve(formatJsonRpcResult(id, hash));
             break;
 
@@ -1252,8 +1251,9 @@ const WalletConnectV2UpdateRequests =
   ({id, topic}: {id?: number; topic?: string}): Effect =>
   (dispatch, getState) => {
     const updatedRequests: WCV2RequestType[] =
-      getState().WALLET_CONNECT_V2.requests.filter((request: WCV2RequestType) =>
-        id ? request.id !== id : request.topic !== topic,
+      getState().WALLET_CONNECT_V2.requests.filter(
+        (request: WCV2RequestType) =>
+          id ? request.id !== id : request.topic !== topic,
       );
     dispatch(WalletConnectV2Actions.updateRequests(updatedRequests));
   };

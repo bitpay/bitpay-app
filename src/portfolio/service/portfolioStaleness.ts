@@ -511,10 +511,10 @@ function normalizeUnitDecimalsResolution(
     typeof value === 'number'
       ? value
       : value && typeof value === 'object' && value.ok === true
-      ? typeof value.unitDecimals === 'number'
-        ? value.unitDecimals
-        : undefined
-      : undefined,
+        ? typeof value.unitDecimals === 'number'
+          ? value.unitDecimals
+          : undefined
+        : undefined,
   );
   if (typeof unitDecimals === 'number') {
     return {ok: true, unitDecimals};

@@ -27,7 +27,7 @@ const makeStoredWallet = (args: {
       chain: args.chain || args.coin,
       tokenAddress: args.tokenAddress,
     },
-  } as any);
+  }) as any;
 
 describe('balanceChartData historical rate deps', () => {
   it('requests canonical USD asset histories plus only the BTC bridge for non-USD display quotes', () => {

@@ -75,7 +75,7 @@ describe('sortWalletsByAssetFiatPriority', () => {
       balance: {
         fiat: args.fiat,
       },
-    } as Wallet);
+    }) as Wallet;
 
   it('prioritizes wallets by aggregated asset fiat balance', () => {
     const wallets = [
@@ -183,7 +183,7 @@ describe('buildAssetPreviewRowItemsFromWallets', () => {
         fiatLastDay: args.fiatLastDay,
         crypto: args.crypto,
       },
-    } as Wallet);
+    }) as Wallet;
 
   it('reuses an externally supplied asset order while aggregating live balances', () => {
     const rows = buildAssetPreviewRowItemsFromWallets({
@@ -417,7 +417,7 @@ describe('legacy wallet-level V4 last-day PnL helpers', () => {
         fiat: args.fiat,
         fiatLastDay: args.fiatLastDay,
       },
-    } as Wallet);
+    }) as Wallet;
 
   it('mixes V4-derived previous fiat and per-wallet V3 fallback before aggregating', () => {
     const wallets = [
@@ -552,7 +552,7 @@ describe('getWalletsMatchingExchangeRateAsset', () => {
         satPending: 0,
         crypto: String((args.sat ?? 0) / 100000000),
       },
-    } as Wallet);
+    }) as Wallet;
 
   it('excludes zero-balance wallets by default', () => {
     const wallets = [

@@ -163,23 +163,26 @@ export const rehydrateWalletSecrets =
     }
 
     try {
-      const keys = keyIds.reduce((rehydrated, keyId) => {
-        const key = WALLET.keys[keyId];
-        const properties = secrets.byKeyId[keyId] || key.properties;
+      const keys = keyIds.reduce(
+        (rehydrated, keyId) => {
+          const key = WALLET.keys[keyId];
+          const properties = secrets.byKeyId[keyId] || key.properties;
 
-        const wallets = (key.wallets || []).map(wallet =>
-          withCredentialSecrets(wallet, secrets, keyId),
-        );
-        const withSecrets = withTssSessionSecrets(
-          properties ? {...key, properties, wallets} : {...key, wallets},
-          secrets,
-        );
-        rehydrated[keyId] = properties
-          ? bootstrapKey(withSecrets, keyId) || withSecrets
-          : withSecrets;
-        rehydrated[keyId].wallets = bootstrapWallets(wallets);
-        return rehydrated;
-      }, {} as {[keyId: string]: any});
+          const wallets = (key.wallets || []).map(wallet =>
+            withCredentialSecrets(wallet, secrets, keyId),
+          );
+          const withSecrets = withTssSessionSecrets(
+            properties ? {...key, properties, wallets} : {...key, wallets},
+            secrets,
+          );
+          rehydrated[keyId] = properties
+            ? bootstrapKey(withSecrets, keyId) || withSecrets
+            : withSecrets;
+          rehydrated[keyId].wallets = bootstrapWallets(wallets);
+          return rehydrated;
+        },
+        {} as {[keyId: string]: any},
+      );
 
       dispatch({
         type: WalletActionTypes.SUCCESS_REHYDRATE_WALLET_SECRETS,

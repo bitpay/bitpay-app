@@ -248,9 +248,9 @@ const BalanceHistoryChart = ({
     displayModel.showSkeleton &&
     !!populateProgress?.total;
   const populateCompleted = hasPopulateCaption
-    ? populateProgress?.completed ?? 0
+    ? (populateProgress?.completed ?? 0)
     : 0;
-  const populateTotal = hasPopulateCaption ? populateProgress?.total ?? 0 : 0;
+  const populateTotal = hasPopulateCaption ? (populateProgress?.total ?? 0) : 0;
   const chartPlaceholder = React.useMemo(() => {
     if (displayModel.showErrorState) {
       return (

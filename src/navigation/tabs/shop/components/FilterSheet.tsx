@@ -120,8 +120,8 @@ const PillText = ({
               ? LightBlack
               : White
             : theme.dark
-            ? White
-            : Action,
+              ? White
+              : Action,
         },
         style,
       ]}
@@ -140,10 +140,13 @@ interface Props extends SheetParams {
 }
 
 export const initializeCategoryMap = (categories: string[]) => {
-  return categories.reduce((map, category) => {
-    map[category] = false;
-    return map;
-  }, {} as {[category: string]: boolean});
+  return categories.reduce(
+    (map, category) => {
+      map[category] = false;
+      return map;
+    },
+    {} as {[category: string]: boolean},
+  );
 };
 
 const FilterSheet = ({

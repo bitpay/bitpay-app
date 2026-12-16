@@ -32,7 +32,4 @@ interface clearRateState {
 }
 
 export type RateActionType =
-  | successGetRates
-  | failedGetRates
-  | updateCacheKey
-  | clearRateState;
+  successGetRates | failedGetRates | updateCacheKey | clearRateState;

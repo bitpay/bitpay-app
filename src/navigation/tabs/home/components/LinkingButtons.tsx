@@ -101,8 +101,8 @@ const LinkButton: React.FC<React.ComponentProps<typeof TouchableOpacity>> = ({
       ? '#223358'
       : '#546acb'
     : theme.dark
-    ? Midnight
-    : Action;
+      ? Midnight
+      : Action;
   return (
     <TouchableOpacity
       style={[styles.linkButton, {backgroundColor}, style]}

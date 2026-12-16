@@ -56,14 +56,14 @@ export const ResultView = ({
     tone === 'warn'
       ? Warning25
       : tone === 'error'
-      ? Caution25
-      : colors.iconButtonBg;
+        ? Caution25
+        : colors.iconButtonBg;
   const foreground =
     tone === 'warn'
       ? Warning
       : tone === 'error'
-      ? Caution
-      : colors.iconButtonGlyph;
+        ? Caution
+        : colors.iconButtonGlyph;
   const Glyph =
     icon === 'bang' ? BangGlyph : icon === 'check' ? CheckGlyph : CloudGlyph;
   return (

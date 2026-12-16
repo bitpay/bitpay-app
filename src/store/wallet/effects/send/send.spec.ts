@@ -56,7 +56,7 @@ const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
 const ONE_ETH_WEI = '1000000000000000000';
 
 const dispatch = (action: any): any =>
-  typeof action === 'function' ? action(dispatch, () => ({} as any)) : action;
+  typeof action === 'function' ? action(dispatch, () => ({}) as any) : action;
 
 const buildRequest = (swapAmount?: string) =>
   ({
@@ -79,7 +79,7 @@ const buildRequest = (swapAmount?: string) =>
     swapAmount,
     swapFromChain: 'eth',
     swapFromCurrencyAbbreviation: 'eth',
-  } as any);
+  }) as any;
 
 const buildProposal = (swapAmount?: string) =>
   dispatch(
@@ -112,7 +112,7 @@ describe('a transaction requested over walletConnect', () => {
           },
         },
       },
-    } as any);
+    }) as any;
 
   const walletDispatch = (action: any): any =>
     typeof action === 'function' ? action(walletDispatch, walletState) : action;
@@ -224,7 +224,7 @@ const makeTssBchWallet = (overrides: any = {}) =>
     credentials: {chain: 'bch'},
     createTxProposal: jest.fn((txp: any, cb: any) => cb(null, txp)),
     ...overrides,
-  } as any);
+  }) as any;
 
 describe('createTxProposal', () => {
   it('forces signingMethod ecdsa for a TSS BCH wallet', async () => {
@@ -271,7 +271,7 @@ describe('hardware wallet keys', () => {
       credentials: {chain: 'btc', coin: 'btc', network: 'livenet'},
       createTxProposal: jest.fn(),
       publishTxProposal: jest.fn(),
-    } as any);
+    }) as any;
 
   it('rejects startSendPayment before creating a proposal', async () => {
     const store = configureTestStore({});
@@ -447,7 +447,7 @@ describe('sendCrypto', () => {
           },
         },
       },
-    } as any);
+    }) as any;
 
   afterEach(() => {
     jest.restoreAllMocks();

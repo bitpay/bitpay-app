@@ -120,8 +120,7 @@ export const getCachedAccountTransactionHistory = ({
 
   for (const wallet of wallets) {
     const cached = (wallet as any)?.transactionHistory as
-      | CachedWalletTransactionHistory
-      | undefined;
+      CachedWalletTransactionHistory | undefined;
 
     if (!wallet?.id || !cached?.transactions?.length) {
       continue;

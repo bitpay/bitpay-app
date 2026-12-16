@@ -174,8 +174,7 @@ export interface SearchableItem {
   };
   total?: number;
   accounts?:
-    | string[]
-    | (AccountRowProps & {assetsByChain?: AssetsByChainData[]})[]; // Additional properties specific to AssetList
+    string[] | (AccountRowProps & {assetsByChain?: AssetsByChainData[]})[]; // Additional properties specific to AssetList
   data?: TransactionProposal[] | AssetsByChainData[]; // Additional properties specific to TransactionHistory or AssetList
   currency?: CurrencyOpts; // Additional properties specific to AddWallet context
 }

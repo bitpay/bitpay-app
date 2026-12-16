@@ -408,8 +408,8 @@ const TransactionProposalNotifications = () => {
                       n: tssMetadata.n,
                     })
                   : n > 1
-                  ? t('- Multisig {{m}}/{{n}}', {m, n})
-                  : null}
+                    ? t('- Multisig {{m}}/{{n}}', {m, n})
+                    : null}
                 {walletKeyId.includes('readonly') ? t('- Read Only') : null}
               </ListItemSubText>
             </CurrencyColumn>

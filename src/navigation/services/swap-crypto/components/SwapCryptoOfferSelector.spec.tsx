@@ -108,7 +108,7 @@ const makeWallet = (currencyAbbreviation: string, chain: string, quote: any) =>
     network: 'livenet',
     balance: {cryptoSpendable: '100'},
     moonpaySwapGetQuote: jest.fn().mockResolvedValue({body: quote}),
-  } as any);
+  }) as any;
 
 const selector = (
   walletFrom: any,

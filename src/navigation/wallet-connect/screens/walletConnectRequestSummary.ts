@@ -31,8 +31,7 @@ const decode = <T>(read: () => T): T | undefined => {
 };
 
 export type MessageView =
-  | {kind: 'fields'; value: {[key: string]: any}}
-  | {kind: 'raw'; value: string};
+  {kind: 'fields'; value: {[key: string]: any}} | {kind: 'raw'; value: string};
 
 const TYPED_DATA_METHODS: string[] = [
   EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA,

@@ -39,8 +39,7 @@ describe('scheduleAfterInteractionsAndFrames', () => {
 
   const flushIdleCallback = async () => {
     const callback = idleCallbacks.values().next().value as
-      | (() => void)
-      | undefined;
+      (() => void) | undefined;
     expect(callback).toBeDefined();
     callback?.();
     jest.advanceTimersByTime(0);

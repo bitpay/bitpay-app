@@ -2042,12 +2042,10 @@ const SwapCryptoRoot: React.FC = () => {
     } else if (createToWalletData) {
       try {
         if (createToWalletData.key?.isPrivKeyEncrypted) {
-          if (
-            !(
-              createToWalletData.currency?.isToken &&
-              createToWalletData.associatedWallet
-            )
-          ) {
+          if (!(
+            createToWalletData.currency?.isToken &&
+            createToWalletData.associatedWallet
+          )) {
             logger.debug('Key is Encrypted. Trying to decrypt...');
             await sleep(500);
             const password = await dispatch(
@@ -2689,7 +2687,7 @@ const SwapCryptoRoot: React.FC = () => {
       const errStr =
         err instanceof Error
           ? err.message
-          : err?.err?.message ?? JSON.stringify(err);
+          : (err?.err?.message ?? JSON.stringify(err));
       const log = `${service}Checkout createTxProposal error: ${errStr}`;
       logger.error(log);
       const errorMessageConfig = await dispatch(
@@ -2901,9 +2899,8 @@ const SwapCryptoRoot: React.FC = () => {
         );
         const maxRequestData = {...requestData, amount: maxAmount};
         try {
-          const _data = await fromWalletSelected.moonpaySwapGetAction(
-            maxRequestData,
-          );
+          const _data =
+            await fromWalletSelected.moonpaySwapGetAction(maxRequestData);
           actionData = (_data as any)?.body ?? _data;
         } catch (err) {
           if (isStale()) {
@@ -3338,7 +3335,7 @@ const SwapCryptoRoot: React.FC = () => {
       const errStr =
         err instanceof Error
           ? err.message
-          : err?.err?.message ?? JSON.stringify(err);
+          : (err?.err?.message ?? JSON.stringify(err));
       const log = `moonpaySwapCheckout createTxProposal error: ${errStr}`;
       logger.error(log);
       const errorMessageConfig = await dispatch(
@@ -4646,8 +4643,8 @@ const SwapCryptoRoot: React.FC = () => {
                                   color: paymentExpired
                                     ? Caution
                                     : theme.dark
-                                    ? Slate30
-                                    : SlateDark,
+                                      ? Slate30
+                                      : SlateDark,
                                 }}>
                                 {remainingTimeStr}
                               </OfferSelectorText>
@@ -4804,8 +4801,8 @@ const SwapCryptoRoot: React.FC = () => {
         modalTitle={t('Swap Amount')}
         context={'swapCrypto'}
         limitsOpts={{
+          // @ts-ignore
           maxWalletAmount:
-            // @ts-ignore
             fromWalletSelected?.balance?.cryptoSpendable?.replaceAll(',', ''),
           limits: swapLimits,
         }}

@@ -38,8 +38,7 @@ export const prefetchEncryptionKey = (): void => {
 
 /** The in-flight read, at most once; undefined if none was started. */
 export const takePrefetchedEncryptionKey = ():
-  | ReturnType<typeof Keychain.getGenericPassword>
-  | undefined => {
+  ReturnType<typeof Keychain.getGenericPassword> | undefined => {
   const result = prefetched;
   prefetched = undefined;
   return result;

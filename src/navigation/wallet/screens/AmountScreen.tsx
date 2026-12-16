@@ -75,9 +75,7 @@ export interface AmountScreenParamList {
   tokenAddress?: string;
   context?: string;
   headerTitle?:
-    | string
-    | ((props: HeaderTitleProps) => React.ReactNode)
-    | undefined;
+    string | ((props: HeaderTitleProps) => React.ReactNode) | undefined;
   wallet?: Wallet;
   sendTo?: {
     name: string | undefined;

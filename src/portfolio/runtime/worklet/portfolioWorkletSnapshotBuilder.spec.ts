@@ -19,7 +19,7 @@ const makeReceivedTx = (args: {
     action: 'received',
     amount: args.amountAtomic,
     fees: '0',
-  } as any);
+  }) as any;
 
 const makeSentTx = (args: {
   txid: string;
@@ -35,7 +35,7 @@ const makeSentTx = (args: {
     action: 'sent',
     amount: args.amountAtomic,
     fees: args.feeAtomic ?? '0',
-  } as any);
+  }) as any;
 
 const createBtcBuilderState = ({
   walletId,

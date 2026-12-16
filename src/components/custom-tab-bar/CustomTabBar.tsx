@@ -109,8 +109,8 @@ const CustomTabBar: React.FC<MaterialTopTabBarProps> = ({
                   color: dark
                     ? NeutralSlate
                     : isFocused
-                    ? NeutralSlate
-                    : SlateDark,
+                      ? NeutralSlate
+                      : SlateDark,
                 },
               ]}>
               {tabBarLabel}

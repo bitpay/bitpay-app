@@ -112,11 +112,9 @@ const QUICK_CRYPTO_ENUMS: QuickCryptoEnums = {
   },
 };
 let sharedBoxedNitroFetchOnJS:
-  | BoxedHybridObjectLike<NitroFetchHybrid>
-  | undefined;
+  BoxedHybridObjectLike<NitroFetchHybrid> | undefined;
 let sharedBoxedNitroModulesProxyOnJS:
-  | BoxedHybridObjectLike<NitroModulesLike>
-  | undefined;
+  BoxedHybridObjectLike<NitroModulesLike> | undefined;
 
 function getBitcoreLibOnJS(): any {
   const globalRef = globalThis as GlobalWithPortfolioSigningContext;
@@ -742,8 +740,7 @@ export function clearPortfolioTxHistorySigningDispatchContextOnRuntime(): void {
 }
 
 export function getPortfolioTxHistorySigningDispatchContextOnRuntime():
-  | PortfolioTxHistorySigningDispatchContext
-  | undefined {
+  PortfolioTxHistorySigningDispatchContext | undefined {
   'worklet';
 
   return (globalThis as GlobalWithPortfolioSigningContext)[

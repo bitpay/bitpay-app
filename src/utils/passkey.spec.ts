@@ -55,8 +55,8 @@ function makeErrorResponse(
     body === undefined
       ? ''
       : typeof body === 'string'
-      ? body
-      : JSON.stringify(body);
+        ? body
+        : JSON.stringify(body);
   return {
     ok: false,
     status,

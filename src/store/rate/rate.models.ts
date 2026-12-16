@@ -130,13 +130,11 @@ export const hasValidSeriesForCoin = (args: {
         args.freshnessDurationSeconds ?? HISTORIC_RATES_CACHE_DURATION,
       );
       const fetchedOn = cachedSeries?.fetchedOn;
-      if (
-        !(
-          typeof fetchedOn === 'number' &&
-          Number.isFinite(fetchedOn) &&
-          Date.now() - fetchedOn <= freshnessDurationSeconds * 1000
-        )
-      ) {
+      if (!(
+        typeof fetchedOn === 'number' &&
+        Number.isFinite(fetchedOn) &&
+        Date.now() - fetchedOn <= freshnessDurationSeconds * 1000
+      )) {
         return false;
       }
     }

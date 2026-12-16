@@ -48,8 +48,4 @@ interface ResetKyc {
 }
 
 export type SumSubActionType =
-  | SetKyc
-  | SetSdkStatus
-  | SetBannerAck
-  | SetGetVerifiedDismissed
-  | ResetKyc;
+  SetKyc | SetSdkStatus | SetBannerAck | SetGetVerifiedDismissed | ResetKyc;

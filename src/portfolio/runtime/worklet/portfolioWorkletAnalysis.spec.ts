@@ -43,7 +43,7 @@ const createStoredWallet = () =>
       network: 'livenet',
       coin: 'btc',
     },
-  } as any);
+  }) as any;
 
 const createStoredTokenWallet = () =>
   ({
@@ -69,14 +69,14 @@ const createStoredTokenWallet = () =>
         symbol: 'usdc',
       },
     },
-  } as any);
+  }) as any;
 
 const makeJsonResponse = (body: unknown, status = 200) =>
   ({
     ok: status >= 200 && status < 300,
     status,
     bodyString: JSON.stringify(body),
-  } as FakeNitroResponse);
+  }) as FakeNitroResponse;
 
 const createWorkletConfig = () => ({
   storage: createFakeWorkletStorage(),

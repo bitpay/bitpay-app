@@ -365,7 +365,7 @@ describe('serverAssistedImport – progress queue', () => {
   let emitter: any;
   let show: jest.SpyInstance;
 
-  const wallet = (walletId: string) => ({credentials: {walletId}} as any);
+  const wallet = (walletId: string) => ({credentials: {walletId}}) as any;
 
   beforeEach(() => {
     jest.useFakeTimers();

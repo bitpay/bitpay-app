@@ -130,8 +130,8 @@ const Banner = ({
           backgroundColor: containerBgColor
             ? containerBgColor
             : theme.dark
-            ? LightBlack
-            : NeutralSlate,
+              ? LightBlack
+              : NeutralSlate,
           minHeight: height || BANNER_HEIGHT,
         },
       ]}>

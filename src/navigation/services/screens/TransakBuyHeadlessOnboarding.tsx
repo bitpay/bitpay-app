@@ -249,8 +249,8 @@ const TransakBuyHeadlessOnboarding = ({
     paymentMethod === 'apple_pay'
       ? 'Apple Pay'
       : paymentMethod === 'google_pay'
-      ? 'Google Pay'
-      : undefined;
+        ? 'Google Pay'
+        : undefined;
 
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState<string>(initialEmail ?? '');

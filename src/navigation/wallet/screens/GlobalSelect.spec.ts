@@ -81,7 +81,7 @@ describe('custom modal list preloading', () => {
       balance: {sat: 100},
       isComplete: () => true,
       ...overrides,
-    } as any);
+    }) as any;
 
   it('reuses a warm list while its currencies and wallets are unchanged', () => {
     const wallet = makeWallet();

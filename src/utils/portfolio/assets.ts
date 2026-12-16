@@ -625,13 +625,13 @@ export const buildAssetPreviewRowItemsFromWallets = (args: {
       deltaFiat: legacyPnl
         ? formatAssetRowDeltaFiat(legacyPnl.deltaFiat, quoteCurrency)
         : showPnlPlaceholder
-        ? UNAVAILABLE_ASSET_ROW_DELTA_FIAT
-        : '',
+          ? UNAVAILABLE_ASSET_ROW_DELTA_FIAT
+          : '',
       deltaPercent: legacyPnl
         ? formatAssetRowDeltaPercent(legacyPnl.percent)
         : showPnlPlaceholder
-        ? UNAVAILABLE_ASSET_ROW_DELTA_PERCENT
-        : '',
+          ? UNAVAILABLE_ASSET_ROW_DELTA_PERCENT
+          : '',
       isPositive: legacyPnl?.isPositive ?? true,
       hasRate: group.fiatValue > 0,
       hasPnl: !!legacyPnl,
@@ -1223,21 +1223,21 @@ const getWalletUnitInfo = (
         typeof credentialsTokenDecimals === 'number'
           ? credentialsTokenDecimals
           : typeof tokenDataUnitDecimals === 'number'
-          ? tokenDataUnitDecimals
-          : typeof supportedUnitDecimals === 'number'
-          ? supportedUnitDecimals
-          : 0,
+            ? tokenDataUnitDecimals
+            : typeof supportedUnitDecimals === 'number'
+              ? supportedUnitDecimals
+              : 0,
       unitToSatoshi:
         typeof credentialsTokenDecimals === 'number' &&
         credentialsTokenDecimals >= 0
           ? Math.pow(10, credentialsTokenDecimals)
           : typeof tokenDataUnitToSatoshi === 'number' &&
-            tokenDataUnitToSatoshi > 0
-          ? tokenDataUnitToSatoshi
-          : typeof supportedUnitToSatoshi === 'number' &&
-            supportedUnitToSatoshi > 0
-          ? supportedUnitToSatoshi
-          : inferUnitToSatoshiFromLiveBalance() || 1,
+              tokenDataUnitToSatoshi > 0
+            ? tokenDataUnitToSatoshi
+            : typeof supportedUnitToSatoshi === 'number' &&
+                supportedUnitToSatoshi > 0
+              ? supportedUnitToSatoshi
+              : inferUnitToSatoshiFromLiveBalance() || 1,
     };
   }
 

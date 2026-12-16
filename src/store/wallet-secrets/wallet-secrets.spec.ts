@@ -290,7 +290,7 @@ describe('migrateWalletSecrets', () => {
           secretsMigrated: false,
           ...walletState,
         },
-      } as any);
+      }) as any;
 
     await migrateWalletSecrets(flush, removeBackups, resumeBackups)(
       dispatch as any,

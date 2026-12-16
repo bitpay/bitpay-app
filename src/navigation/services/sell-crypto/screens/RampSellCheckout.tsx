@@ -504,7 +504,7 @@ const RampSellCheckout: React.FC = () => {
       const errStr =
         err instanceof Error
           ? err.message
-          : err?.err?.message ?? JSON.stringify(err);
+          : (err?.err?.message ?? JSON.stringify(err));
       const log = `rampSellCheckout createTxProposal error: ${errStr}`;
       logger.error(log);
       const errorMessageConfig = await dispatch(
@@ -966,8 +966,8 @@ const RampSellCheckout: React.FC = () => {
                     color: paymentExpired
                       ? Caution
                       : theme.dark
-                      ? White
-                      : Black,
+                        ? White
+                        : Black,
                   }}>
                   {remainingTimeStr === 'expired'
                     ? t('Expired')
