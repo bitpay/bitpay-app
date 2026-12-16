@@ -25,7 +25,7 @@ import {
   RESULTS,
   PERMISSIONS,
 } from 'react-native-permissions';
-import uuid from 'react-native-uuid';
+import crypto from 'crypto';
 import * as AppActions from './app.actions';
 import BitPayApi from '../../api/bitpay';
 import GraphQlApi from '../../api/graphql';
@@ -634,7 +634,7 @@ const createBrazeEid = (): Effect<string | undefined> => dispatch => {
   try {
     logManager.info('[Braze] Generating EID for BWS user...');
 
-    const eid = uuid.v4().toString();
+    const eid = crypto.randomUUID();
     dispatch(setBrazeEid(eid));
 
     logManager.info('[Braze] Generated EID for BWS user.');
