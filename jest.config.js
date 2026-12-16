@@ -3,7 +3,7 @@ process.env.NODE_ENV = 'test';
 
 module.exports = {
   preset: '@react-native/jest-preset',
-  resolver: '<rootDir>/test/reanimatedResolver.js',
+  resolver: 'react-native-reanimated/jest/resolver',
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFiles: [
     '<rootDir>/node_modules/react-native-gesture-handler/jestSetup.js',
