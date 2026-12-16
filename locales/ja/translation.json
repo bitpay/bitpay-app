@@ -1945,6 +1945,7 @@
   "The wallet you are using does not match the network and/or the currency of the address provided": "ご利用中のウォレットは、提供されたアドレスのネットワークおよび（または）通貨と合致しません",
   "Theme": "テーマ",
   "There are currently no offers that satisfy your request. Please try again later.": "現在、ご要望に合うオファーはありません。後でもう一度お試しください。",
+  "There are currently no swap transactions": "現在、交換取引はありません",
   "There are currently no transactions with Banxa": "現在、Banxa との取引はありません",
   "There are currently no transactions with Changelly": "現在、Changellyとの取引はありません",
   "There are currently no transactions with Moonpay": "現在、MoonPay との取引はありません",

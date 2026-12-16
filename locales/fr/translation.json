@@ -1962,6 +1962,7 @@
   "The wallet you are using does not match the network and/or the currency of the address provided": "Le portefeuille que vous utilisez ne correspond pas au réseau et/ou à la devise de l'adresse fournie",
   "Theme": "Thème",
   "There are currently no offers that satisfy your request. Please try again later.": "Il n'y a actuellement aucune offre correspondant à votre demande. Veuillez réessayer ultérieurement.",
+  "There are currently no swap transactions": "Il n'y a actuellement aucun échange",
   "There are currently no transactions with Banxa": "Il n'y a actuellement aucune transaction avec Banxa",
   "There are currently no transactions with Changelly": "Il n'y a actuellement aucune transaction avec Changelly",
   "There are currently no transactions with Moonpay": "Il n'y a actuellement aucune transaction avec MoonPay",

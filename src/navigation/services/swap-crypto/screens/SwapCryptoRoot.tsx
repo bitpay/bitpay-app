@@ -3742,10 +3742,7 @@ const SwapCryptoRoot: React.FC = () => {
               params: {screen: TabsScreens.HOME},
             },
             {
-              name:
-                selectedOffer?.key === 'moonpay'
-                  ? ExternalServicesSettingsScreens.MOONPAY_SWAP_SETTINGS
-                  : ExternalServicesSettingsScreens.CHANGELLY_SETTINGS,
+              name: ExternalServicesSettingsScreens.SWAP_HISTORY_SELECTOR,
             },
           ],
         }),
