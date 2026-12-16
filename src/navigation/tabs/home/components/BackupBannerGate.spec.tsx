@@ -1,6 +1,6 @@
 import React from 'react';
 import {Provider} from 'react-redux';
-import {act, cleanup, fireEvent, render} from '@test/render';
+import {act, cleanup, cleanupAsync, fireEvent, render} from '@test/render';
 import configureTestStore from '@test/store';
 import BackupBannerGate, {BACKUP_NUDGE_DELAY_MS} from './BackupBannerGate';
 import {showBottomNotificationModal} from '../../../../store/app/app.actions';
@@ -216,7 +216,7 @@ describe('BackupBannerGate', () => {
     const creatingStore = buildStore({onboardingKeyStatus: 'creating'});
     renderGate(creatingStore);
     await flushPromises();
-    cleanup();
+    await cleanupAsync();
     renderGate(buildStore(), false);
     await flushPromises();
 
