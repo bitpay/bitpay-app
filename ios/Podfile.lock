@@ -36,7 +36,7 @@ PODS:
     - BrazeKit (= 14.0.4)
   - BVLinearGradient (2.8.3):
     - React-Core
-  - CookieManager (6.3.0):
+  - CookieManager (7.1.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -1519,8 +1519,28 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-get-random-values (1.11.0):
+  - react-native-get-random-values (2.1.0):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
     - React-Core
+    - React-Core-prebuilt
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - react-native-in-app-review (4.4.2):
     - React-Core
   - react-native-keyevent (0.3.1):
@@ -2382,8 +2402,28 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNLocalize (2.2.4):
+  - RNLocalize (3.8.1):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
     - React-Core
+    - React-Core-prebuilt
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - RNOS (1.2.6):
     - React
   - RNPermissions (5.7.1):
@@ -3212,7 +3252,7 @@ SPEC CHECKSUMS:
   BrazeLocation: d6938a737f123bb9e6632246d1abea40eeb12768
   BrazeUI: 1d733e1dea4d81f95f261b52cc6e4b91a0eccca8
   BVLinearGradient: 880f91a7854faff2df62518f0281afb1c60d49a3
-  CookieManager: 74f8e3b1b3a52d8a073ee30d1696bfe78a41c5b1
+  CookieManager: 44f56f71dc7c11cf234b2c02b11a1339b202bd9e
   DoubleConversion: e85e4faac763226bfd1cc4c6a98d8355149b27a5
   fast_float: 908e5ee35999f3d91af4b962ac951acac591866c
   FBLazyVector: 1f950f55bf9d0f1130874f80ff0932945b97e2a8
@@ -3276,7 +3316,7 @@ SPEC CHECKSUMS:
   react-native-compat: 21163c6f153dd8e93c356a789cea68e2337caa69
   react-native-config: 5330c8258265c1e5fdb8c009d2cabd6badd96727
   react-native-document-picker: 374d1b6b9f135b8f6d14857828446a4a42365f76
-  react-native-get-random-values: 21325b2244dfa6b58878f51f9aa42821e7ba3d06
+  react-native-get-random-values: 8987acd13b46a9fa797babb4266540c6e535e6aa
   react-native-in-app-review: bb863fb300f2c716479c4285201df746cf5e20a2
   react-native-keyevent: fa167ff93e90b5d86b1678885669ff8ec099bf09
   react-native-mail: 8fdcd3aef007c33a6877a18eb4cf7447a1d4ce4a
@@ -3345,7 +3385,7 @@ SPEC CHECKSUMS:
   RNGestureHandler: 43a73ba8eef578f3cc557536dd71a5b227aceade
   RNInAppBrowser: b53e6f6072c931115bc22ac9dc9510ac2cbea62d
   RNKeychain: c21223f99385f30e3353355f1a130c150f23c96d
-  RNLocalize: 0df7970cfc60389f00eb62fd7c097dc75af3fb4f
+  RNLocalize: 7f1f11179e0c6f6664e7d066fb75826df85aa679
   RNOS: 6f2f9a70895bbbfbdad7196abd952e7b01d45027
   RNPermissions: 7acce8dc3d5b0e9e4b87adc9c123951b65012518
   RNQuickAction: 6d404a869dc872cde841ad3147416a670d13fa93
