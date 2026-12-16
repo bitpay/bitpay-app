@@ -27,6 +27,7 @@ import {
 } from '../../../styles/colors';
 import CopySvg from '../../../../assets/img/copy.svg';
 import CopiedSvg from '../../../../assets/img/copied-success.svg';
+import ShareSvg from '../../../../assets/img/share-address.svg';
 import GhostSvg from '../../../../assets/img/ghost-straight-face.svg';
 import {
   sleep,
@@ -34,6 +35,7 @@ import {
   titleCasing,
   getProtocolsName,
 } from '../../../utils/helper-methods';
+import {shareNative} from '../../../utils/share';
 import {Status, Wallet} from '../../../store/wallet/wallet.models';
 import ReceiveAddressHeader, {
   HeaderContextHandler,
@@ -86,13 +88,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   addressText: {
+    flex: 1,
     fontSize: 16,
     paddingLeft: 5,
-    paddingRight: 20,
+    paddingRight: 10,
   },
   copyImgContainer: {
     borderRightWidth: 1,
     paddingRight: 10,
+    height: 25,
+    justifyContent: 'center',
+  },
+  shareImgContainer: {
+    borderLeftWidth: 1,
+    paddingLeft: 10,
     height: 25,
     justifyContent: 'center',
   },
@@ -183,6 +192,23 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
     if (!copied) {
       Clipboard.setString(address);
       setCopied(true);
+    }
+  };
+
+  // Shares the same value that is copied and encoded in the QR (BCH Cash
+  // Address keeps its protocol prefix).
+  const shareAddress = async () => {
+    haptic('impactLight');
+    try {
+      await dispatch(
+        shareNative(
+          {message: address, title: t('Share Address')},
+          {dialogTitle: t('Share Address'), subject: t('Share Address')},
+        ),
+      );
+    } catch (err) {
+      const errStr = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.warn(`error [shareAddress]: ${errStr}`);
     }
   };
 
@@ -376,6 +402,20 @@ const ReceiveAddress = ({isVisible, closeModal, wallet, context}: Props) => {
                   ? address.replace(protocolPrefix + ':', '')
                   : address}
               </BaseText>
+              <TouchableOpacity
+                onPress={shareAddress}
+                activeOpacity={ActiveOpacity}
+                hitSlop={{top: 15, bottom: 15, right: 10}}
+                accessibilityRole={'button'}
+                accessibilityLabel={t('Share Address')}>
+                <View
+                  style={[
+                    styles.shareImgContainer,
+                    {borderLeftColor: theme.dark ? '#46494E' : LightBlue},
+                  ]}>
+                  <ShareSvg width={17} />
+                </View>
+              </TouchableOpacity>
             </CopyToClipboard>
 
             <View style={styles.qrCodeContainer}>
