@@ -1945,6 +1945,7 @@
   "The wallet you are using does not match the network and/or the currency of the address provided": "您使用的钱包与所提供地址的网络和/或货币不匹配",
   "Theme": "主题",
   "There are currently no offers that satisfy your request. Please try again later.": "目前没有符合您需求的报价。请稍后再试。",
+  "There are currently no swap transactions": "目前没有兑换交易",
   "There are currently no transactions with Banxa": "目前没有与 Banxa 的交易",
   "There are currently no transactions with Changelly": "目前没有与 Changelly 的交易",
   "There are currently no transactions with Moonpay": "目前没有与 MoonPay 的交易",

@@ -1963,6 +1963,7 @@
   "The wallet you are using does not match the network and/or the currency of the address provided": "Используемый кошелёк не соответствует сети и (или) валюте указанного адреса",
   "Theme": "Тема",
   "There are currently no offers that satisfy your request. Please try again later.": "Сейчас нет предложений, соответствующих вашему запросу. Повторите попытку позже.",
+  "There are currently no swap transactions": "На текущий момент обменов нет",
   "There are currently no transactions with Banxa": "Транзакций с Banxa пока нет",
   "There are currently no transactions with Changelly": "На текущий момент транзакций с Changelly нет",
   "There are currently no transactions with Moonpay": "Транзакций с MoonPay пока нет",
