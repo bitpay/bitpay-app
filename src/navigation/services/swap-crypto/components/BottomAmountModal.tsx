@@ -1,5 +1,5 @@
 import React from 'react';
-import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {useTheme} from '../../../../contexts';
 import {Black, White} from '../../../../styles/colors';
 import BottomAmount, {BottomAmountProps, LimitsOpts} from './BottomAmount';
@@ -51,15 +51,14 @@ type BottomAmountModalProps = BottomAmountProps & {
   pillsOpts?: BottomAmountPillsProps;
 };
 
-const AmountModalContainerHOC = gestureHandlerRootHOC(
-  (props: React.PropsWithChildren) => {
-    return (
+const AmountModalContainer = (props: React.PropsWithChildren) => {
+  return (
+    // GestureHandlerRootView defaults to flex: 1; size it to content.
+    <GestureHandlerRootView style={{flex: 0}}>
       <StyledAmountModalContainer>{props.children}</StyledAmountModalContainer>
-    );
-  },
-  // gestureHandlerRootHOC defaults the root to flex: 1; size it to content.
-  {flex: 0},
-);
+    </GestureHandlerRootView>
+  );
+};
 
 const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
   const {
@@ -81,7 +80,7 @@ const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
       isVisible={isVisible}
       backdropOpacity={0.2}
       onBackdropPress={onBackdropPress}>
-      <AmountModalContainerHOC>
+      <AmountModalContainer>
         <BottomAmount
           {...amountProps}
           limitsOpts={limitsOpts}
@@ -90,7 +89,7 @@ const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {
           onAmountChange={onAmountChange}
           pillsOpts={pillsOpts}
         />
-      </AmountModalContainerHOC>
+      </AmountModalContainer>
     </SheetModal>
   );
 };

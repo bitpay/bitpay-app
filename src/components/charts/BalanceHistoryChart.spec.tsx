@@ -216,6 +216,7 @@ jest.mock('react-native-reanimated', () => {
     default: {
       View: ({children, ...props}: any) =>
         ReactLib.createElement(RNView, props, children),
+      createAnimatedComponent: (component: unknown) => component,
     },
     // Match the native hook contract, not the web-only dependency argument.
     useAnimatedStyle: (factory: () => any, ...dependencies: unknown[]) => {

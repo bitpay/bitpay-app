@@ -2272,7 +2272,7 @@ PODS:
     - SDWebImageWebPCoder (~> 0.8.4)
   - RNFS (2.20.0):
     - React-Core
-  - RNGestureHandler (2.33.0):
+  - RNGestureHandler (3.5.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2293,6 +2293,7 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
+    - RNWorklets (>= 0.8.0)
     - Yoga
   - RNInAppBrowser (3.7.0):
     - React-Core
@@ -3274,7 +3275,7 @@ SPEC CHECKSUMS:
   RNDeviceInfo: b32d24c84e40d54b736e62a7d2abd15e1225258d
   RNFastImage: 5c9c9fed9c076e521b3f509fe79e790418a544e8
   RNFS: 4ac0f0ea233904cb798630b3c077808c06931688
-  RNGestureHandler: 43a73ba8eef578f3cc557536dd71a5b227aceade
+  RNGestureHandler: 2c7db4b183f371f438345bdf656be0c7bff32018
   RNInAppBrowser: e36d6935517101ccba0e875bac8ad7b0cb655364
   RNKeychain: c21223f99385f30e3353355f1a130c150f23c96d
   RNLocalize: 0df7970cfc60389f00eb62fd7c097dc75af3fb4f

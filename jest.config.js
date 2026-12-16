@@ -7,6 +7,7 @@ module.exports = {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFiles: [
     '<rootDir>/node_modules/react-native-gesture-handler/jestSetup.js',
+    '<rootDir>/node_modules/react-native-gesture-handler/jest-setup/disableRootViewCheck.js',
     '<rootDir>/test/setup.js',
   ],
   transformIgnorePatterns: [
