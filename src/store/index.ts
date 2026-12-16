@@ -9,7 +9,7 @@ import {
   legacy_createStore as createStore,
   Middleware,
 } from 'redux';
-import {composeWithDevTools} from 'redux-devtools-extension';
+import {composeWithDevTools} from '@redux-devtools/extension';
 import {createLogger} from 'redux-logger'; // https://github.com/LogRocket/redux-logger
 import {createTransform, persistStore, persistReducer} from 'redux-persist'; // https://github.com/rt2zz/redux-persist
 import autoMergeLevel2 from 'redux-persist/lib/stateReconciler/autoMergeLevel2';
