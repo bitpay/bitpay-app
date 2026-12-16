@@ -111,7 +111,7 @@ import {
 import {RootState} from '../../../store';
 import {createWalletAddress} from '../../../store/wallet/effects/address/address';
 import {Analytics} from '../../../store/analytics/analytics.effects';
-import uuid from 'react-native-uuid';
+import crypto from 'crypto';
 import {
   PaymentMethod,
   PaymentMethodKey,
@@ -2547,7 +2547,7 @@ const BuyAndSellRoot = ({
     }
 
     const destinationChain = selectedWallet.chain;
-    const banxaExternalId = uuid.v4().toString();
+    const banxaExternalId = crypto.randomUUID();
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
 
     dispatch(
@@ -3109,7 +3109,7 @@ const BuyAndSellRoot = ({
     }
 
     const destinationChain = selectedWallet.chain;
-    const rampExternalId = uuid.v4().toString();
+    const rampExternalId = crypto.randomUUID();
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
     const chain = selectedWallet.chain;
 
@@ -3234,7 +3234,7 @@ const BuyAndSellRoot = ({
     }
 
     const destinationChain = selectedWallet.chain;
-    const sardineExternalId = uuid.v4().toString();
+    const sardineExternalId = crypto.randomUUID();
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
     const chain = selectedWallet.chain;
 
@@ -3537,7 +3537,7 @@ const BuyAndSellRoot = ({
     }
 
     const destinationChain = selectedWallet.chain;
-    const transakExternalId = uuid.v4().toString();
+    const transakExternalId = crypto.randomUUID();
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
     const chain = selectedWallet.chain;
 
@@ -3710,7 +3710,7 @@ const BuyAndSellRoot = ({
       return false;
     }
     const wallet = selectedWallet;
-    const transakExternalId = uuid.v4().toString();
+    const transakExternalId = crypto.randomUUID();
     const quoteRequestData: TransakHeadlessGetQuoteRequestData = {
       env: transakEnv,
       fiatCurrency: offer.fiatCurrency.toUpperCase(),
@@ -4047,7 +4047,7 @@ const BuyAndSellRoot = ({
       );
     }
 
-    const newId = uuid.v4().toString();
+    const newId = crypto.randomUUID();
     const externalTransactionId = `${selectedWallet.id}-${newId}`;
 
     const requestData: MoonpayGetSellSignedPaymentUrlRequestData = {
@@ -4546,7 +4546,7 @@ const BuyAndSellRoot = ({
       return;
     }
 
-    const externalTransactionId = uuid.v4().toString();
+    const externalTransactionId = crypto.randomUUID();
 
     const return_url = getSimplexSellReturnURL(
       externalTransactionId,

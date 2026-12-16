@@ -65,7 +65,6 @@ jest.mock('react-native-quick-actions', () => ({
   popInitialAction: jest.fn(() => Promise.resolve(null)),
   setShortcutItems: jest.fn(),
 }));
-jest.mock('react-native-uuid', () => ({v4: jest.fn(() => 'uuid')}));
 jest.mock('react-native-ssl-public-key-pinning', () => ({
   initializeSslPinning: jest.fn(() => Promise.resolve()),
   isSslPinningAvailable: jest.fn(() => false),
