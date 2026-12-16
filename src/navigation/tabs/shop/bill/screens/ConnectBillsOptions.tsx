@@ -152,8 +152,8 @@ const ConnectOptionIcon = ({
           backgroundColor: selected
             ? Action
             : theme.dark
-            ? Midnight
-            : LightBlue,
+              ? Midnight
+              : LightBlue,
         },
         style,
       ]}

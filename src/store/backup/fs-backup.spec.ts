@@ -47,10 +47,10 @@ const entryOf = (path: string): Entry =>
   path.endsWith('.tmp')
     ? 'tmp'
     : path.endsWith('.bak')
-    ? 'bak'
-    : path.endsWith('.json')
-    ? 'final'
-    : 'dir';
+      ? 'bak'
+      : path.endsWith('.json')
+        ? 'final'
+        : 'dir';
 
 function mockFs(initial: Entry[] = []): Map<Entry, string> {
   const fs = new Map<Entry, string>(initial.map(e => [e, `stale-${e}`]));

@@ -1,8 +1,7 @@
 import type {SharedValue} from 'react-native-reanimated';
 
 export type NumberSharedValue =
-  | SharedValue<number>
-  | Readonly<SharedValue<number>>;
+  SharedValue<number> | Readonly<SharedValue<number>>;
 
 export const isNumberSharedValue = (
   value: unknown,

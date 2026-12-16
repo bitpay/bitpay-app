@@ -215,8 +215,8 @@ const iCloudUploadFailure = (code: number): CloudBackupErrorReason =>
   code === ICLOUD_QUOTA_ERROR
     ? 'storage_full'
     : code === ICLOUD_SERVER_ERROR
-    ? 'network'
-    : 'not_confirmed';
+      ? 'network'
+      : 'not_confirmed';
 
 const confirmICloudUpload = async (storage: CloudStorage, path: string) => {
   for (let check = 0; check < ICLOUD_UPLOAD_CHECKS; check++) {

@@ -43,8 +43,8 @@ export const getDeviceIntegrity = (
     const reason: DeviceIntegrityReason | null = jailBroken
       ? 'jailbroken'
       : hookDetected
-      ? 'hook-detected'
-      : null;
+        ? 'hook-detected'
+        : null;
 
     cached = {
       isCompromised: jailBroken || hookDetected,

@@ -159,8 +159,10 @@ export interface VirtualKeyboardProps {
   isSmallScreen?: boolean;
 }
 
-interface CellProps
-  extends Pick<VirtualKeyboardProps, 'onCellPress' | 'isSmallScreen'> {
+interface CellProps extends Pick<
+  VirtualKeyboardProps,
+  'onCellPress' | 'isSmallScreen'
+> {
   value: string;
   letters?: string;
   backgroundColor: string;
@@ -202,11 +204,10 @@ const Cell: React.FC<CellProps> = ({
   );
 };
 
-interface RowProps
-  extends Pick<
-    VirtualKeyboardProps,
-    'onCellPress' | 'showLetters' | 'isSmallScreen'
-  > {
+interface RowProps extends Pick<
+  VirtualKeyboardProps,
+  'onCellPress' | 'showLetters' | 'isSmallScreen'
+> {
   numArray: NumArray[];
   backgroundColor: string;
   darkModeOnly?: boolean;

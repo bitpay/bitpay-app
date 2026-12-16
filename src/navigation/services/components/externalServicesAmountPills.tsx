@@ -85,8 +85,8 @@ const AmountPill: React.FC<
           backgroundColor: isSelected
             ? Action
             : theme.dark
-            ? LightBlack
-            : NeutralSlate,
+              ? LightBlack
+              : NeutralSlate,
           minWidth: showMaxPill && !hideFiatPills ? '23%' : '31%',
           maxWidth: showMaxPill && !hideFiatPills ? 187 : 250,
           minHeight: isSmallScreen ? 30 : 46,
@@ -122,10 +122,10 @@ const AmountPillText: React.FC<
           color: disabled
             ? DisabledTextDark
             : isSelected
-            ? White
-            : theme.dark
-            ? White
-            : SlateDark,
+              ? White
+              : theme.dark
+                ? White
+                : SlateDark,
         },
         style,
       ]}

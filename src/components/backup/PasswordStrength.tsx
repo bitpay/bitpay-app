@@ -53,10 +53,10 @@ export const PasswordStrength = ({value}: {value: string}) => {
   const hint = tooEasy
     ? t('Too easy to guess.')
     : missing.length
-    ? t('Add {{requirements}}.', {
-        requirements: missing.map(name => requirementLabels[name]).join(', '),
-      })
-    : null;
+      ? t('Add {{requirements}}.', {
+          requirements: missing.map(name => requirementLabels[name]).join(', '),
+        })
+      : null;
   return (
     <View style={styles.container} accessibilityLiveRegion="polite">
       <View style={styles.row}>

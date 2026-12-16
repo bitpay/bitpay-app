@@ -1407,8 +1407,8 @@ export const processSwapRequest =
         ...(isTokenApprovalRequest
           ? {tokenApprovalDecodeError: true}
           : hasContractCalldata(data)
-          ? {unknownContractCall: true}
-          : {}),
+            ? {unknownContractCall: true}
+            : {}),
       };
     }
   };
@@ -1883,9 +1883,8 @@ async function deriveSolKeyPairSigner(derivation: DerivationInput) {
       '',
     );
   const privKeyBytes = SolKit.getBase58Encoder().encode(keyPair.privKey!);
-  const signer = await SolKit.createKeyPairSignerFromPrivateKeyBytes(
-    privKeyBytes,
-  );
+  const signer =
+    await SolKit.createKeyPairSignerFromPrivateKeyBytes(privKeyBytes);
   return {signer, rawKeyPair: keyPair};
 }
 

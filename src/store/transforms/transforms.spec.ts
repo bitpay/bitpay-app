@@ -899,7 +899,7 @@ describe('bindWalletKeys inbound — wallet secrets', () => {
           ],
         },
       },
-    } as any);
+    }) as any;
 
   it('drops them once the migration completed', () => {
     const persisted: any = bindWalletKeys.in!(makeState(true), 'WALLET', {});
@@ -963,7 +963,7 @@ describe('rehydrateWalletSecrets — bwc binding', () => {
         pendingJoinerSession: null,
         ...secrets,
       },
-    } as any);
+    }) as any;
 
   it('hands the restored secrets to the bwc client and the key', () => {
     const instance = getInstance();

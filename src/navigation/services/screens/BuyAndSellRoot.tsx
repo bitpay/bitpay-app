@@ -829,12 +829,9 @@ const BuyAndSellRoot = ({
     route.params?.currencyAbbreviation?.toLowerCase();
   const fromChain = route.params?.chain?.toLowerCase();
   const preSetPartner = route.params?.partner?.toLowerCase() as
-    | BuyCryptoExchangeKey
-    | undefined;
+    BuyCryptoExchangeKey | undefined;
   const preSetPaymentMethod = route.params?.paymentMethod as
-    | PaymentMethodKey
-    | WithdrawalMethodKey
-    | undefined;
+    PaymentMethodKey | WithdrawalMethodKey | undefined;
   const fromDeeplink = route.params?.fromDeeplink;
 
   const reduceTopGap = route.params?.reduceTopGap;
@@ -1407,9 +1404,8 @@ const BuyAndSellRoot = ({
     const requestData: MoonpayGetCurrenciesRequestData = {
       env: moonpaySellEnv,
     };
-    const moonpayAllCurrencies: MoonpayCurrency[] = await moonpayGetCurrencies(
-      requestData,
-    );
+    const moonpayAllCurrencies: MoonpayCurrency[] =
+      await moonpayGetCurrencies(requestData);
 
     const moonpayAllSellCurrencies = moonpayAllCurrencies.filter(
       (moonpayCurrency: MoonpayCurrency) => {
@@ -1532,9 +1528,8 @@ const BuyAndSellRoot = ({
       useIp: true,
     };
 
-    const rampAllCurrencies: RampGetAssetsData = await rampGetAssets(
-      requestData,
-    );
+    const rampAllCurrencies: RampGetAssetsData =
+      await rampGetAssets(requestData);
 
     if (!rampAllCurrencies?.assets) {
       return [];
@@ -1652,9 +1647,8 @@ const BuyAndSellRoot = ({
     const requestData: SimplexGetCurrenciesRequestData = {
       env: simplexSellEnv,
     };
-    const simplexAllCurrencies: SimplexCurrency[] = await simplexGetCurrencies(
-      requestData,
-    );
+    const simplexAllCurrencies: SimplexCurrency[] =
+      await simplexGetCurrencies(requestData);
 
     const simplexAllSellCurrencies = simplexAllCurrencies.filter(
       (simplexCurrency: SimplexCurrency) => {
@@ -2131,8 +2125,8 @@ const BuyAndSellRoot = ({
               minAmount: minMinAmount,
               maxAmount: maxMaxAmount,
             },
+            // @ts-ignore
             maxWalletAmount:
-              // @ts-ignore
               selectedWallet?.balance?.cryptoSpendable?.replaceAll(',', ''),
           });
 
@@ -2707,7 +2701,7 @@ const BuyAndSellRoot = ({
               sepaHeadlessSupported: true,
             },
           )
-        : getMoonpayEmbeddedDisabledReason() ?? 'embedded disabled';
+        : (getMoonpayEmbeddedDisabledReason() ?? 'embedded disabled');
 
       // Whether it can actually run embedded, runtime capabilities included.
       const getRuntimeUnavailableReason = () =>
@@ -2846,7 +2840,7 @@ const BuyAndSellRoot = ({
                     paymentMethod,
                     manualSkip
                       ? 'connect skipped'
-                      : reason ?? 'connect not completed',
+                      : (reason ?? 'connect not completed'),
                   );
                   hasInitializedRef.current = true;
                   navigation.goBack();
@@ -2965,9 +2959,8 @@ const BuyAndSellRoot = ({
 
     let data: MoonpayGetSignedPaymentUrlData;
     try {
-      const _data: any = await selectedWallet.moonpayGetSignedPaymentUrl(
-        quoteData,
-      );
+      const _data: any =
+        await selectedWallet.moonpayGetSignedPaymentUrl(quoteData);
       data = _data?.body ?? _data;
     } catch {
       setOpeningBrowser(false);
@@ -4074,9 +4067,8 @@ const BuyAndSellRoot = ({
 
     let data: MoonpayGetSellSignedPaymentUrlData;
     try {
-      const _data = await selectedWallet.moonpayGetSellSignedPaymentUrl(
-        requestData,
-      );
+      const _data =
+        await selectedWallet.moonpayGetSellSignedPaymentUrl(requestData);
       data = _data?.body ?? _data;
       if (!data?.urlWithSignature) {
         const msg = t(
@@ -4704,8 +4696,8 @@ const BuyAndSellRoot = ({
               ? -40
               : 0
             : reduceTopGap
-            ? -10
-            : 0,
+              ? -10
+              : 0,
         }}>
         <AmountHeroContainer isSmallScreen={_isSmallScreen}>
           <Row>

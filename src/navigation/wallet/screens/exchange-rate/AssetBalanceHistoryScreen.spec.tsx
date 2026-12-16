@@ -168,7 +168,7 @@ const sharedFactory = () =>
     formatDisplayPrice: () => '$100.00',
     currentFiatRate: 100,
     currencyAbbreviation: 'BTC',
-  } as any);
+  }) as any;
 
 describe('AssetBalanceHistoryScreen', () => {
   beforeEach(() => {

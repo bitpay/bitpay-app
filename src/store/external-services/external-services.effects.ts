@@ -37,8 +37,7 @@ let _cachedConfig: CachedExternalServicesConfig | undefined;
 
 /** Read the cached external services config (may be undefined). */
 export const getCachedExternalServicesConfig = ():
-  | CachedExternalServicesConfig
-  | undefined => _cachedConfig;
+  CachedExternalServicesConfig | undefined => _cachedConfig;
 
 /** Write a new cached config. */
 export const setCachedExternalServicesConfig = (

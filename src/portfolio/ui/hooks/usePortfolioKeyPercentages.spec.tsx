@@ -89,7 +89,7 @@ const keyFactory = () =>
         hideWalletByAccount: false,
       },
     ],
-  } as any);
+  }) as any;
 
 const mockRunPortfolioChartQuery = runPortfolioChartQuery as jest.Mock;
 const mockBuildCurrentRatesByAssetId = buildCurrentRatesByAssetId as jest.Mock;

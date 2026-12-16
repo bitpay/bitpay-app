@@ -123,8 +123,7 @@ let rateLimitedUntil = 0;
 const lastRefreshedAt: {[orderKey: string]: number} = {};
 const listPasses: {
   [history: string]:
-    | {done: Promise<void>; shouldStop: () => boolean}
-    | undefined;
+    {done: Promise<void>; shouldStop: () => boolean} | undefined;
 } = {};
 
 /**
@@ -727,9 +726,8 @@ export const sardineRefreshOrderDetails =
     };
 
     try {
-      const _rawData = await selectedWallet.sardineGetOrdersDetails(
-        requestData,
-      );
+      const _rawData =
+        await selectedWallet.sardineGetOrdersDetails(requestData);
       const rawData = _rawData?.body ?? _rawData;
       const data = Array.isArray(rawData) ? rawData[0] : rawData;
 
@@ -924,9 +922,8 @@ export const transakRefreshOrderDetails =
         orderId,
         accessToken: _accessToken,
       };
-      const _orderData = await selectedWallet.transakGetOrderDetails(
-        requestData,
-      );
+      const _orderData =
+        await selectedWallet.transakGetOrderDetails(requestData);
       const data = _orderData?.body ?? _orderData;
       if (!data?.data) {
         logManager.error('Transak getOrderDetails Error: No data');

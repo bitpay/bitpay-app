@@ -7,8 +7,7 @@ import useRuntimeFiatRateSeriesCache from './useRuntimeFiatRateSeriesCache';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 let latestHookState:
-  | ReturnType<typeof usePortfolioHistoricalRateDepsCache>
-  | undefined;
+  ReturnType<typeof usePortfolioHistoricalRateDepsCache> | undefined;
 
 const mockUseRuntimeFiatRateSeriesCache =
   useRuntimeFiatRateSeriesCache as jest.MockedFunction<

@@ -299,9 +299,8 @@ const KeySettings = () => {
         mnemonic,
       };
       try {
-        let {key: _syncKey, wallets: _syncWallets} = await serverAssistedImport(
-          opts,
-        );
+        let {key: _syncKey, wallets: _syncWallets} =
+          await serverAssistedImport(opts);
 
         if (_syncKey.fingerPrint === _key.properties!.fingerPrint) {
           _syncWallets = _syncWallets
@@ -447,16 +446,16 @@ const KeySettings = () => {
             '\n' +
             t('THIS ACTION CANNOT BE REVERSED.')
           : needsBackup
-          ? t(
-              'Its recovery phrase isn’t backed up. If you delete it, any funds in it are gone for good.',
-            )
-          : cloudBackupTimestamp
-          ? t(
-              'This removes it from this phone. You can restore it from your backup.',
-            )
-          : t(
-              'This removes it from this phone. You can restore it with your recovery phrase.',
-            ),
+            ? t(
+                'Its recovery phrase isn’t backed up. If you delete it, any funds in it are gone for good.',
+              )
+            : cloudBackupTimestamp
+              ? t(
+                  'This removes it from this phone. You can restore it from your backup.',
+                )
+              : t(
+                  'This removes it from this phone. You can restore it with your recovery phrase.',
+                ),
         enableBackdropDismiss: true,
         actions: [
           {

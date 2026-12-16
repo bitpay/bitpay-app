@@ -1458,8 +1458,8 @@ export const maybePopulatePortfolioForWalletsWithRuntime =
     const scopedWallets = scopedWalletIds.length
       ? getMainnetWalletsByIdsFromState(state, scopedWalletIds)
       : Array.isArray(args.wallets)
-      ? args.wallets
-      : [];
+        ? args.wallets
+        : [];
     const runtimeEligibleWallets = scopedWallets.filter(
       isPortfolioRuntimeEligibleWallet,
     );
@@ -1626,9 +1626,8 @@ export const maybePopulatePortfolioOnAppLaunchWithRuntime =
 
     await dispatch(
       populatePortfolioWithRuntime({
-        completesInitialBaseline: !hasCompletedInitialPortfolioBaseline(
-          getState(),
-        ),
+        completesInitialBaseline:
+          !hasCompletedInitialPortfolioBaseline(getState()),
         wallets: walletsToPopulate,
         quoteCurrency,
         decisionReasonByWalletId: buildPopulateDecisionReasonByWalletId({

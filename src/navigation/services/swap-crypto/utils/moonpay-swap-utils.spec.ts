@@ -328,7 +328,7 @@ describe('moonpay-swap-utils', () => {
         id,
         credentials: {walletId: id},
         isComplete: () => opts.complete ?? true,
-      } as any);
+      }) as any;
     const keys = {
       key1: {backupComplete: true, wallets: [wallet('wallet-1')]},
       key2: {

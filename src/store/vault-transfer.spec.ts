@@ -1407,10 +1407,10 @@ it.each(['unlabelled', 'label first', 'label second', 'no candidates'])(
       scenario === 'no candidates'
         ? []
         : scenario === 'unlabelled'
-        ? [other, 'synthetic third candidate']
-        : scenario === 'label first'
-        ? [oldKey, other]
-        : [other, oldKey];
+          ? [other, 'synthetic third candidate']
+          : scenario === 'label first'
+            ? [oldKey, other]
+            : [other, oldKey];
     h.io.legacyKeys = async () => candidates;
     const run = loadTransfer(false);
     const {vaultDiagnostic} = require('./vault-diagnostics');
@@ -1428,10 +1428,10 @@ it.each(['unlabelled', 'label first', 'label second', 'no candidates'])(
       scenario === 'no candidates'
         ? []
         : scenario === 'unlabelled'
-        ? ['D00', 'D00']
-        : scenario === 'label first'
-        ? ['D13', 'D00']
-        : ['D00', 'D13'],
+          ? ['D00', 'D00']
+          : scenario === 'label first'
+            ? ['D13', 'D00']
+            : ['D00', 'D13'],
     );
     const failure = await run(h.io).then(
       () => null,

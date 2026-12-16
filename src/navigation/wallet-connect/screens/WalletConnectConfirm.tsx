@@ -644,8 +644,8 @@ const WalletConnectConfirm = () => {
                   tokenApproval.functionName === 'increaseAllowance'
                     ? t('Allowance increase (base units)')
                     : tokenApproval.functionName === 'approve'
-                    ? t('Amount (base units) / NFT token ID')
-                    : t('Allowance (base units)')
+                      ? t('Amount (base units) / NFT token ID')
+                      : t('Allowance (base units)')
                 }
                 value={tokenApproval.amount}
                 secondary

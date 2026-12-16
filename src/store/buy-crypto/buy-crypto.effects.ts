@@ -51,8 +51,7 @@ let _moonpayEmbeddedDisabledReason: string | undefined;
 let _moonpayEmbeddedAnonymousCredentials: MoonpayClientCredentials | undefined;
 
 export const getMoonpayEmbeddedCredentials = ():
-  | MoonpayEmbeddedCredentials
-  | undefined => _moonpayEmbeddedCredentials;
+  MoonpayEmbeddedCredentials | undefined => _moonpayEmbeddedCredentials;
 
 export const setMoonpayEmbeddedCredentials = (
   data: MoonpayEmbeddedCredentials,
@@ -75,8 +74,7 @@ export const isMoonpayEmbeddedCredentialsValid = (): boolean => {
 };
 
 export const getMoonpayEmbeddedStatus = ():
-  | MoonpayEmbeddedCheckStatus
-  | undefined => _moonpayEmbeddedStatus;
+  MoonpayEmbeddedCheckStatus | undefined => _moonpayEmbeddedStatus;
 
 export const setMoonpayEmbeddedStatus = (
   status: MoonpayEmbeddedCheckStatus | undefined,
@@ -113,8 +111,7 @@ export const setMoonpayEmbeddedDisabledReason = (
 };
 
 export const getMoonpayEmbeddedAnonymousCredentials = ():
-  | MoonpayClientCredentials
-  | undefined => _moonpayEmbeddedAnonymousCredentials;
+  MoonpayClientCredentials | undefined => _moonpayEmbeddedAnonymousCredentials;
 
 export const setMoonpayEmbeddedAnonymousCredentials = (
   creds: MoonpayClientCredentials | undefined,

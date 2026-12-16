@@ -27,15 +27,15 @@ const sortByAscendingDate = (a: BillPayAccount, b: BillPayAccount) => {
       a.isPayable
         ? a[a.type].nextPaymentDueDate || farIntoTheFuture
         : a.paymentStatus === 'activating'
-        ? fartherIntoTheFuture
-        : evenFartherIntoTheFuture,
+          ? fartherIntoTheFuture
+          : evenFartherIntoTheFuture,
     ).getTime() -
     new Date(
       b.isPayable
         ? b[b.type].nextPaymentDueDate || farIntoTheFuture
         : b.paymentStatus === 'activating'
-        ? fartherIntoTheFuture
-        : evenFartherIntoTheFuture,
+          ? fartherIntoTheFuture
+          : evenFartherIntoTheFuture,
     ).getTime()
   );
 };

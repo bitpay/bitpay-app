@@ -711,7 +711,7 @@ export function useBalanceChartDisplayModel({
     preserveVisibleSeriesWhileNotReady ||
     selectedTimeframeIsVisible;
   const activeVisibleState = canDisplayVisibleState
-    ? selectedVisibleState ?? ownedVisibleState
+    ? (selectedVisibleState ?? ownedVisibleState)
     : undefined;
   const visibleSeries = activeVisibleState?.series;
   const visibleTimeframe = activeVisibleState?.timeframe ?? selectedTimeframe;

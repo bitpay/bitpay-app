@@ -72,13 +72,11 @@ export function buildHomeExchangeRateItems(args: {
       quoteCurrency,
     });
 
-    if (
-      !(
-        typeof currentRate === 'number' &&
-        Number.isFinite(currentRate) &&
-        currentRate > 0
-      )
-    ) {
+    if (!(
+      typeof currentRate === 'number' &&
+      Number.isFinite(currentRate) &&
+      currentRate > 0
+    )) {
       return ratesList;
     }
 

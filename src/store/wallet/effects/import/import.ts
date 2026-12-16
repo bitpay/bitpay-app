@@ -343,8 +343,8 @@ export const startMigration =
               theme.system
                 ? 'unspecified'
                 : theme.name === 'light'
-                ? 'light'
-                : 'dark',
+                  ? 'light'
+                  : 'dark',
             ),
           );
         }

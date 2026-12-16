@@ -55,9 +55,7 @@ const SwapHistoryHeaderRight = () => {
 
   type SwapTxs = {
     [key in SwapCryptoExchangeKey]:
-      | changellyTxData[]
-      | thorswapTxData[]
-      | moonpaySwapTxData[];
+      changellyTxData[] | thorswapTxData[] | moonpaySwapTxData[];
   };
   type SwapHistoryData = {
     path: SwapHistoryPath;

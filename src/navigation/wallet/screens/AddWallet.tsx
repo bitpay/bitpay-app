@@ -292,8 +292,8 @@ const AddWallet = ({
               network: isTestnet
                 ? Network.testnet
                 : isRegtest
-                ? Network.regtest
-                : network,
+                  ? Network.regtest
+                  : network,
               useNativeSegwit,
               segwitVersion,
               singleAddress,
@@ -386,8 +386,8 @@ const AddWallet = ({
         err instanceof Error
           ? err.message
           : err !== undefined
-          ? JSON.stringify(err)
-          : 'An unknown error occurred';
+            ? JSON.stringify(err)
+            : 'An unknown error occurred';
 
       logManager.debug(`Error adding wallet: ${errstring}`);
     }

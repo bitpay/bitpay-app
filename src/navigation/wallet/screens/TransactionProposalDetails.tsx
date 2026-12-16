@@ -779,8 +779,8 @@ const TransactionProposalDetails = () => {
                 {!txp.fiatRateStr
                   ? '...'
                   : isTestnet
-                  ? t('Test Only - No Value')
-                  : txp.fiatRateStr}
+                    ? t('Test Only - No Value')
+                    : txp.fiatRateStr}
               </SubTitle>
             ) : null}
 
@@ -1110,8 +1110,8 @@ const TransactionProposalDetails = () => {
             isTSSWallet(wallet)
               ? t('Slide to send')
               : lastSigner
-              ? t('Slide to send')
-              : t('Slide to accept')
+                ? t('Slide to send')
+                : t('Slide to accept')
           }
           forceReset={resetSwipeButton}
           onSwipeComplete={onSwipeComplete}

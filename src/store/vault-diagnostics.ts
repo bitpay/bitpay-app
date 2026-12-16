@@ -21,8 +21,7 @@ export const decodeDetails = Object.freeze({
   'invalid decrypted field': 'D17',
 } as const);
 export type VaultDetail =
-  | 'D00'
-  | (typeof decodeDetails)[keyof typeof decodeDetails];
+  'D00' | (typeof decodeDetails)[keyof typeof decodeDetails];
 export type VaultCode =
   | 'MODERN_KEY_FAILURE'
   | 'NEW_KEY_VERIFICATION'

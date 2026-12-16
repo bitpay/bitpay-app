@@ -303,9 +303,9 @@ const InteractiveLineChart = ({
   const resolvedLineThicknessForGraph = animated
     ? lineThicknessForGraph
     : typeof lineThicknessForGraph === 'number' &&
-      Number.isFinite(lineThicknessForGraph)
-    ? lineThicknessForGraph
-    : effectiveLineThickness;
+        Number.isFinite(lineThicknessForGraph)
+      ? lineThicknessForGraph
+      : effectiveLineThickness;
 
   const firstPointGuideLineAnimatedProps =
     useAnimatedProps<SvgLineAnimatedProps>(() => {
@@ -357,8 +357,8 @@ const InteractiveLineChart = ({
     typeof minStrokeScale === 'number' && minStrokeScale > 0
       ? Math.min(minStrokeScale, 1)
       : strokeScaleIsSharedValue
-      ? 1
-      : Math.min(safeStrokeScaleNumber, 1);
+        ? 1
+        : Math.min(safeStrokeScaleNumber, 1);
 
   const maxCompensatedLineThickness =
     effectiveLineThickness /
@@ -546,10 +546,10 @@ const InteractiveLineChart = ({
   const graphOpacity = isPlaceholderVisible
     ? 0
     : isLoading
-    ? hideLineWhileLoading
-      ? 0
-      : REFRESHING_LINE_OPACITY
-    : 1;
+      ? hideLineWhileLoading
+        ? 0
+        : REFRESHING_LINE_OPACITY
+      : 1;
   // Animated on the UI thread so dimming/restoring never re-renders the
   // memoised LineGraph element below.
   const lineOpacity = useSharedValue(graphOpacity);
@@ -616,8 +616,8 @@ const InteractiveLineChart = ({
   const renderedPlaceholder = isPlaceholderVisible
     ? placeholder
     : isPlaceholderExiting
-    ? lastPlaceholderRef.current
-    : null;
+      ? lastPlaceholderRef.current
+      : null;
 
   const firstPointGuideLineAnimatedStyle = useAnimatedStyle(() => ({
     opacity: lineOpacity.get() * firstPointGuideLineOpacityValue.get(),

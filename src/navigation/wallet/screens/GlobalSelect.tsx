@@ -265,8 +265,7 @@ export interface CustomGlobalSelectCurrency {
   tokenAddress?: string;
 }
 
-export interface ToWalletSelectorCustomCurrency
-  extends CustomGlobalSelectCurrency {
+export interface ToWalletSelectorCustomCurrency extends CustomGlobalSelectCurrency {
   symbol: string;
 }
 
@@ -1515,23 +1514,23 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
 
   const createProposalAndNavigate = useCallback(
     ({
-        wallet,
-        amount: proposalAmount,
-        sendTo,
-        setButtonState,
-        opts,
-      }: {
-        wallet: Wallet;
-        amount: number | string;
-        sendTo: {
-          name: string | undefined;
-          type: string;
-          address: string;
-          destinationTag?: number;
-        };
-        setButtonState?: (state: ButtonState) => void;
-        opts: any;
-      }): Effect<Promise<void>> =>
+      wallet,
+      amount: proposalAmount,
+      sendTo,
+      setButtonState,
+      opts,
+    }: {
+      wallet: Wallet;
+      amount: number | string;
+      sendTo: {
+        name: string | undefined;
+        type: string;
+        address: string;
+        destinationTag?: number;
+      };
+      setButtonState?: (state: ButtonState) => void;
+      opts: any;
+    }): Effect<Promise<void>> =>
       async dispatchEffect => {
         try {
           if (setButtonState) {
@@ -2351,7 +2350,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
     setSelectedAssetsFromAccount(currentAssets =>
       currentAssets === selectedAccount.assetsByChain
         ? currentAssets
-        : selectedAccount.assetsByChain ?? [],
+        : (selectedAccount.assetsByChain ?? []),
     );
   }, [currenciesSupportedList, selectedEVMAccount]);
 
@@ -2423,8 +2422,8 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
               selectedAssetsFromAccount.length > 0
                 ? selectedAssetsFromAccount
                 : customCurrenciesSupportedList.length > 0
-                ? customCurrenciesSupportedList
-                : currenciesSupportedList
+                  ? customCurrenciesSupportedList
+                  : currenciesSupportedList
             }
             context={context}
           />

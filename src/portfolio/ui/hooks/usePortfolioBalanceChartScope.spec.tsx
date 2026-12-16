@@ -147,7 +147,7 @@ const walletFactory = () =>
     balance: {
       sat: 1000,
     },
-  } as any);
+  }) as any;
 
 const HookHarness = ({
   scopeIdentityKey,

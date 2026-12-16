@@ -188,7 +188,7 @@ const PaymentMethodIcon: React.FC<{
       case 'paypal':
         return (
           <Svg
-            width={width ?? iconOnly ? 300 : 1280}
+            width={(width ?? iconOnly) ? 300 : 1280}
             height={height ?? 339.345}
             viewBox={iconOnly ? '0 0 80 80' : '0 0 338.667 89.785'}>
             <G transform="translate(936.898 -21.779)">
@@ -284,8 +284,8 @@ const PaymentMethodIcon: React.FC<{
       case 'venmo':
         return (
           <Svg
-            width={width ?? iconOnly ? 16 : 80}
-            height={height ?? iconOnly ? 17 : 80}
+            width={(width ?? iconOnly) ? 16 : 80}
+            height={(height ?? iconOnly) ? 17 : 80}
             viewBox={iconOnly ? '0 0 16 17' : '0 0 32 32'}
             fill="#028DFF">
             {iconOnly ? (

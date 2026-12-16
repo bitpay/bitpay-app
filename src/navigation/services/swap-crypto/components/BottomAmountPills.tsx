@@ -71,10 +71,10 @@ const AmountPill: React.FC<
           backgroundColor: disabled
             ? NeutralSlate
             : isSelected
-            ? Action
-            : theme.dark
-            ? '#111518'
-            : '#FAF9FE',
+              ? Action
+              : theme.dark
+                ? '#111518'
+                : '#FAF9FE',
           minWidth: showMaxPill && !hideFiatPills ? '23%' : '23%',
           maxWidth: showMaxPill && !hideFiatPills ? 187 : 250,
           height: isSmallScreen ? 30 : 30.65,
@@ -106,10 +106,10 @@ const AmountPillText: React.FC<
           color: disabled
             ? SlateDark
             : isSelected
-            ? White
-            : theme.dark
-            ? '#C2C5CC'
-            : '#494C53',
+              ? White
+              : theme.dark
+                ? '#C2C5CC'
+                : '#494C53',
         },
         style,
       ]}

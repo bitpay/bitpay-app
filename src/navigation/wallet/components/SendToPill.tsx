@@ -61,8 +61,8 @@ export const PillContainer = React.forwardRef<
           backgroundColor: theme.dark
             ? LightBlack
             : accent === 'action'
-            ? LightBlue
-            : NeutralSlate,
+              ? LightBlue
+              : NeutralSlate,
           minHeight: (height ? height : 37) as any,
         },
         typeof style === 'function' ? style(state) : style,

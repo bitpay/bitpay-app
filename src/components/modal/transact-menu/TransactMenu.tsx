@@ -264,8 +264,8 @@ const TransactMenuContent = React.memo(
                     ? DisabledDark
                     : Disabled
                   : theme.dark
-                  ? Midnight
-                  : Action,
+                    ? Midnight
+                    : Action,
               },
             ]}>
             {item.img({disabled})}
