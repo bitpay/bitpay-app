@@ -1,13 +1,13 @@
 PODS:
-  - AppsFlyerFramework (6.17.9):
-    - AppsFlyerFramework/Main (= 6.17.9)
-  - AppsFlyerFramework/Main (6.17.9)
+  - AppsFlyerFramework (6.18.0):
+    - AppsFlyerFramework/Main (= 6.18.0)
+  - AppsFlyerFramework/Main (6.18.0)
   - boost (1.84.0):
     - ReactNativeDependencies
-  - braze-react-native-sdk (20.1.0):
-    - BrazeKit (~> 14.0.4)
-    - BrazeLocation (~> 14.0.4)
-    - BrazeUI (~> 14.0.4)
+  - braze-react-native-sdk (24.0.1):
+    - BrazeKit (~> 19.1.0)
+    - BrazeLocation (~> 19.1.0)
+    - BrazeUI (~> 19.1.0)
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -29,11 +29,11 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - BrazeKit (14.0.4)
-  - BrazeLocation (14.0.4):
-    - BrazeKit (= 14.0.4)
-  - BrazeUI (14.0.4):
-    - BrazeKit (= 14.0.4)
+  - BrazeKit (19.1.0)
+  - BrazeLocation (19.1.0):
+    - BrazeKit (= 19.1.0)
+  - BrazeUI (19.1.0):
+    - BrazeKit (= 19.1.0)
   - BVLinearGradient (2.8.3):
     - React-Core
   - CookieManager (7.1.1):
@@ -112,12 +112,15 @@ PODS:
   - libwebp/sharpyuv (1.5.0)
   - libwebp/webp (1.5.0):
     - libwebp/sharpyuv
-  - Mixpanel-swift (5.2.0):
-    - Mixpanel-swift/Complete (= 5.2.0)
-  - Mixpanel-swift/Complete (5.2.0)
-  - MixpanelReactNative (3.3.0):
-    - Mixpanel-swift (= 5.2.0)
+  - Mixpanel-swift (7.1.0):
+    - Mixpanel-swift/Complete (= 7.1.0)
+    - MixpanelSwiftCommon (~> 2.0.0)
+  - Mixpanel-swift/Complete (7.1.0):
+    - MixpanelSwiftCommon (~> 2.0.0)
+  - MixpanelReactNative (4.1.1):
+    - Mixpanel-swift (= 7.1.0)
     - React-Core
+  - MixpanelSwiftCommon (2.0.0)
   - NitroFetch (1.11.0):
     - hermes-engine
     - NitroModules
@@ -1422,8 +1425,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-appsflyer (6.17.9):
-    - AppsFlyerFramework (= 6.17.9)
+  - react-native-appsflyer (6.18.0):
+    - AppsFlyerFramework (= 6.18.0)
     - React
   - react-native-biometrics (3.0.1):
     - React-Core
@@ -2600,7 +2603,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNSentry (7.11.0):
+  - RNSentry (8.39.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2622,7 +2625,6 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - Sentry/HybridSDK (= 8.58.0)
     - Yoga
   - RNShare (11.1.0):
     - hermes-engine
@@ -2768,7 +2770,6 @@ PODS:
   - SDWebImageWebPCoder (0.8.5):
     - libwebp (~> 1.0)
     - SDWebImage/Core (~> 5.10)
-  - Sentry/HybridSDK (8.58.0)
   - SocketRocket (0.7.1):
     - ReactNativeDependencies
   - TrustKit (3.0.7)
@@ -2943,10 +2944,10 @@ SPEC REPOS:
     - InputMask
     - libwebp
     - Mixpanel-swift
+    - MixpanelSwiftCommon
     - React-Codegen
     - SDWebImage
     - SDWebImageWebPCoder
-    - Sentry
     - TrustKit
 
 EXTERNAL SOURCES:
@@ -3245,12 +3246,12 @@ EXTERNAL SOURCES:
     :path: build/rncore-facades/Yoga
 
 SPEC CHECKSUMS:
-  AppsFlyerFramework: 4f9a8237d40e9093941aef760cd77d606238aedd
+  AppsFlyerFramework: c1e1e4cd3b98ffdca2fe32b17ae93909e409b6ab
   boost: 2a9d6e1d9873337543f08d9dbc007b288f4e113b
-  braze-react-native-sdk: 2372abb49444387e89aaf48c09ba09de5df56e6b
-  BrazeKit: ba951d2299c1d16b541cf35cdd7250d03e28a0fb
-  BrazeLocation: d6938a737f123bb9e6632246d1abea40eeb12768
-  BrazeUI: 1d733e1dea4d81f95f261b52cc6e4b91a0eccca8
+  braze-react-native-sdk: c01b59d230331978434511d0ebe4f770a1154ec5
+  BrazeKit: 4b8ff46fa994f2169752022d5ad814658d1c4a50
+  BrazeLocation: 0779bcdcbcf4787a5cf6897631ac15d397727814
+  BrazeUI: 6d33bc7ba2afa327c1d2beef167b85628cb0f434
   BVLinearGradient: 880f91a7854faff2df62518f0281afb1c60d49a3
   CookieManager: 44f56f71dc7c11cf234b2c02b11a1339b202bd9e
   DoubleConversion: e85e4faac763226bfd1cc4c6a98d8355149b27a5
@@ -3263,8 +3264,9 @@ SPEC CHECKSUMS:
   InputMask: 71d291dc54d2deaeac6512afb6ec2304228c0bb7
   jail-monkey: f8f7aa4f898b22d82ad67642777e401144acd7b5
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
-  Mixpanel-swift: de454db5987bf6f601106520a44663fc556e8cfa
-  MixpanelReactNative: e6b7c6c37e88263744c9a5d46a1f05d209b68348
+  Mixpanel-swift: 2b00738362eb86ba445a7b7464e6c7e29c719419
+  MixpanelReactNative: 6fd1ed578c07fa3668e6d13f0833c131a6115e74
+  MixpanelSwiftCommon: 6fe17cb098319a0408c47877c0bd6c857d5fe966
   NitroFetch: 8076d63780d58a0eb99db916a1910859a74cc54d
   NitroModules: 4b6506d00a07ada096156747f690e261748ea541
   QuickCrypto: 95698a771ecfc395453178dfa181c4d6101855e0
@@ -3309,7 +3311,7 @@ SPEC CHECKSUMS:
   React-Mapbuffer: fedd8e34e26194cf70bd66e77c49170e22d88b82
   React-microtasksnativemodule: aa3ea1db91e208694042bd8af0bda65202f4a68d
   React-mutationobservernativemodule: 2dcf0e333fe6621c3ffea838fcc48d54435724a1
-  react-native-appsflyer: 29efeef14176da773b44bbe09531ae4fdd55793f
+  react-native-appsflyer: e30a09ee8632a0daede09da8125945c6df514177
   react-native-biometrics: 352e5a794bfffc46a0c86725ea7dc62deb085bdc
   react-native-blur: 8fade3c195ce83cfa6578e3e77b01bbcf935a8e1
   react-native-cloud-storage: 5765521b167cbba62eee2137fd11d85898736f8b
@@ -3393,13 +3395,12 @@ SPEC CHECKSUMS:
   RNReactNativeHapticFeedback: 1e3efeca9628ff9876ee7cdd9edec1b336913f8c
   RNReanimated: 7dde9b7b1c4eea6dc8edade25db1942593feb0ba
   RNScreens: 2b9596ab195e431f33241a94b71cfed0fcd63073
-  RNSentry: b1c527a870d8bff8a756dd5f87b4f247755da5c2
+  RNSentry: f83e72f037bf76af863e45268e7c6cfbbbdd30c0
   RNShare: 73a75192bfbae7d68a100699487efd43c8edad23
   RNSVG: 6bed99f424c231bd10d23218194e5cf467fc75e7
   RNWorklets: 0f21cfc67d4ac5dcd085805b89236cc626a038f6
   SDWebImage: a7f831e1a65eb5e285e3fb046a23fcfbf08e696d
   SDWebImageWebPCoder: 908b83b6adda48effe7667cd2b7f78c897e5111d
-  Sentry: d587a8fe91ca13503ecd69a1905f3e8a0fcf61be
   SocketRocket: d57b1af80c029e12a75cd9b218287c67381e4593
   TrustKit: 1050f3ce0595f8ed775f1237b7f590e3a4f93e91
   VisionCamera: 05e4bc4783174689a5878a0797015ab32afae9e4
