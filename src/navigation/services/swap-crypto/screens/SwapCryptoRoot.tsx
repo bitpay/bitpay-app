@@ -1319,6 +1319,53 @@ const SwapCryptoRoot: React.FC = () => {
     });
   };
 
+  // Always in USD, whatever the user's currency, so volumes can be added up
+  const toUsdAmount = (
+    wallet: Wallet | undefined,
+    amount: number | undefined,
+  ): number | undefined => {
+    if (!wallet || !amount) {
+      return undefined;
+    }
+    const {currencyAbbreviation, chain, tokenAddress} = wallet;
+    const precision = dispatch(
+      GetPrecision(currencyAbbreviation, chain, tokenAddress),
+    );
+    if (!precision) {
+      return undefined;
+    }
+    const usdAmount = dispatch(
+      toFiat(
+        amount * precision.unitToSatoshi,
+        'USD',
+        currencyAbbreviation,
+        chain,
+        rates,
+        tokenAddress,
+      ),
+    );
+    // toFiat returns 0 when the rate is missing
+    return usdAmount > 0 ? Number(usdAmount.toFixed(2)) : undefined;
+  };
+
+  const getSwapUsdAmounts = (
+    fromAmount: number | undefined,
+    toAmount: number | undefined,
+  ): {amountFromUSD?: number; amountToUSD?: number} => {
+    try {
+      const amountFromUSD = toUsdAmount(fromWalletSelected, fromAmount);
+      const amountToUSD = toUsdAmount(toWalletSelected, toAmount);
+      return {
+        ...(amountFromUSD !== undefined && {amountFromUSD}),
+        ...(amountToUSD !== undefined && {amountToUSD}),
+      };
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
+      logger.warn('getSwapUsdAmounts Error: ' + errMsg);
+      return {};
+    }
+  };
+
   const showError = async (opts: {
     title?: string;
     msg?: string;
@@ -2176,6 +2223,7 @@ const SwapCryptoRoot: React.FC = () => {
         exchange: 'changelly',
         amountFrom: amountFrom,
         amountTo: selectedOffer.amountReceiving || '',
+        ...getSwapUsdAmounts(amountFrom, Number(selectedOffer.amountReceiving)),
         coinFrom: fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
         chainFrom: fromWalletSelected.chain?.toLowerCase() || '',
         coinTo: toWalletSelected.currencyAbbreviation?.toLowerCase() || '',
@@ -2735,6 +2783,7 @@ const SwapCryptoRoot: React.FC = () => {
         exchange: 'moonpay',
         amountFrom: amountFrom,
         amountTo: selectedOffer.amountReceiving || '',
+        ...getSwapUsdAmounts(amountFrom, Number(selectedOffer.amountReceiving)),
         coinFrom: fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
         chainFrom: fromWalletSelected.chain?.toLowerCase() || '',
         coinTo: toWalletSelected.currencyAbbreviation?.toLowerCase() || '',
@@ -3847,6 +3896,8 @@ const SwapCryptoRoot: React.FC = () => {
         toCoin: toWalletSelected.currencyAbbreviation,
         toChain: toWalletSelected.chain || '',
         amountFrom: amountFrom,
+        amountTo: amountTo || '',
+        ...getSwapUsdAmounts(amountFrom, amountTo),
         exchange: 'changelly',
       }),
     );
@@ -3902,6 +3953,8 @@ const SwapCryptoRoot: React.FC = () => {
         toCoin: toWalletSelected.currencyAbbreviation,
         toChain: toWalletSelected.chain || '',
         amountFrom: amountFrom,
+        amountTo: amountTo || '',
+        ...getSwapUsdAmounts(amountFrom, amountTo),
         exchange: 'moonpay',
       }),
     );
