@@ -130,7 +130,7 @@
     "react-native-gesture-handler": "3.5.1",
     "react-native-get-random-values": "2.1.0",
     "react-native-graph": "1.1.0",
-    "react-native-haptic-feedback": "1.14.0",
+    "react-native-haptic-feedback": "3.0.0",
     "react-native-in-app-review": "4.4.2",
     "react-native-inappbrowser-reborn": "3.7.1",
     "react-native-keyboard-aware-scroll-view": "0.9.5",
