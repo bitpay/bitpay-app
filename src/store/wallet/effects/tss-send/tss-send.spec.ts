@@ -4,6 +4,7 @@
 
 import _configureTestStore from '@test/store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Sentry from '@sentry/react-native';
 import {AppActionTypes} from '../../../app/app.types';
 import {
   isTSSWallet,
@@ -1381,28 +1382,24 @@ describe('startTSSSigning', () => {
     await expect(resultPromise).rejects.toThrow('server exploded');
   });
 
-  it('pushSignatures: goes through the PayPro fallback for PayPro proposals', async () => {
+  it('pushSignatures: reports and rethrows a PayPro verification failure', async () => {
     const store = configureTestStore();
     const verificationErr = Object.assign(
       new Error('Server response could not be verified.'),
       {name: 'bwc.ErrorSERVER_COMPROMISED'},
     );
-    const pushSignatures = jest
-      .fn()
-      .mockImplementationOnce((_txp: any, _sigs: any, cb: any) =>
-        cb(verificationErr, undefined),
-      )
-      .mockImplementation((_txp: any, _sigs: any, cb: any) =>
-        cb(null, {..._txp, status: 'accepted'}),
-      );
+    const pushSignatures = jest.fn((_txp: any, _sigs: any, cb: any) =>
+      cb(verificationErr, undefined),
+    );
+    const getPayProV2 = jest.fn().mockResolvedValue({
+      chain: 'eth',
+      network: 'livenet',
+      instructions: [],
+    });
     const pay = {to: '0xInvoice', value: 0, data: '0xb6b4af05'};
     const wallet = makeTssWallet({
       pushSignatures,
-      getPayProV2: jest.fn().mockResolvedValue({
-        chain: 'eth',
-        network: 'livenet',
-        instructions: [{...pay, toAddress: pay.to, amount: pay.value}],
-      }),
+      getPayProV2,
     });
     const key = makeTssKeyObj({wallets: [wallet]});
     const txp = makeTxp({
@@ -1417,8 +1414,13 @@ describe('startTSSSigning', () => {
     await tick(20);
     driveToComplete(tssSignInstances[0]);
 
-    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
-    expect(pushSignatures).toHaveBeenCalledTimes(2);
+    await expect(resultPromise).rejects.toBe(verificationErr);
+    expect(pushSignatures).toHaveBeenCalledTimes(1);
+    expect(getPayProV2).toHaveBeenCalledTimes(1);
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      verificationErr,
+      expect.objectContaining({fingerprint: ['paypro-verification-failed']}),
+    );
   });
 
   it('fires onCopayerStatusChange when the other signer reports copayerReady', async () => {

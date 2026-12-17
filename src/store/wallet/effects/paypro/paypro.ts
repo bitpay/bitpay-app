@@ -314,45 +314,6 @@ const isPayProVerificationError = (txp: TransactionProposal, err: unknown) => {
 const isEvmProposal = (txp: TransactionProposal) =>
   typeof txp.chain === 'string' && IsEVMChain(txp.chain);
 
-const parseAtomicAmount = (value: unknown): bigint | undefined => {
-  if (typeof value === 'bigint') {
-    return value >= BigInt(0) ? value : undefined;
-  }
-  if (typeof value === 'number') {
-    return Number.isSafeInteger(value) && value >= 0
-      ? BigInt(value)
-      : undefined;
-  }
-  if (
-    typeof value === 'string' &&
-    /^(0|[1-9]\d*|0x[0-9a-fA-F]+)$/.test(value)
-  ) {
-    return BigInt(value);
-  }
-  return undefined;
-};
-
-const passesLegacyPayProCheck = (
-  txp: TransactionProposal,
-  instructions: any[],
-) => {
-  const amounts = instructions.map(instruction =>
-    parseAtomicAmount(instruction?.amount),
-  );
-  const proposalAmount = parseAtomicAmount(txp.amount);
-  if (
-    !amounts.length ||
-    proposalAmount === undefined ||
-    amounts.some(amount => amount === undefined)
-  ) {
-    return false;
-  }
-  return (
-    proposalAmount ===
-    amounts.reduce((sum: bigint, amount) => sum + (amount as bigint), BigInt(0))
-  );
-};
-
 const formatCallArgument = (name: string, value: any): string => {
   const text = ethers.BigNumber.isBigNumber(value)
     ? value.toString()
@@ -508,8 +469,6 @@ const reportPayProVerificationFailure = (
   err: Error,
   txp: TransactionProposal,
   requery: PayProRequery,
-  outcome: string,
-  tag: string,
 ) => {
   try {
     const lines = [
@@ -565,19 +524,18 @@ const reportPayProVerificationFailure = (
         `Could not describe the difference: ${errorMessage(describeErr)}`,
       );
     }
-    lines.push(`Outcome: ${outcome}`);
     const summary = lines.join('\n');
     logManager.error(summary);
     Sentry.captureException(err, {
       level: 'error',
       fingerprint: ['paypro-verification-failed'],
-      tags: {paypro: tag, chain: txp.chain, coin: txp.coin},
+      tags: {paypro: 'verification-failed', chain: txp.chain, coin: txp.coin},
       extra: {summary, ...extra},
     });
   } catch {}
 };
 
-export const pushSignaturesWithPayProFallback = async (
+export const pushSignaturesReportingPayProFailure = async (
   wallet: Wallet,
   txp: TransactionProposal,
   signatures: string[],
@@ -585,57 +543,16 @@ export const pushSignaturesWithPayProFallback = async (
   try {
     return await pushSignatures(wallet, txp, signatures);
   } catch (err) {
-    if (!isPayProVerificationError(txp, err)) {
-      throw err;
+    if (isPayProVerificationError(txp, err)) {
+      const requery: PayProRequery = {};
+      try {
+        requery.details = await withTimeout(wallet.getPayProV2(txp as any));
+      } catch (requeryErr) {
+        requery.error = errorMessage(requeryErr);
+      }
+      reportPayProVerificationFailure(err as Error, txp, requery);
     }
-    const requery: PayProRequery = {};
-    try {
-      requery.details = await withTimeout(wallet.getPayProV2(txp as any));
-    } catch (requeryErr) {
-      requery.error = errorMessage(requeryErr);
-    }
-    if (
-      !isEvmProposal(txp) ||
-      !Array.isArray(requery.details?.instructions) ||
-      !passesLegacyPayProCheck(txp, requery.details.instructions)
-    ) {
-      reportPayProVerificationFailure(
-        err as Error,
-        txp,
-        requery,
-        'blocked',
-        'verification-failed',
-      );
-      throw err;
-    }
-    const walletWithoutPayProCheck: Wallet = Object.create(wallet, {
-      doNotVerifyPayPro: {value: true},
-    });
-    let signedTxp: TransactionProposal;
-    try {
-      signedTxp = await pushSignatures(
-        walletWithoutPayProCheck,
-        txp,
-        signatures,
-      );
-    } catch (retryErr) {
-      reportPayProVerificationFailure(
-        err as Error,
-        txp,
-        requery,
-        `signature push rejected again on retry (${errorMessage(retryErr)})`,
-        'verification-retry-failed',
-      );
-      throw retryErr;
-    }
-    reportPayProVerificationFailure(
-      err as Error,
-      txp,
-      requery,
-      "signature push succeeded on retry without BWC's PayPro check (14.47 total-amount rule passed)",
-      'verification-bypassed',
-    );
-    return signedTxp;
+    throw err;
   }
 };
 
