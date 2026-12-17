@@ -33,6 +33,8 @@ import {
   InvalidCloudBackupError,
   WrongCloudBackupPasswordError,
   decryptCloudBackup,
+  decryptCloudKeyshareBackup,
+  isCloudKeyshareBackup,
   readCloudBackupHeader,
 } from '../../../utils/cloud-backup/codec';
 import {
@@ -317,6 +319,11 @@ export const useCloudBackupRestore = ({
         const restored = await decryptNewestCloudBackup(backup.files, password);
         text = restored?.text;
         payload = restored?.payload;
+      } else if (isCloudKeyshareBackup(backup.text)) {
+        restoredKeyshare = {
+          keyshare: await decryptCloudKeyshareBackup(backup.text, password),
+          createdAt: readCloudBackupHeader(backup.text).createdAt,
+        };
       } else {
         text = backup.text;
         payload = await decryptCloudBackup(text, password);
@@ -403,7 +410,7 @@ export const useCloudBackupRestore = ({
             ? existingTssKey
             : ((await dispatch<any>(startImportTSSFile(keyshare, {}))) as Key),
         key => {
-          if (hasPrivateKeyShare) {
+          if (backup.source === 'cloud' && hasPrivateKeyShare) {
             dispatch(
               setCloudBackupComplete({keyId: key.id, timestamp: createdAt}),
             );

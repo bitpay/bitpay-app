@@ -1,6 +1,10 @@
 import configureTestStore from '@test/store';
 import {BwcProvider} from '../../../../lib/bwc';
-import {decryptCloudBackup} from '../../../../utils/cloud-backup/codec';
+import {
+  decryptCloudBackup,
+  decryptCloudKeyshareBackup,
+  readCloudBackupHeader,
+} from '../../../../utils/cloud-backup/codec';
 import {
   CloudBackupError,
   deleteCloudBackupFiles,
@@ -232,8 +236,7 @@ describe('startCloudKeyshareBackup', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('saves the encrypted keyshare as a keyshare backup and marks the key backed up', async () => {
-    const encryptWithPassword = spyOnKeyshareEncryption();
+  it('saves the keyshare encrypted with Argon2id as a keyshare backup and marks the key backed up', async () => {
     const store = configureTestStore({WALLET: {keys: {[tssKey.id]: tssKey}}});
 
     await store.dispatch(startCloudKeyshareBackup({key: tssKey, password}));
@@ -243,21 +246,23 @@ describe('startCloudKeyshareBackup', () => {
     expect(name).toMatch(/^BitPay-Keyshare-\d+-[0-9a-f]{16}\.json$/);
     expect(name).toContain(`-${savedKey.cloudBackupTimestamp}-`);
     expect(savedKey.backupComplete).toBe(true);
-    expect(contents).toBe(JSON.stringify({ct: 'cipher'}));
-    const [plain, usedPassword, options] = encryptWithPassword.mock.calls[0];
-    expect(JSON.parse(plain as string)).toEqual({
+    expect(readCloudBackupHeader(contents)).toEqual({
+      keyId: 'tss-key',
+      fingerPrint: 'abcd1234',
+      createdAt: savedKey.cloudBackupTimestamp,
+    });
+    expect(
+      JSON.parse(await decryptCloudKeyshareBackup(contents, password)),
+    ).toEqual({
       isTSS: true,
       version: 1,
       key: {keychain: {}},
       credentials: [{keyId: 'tss-key', walletId: 'w-1'}],
     });
-    expect(usedPassword).toBe(password);
-    expect(options).toEqual({iter: 600_000});
     expect(mockDeleteCloudBackupFiles).not.toHaveBeenCalled();
   });
 
   it('removes only the older keyshare backups of the key when changing the password', async () => {
-    spyOnKeyshareEncryption();
     const store = configureTestStore({WALLET: {keys: {[tssKey.id]: tssKey}}});
 
     await store.dispatch(
@@ -271,7 +276,6 @@ describe('startCloudKeyshareBackup', () => {
   });
 
   it('reports older keyshare backups it could not remove', async () => {
-    spyOnKeyshareEncryption();
     mockDeleteCloudBackupFiles.mockRejectedValueOnce(
       new CloudBackupError('network'),
     );
@@ -287,6 +291,17 @@ describe('startCloudKeyshareBackup', () => {
 
 describe('encryptKeyshareBackup', () => {
   afterEach(() => jest.restoreAllMocks());
+
+  it('encrypts the backup file with the BWC password encryption at 600,000 iterations', () => {
+    const encryptWithPassword = spyOnKeyshareEncryption();
+
+    expect(encryptKeyshareBackup(tssKey, password)).toBe(
+      JSON.stringify({ct: 'cipher'}),
+    );
+    const [, usedPassword, options] = encryptWithPassword.mock.calls[0];
+    expect(usedPassword).toBe(password);
+    expect(options).toEqual({iter: 600_000});
+  });
 
   it('leaves the private key and its id out when asked', () => {
     const encryptWithPassword = spyOnKeyshareEncryption();

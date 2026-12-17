@@ -7,7 +7,10 @@ import {
   startImportMnemonic,
 } from '../import/import';
 import {BwcProvider} from '../../../../lib/bwc';
-import {encryptCloudBackup} from '../../../../utils/cloud-backup/codec';
+import {
+  encryptCloudBackup,
+  encryptCloudKeyshare,
+} from '../../../../utils/cloud-backup/codec';
 import {KEYSHARE_PBKDF2_ITERATIONS} from '../../../../utils/cloud-backup/password';
 import {
   CloudBackupError,
@@ -81,13 +84,12 @@ export const startCloudBackup =
     );
   };
 
-export const encryptKeyshareBackup = (
+const buildKeyshareBackup = (
   key: Key,
-  password: string,
   {
     decryptPassword,
     withoutPrivateKey = false,
-  }: {decryptPassword?: string; withoutPrivateKey?: boolean} = {},
+  }: {decryptPassword?: string; withoutPrivateKey?: boolean},
 ): string => {
   let keyData = key.methods!.toObj();
   if (decryptPassword) {
@@ -121,12 +123,21 @@ export const encryptKeyshareBackup = (
   if (!withoutPrivateKey) {
     backup.key = keyData;
   }
-  return JSON.stringify(
-    BWC.getEncryption().encryptWithPassword(JSON.stringify(backup), password, {
-      iter: KEYSHARE_PBKDF2_ITERATIONS,
-    }),
-  );
+  return JSON.stringify(backup);
 };
+
+export const encryptKeyshareBackup = (
+  key: Key,
+  password: string,
+  opts: {decryptPassword?: string; withoutPrivateKey?: boolean} = {},
+): string =>
+  JSON.stringify(
+    BWC.getEncryption().encryptWithPassword(
+      buildKeyshareBackup(key, opts),
+      password,
+      {iter: KEYSHARE_PBKDF2_ITERATIONS},
+    ),
+  );
 
 export const startCloudKeyshareBackup =
   ({
@@ -145,13 +156,15 @@ export const startCloudKeyshareBackup =
   async dispatch => {
     await connectToCloud();
     const createdAt = Date.now();
-    const keyRef = key.properties?.fingerPrint || key.id;
+    const fingerPrint = key.properties?.fingerPrint || '';
+    const keyRef = fingerPrint || key.id;
     const name = getCloudKeyshareFileName(createdAt, keyRef);
-    await saveCloudBackupFile(
-      name,
-      encryptKeyshareBackup(key, password, {decryptPassword}),
-      onConfirmingUpload,
+    const contents = await encryptCloudKeyshare(
+      {keyId: key.id, fingerPrint, createdAt},
+      buildKeyshareBackup(key, {decryptPassword}),
+      password,
     );
+    await saveCloudBackupFile(name, contents, onConfirmingUpload);
     dispatch(setCloudBackupComplete({keyId: key.id, timestamp: createdAt}));
     return (
       !!revokeOlder &&

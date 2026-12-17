@@ -12,6 +12,8 @@ import {PIN_CONFIG, getPinLockoutSeconds} from '../../../utils/pin';
 import {
   WrongCloudBackupPasswordError,
   decryptCloudBackup,
+  decryptCloudKeyshareBackup,
+  isCloudKeyshareBackup,
   readCloudBackupHeader,
 } from '../../../utils/cloud-backup/codec';
 import {
@@ -83,6 +85,8 @@ jest.mock('../../../store/analytics/analytics.effects', () => ({
 jest.mock('../../../utils/cloud-backup/codec', () => ({
   ...jest.requireActual('../../../utils/cloud-backup/codec'),
   decryptCloudBackup: jest.fn(),
+  decryptCloudKeyshareBackup: jest.fn(),
+  isCloudKeyshareBackup: jest.fn(),
   readCloudBackupHeader: jest.fn(),
 }));
 
@@ -901,6 +905,32 @@ describe('useCloudBackupRestore', () => {
       );
     },
   );
+
+  it('restores a keyshare backup file picked by hand without taking it as a cloud backup', async () => {
+    const store = tssKeyOnPhone([{tssKeyId: 'tss-1'}]);
+    (isCloudKeyshareBackup as jest.Mock).mockReturnValueOnce(true);
+    (decryptCloudKeyshareBackup as jest.Mock).mockResolvedValueOnce(
+      JSON.stringify({
+        isTSS: true,
+        key: {
+          ...tssKeyProperties,
+          keychain: {...tssKeyProperties.keychain, privateKeyShare},
+        },
+      }),
+    );
+
+    const result = await restoreWith(store, {source: 'file', text: 'file'});
+
+    expect(result).toBe('unlocked');
+    expect(decryptCloudKeyshareBackup).toHaveBeenCalledWith('file', 'pw');
+    expect(decryptCloudBackup).not.toHaveBeenCalled();
+    expect(backupRedirect).toHaveBeenCalledWith(
+      expect.objectContaining({key: expect.objectContaining({id: 'tss-1'})}),
+    );
+    expect(
+      store.getState().WALLET.keys['tss-1'].cloudBackupTimestamp,
+    ).toBeUndefined();
+  });
 
   it('does not take a recovery phrase backup as the cloud backup of a TSS key', async () => {
     (startRestoreRecoveryPhrase as jest.Mock).mockReturnValue(() =>

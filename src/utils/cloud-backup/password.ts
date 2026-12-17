@@ -3,6 +3,8 @@ import {
   InvalidCloudBackupError,
   WrongCloudBackupPasswordError,
   decryptCloudBackup,
+  decryptCloudKeyshareBackup,
+  isCloudKeyshareBackup,
 } from './codec';
 import {BwcProvider} from '../../lib/bwc';
 import {decodeCanonicalBase64} from '../../store/transforms/encrypt';
@@ -48,7 +50,7 @@ export const checkCloudBackupPassword = async (
     try {
       if (
         kind === 'keyshare'
-          ? openCloudKeyshare(text, password)
+          ? await openCloudKeyshare(text, password)
           : await decryptCloudBackup(text, password)
       ) {
         return 'match';
@@ -137,7 +139,10 @@ const isKeyshareEnvelope = (value: unknown) => {
   );
 };
 
-const openCloudKeyshare = (text: string, password: string) => {
+const openCloudKeyshare = async (text: string, password: string) => {
+  if (isCloudKeyshareBackup(text)) {
+    return decryptCloudKeyshareBackup(text, password);
+  }
   if (!isKeyshareEnvelope(parseJson(text))) {
     return undefined;
   }
@@ -169,9 +174,13 @@ export const decryptCloudKeyshare = async (
     }
     let keyshare: string | undefined;
     try {
-      keyshare = openCloudKeyshare(text, password);
-    } catch {
-      wrongPassword = true;
+      keyshare = await openCloudKeyshare(text, password);
+    } catch (err) {
+      if (err instanceof WrongCloudBackupPasswordError) {
+        wrongPassword = true;
+      } else if (!(err instanceof InvalidCloudBackupError)) {
+        throw err;
+      }
       continue;
     }
     if (keyshare) {
