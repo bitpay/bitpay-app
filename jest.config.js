@@ -31,6 +31,7 @@ module.exports = {
       '<rootDir>/node_modules/paillier-bigint/dist/cjs/index.node.cjs',
     '^bigint-crypto-utils$':
       '<rootDir>/node_modules/bigint-crypto-utils/dist/cjs/index.node.cjs',
+    '^cbor-x$': '<rootDir>/node_modules/cbor-x/dist/node.cjs',
     '^@env$': '<rootDir>/test/mock.js',
     '^@sumsub/react-native-mobilesdk-module$':
       '<rootDir>/test/mocks/sumsubSdkMock.js',

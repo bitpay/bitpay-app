@@ -62,6 +62,7 @@ import {buildApprovedNamespaces} from '@walletconnect/utils';
 import {getFeeLevelsUsingBwcClient} from '../wallet/effects/fee/fee';
 import {AppActions} from '../app';
 import {t} from 'i18next';
+import {isTSSKey} from '../wallet/effects/tss-send/tss-send';
 import {BottomNotificationConfig} from '../../components/modal/bottom-notification/BottomNotification';
 import bs58 from 'bs58';
 import {IsSVMChain} from '../wallet/utils/currency';
@@ -1085,6 +1086,11 @@ export const getPrivKey =
         const {keys} = getState().WALLET;
         const {biometricLockActive} = getState().APP;
         const key: Key = keys[wallet.keyId];
+        if (isTSSKey(key)) {
+          return reject(
+            new Error(t('Shared wallets can’t sign this request.')),
+          );
+        }
 
         let password: string | undefined;
 

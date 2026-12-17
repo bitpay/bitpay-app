@@ -1,11 +1,15 @@
 import crypto from 'crypto';
 import {
   CLOUD_BACKUP_FORMAT,
+  CLOUD_KEYSHARE_FORMAT,
   InvalidCloudBackupError,
   WrongCloudBackupPasswordError,
   classifyBackupFile,
   decryptCloudBackup,
+  decryptCloudKeyshareBackup,
   encryptCloudBackup,
+  encryptCloudKeyshare,
+  isCloudKeyshareBackup,
   readCloudBackupHeader,
 } from './codec';
 
@@ -186,6 +190,74 @@ describe('cloud backup codec', () => {
   });
 });
 
+describe('cloud keyshare backup', () => {
+  const keyshare = JSON.stringify({
+    isTSS: true,
+    version: 1,
+    key: {keychain: {privateKeyShare: 'demo-share'}},
+    credentials: [],
+  });
+  let encrypted: string;
+
+  beforeAll(async () => {
+    encrypted = await encryptCloudKeyshare(header, keyshare, password);
+  });
+
+  it('round-trips the keyshare with Argon2id under its own format', async () => {
+    expect(await decryptCloudKeyshareBackup(encrypted, password)).toBe(
+      keyshare,
+    );
+    expect(readCloudBackupHeader(encrypted)).toEqual(header);
+    expect(JSON.parse(encrypted)).toMatchObject({
+      format: CLOUD_KEYSHARE_FORMAT,
+      kdf: {name: 'argon2id'},
+    });
+    expect(isCloudKeyshareBackup(encrypted)).toBe(true);
+    expect(encrypted).not.toContain('demo-share');
+  });
+
+  it('rejects the wrong password', async () => {
+    await expect(
+      decryptCloudKeyshareBackup(encrypted, 'Wrong!Backup-Pw1'),
+    ).rejects.toBeInstanceOf(WrongCloudBackupPasswordError);
+  });
+
+  it('does not open a keyshare backup as a recovery phrase backup, or the reverse', async () => {
+    const phrase = await encryptCloudBackup(header, payload, password);
+
+    expect(isCloudKeyshareBackup(phrase)).toBe(false);
+    await expect(decryptCloudBackup(encrypted, password)).rejects.toThrow(
+      new InvalidCloudBackupError('damaged'),
+    );
+    await expect(decryptCloudKeyshareBackup(phrase, password)).rejects.toThrow(
+      new InvalidCloudBackupError('damaged'),
+    );
+  });
+
+  it('fails to decrypt a keyshare backup relabeled as a recovery phrase backup', async () => {
+    const relabeled = rewrite(
+      encrypted,
+      file => (file.format = CLOUD_BACKUP_FORMAT),
+    );
+
+    await expect(
+      decryptCloudBackup(relabeled, password),
+    ).rejects.toBeInstanceOf(WrongCloudBackupPasswordError);
+  });
+
+  it('rejects contents that are not a TSS backup as damaged', async () => {
+    const text = await encryptCloudKeyshare(
+      header,
+      JSON.stringify({isTSS: false}),
+      password,
+    );
+
+    await expect(decryptCloudKeyshareBackup(text, password)).rejects.toThrow(
+      new InvalidCloudBackupError('damaged'),
+    );
+  });
+});
+
 describe('classifyBackupFile', () => {
   let encrypted: string;
 
@@ -197,6 +269,19 @@ describe('classifyBackupFile', () => {
     expect(classifyBackupFile(`${encrypted}\n`)).toEqual({
       type: 'cloud',
       text: encrypted,
+    });
+  });
+
+  it('recognizes a keyshare cloud backup file', async () => {
+    const keyshare = await encryptCloudKeyshare(
+      header,
+      JSON.stringify({isTSS: true}),
+      password,
+    );
+
+    expect(classifyBackupFile(keyshare)).toEqual({
+      type: 'cloud',
+      text: keyshare,
     });
   });
 

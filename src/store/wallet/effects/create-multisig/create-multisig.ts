@@ -37,7 +37,9 @@ import {createWalletAddress} from '../address/address';
 import {
   BitpaySupportedCoins,
   BitpaySupportedEvmCoins,
+  SUPPORTED_COINS,
   SUPPORTED_EVM_COINS,
+  SUPPORTED_SVM_COINS,
 } from '../../../../constants/currencies';
 
 const BWC = BwcProvider.getInstance();
@@ -1196,7 +1198,10 @@ export const clearPendingJoinerSession = (): Effect<void> => dispatch => {
 };
 
 export const validateJoinCode =
-  (joinCode: string, partyKey: any): Effect<void> =>
+  (
+    joinCode: string,
+    partyKey: any,
+  ): Effect<{chain: string; network: string; m: number; n: number}> =>
   () => {
     const bwc = BwcProvider.getInstance();
     const restoredKey = bwc.createKey({
@@ -1210,10 +1215,24 @@ export const validateJoinCode =
       baseUrl: BASE_BWS_URL,
       key: restoredKey,
     });
-    tempTssKeyGen.checkJoinCode({
+    const {chain, network, m, n} = tempTssKeyGen.checkJoinCode({
       code: joinCode,
       opts: {encoding: 'base64'},
     });
+    const decodedChain = String(chain).toLowerCase();
+    if (
+      !SUPPORTED_COINS.includes(decodedChain) ||
+      SUPPORTED_SVM_COINS.includes(decodedChain) ||
+      !Object.values(Network).includes(network) ||
+      !Number.isInteger(m) ||
+      !Number.isInteger(n) ||
+      n < 2 ||
+      m < 1 ||
+      m > n
+    ) {
+      throw new Error('Unsupported join code');
+    }
+    return {chain: decodedChain, network, m, n};
   };
 
 export const joinTSSWithCode =
@@ -1318,23 +1337,14 @@ export const joinTSSWithCode =
 
           logManager.debug('[TSS Join] Party key restored');
 
-          const tempTssKeyGen = BWC.createKeyGen({
-            coin: 'btc',
-            chain: 'btc',
-            network: 'livenet',
-            baseUrl: BASE_BWS_URL,
-            key: partyKey,
-          });
-
-          const decoded = tempTssKeyGen.checkJoinCode({
-            code: opts.joinCode,
-            opts: {encoding: 'base64'},
-          });
+          const decoded = dispatch(
+            validateJoinCode(opts.joinCode, opts.partyKey),
+          );
           logManager.debug(
             `[TSS Join] Decoded joinCode: ${JSON.stringify(decoded)}`,
           );
 
-          chain = decoded.chain.toLowerCase();
+          chain = decoded.chain;
           coin = BitpaySupportedCoins[chain].coin;
           network = decoded.network as 'livenet' | 'testnet' | 'regtest';
 

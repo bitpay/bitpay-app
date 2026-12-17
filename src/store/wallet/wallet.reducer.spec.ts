@@ -225,6 +225,15 @@ describe('SET_CLOUD_BACKUP_COMPLETE', () => {
     expect(state.keys['key-1'].cloudBackupTimestamp).toBe(1793836800000);
   });
 
+  it('keeps the later backup time when an older backup is restored', () => {
+    const base = stateWithKey({cloudBackupTimestamp: 1793836800000});
+    const state = walletReducer(base, {
+      type: WalletActionTypes.SET_CLOUD_BACKUP_COMPLETE,
+      payload: {keyId: 'key-1', timestamp: 1793750400000},
+    });
+    expect(state.keys['key-1'].cloudBackupTimestamp).toBe(1793836800000);
+  });
+
   it('returns unchanged state when keyId does not exist', () => {
     const base = freshState();
     const state = walletReducer(base, {

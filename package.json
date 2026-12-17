@@ -100,6 +100,7 @@
     "bitauth": "0.4.1",
     "bs58": "6.0.0",
     "buffer": "4.9.2",
+    "cbor-x": "1.5.9",
     "countries-list": "2.6.1",
     "crypto-js": "4.2.0",
     "eth-sig-util": "3.0.1",

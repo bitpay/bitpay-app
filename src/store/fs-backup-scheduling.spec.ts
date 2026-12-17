@@ -188,5 +188,14 @@ describe('persist:root filesystem backup scheduling', () => {
       expect(backupPersistRoot).toHaveBeenCalledTimes(2);
       expect(discardRollingBackup).toHaveBeenCalledTimes(2);
     });
+
+    it('discards .bak after the backup that follows DELETE_KEY', async () => {
+      dispatchThroughMiddleware(WalletActionTypes.DELETE_KEY);
+      await reduxStorage.setItem('persist:root', '{"deleted":1}');
+      await flush();
+
+      expect(backupPersistRoot).toHaveBeenLastCalledWith('{"deleted":1}');
+      expect(discardRollingBackup).toHaveBeenCalledTimes(1);
+    });
   });
 });

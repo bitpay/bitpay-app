@@ -2,6 +2,7 @@ import {
   InvalidCloudBackupError,
   WrongCloudBackupPasswordError,
   encryptCloudBackup,
+  encryptCloudKeyshare,
 } from './codec';
 import {BwcProvider} from '../../lib/bwc';
 import {
@@ -57,6 +58,17 @@ const keyshareBackup = (
     BwcProvider.getInstance()
       .getEncryption()
       .encryptWithPassword(JSON.stringify(contents), filePassword, {iter}),
+  );
+
+const cloudKeyshare = (
+  createdAt: number,
+  contents: object,
+  filePassword: string,
+) =>
+  encryptCloudKeyshare(
+    {keyId: 'aaaa1111', fingerPrint: 'aaaa1111', createdAt},
+    JSON.stringify(contents),
+    filePassword,
   );
 
 describe('checkCloudBackupPassword', () => {
@@ -157,6 +169,101 @@ describe('checkCloudBackupPassword', () => {
   });
 });
 
+describe('checkCloudBackupPassword for keyshare backups', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('checks the password only against the keyshare backups of the key', async () => {
+    const phrase = getCloudBackupFileName(100, 'aaaa1111');
+    const keyshare = getCloudKeyshareFileName(200, 'aaaa1111');
+    const otherKey = getCloudKeyshareFileName(300, 'bbbb2222');
+    mockFiles({
+      [phrase]: await backup(100, 'aaaa1111', 'phrase-pw'),
+      [keyshare]: keyshareBackup({isTSS: true}, password),
+      [otherKey]: keyshareBackup({isTSS: true}, 'other-pw'),
+    });
+
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+    expect(
+      await checkCloudBackupPassword('phrase-pw', 'aaaa1111', 'keyshare'),
+    ).toBe('wrong');
+    expect(mockReadCloudBackupFile).not.toHaveBeenCalledWith(phrase);
+    expect(mockReadCloudBackupFile).not.toHaveBeenCalledWith(otherKey);
+  });
+
+  it('checks the password against the newest keyshare backup of the key', async () => {
+    mockFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        'old-pw',
+      ),
+      [getCloudKeyshareFileName(200, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        password,
+      ),
+    });
+
+    expect(
+      await checkCloudBackupPassword('old-pw', 'aaaa1111', 'keyshare'),
+    ).toBe('wrong');
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+  });
+
+  it('checks the password against a newest Argon2id keyshare backup, past an older PBKDF2 one', async () => {
+    mockFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        'old-pw',
+      ),
+      [getCloudKeyshareFileName(200, 'aaaa1111')]: await cloudKeyshare(
+        200,
+        {isTSS: true},
+        password,
+      ),
+    });
+
+    expect(
+      await checkCloudBackupPassword('old-pw', 'aaaa1111', 'keyshare'),
+    ).toBe('wrong');
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+  });
+
+  it('skips a damaged keyshare backup and checks the older one', async () => {
+    const damaged = JSON.parse(keyshareBackup({isTSS: true}, 'other-pw'));
+    damaged.ct = Buffer.alloc(1).toString('base64');
+    mockFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: keyshareBackup(
+        {isTSS: true},
+        password,
+      ),
+      [getCloudKeyshareFileName(200, 'aaaa1111')]: JSON.stringify(damaged),
+    });
+
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('match');
+  });
+
+  it('reports none when the key has no keyshare backup', async () => {
+    mockFiles({
+      [getCloudBackupFileName(100, 'aaaa1111')]: await backup(
+        100,
+        'aaaa1111',
+        password,
+      ),
+    });
+
+    expect(
+      await checkCloudBackupPassword(password, 'aaaa1111', 'keyshare'),
+    ).toBe('none');
+  });
+});
+
 describe('decryptNewestCloudBackup', () => {
   beforeEach(() => jest.clearAllMocks());
 
@@ -251,7 +358,7 @@ describe('decryptCloudKeyshare', () => {
     });
 
     expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
+      JSON.parse((await decryptCloudKeyshare(files, 'keyshare-pw')).keyshare),
     ).toEqual(contents);
   });
 
@@ -275,9 +382,51 @@ describe('decryptCloudKeyshare', () => {
       [newest]: keyshareBackup({isTSS: true, version: 2}, 'other-pw'),
     });
 
-    expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
-    ).toEqual(contents);
+    const {keyshare, createdAt} = await decryptCloudKeyshare(
+      files,
+      'keyshare-pw',
+    );
+
+    expect(JSON.parse(keyshare)).toEqual(contents);
+    expect(createdAt).toBe(100);
+  });
+
+  it('opens an Argon2id keyshare backup, and an older PBKDF2 one with its own password', async () => {
+    const older = {isTSS: true, version: 1};
+    const newest = {isTSS: true, version: 2};
+    const files = await keyshareFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: keyshareBackup(
+        older,
+        'old-pw',
+      ),
+      [getCloudKeyshareFileName(200, 'aaaa1111')]: await cloudKeyshare(
+        200,
+        newest,
+        'keyshare-pw',
+      ),
+    });
+
+    const restoredNewest = await decryptCloudKeyshare(files, 'keyshare-pw');
+    const restoredOlder = await decryptCloudKeyshare(files, 'old-pw');
+
+    expect(JSON.parse(restoredNewest.keyshare)).toEqual(newest);
+    expect(restoredNewest.createdAt).toBe(200);
+    expect(JSON.parse(restoredOlder.keyshare)).toEqual(older);
+    expect(restoredOlder.createdAt).toBe(100);
+  });
+
+  it('reports an Argon2id keyshare backup that is not a TSS backup as damaged, not as a wrong password', async () => {
+    const files = await keyshareFiles({
+      [getCloudKeyshareFileName(100, 'aaaa1111')]: await cloudKeyshare(
+        100,
+        {isTSS: false},
+        'keyshare-pw',
+      ),
+    });
+
+    await expect(decryptCloudKeyshare(files, 'keyshare-pw')).rejects.toThrow(
+      new InvalidCloudBackupError('damaged'),
+    );
   });
 
   const withoutSalt = () => {
@@ -324,7 +473,7 @@ describe('decryptCloudKeyshare', () => {
     });
 
     expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
+      JSON.parse((await decryptCloudKeyshare(files, 'keyshare-pw')).keyshare),
     ).toEqual(contents);
   });
 
@@ -341,7 +490,7 @@ describe('decryptCloudKeyshare', () => {
     );
 
     expect(
-      JSON.parse(await decryptCloudKeyshare(files, 'keyshare-pw')),
+      JSON.parse((await decryptCloudKeyshare(files, 'keyshare-pw')).keyshare),
     ).toEqual(contents);
   });
 

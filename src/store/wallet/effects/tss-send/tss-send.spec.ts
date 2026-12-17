@@ -150,11 +150,14 @@ jest.mock('../../../../lib/bwc', () => {
     getBitcore: jest.fn(),
     getCore: jest.fn(),
     getUtils: jest.fn(),
+    getEncryption: jest.fn(
+      () => jest.requireActual('@bitpay-labs/bitcore-wallet-client').Encryption,
+    ),
   };
   return {
     BwcProvider: {
       getInstance: jest.fn(() => instance),
-      API: {},
+      API: {Verifier: {checkTxProposal: jest.fn(() => true)}},
       instance,
     },
     __mockInstance: instance,
@@ -576,6 +579,154 @@ describe('startTSSSigning', () => {
     await resultPromise;
   });
 
+  it('saves the session of a password-protected key encrypted with that password and restores it with the same key', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+    configureNextTssSign(instance => {
+      instance.exportSession.mockReturnValue('txp-1:input0:the-real-data');
+    });
+    const sign = () =>
+      store.dispatch(
+        startTSSSigning({
+          key,
+          wallet,
+          txp,
+          callbacks: noopCallbacks(),
+          password: 'my-password',
+        }),
+      );
+
+    const firstPromise = sign();
+    await tick(20);
+    const saved = await AsyncStorage.getItem(
+      TSS_SESSION_PREFIX + 'txp-1:input0',
+    );
+    const secondPromise = sign();
+    await tick(20);
+
+    tssSignInstances[1].emit('roundprocessed', 2);
+    await tick(20);
+    const resaved = await AsyncStorage.getItem(
+      TSS_SESSION_PREFIX + 'txp-1:input0',
+    );
+
+    expect(saved).not.toContain('the-real-data');
+    expect(tssSignInstances[1].restoreSession).toHaveBeenCalledWith({
+      session: 'txp-1:input0:the-real-data',
+      password: 'my-password',
+    });
+    expect(JSON.parse(resaved!)).toMatchObject({
+      round: 2,
+      salt: JSON.parse(saved!).salt,
+    });
+
+    driveToComplete(tssSignInstances[1]);
+    driveToComplete(tssSignInstances[0]);
+    await Promise.all([firstPromise, secondPromise]);
+  });
+
+  it('restores a password-protected session on the retry after start() fails with TSS_ROUND_MESSAGE_EXISTS', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+    let instances = 0;
+    configureNextTssSign(instance => {
+      instances++;
+      instance.exportSession.mockReturnValue('txp-1:input0:the-real-data');
+      if (instances === 2) {
+        instance.start.mockRejectedValueOnce(
+          new Error('TSS_ROUND_MESSAGE_EXISTS: dup'),
+        );
+      }
+    });
+    const sign = () =>
+      store.dispatch(
+        startTSSSigning({
+          key,
+          wallet,
+          txp,
+          callbacks: noopCallbacks(),
+          password: 'my-password',
+        }),
+      );
+
+    const firstPromise = sign();
+    await tick(20);
+    const saved = await AsyncStorage.getItem(
+      TSS_SESSION_PREFIX + 'txp-1:input0',
+    );
+    jest.spyOn(AsyncStorage, 'getItem').mockResolvedValueOnce(null);
+    const secondPromise = sign();
+    await tick(20);
+    tssSignInstances[1].emit('roundprocessed', 2);
+    await tick(20);
+    const resaved = await AsyncStorage.getItem(
+      TSS_SESSION_PREFIX + 'txp-1:input0',
+    );
+
+    expect(tssSignInstances[1].restoreSession).toHaveBeenCalledWith({
+      session: 'txp-1:input0:the-real-data',
+      password: 'my-password',
+    });
+    expect(JSON.parse(resaved!)).toMatchObject({
+      round: 2,
+      salt: JSON.parse(saved!).salt,
+    });
+
+    driveToComplete(tssSignInstances[1]);
+    driveToComplete(tssSignInstances[0]);
+    await Promise.all([firstPromise, secondPromise]);
+  });
+
+  it.each([
+    ['another password', 'new-password'],
+    ['no password', undefined],
+  ])(
+    'drops a session saved with a password the key no longer has (%s) instead of restoring it',
+    async (_case, newPassword) => {
+      const store = configureTestStore();
+      const wallet = makeTssWallet();
+      const key = makeTssKeyObj({wallets: [wallet]});
+      const txp = makeTxp();
+      let instances = 0;
+      configureNextTssSign(instance => {
+        instances++;
+        if (instances === 2) {
+          instance.start.mockRejectedValueOnce(
+            new Error('TSS_ROUND_MESSAGE_EXISTS: dup'),
+          );
+        }
+      });
+      const sign = (password?: string) =>
+        store.dispatch(
+          startTSSSigning({
+            key,
+            wallet,
+            txp,
+            callbacks: noopCallbacks(),
+            password,
+          }),
+        );
+
+      const firstPromise = sign('old-password');
+      await tick(20);
+
+      await expect(sign(newPassword)).rejects.toThrow(
+        'TSS session interrupted. Try deleting this proposal and creating a new one.',
+      );
+      expect(tssSignInstances[1].restoreSession).not.toHaveBeenCalled();
+      expect(
+        await AsyncStorage.getItem(TSS_SESSION_PREFIX + 'txp-1:input0'),
+      ).toBeNull();
+
+      driveToComplete(tssSignInstances[0]);
+      await firstPromise;
+    },
+  );
+
   it('notifies onCopayerStatusChange for every restored participant plus self if missing', async () => {
     const store = configureTestStore();
     const wallet = makeTssWallet({
@@ -771,14 +922,59 @@ describe('startTSSSigning', () => {
     await tick(20);
 
     const tssSign = tssSignInstances[0];
+    tssSign.emit('roundprocessed', 2);
+    await tick(20);
+    const resaved = await AsyncStorage.getItem(
+      TSS_SESSION_PREFIX + 'txp-1:input0',
+    );
+
     expect(tssSign.restoreSession).toHaveBeenCalledWith({
       session: 'txp-1:input0:retry-sign-data',
       password: 'my-password',
+    });
+    expect(JSON.parse(resaved!)).toMatchObject({
+      round: 2,
+      salt: expect.any(String),
     });
 
     driveToComplete(tssSign);
     await resultPromise;
   });
+
+  it.each([
+    ['a fresh start()', false],
+    ['the start() fallback after a failed restore', true],
+  ])(
+    'rejects with a friendly error when fetching the signature fails after %s reports TSS_ROUND_MESSAGE_EXISTS',
+    async (_case, withSavedSession) => {
+      const store = configureTestStore();
+      const wallet = makeTssWallet();
+      const key = makeTssKeyObj({wallets: [wallet]});
+      const txp = makeTxp();
+
+      if (withSavedSession) {
+        await seedSavedSession('txp-1:input0', 'stale-sign-data', 1);
+      }
+
+      configureNextTssSign(instance => {
+        instance.restoreSession.mockRejectedValue(new Error('stale session'));
+        instance.start.mockRejectedValueOnce(
+          new Error('TSS_ROUND_MESSAGE_EXISTS: dup'),
+        );
+        instance.getSignatureFromServer.mockRejectedValueOnce(
+          new Error('network down'),
+        );
+      });
+
+      await expect(
+        store.dispatch(
+          startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+        ),
+      ).rejects.toThrow(
+        'TSS session interrupted. Try deleting this proposal and creating a new one.',
+      );
+    },
+  );
 
   it('rejects with a friendly error when the retry-recovery restoreSession() also fails', async () => {
     const store = configureTestStore();
@@ -983,6 +1179,28 @@ describe('startTSSSigning', () => {
     await tick(10);
 
     // Not torn down — the local DKLS round may still complete.
+    expect(tssSign.unsubscribe).not.toHaveBeenCalled();
+
+    driveToComplete(tssSign);
+    await resultPromise;
+  });
+
+  it('keeps signing when fetching the signature fails after a mid-session TSS_ROUND_ALREADY_DONE error event', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    const tssSign = tssSignInstances[0];
+    tssSign.getSignatureFromServer.mockRejectedValue(new Error('network down'));
+    tssSign.emit('error', new Error('TSS_ROUND_ALREADY_DONE: race'));
+    await tick(10);
+
     expect(tssSign.unsubscribe).not.toHaveBeenCalled();
 
     driveToComplete(tssSign);
@@ -1254,6 +1472,123 @@ describe('startTSSSigning', () => {
     ).rejects.toThrow('TX_NONCE_CONFLICT');
 
     expect(wallet.getTxProposals).toHaveBeenCalledWith({doNotVerify: true});
+    expect(tssSignInstances).toHaveLength(0);
+  });
+
+  it('rejects with SERVER_COMPROMISED before signing a proposal that fails verification', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet({getPayProV2: jest.fn()});
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+    checkTxProposal.mockReturnValueOnce(false);
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+      ),
+    ).rejects.toThrow('SERVER_COMPROMISED');
+
+    expect(checkTxProposal).toHaveBeenCalledTimes(1);
+    expect(checkTxProposal).toHaveBeenCalledWith(wallet.credentials, txp, {});
+    expect(wallet.getPayProV2).not.toHaveBeenCalled();
+    expect(tssSignInstances).toHaveLength(0);
+  });
+
+  it('checks a PayPro proposal against its invoice before signing', async () => {
+    const store = configureTestStore();
+    const paypro = {instructions: [{toAddress: '0xInvoice', amount: 1000}]};
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockResolvedValue(paypro),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({payProUrl: 'https://bitpay.com/i/abc', amount: 1000});
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(wallet.getPayProV2).toHaveBeenCalledWith(txp);
+    expect(checkTxProposal).toHaveBeenCalledWith(wallet.credentials, txp, {
+      paypro,
+    });
+    driveToComplete(tssSignInstances[0]);
+    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
+  });
+
+  it('rejects with SERVER_COMPROMISED before signing a non-EVM PayPro proposal that does not match its invoice', async () => {
+    const store = configureTestStore();
+    const paypro = {instructions: [{amount: 1000}]};
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockResolvedValue(paypro),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({
+      chain: 'btc',
+      payProUrl: 'https://bitpay.com/i/abc',
+      amount: 1000,
+    });
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+    checkTxProposal.mockReturnValueOnce(false);
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+      ),
+    ).rejects.toThrow('SERVER_COMPROMISED');
+
+    expect(checkTxProposal).toHaveBeenCalledTimes(1);
+    expect(tssSignInstances).toHaveLength(0);
+  });
+
+  it('signs an EVM PayPro proposal that fails the invoice check when its total matches the invoice', async () => {
+    const store = configureTestStore();
+    const paypro = {instructions: [{amount: 1000}]};
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockResolvedValue(paypro),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({payProUrl: 'https://bitpay.com/i/abc', amount: 1000});
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+    checkTxProposal.mockReturnValueOnce(false);
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(checkTxProposal).toHaveBeenCalledTimes(2);
+    expect(checkTxProposal).toHaveBeenLastCalledWith(
+      wallet.credentials,
+      txp,
+      {},
+    );
+    driveToComplete(tssSignInstances[0]);
+    await expect(resultPromise).resolves.toMatchObject({status: 'accepted'});
+  });
+
+  it('rejects with the invoice error before signing when the invoice of a PayPro proposal cannot be fetched', async () => {
+    const store = configureTestStore();
+    const invoiceErr = Object.assign(
+      new Error('The invoice is not available'),
+      {name: 'bwc.ErrorINVOICE_NOT_AVAILABLE'},
+    );
+    const wallet = makeTssWallet({
+      getPayProV2: jest.fn().mockRejectedValue(invoiceErr),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp({payProUrl: 'https://bitpay.com/i/abc', amount: 1000});
+    const {checkTxProposal} = mockBwcModule.BwcProvider.API.Verifier;
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+      ),
+    ).rejects.toBe(invoiceErr);
+
+    expect(checkTxProposal).not.toHaveBeenCalled();
     expect(tssSignInstances).toHaveLength(0);
   });
 
@@ -1596,6 +1931,10 @@ describe('startTSSSigning', () => {
     await expect(resultPromise).rejects.toThrow(
       'Failed to convert signature: malformed signature',
     );
+    await tick();
+    expect(
+      await AsyncStorage.getItem(TSS_SESSION_PREFIX + 'txp-1:input0'),
+    ).toBeNull();
   });
 
   it('rejects with the stall message even if getSignatureFromServer itself throws during stall recovery', async () => {

@@ -22,18 +22,10 @@ import CreateWallet from './cards/CreateWallet';
 import ListKeySkeleton from './cards/ListKeySkeleton';
 import WalletCardComponent from './Wallet';
 import {BottomNotificationConfig} from '../../../../components/modal/bottom-notification/BottomNotification';
-import {
-  dismissDecryptPasswordModal,
-  showBottomNotificationModal,
-  showDecryptPasswordModal,
-} from '../../../../store/app/app.actions';
+import {showBottomNotificationModal} from '../../../../store/app/app.actions';
 import {selectShowPortfolioValue} from '../../../../store/app/app.selectors';
 import {selectHasCompletedFullPortfolioPopulate} from '../../../../store/portfolio/portfolio.selectors';
-import {
-  checkEncryptedKeysForEddsaMigration,
-  getLastDayTimestampStartOfHourMs,
-  sleep,
-} from '../../../../utils/helper-methods';
+import {getLastDayTimestampStartOfHourMs} from '../../../../utils/helper-methods';
 import {orderBy} from '../../../../utils/array';
 import {
   AppDispatch,
@@ -73,14 +65,12 @@ import {
 import usePortfolioKeyPercentages from '../../../../portfolio/ui/hooks/usePortfolioKeyPercentages';
 import useRuntimeFiatRateSeriesCache from '../../../../portfolio/ui/hooks/useRuntimeFiatRateSeriesCache';
 import {HISTORIC_RATES_CACHE_DURATION} from '../../../../constants/wallet';
-import {WrongPasswordError} from '../../../wallet/components/ErrorMessages';
 import {useTranslation} from 'react-i18next';
 import {t} from 'i18next';
 import {Analytics} from '../../../../store/analytics/analytics.effects';
 import AddSvg from './AddSvg';
 import {isTSSKey} from '../../../../store/wallet/effects/tss-send/tss-send';
 import {IsShared} from '../../../../store/wallet/effects/transactions/transactions';
-import {logManager} from '../../../../managers/LogManager';
 import {WalletScreens} from '../../../../navigation/wallet/WalletGroup';
 import {IsSVMChain, IsVMChain} from '../../../../store/wallet/utils/currency';
 import {scheduleAfterTransitionAndIdle} from '../../../../utils/scheduleAfterInteractionsAndFrames';
@@ -242,13 +232,12 @@ export const keyBackupRequired = (
       ],
     };
   }
-  return backUpKeyPrompt(key, navigation, dispatch);
+  return backUpKeyPrompt(key, navigation);
 };
 
 const backUpKeyPrompt = (
   key: Key,
   navigation: NavigationProp<any>,
-  dispatch: AppDispatch,
   context?: string,
 ): BottomNotificationConfig => {
   return {
@@ -259,45 +248,15 @@ const backUpKeyPrompt = (
     actions: [
       {
         text: t('Back up Key'),
-        action: async () => {
+        action: () => {
           if (!isTSSKey(key)) {
             navigation.navigate('BackupOnboarding', {keyId: key.id, context});
             return;
           }
-          if (key.properties!.mnemonicEncrypted) {
-            await sleep(500);
-            dispatch(
-              showDecryptPasswordModal({
-                onSubmitHandler: async (encryptPassword: string) => {
-                  try {
-                    dispatch(
-                      checkEncryptedKeysForEddsaMigration(key, encryptPassword),
-                    );
-                    key.methods!.get(encryptPassword);
-                    await dispatch(dismissDecryptPasswordModal());
-                    await sleep(300);
-                    navigation.navigate(WalletScreens.EXPORT_TSS_WALLET, {
-                      keyId: key.id,
-                      decryptPassword: encryptPassword,
-                      context: 'backupExistingTSSKey',
-                    });
-                  } catch (e) {
-                    const eStr =
-                      e instanceof Error ? e.message : JSON.stringify(e);
-                    logManager.error(`Decrypt Error: ${eStr}`);
-                    await dispatch(dismissDecryptPasswordModal());
-                    await sleep(1000); // Wait to close Decrypt Password modal
-                    dispatch(showBottomNotificationModal(WrongPasswordError()));
-                  }
-                },
-              }),
-            );
-          } else {
-            navigation.navigate(WalletScreens.EXPORT_TSS_WALLET, {
-              keyId: key.id,
-              context: 'backupExistingTSSKey',
-            });
-          }
+          navigation.navigate(WalletScreens.BACKUP_SHARED_KEY, {
+            context: 'backupExistingTSSKey',
+            key,
+          });
         },
         primary: true,
       },
@@ -464,7 +423,7 @@ export const createHomeCardList = ({
                     } else {
                       dispatch(
                         showBottomNotificationModal(
-                          backUpKeyPrompt(key, navigation, dispatch, 'home'),
+                          backUpKeyPrompt(key, navigation, 'home'),
                         ),
                       );
                     }

@@ -2,6 +2,10 @@ import crypto from 'crypto';
 import {decodeCanonicalBase64} from '../../store/transforms/encrypt';
 
 export const CLOUD_BACKUP_FORMAT = 'bitpay-recovery-phrase-backup';
+export const CLOUD_KEYSHARE_FORMAT = 'bitpay-tss-keyshare-backup';
+type CloudBackupFormat =
+  | typeof CLOUD_BACKUP_FORMAT
+  | typeof CLOUD_KEYSHARE_FORMAT;
 const CLOUD_BACKUP_VERSION = 1;
 
 const ARGON2_PARAMS = {memory: 64 * 1024, passes: 3, parallelism: 4};
@@ -36,7 +40,7 @@ export interface CloudBackupPayload {
 }
 
 interface CloudBackupFile extends CloudBackupHeader {
-  format: typeof CLOUD_BACKUP_FORMAT;
+  format: CloudBackupFormat;
   version: number;
   kdf: {
     name: 'argon2id';
@@ -136,11 +140,22 @@ const parseCloudBackup = (text: string): CloudBackupFile => {
   } catch {
     throw new InvalidCloudBackupError('not_bitpay');
   }
-  if (!isRecord(file) || file.format !== CLOUD_BACKUP_FORMAT) {
+  if (!isRecord(file)) {
     throw new InvalidCloudBackupError('not_bitpay');
   }
-  const {version, keyId, fingerPrint, createdAt, kdf, cipher, ciphertext} =
-    file;
+  const {
+    format,
+    version,
+    keyId,
+    fingerPrint,
+    createdAt,
+    kdf,
+    cipher,
+    ciphertext,
+  } = file;
+  if (format !== CLOUD_BACKUP_FORMAT && format !== CLOUD_KEYSHARE_FORMAT) {
+    throw new InvalidCloudBackupError('not_bitpay');
+  }
   if (
     !hasExactFields(file, FILE_FIELDS) ||
     version !== CLOUD_BACKUP_VERSION ||
@@ -167,7 +182,7 @@ const parseCloudBackup = (text: string): CloudBackupFile => {
   decodeBytes(cipher.tag, TAG_BYTES);
   decodeBytes(ciphertext);
   const canonical: CloudBackupFile = {
-    format: CLOUD_BACKUP_FORMAT,
+    format,
     version,
     keyId,
     fingerPrint,
@@ -191,15 +206,24 @@ export const readCloudBackupHeader = (text: string): CloudBackupHeader => {
   return {keyId, fingerPrint, createdAt};
 };
 
-export const encryptCloudBackup = async (
+export const isCloudKeyshareBackup = (text: string): boolean => {
+  try {
+    return parseCloudBackup(text).format === CLOUD_KEYSHARE_FORMAT;
+  } catch {
+    return false;
+  }
+};
+
+const sealCloudBackup = async (
+  format: CloudBackupFormat,
   header: CloudBackupHeader,
-  payload: CloudBackupPayload,
+  plaintext: string,
   password: string,
 ): Promise<string> => {
   const salt = crypto.randomBytes(SALT_BYTES);
   const iv = crypto.randomBytes(IV_BYTES);
   const file: CloudBackupFile = {
-    format: CLOUD_BACKUP_FORMAT,
+    format,
     version: CLOUD_BACKUP_VERSION,
     keyId: header.keyId,
     fingerPrint: header.fingerPrint,
@@ -212,7 +236,7 @@ export const encryptCloudBackup = async (
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(authenticatedHeader(file));
   const ciphertext = Buffer.concat([
-    cipher.update(JSON.stringify(payload), 'utf8'),
+    cipher.update(plaintext, 'utf8'),
     cipher.final(),
   ]);
   file.cipher.tag = cipher.getAuthTag().toString('base64');
@@ -220,11 +244,34 @@ export const encryptCloudBackup = async (
   return JSON.stringify(file);
 };
 
-export const decryptCloudBackup = async (
+export const encryptCloudBackup = (
+  header: CloudBackupHeader,
+  payload: CloudBackupPayload,
+  password: string,
+): Promise<string> =>
+  sealCloudBackup(
+    CLOUD_BACKUP_FORMAT,
+    header,
+    JSON.stringify(payload),
+    password,
+  );
+
+export const encryptCloudKeyshare = (
+  header: CloudBackupHeader,
+  keyshare: string,
+  password: string,
+): Promise<string> =>
+  sealCloudBackup(CLOUD_KEYSHARE_FORMAT, header, keyshare, password);
+
+const openCloudBackup = async (
   text: string,
   password: string,
-): Promise<CloudBackupPayload> => {
+  format: CloudBackupFormat,
+): Promise<Record<string, unknown>> => {
   const file = parseCloudBackup(text);
+  if (file.format !== format) {
+    throw new InvalidCloudBackupError('damaged');
+  }
   const key = await deriveKey(password, decodeBytes(file.kdf.salt));
   let plaintext: string;
   try {
@@ -248,8 +295,18 @@ export const decryptCloudBackup = async (
   } catch {
     throw new InvalidCloudBackupError('damaged');
   }
+  if (!isRecord(payload)) {
+    throw new InvalidCloudBackupError('damaged');
+  }
+  return payload;
+};
+
+export const decryptCloudBackup = async (
+  text: string,
+  password: string,
+): Promise<CloudBackupPayload> => {
+  const payload = await openCloudBackup(text, password, CLOUD_BACKUP_FORMAT);
   if (
-    !isRecord(payload) ||
     typeof payload.mnemonic !== 'string' ||
     !payload.mnemonic ||
     typeof payload.keyName !== 'string' ||
@@ -265,6 +322,17 @@ export const decryptCloudBackup = async (
         mnemonicHasPassphrase: true,
       }
     : {mnemonic: payload.mnemonic, keyName: payload.keyName};
+};
+
+export const decryptCloudKeyshareBackup = async (
+  text: string,
+  password: string,
+): Promise<string> => {
+  const payload = await openCloudBackup(text, password, CLOUD_KEYSHARE_FORMAT);
+  if (payload.isTSS !== true) {
+    throw new InvalidCloudBackupError('damaged');
+  }
+  return JSON.stringify(payload);
 };
 
 export type BackupFileKind =
