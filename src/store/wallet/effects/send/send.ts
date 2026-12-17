@@ -125,9 +125,43 @@ import {
   pollTxpUntilBroadcast,
 } from '../tss-send/tss-send';
 import {isHiddenByTestnetMode} from '../../utils/testnet';
+import * as Sentry from '@sentry/react-native';
 
 const HAS_CONFIRMING_TXS_MAX_AGE_MS = 10 * 1000;
 const PAYPRO_GAS_LIMIT_BUFFER_PERCENT = 10;
+
+const reportProposalCreationFailure = (
+  err: Error,
+  wallet: Wallet,
+  txp: Partial<TransactionProposal>,
+) => {
+  try {
+    if (getErrorName(err) !== BWCErrorName.SERVER_COMPROMISED) {
+      return;
+    }
+    const proposal = {
+      dryRun: txp.dryRun,
+      outputAmounts: txp.outputs?.map(output => output.amount),
+      fee: txp.fee,
+      feePerKb: txp.feePerKb,
+      gasPrice: txp.gasPrice,
+      inputs: txp.inputs?.length,
+      payPro: !!txp.payProUrl,
+    };
+    const {chain, currencyAbbreviation: coin} = wallet;
+    Sentry.captureException(err, {
+      level: 'error',
+      fingerprint: ['proposal-creation-verification-failed'],
+      tags: {chain, coin},
+      extra: proposal,
+    });
+    logManager.error(
+      `Proposal creation could not be verified (${chain} / ${coin}): ${JSON.stringify(
+        proposal,
+      )}`,
+    );
+  } catch {}
+};
 
 export const createProposalAndBuildTxDetails =
   (
@@ -329,6 +363,7 @@ export const createProposalAndBuildTxDetails =
           txp,
           async (err: Error, proposal: TransactionProposal) => {
             if (err) {
+              reportProposalCreationFailure(err, wallet, txp);
               return reject({err, tx, txp, getState});
             }
             try {
@@ -1333,10 +1368,15 @@ export const startSendPayment =
         return reject(new Error(HARDWARE_WALLET_SIGNING_UNSUPPORTED));
       }
       try {
+        const proposalArgs = withTssBchSigningMethod(wallet, {
+          ...txp,
+          dryRun: false,
+        });
         wallet.createTxProposal(
-          withTssBchSigningMethod(wallet, {...txp, dryRun: false}),
+          proposalArgs,
           async (err: Error, proposal: TransactionProposal) => {
             if (err) {
+              reportProposalCreationFailure(err, wallet, proposalArgs);
               return reject(err);
             }
 
@@ -1825,6 +1865,7 @@ export const createTxProposal =
         withTssBchSigningMethod(wallet, txp),
         (err: Error, createdTxp: TransactionProposal) => {
           if (err) {
+            reportProposalCreationFailure(err, wallet, txp);
             return reject({
               err,
               tx: {wallet, amount: txp?.amount},

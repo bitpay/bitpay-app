@@ -50,6 +50,7 @@ import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
 import {Request} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/request';
 import {Wallet} from '../../wallet.models';
+import * as Sentry from '@sentry/react-native';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
@@ -255,6 +256,103 @@ describe('createTxProposal', () => {
     await store.dispatch(createTxProposal(wallet, {amount: 1}) as any);
 
     expect(wallet.createTxProposal.mock.calls[0][0]).toEqual({amount: 1});
+  });
+});
+
+describe('a proposal whose creation could not be verified', () => {
+  const verificationError = Object.assign(
+    new Error('Server response could not be verified.'),
+    {name: 'bwc.ErrorSERVER_COMPROMISED'},
+  );
+  const txp = {
+    chain: 'eth',
+    dryRun: true,
+    outputs: [{toAddress: ACCOUNT_B, amount: ONE_ETH_WEI}],
+    fee: 21000,
+  } as any;
+  const makeFailingWallet = (err: Error) =>
+    makeTssBchWallet({
+      tssKeyId: undefined,
+      chain: 'eth',
+      currencyAbbreviation: 'usdc',
+      createTxProposal: jest.fn((_txp: any, cb: any) => cb(err)),
+    });
+  const sentryCall = () => (Sentry.captureException as jest.Mock).mock.calls[0];
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('reports what was sent with the wallet coin, without addresses', async () => {
+    const store = configureTestStore({});
+
+    await expect(
+      store.dispatch(
+        createTxProposal(makeFailingWallet(verificationError), txp) as any,
+      ),
+    ).rejects.toMatchObject({err: verificationError});
+
+    expect(sentryCall()).toEqual([
+      verificationError,
+      {
+        level: 'error',
+        fingerprint: ['proposal-creation-verification-failed'],
+        tags: {chain: 'eth', coin: 'usdc'},
+        extra: {
+          dryRun: true,
+          outputAmounts: [ONE_ETH_WEI],
+          fee: 21000,
+          feePerKb: undefined,
+          gasPrice: undefined,
+          inputs: undefined,
+          payPro: false,
+        },
+      },
+    ]);
+    expect(JSON.stringify(sentryCall())).not.toContain(ACCOUNT_B);
+  });
+
+  it('reports the proposal created at swipe as not a dry run', async () => {
+    const store = configureTestStore({});
+
+    await expect(
+      store.dispatch(
+        startSendPayment({
+          txp,
+          key: {id: 'key-1'} as any,
+          wallet: makeFailingWallet(verificationError),
+        }) as any,
+      ),
+    ).rejects.toBe(verificationError);
+
+    expect(sentryCall()[1].extra.dryRun).toBe(false);
+  });
+
+  it('still reports when the proposal cannot be written to the log', async () => {
+    const store = configureTestStore({});
+
+    await expect(
+      store.dispatch(
+        createTxProposal(makeFailingWallet(verificationError), {
+          ...txp,
+          fee: BigInt(21000),
+        }) as any,
+      ),
+    ).rejects.toMatchObject({err: verificationError});
+
+    expect(sentryCall()[1].extra.fee).toBe(BigInt(21000));
+  });
+
+  it('does not report other creation errors', async () => {
+    const store = configureTestStore({});
+
+    await expect(
+      store.dispatch(
+        createTxProposal(makeFailingWallet(new Error('boom')), txp) as any,
+      ),
+    ).rejects.toMatchObject({err: expect.any(Error)});
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 });
 
