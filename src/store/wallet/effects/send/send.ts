@@ -67,7 +67,7 @@ import {
   GetPayProDetails,
   HandlePayPro,
   PayProOptions,
-  pushSignaturesWithPayProFallback,
+  pushSignaturesReportingPayProFailure,
 } from '../paypro/paypro';
 import {
   checkingBiometricForSending,
@@ -1864,7 +1864,9 @@ export const signTx = (
       const rootPath = wallet.getRootPath();
       const signatures = await key.methods?.sign(rootPath, txp, password);
 
-      resolve(await pushSignaturesWithPayProFallback(wallet, txp, signatures));
+      resolve(
+        await pushSignaturesReportingPayProFailure(wallet, txp, signatures),
+      );
     } catch (err) {
       reject(err);
     }
