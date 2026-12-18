@@ -217,10 +217,10 @@ function normalizeTx(args: {
     actionRaw === 'received' || actionRaw === 'receive'
       ? 'received'
       : actionRaw === 'sent' || actionRaw === 'send'
-      ? 'sent'
-      : actionRaw === 'moved' || actionRaw === 'move'
-      ? 'moved'
-      : 'unknown';
+        ? 'sent'
+        : actionRaw === 'moved' || actionRaw === 'move'
+          ? 'moved'
+          : 'unknown';
 
   const rawAmountAtomic = parseAtomicToBigint((tx as any)?.amount ?? 0);
   const absAmountAtomic = bigIntAbs(rawAmountAtomic);

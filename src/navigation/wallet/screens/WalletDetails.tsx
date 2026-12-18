@@ -604,8 +604,7 @@ const WalletDetails: React.FC<WalletDetailsScreenProps> = ({route}) => {
   const fullWalletObj = useAppSelector(({WALLET}) => {
     for (const walletKey of Object.values(WALLET.keys) as Key[]) {
       const wallet = findWalletById(walletKey.wallets, walletId, copayerId) as
-        | Wallet
-        | undefined;
+        Wallet | undefined;
       if (wallet) {
         return wallet;
       }
@@ -737,8 +736,7 @@ const WalletDetails: React.FC<WalletDetailsScreenProps> = ({route}) => {
       (walletKey: Key) => walletKey.wallets || [],
     );
     const latestWallet = findWalletById(latestWallets, walletId, copayerId) as
-      | Wallet
-      | undefined;
+      Wallet | undefined;
 
     return {
       state,
@@ -1054,8 +1052,8 @@ const WalletDetails: React.FC<WalletDetailsScreenProps> = ({route}) => {
   const chartLineColor = !coinColor
     ? undefined
     : theme.dark && coinColor === Black
-    ? White
-    : coinColor;
+      ? White
+      : coinColor;
   const chartGradientBackgroundColor = assetTheme?.gradientBackgroundColor;
 
   // Same rule as the balance chart: cached rows paint on the first render
@@ -2081,8 +2079,8 @@ const WalletDetails: React.FC<WalletDetailsScreenProps> = ({route}) => {
                 {isSharedWallet && needActionPendingTxps.length > 0
                   ? renderTxp(needActionPendingTxps)
                   : needActionUnsentTxps.length > 0
-                  ? renderTxp(needActionUnsentTxps)
-                  : null}
+                    ? renderTxp(needActionUnsentTxps)
+                    : null}
               </>
             ) : null}
 

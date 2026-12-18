@@ -555,7 +555,7 @@ const TSSOnboardingModal: React.FC<TSSOnboardingModalProps> = ({
                 }}>
                 <BaseText style={styles.nextButtonText}>
                   {isLastSlide
-                    ? currentStep.buttonLabel ?? t('I Understand')
+                    ? (currentStep.buttonLabel ?? t('I Understand'))
                     : t('Next')}
                 </BaseText>
               </TouchableOpacity>

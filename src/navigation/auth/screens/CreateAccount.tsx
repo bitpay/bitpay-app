@@ -278,7 +278,7 @@ const CreateAccountScreen: React.FC<CreateAccountScreenProps> = ({
                 value={value}
                 returnKeyType="next"
                 onSubmitEditing={() => familyNameRef.current?.focus()}
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="givenName"
@@ -302,7 +302,7 @@ const CreateAccountScreen: React.FC<CreateAccountScreenProps> = ({
                 value={value}
                 returnKeyType="next"
                 onSubmitEditing={() => emailRef.current?.focus()}
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="familyName"
@@ -326,7 +326,7 @@ const CreateAccountScreen: React.FC<CreateAccountScreenProps> = ({
                 value={value}
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="email"

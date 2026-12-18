@@ -132,8 +132,8 @@ const OptionContainer: React.FC<
             {backgroundColor: dark ? LightBlack : Feather},
           ]
         : placement === 'top'
-        ? styles.optionContainerTop
-        : styles.optionContainerBottom,
+          ? styles.optionContainerTop
+          : styles.optionContainerBottom,
       style,
     ]}
     {...rest}
@@ -280,8 +280,8 @@ const OptionsSheet = ({
                                   ? Slate30
                                   : SlateDark
                                 : theme.dark
-                                ? Slate
-                                : Black,
+                                  ? Slate
+                                  : Black,
                             },
                           ]}>
                           {description}

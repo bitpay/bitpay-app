@@ -12,7 +12,7 @@ const makeProposal = (overrides: Record<string, unknown> = {}) =>
     requiredSignatures: 2,
     amountStr: '1 BTC',
     ...overrides,
-  } as any);
+  }) as any;
 
 const makeWallet = (overrides: Record<string, unknown> = {}) =>
   ({
@@ -21,7 +21,7 @@ const makeWallet = (overrides: Record<string, unknown> = {}) =>
     credentials: {walletId: 'bwc-wallet-1'},
     pendingTxps: [],
     ...overrides,
-  } as any);
+  }) as any;
 const keys = {'key-1': {id: 'key-1', isReadOnly: false}} as any;
 const translate = (key: string) => key;
 

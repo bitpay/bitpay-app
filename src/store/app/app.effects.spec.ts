@@ -65,7 +65,6 @@ jest.mock('react-native-quick-actions', () => ({
   popInitialAction: jest.fn(() => Promise.resolve(null)),
   setShortcutItems: jest.fn(),
 }));
-jest.mock('react-native-uuid', () => ({v4: jest.fn(() => 'uuid')}));
 jest.mock('react-native-ssl-public-key-pinning', () => ({
   initializeSslPinning: jest.fn(() => Promise.resolve()),
   isSslPinningAvailable: jest.fn(() => false),
@@ -420,7 +419,7 @@ const makeState = () =>
       keys: {},
       polygonMigrationComplete: true,
     },
-  } as any);
+  }) as any;
 
 describe('requestNotificationsPermissions', () => {
   const request = (dispatch = jest.fn()) =>
@@ -781,7 +780,7 @@ describe('incomingLink', () => {
         integrations: {},
       },
       WALLET: {keys: {'key-1': key}},
-    } as any);
+    }) as any;
 
   const runIncomingLink = async (
     url: string,
@@ -853,7 +852,7 @@ describe('incomingLink', () => {
         ({
           ...makeDeeplinkState(),
           WALLET: {keys: {'key-1': svmKey}},
-        } as any),
+        }) as any,
     );
 
     expect(navigationRef.navigate).toHaveBeenCalledWith('WalletDetails', {
@@ -931,7 +930,7 @@ describe('incomingLink', () => {
           ({
             ...makeDeeplinkState(),
             WALLET: {keys: {'key-1': baseOnlyKey}},
-          } as any),
+          }) as any,
       );
       await flushLookups();
 
@@ -957,7 +956,7 @@ describe('incomingLink', () => {
           ({
             ...makeDeeplinkState(),
             WALLET: {keys: {'key-1': addressLessKey}},
-          } as any),
+          }) as any,
       );
       await flushLookups();
 
@@ -991,7 +990,7 @@ describe('movePushNotificationsSubscription', () => {
       ({
         APP: {notificationsAccepted},
         WALLET: {keys: {}},
-      } as any);
+      }) as any;
     const dispatch: any = (action: any) =>
       typeof action === 'function'
         ? action(dispatch, getState, undefined)
@@ -1077,7 +1076,7 @@ describe('handleBwsEvent', () => {
       wallet,
       keyId: 'key-1',
     });
-    const getState = jest.fn(() => ({WALLET: {keys: {'key-1': key}}} as any));
+    const getState = jest.fn(() => ({WALLET: {keys: {'key-1': key}}}) as any);
     const dispatch: any = jest.fn(action =>
       typeof action === 'function' ? action(dispatch, getState) : action,
     );

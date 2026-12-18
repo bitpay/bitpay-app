@@ -64,8 +64,7 @@ export type ImportProgressMessages =
   | 'walletInfo.multisig.importingToken';
 
 export type OnGoingProcessMessages =
-  | BaseOnGoingProcessMessages
-  | ImportProgressMessages;
+  BaseOnGoingProcessMessages | ImportProgressMessages;
 
 export interface OngoingProcessState {
   isVisible: boolean;
@@ -96,17 +95,17 @@ const getWalletName = (data?: OngoingProcessData): string | undefined =>
   typeof data === 'object' && data !== null ? data.walletName : undefined;
 
 const getIteration = (data?: OngoingProcessData): number =>
-  typeof data === 'object' && data !== null ? data.iteration ?? 1 : 1;
+  typeof data === 'object' && data !== null ? (data.iteration ?? 1) : 1;
 
 const getChainIteration = (data?: OngoingProcessData): number =>
-  typeof data === 'object' && data !== null ? data.chainIteration ?? 1 : 1;
+  typeof data === 'object' && data !== null ? (data.chainIteration ?? 1) : 1;
 
 const getCount = (data?: OngoingProcessData): number =>
   typeof data === 'object' && data !== null
-    ? data.count ?? 0
+    ? (data.count ?? 0)
     : isNumberData(data)
-    ? data
-    : 0;
+      ? data
+      : 0;
 
 const translations: Record<
   OnGoingProcessMessages,

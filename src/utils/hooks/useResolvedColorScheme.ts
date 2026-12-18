@@ -7,8 +7,8 @@ export const useResolvedColorScheme = (preference: AppColorScheme) => {
     preference === 'light' || preference === 'dark'
       ? preference
       : Appearance.getColorScheme() === 'dark'
-      ? 'dark'
-      : 'light',
+        ? 'dark'
+        : 'light',
   );
 
   useEffect(() => {
@@ -16,8 +16,8 @@ export const useResolvedColorScheme = (preference: AppColorScheme) => {
       preference === 'light' || preference === 'dark'
         ? preference
         : Appearance.getColorScheme() === 'dark'
-        ? 'dark'
-        : 'light',
+          ? 'dark'
+          : 'light',
     );
     const subscription = Appearance.addChangeListener(({colorScheme}) => {
       if (!preference || preference === 'unspecified') {

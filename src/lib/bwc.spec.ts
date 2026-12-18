@@ -24,26 +24,7 @@ const builtInsMissingInHermes = realms.flatMap(
       Object.getPrototypeOf(new realm.Int8Array(0).buffer),
       ['transfer', 'transferToFixedLength', 'resize'],
     ],
-    [
-      Object.getPrototypeOf(Object.getPrototypeOf(new realm.Array().values())),
-      [
-        'drop',
-        'every',
-        'filter',
-        'find',
-        'flatMap',
-        'forEach',
-        'map',
-        'reduce',
-        'some',
-        'take',
-        'toArray',
-      ],
-    ],
     [realm.Array, ['fromAsync']],
-    [realm.Object, ['groupBy']],
-    [realm.Map, ['groupBy']],
-    [realm, ['Iterator']],
     [realm.JSON, ['rawJSON', 'isRawJSON']],
     [realm.RegExp, ['escape']],
     [realm.Math, ['f16round']],
@@ -136,7 +117,7 @@ describe('BwcProvider without the built-ins missing in Hermes', () => {
         require.resolve('react-native/sdks/hermes-engine/version.properties'),
         'utf8',
       ).trim(),
-    ).toBe('HERMES_VERSION_NAME=250829098.0.17');
+    ).toBe('HERMES_VERSION_NAME=260318099.0.9');
   });
 
   it('signs and verifies a message', () => {

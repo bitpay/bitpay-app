@@ -62,9 +62,9 @@ export const resolveAssetIconData = (args: {
     : undefined;
 
   const tokenOpt = tokenKey
-    ? args.customTokenOptionsByAddress?.[tokenKey] ??
+    ? (args.customTokenOptionsByAddress?.[tokenKey] ??
       args.tokenOptionsByAddress?.[tokenKey] ??
-      args.bitpayTokenOptionsByAddress?.[tokenKey]
+      args.bitpayTokenOptionsByAddress?.[tokenKey])
     : undefined;
 
   return {

@@ -1380,7 +1380,7 @@ describe('processOtherMethodsRequest', () => {
   const TYPED_DATA = '{"primaryType":"Permit"}';
 
   const makeDispatch = (keys: any = {}) => {
-    const getState = () => ({WALLET: {keys}} as any);
+    const getState = () => ({WALLET: {keys}}) as any;
     const dispatch = (action: any): any =>
       typeof action === 'function' ? action(dispatch, getState) : action;
 
@@ -1392,7 +1392,7 @@ describe('processOtherMethodsRequest', () => {
       id: 1,
       params: {chainId, request: {method, params}},
       topic: 'topic-1',
-    } as any);
+    }) as any;
 
   const keysWith = (receiveAddress: string, currencyAbbreviation = 'eth') => ({
     'key-1': {
@@ -1995,7 +1995,7 @@ describe('processSwapRequest', () => {
             },
           },
         },
-      } as any);
+      }) as any;
     const dispatch = (action: any): any =>
       typeof action === 'function' ? action(dispatch, getState) : action;
 
@@ -2007,7 +2007,7 @@ describe('processSwapRequest', () => {
       id: 1,
       params: {chainId, request: {method, params: [tx]}},
       topic: 'topic-1',
-    } as any);
+    }) as any;
 
   const approvalCases = [
     {

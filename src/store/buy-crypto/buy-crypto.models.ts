@@ -394,11 +394,7 @@ export interface MoonpayGetPaymentMethodsEmbeddedRequestData {
 }
 
 export type MoonpayCardBrand =
-  | 'visa'
-  | 'mastercard'
-  | 'maestro'
-  | 'american_express'
-  | 'other';
+  'visa' | 'mastercard' | 'maestro' | 'american_express' | 'other';
 
 export type MoonpayCardType = 'credit' | 'debit' | 'unknown';
 
@@ -489,10 +485,7 @@ export type MoonpayTransactionEmbeddedStatus =
   | 'failed';
 
 export type MoonpayTransactionStageStatus =
-  | 'not_started'
-  | 'in_progress'
-  | 'success'
-  | 'failed';
+  'not_started' | 'in_progress' | 'success' | 'failed';
 
 export type MoonpayTransactionStageKind =
   | 'ordering'
@@ -1206,10 +1199,7 @@ export interface TransakHeadlessQuoteData {
 }
 
 export type TransakHeadlessKycStatus =
-  | 'NOT_SUBMITTED'
-  | 'SUBMITTED'
-  | 'APPROVED'
-  | 'ADDITIONAL_FORMS_REQUIRED';
+  'NOT_SUBMITTED' | 'SUBMITTED' | 'APPROVED' | 'ADDITIONAL_FORMS_REQUIRED';
 
 export interface TransakHeadlessKycRequirementData {
   isAllowedToPlaceOrder?: boolean;
@@ -1238,9 +1228,7 @@ export interface TransakHeadlessSavedCard {
 }
 
 export type TransakHeadlessPaymentMethod =
-  | 'credit_debit_card'
-  | 'apple_pay'
-  | 'google_pay';
+  'credit_debit_card' | 'apple_pay' | 'google_pay';
 
 export interface TransakHeadlessTransactionSessionData {
   sessionId: string;

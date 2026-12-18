@@ -566,7 +566,7 @@ const BottomAmount: React.FC<BottomAmountProps> = ({
                           Number(limitsOpts.maxWalletAmount) <=
                             Number(limitsOpts.limits.maxAmount)
                             ? Number(limitsOpts.maxWalletAmount)
-                            : limitsOpts?.limits?.maxAmount ?? 0;
+                            : (limitsOpts?.limits?.maxAmount ?? 0);
                         const maxAmountToUse = (
                           _maxAmountToUse * decimalValue
                         ).toFixed(8);

@@ -224,7 +224,7 @@ const EnterPhone = ({
                 value={value}
                 type={'phone'}
                 returnKeyType="next"
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="phone"

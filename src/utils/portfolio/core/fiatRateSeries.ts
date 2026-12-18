@@ -5,13 +5,7 @@ import {
 import type {FiatRateSeriesReaderIdentity as CoreFiatRateSeriesReaderIdentity} from '../../../portfolio/core/fiatRateIdentity';
 
 export type CachedFiatRateInterval =
-  | '1D'
-  | '1W'
-  | '1M'
-  | '3M'
-  | '1Y'
-  | '5Y'
-  | 'ALL';
+  '1D' | '1W' | '1M' | '3M' | '1Y' | '5Y' | 'ALL';
 export type FiatRateInterval = CachedFiatRateInterval;
 
 export type FiatRatePoint = {

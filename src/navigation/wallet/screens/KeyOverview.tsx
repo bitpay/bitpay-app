@@ -540,10 +540,10 @@ const AllocationMetricValue: React.FC<
     positive === true
       ? getDifferenceColor(true, theme.dark)
       : positive === false
-      ? getDifferenceColor(false, theme.dark)
-      : theme.dark
-      ? White
-      : SlateDark;
+        ? getDifferenceColor(false, theme.dark)
+        : theme.dark
+          ? White
+          : SlateDark;
   return (
     <BaseText
       style={[styles.allocationMetricValue, {color}, style]}
@@ -569,8 +569,8 @@ const AllocationMetricSkeleton: React.FC<{
           align === 'right'
             ? 'flex-end'
             : align === 'center'
-            ? 'center'
-            : 'flex-start'
+              ? 'center'
+              : 'flex-start'
         }
       />
     </SkeletonPlaceholder>
@@ -1297,9 +1297,8 @@ const KeyOverview = () => {
       mnemonic,
     };
     try {
-      let {key: _syncKey, wallets: _syncWallets} = await serverAssistedImport(
-        opts,
-      );
+      let {key: _syncKey, wallets: _syncWallets} =
+        await serverAssistedImport(opts);
 
       if (_syncKey.fingerPrint === key.properties!.fingerPrint) {
         // Filter for new wallets

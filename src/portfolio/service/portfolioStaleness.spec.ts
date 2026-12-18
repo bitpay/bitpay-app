@@ -71,7 +71,7 @@ describe('portfolioStaleness', () => {
       getInvalidHistory: jest.fn().mockResolvedValue(invalidHistory),
       getSnapshotIndex: jest.fn().mockResolvedValue(snapshotIndex),
       getLatestSnapshot: jest.fn().mockResolvedValue(latestSnapshot),
-    } as any);
+    }) as any;
 
   const makeExcessiveBalanceMismatch = (lastAttemptedAt: number) => ({
     walletId: 'wallet-1',

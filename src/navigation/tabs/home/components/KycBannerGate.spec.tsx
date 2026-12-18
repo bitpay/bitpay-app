@@ -1,6 +1,6 @@
 import React from 'react';
 import {Provider} from 'react-redux';
-import {cleanup, fireEvent, render} from '@test/render';
+import {cleanup, cleanupAsync, fireEvent, render} from '@test/render';
 import configureTestStore from '@test/store';
 import {Network} from '../../../../constants';
 import {BitpayIdScreens} from '../../../bitpay-id/BitpayIdGroup';
@@ -117,7 +117,7 @@ describe('KycBannerGate', () => {
     expect(mockNavigate).toHaveBeenCalledWith(BitpayIdScreens.VERIFY_IDENTITY);
   });
 
-  it('shows the non-dismissible banners regardless of any acknowledgement', () => {
+  it('shows the non-dismissible banners regardless of any acknowledgement', async () => {
     expect(
       renderWithStore(
         buildStore({
@@ -127,7 +127,7 @@ describe('KycBannerGate', () => {
       ).getByText(IN_REVIEW),
     ).toBeTruthy();
 
-    cleanup();
+    await cleanupAsync();
 
     expect(
       renderWithStore(

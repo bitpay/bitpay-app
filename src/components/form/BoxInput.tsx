@@ -169,8 +169,8 @@ const Input = React.forwardRef<TextInput, InputProps & TextInputMaskProps>(
                 ? LightBlack
                 : NeutralSlate
               : theme.dark
-              ? Black
-              : White,
+                ? Black
+                : White,
             color: isError ? Caution : theme.colors.text,
           },
           style,

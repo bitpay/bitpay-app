@@ -106,8 +106,8 @@ export const TimeframeSelector = <T extends string>({
                         ? LinkBlue
                         : Action
                       : theme.dark
-                      ? Slate30
-                      : SlateDark,
+                        ? Slate30
+                        : SlateDark,
                   },
                 ]}>
                 {opt.label}

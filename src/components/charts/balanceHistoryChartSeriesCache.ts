@@ -369,12 +369,10 @@ const hydratePersistedEntry = (
       ),
       ...getSeriesExtrema(graphPoints),
       walletFiatBalanceByWalletId: value.walletFiatBalanceByWalletId as
-        | Record<string, number[]>
-        | undefined,
+        Record<string, number[]> | undefined,
       walletRemainingCostBasisFiatByWalletId:
         value.walletRemainingCostBasisFiatByWalletId as
-          | Record<string, number[]>
-          | undefined,
+          Record<string, number[]> | undefined,
     },
   };
   return isFreshCacheState(state, now) && isRenderableCacheState(state)

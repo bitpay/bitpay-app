@@ -55,7 +55,7 @@ jest.mock('../../portfolio/core/format', () => ({
 import {getHiddenKeyIdsFromHomeCarouselConfig} from './assets';
 
 describe('getHiddenKeyIdsFromHomeCarouselConfig', () => {
-  const makeKey = (id: string) => ({id, wallets: []} as any);
+  const makeKey = (id: string) => ({id, wallets: []}) as any;
 
   it('returns only real hidden wallet key ids', () => {
     const result = getHiddenKeyIdsFromHomeCarouselConfig({

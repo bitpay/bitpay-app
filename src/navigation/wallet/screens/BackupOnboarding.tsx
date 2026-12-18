@@ -101,8 +101,8 @@ const BackupOnboarding: React.FC = () => {
         {viewRecoveryPhrase
           ? t('View Recovery Phrase')
           : hasMnemonic
-          ? t('Back Up Recovery Phrase')
-          : t('Backup')}
+            ? t('Back Up Recovery Phrase')
+            : t('Backup')}
       </HeaderTitle>
     );
   }, [hasMnemonic, t, viewRecoveryPhrase]);

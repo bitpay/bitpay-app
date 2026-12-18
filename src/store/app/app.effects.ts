@@ -25,7 +25,7 @@ import {
   RESULTS,
   PERMISSIONS,
 } from 'react-native-permissions';
-import uuid from 'react-native-uuid';
+import crypto from 'crypto';
 import * as AppActions from './app.actions';
 import BitPayApi from '../../api/bitpay';
 import GraphQlApi from '../../api/graphql';
@@ -478,8 +478,8 @@ const fetchInitialUserData = (): Effect<void> => async (dispatch, getState) => {
   } catch (err: any) {
     if (isAxiosError(err)) {
       logManager.error(`${err.name}: ${err.message}`);
-      logManager.error(err.config.url);
-      logManager.error(JSON.stringify(err.config.data || {}));
+      logManager.error(err.config?.url);
+      logManager.error(JSON.stringify(err.config?.data || {}));
     } else if (err instanceof Error) {
       logManager.error(`${err.name}: ${err.message}`);
     } else {
@@ -634,7 +634,7 @@ const createBrazeEid = (): Effect<string | undefined> => dispatch => {
   try {
     logManager.info('[Braze] Generating EID for BWS user...');
 
-    const eid = uuid.v4().toString();
+    const eid = crypto.randomUUID();
     dispatch(setBrazeEid(eid));
 
     logManager.info('[Braze] Generated EID for BWS user.');
@@ -1353,11 +1353,14 @@ export const incomingLink =
       .replace(APP_DEEPLINK_PREFIX, '')
       .split('?');
     const pathSegments = (fullPath || '').split('/');
-    const params = (fullParams || '').split('&').reduce((paramMap, kvp) => {
-      const [k, v] = kvp.split('=');
-      paramMap[k] = v;
-      return paramMap;
-    }, {} as Record<string, string | undefined>) as any;
+    const params = (fullParams || '').split('&').reduce(
+      (paramMap, kvp) => {
+        const [k, v] = kvp.split('=');
+        paramMap[k] = v;
+        return paramMap;
+      },
+      {} as Record<string, string | undefined>,
+    ) as any;
 
     const pathInfo = dispatch(incomingShopLink(url));
 

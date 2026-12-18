@@ -1,6 +1,6 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
 import {offerSettleDelay} from '../utils/offer-settle';
-import uuid from 'react-native-uuid';
+import crypto from 'crypto';
 import {useTheme} from '../../../contexts';
 import {
   Caution,
@@ -607,9 +607,7 @@ const ExternalServicesOfferSelector: React.FC<
   // 1. preSetPaymentMethod (deeplink), 2. last method used (opts), 3. default.
   // Each candidate is validated against the remote paymentMethods config.
   const resolvePaymentMethod = ():
-    | PaymentMethod
-    | WithdrawalMethod
-    | undefined => {
+    PaymentMethod | WithdrawalMethod | undefined => {
     if (context === 'buyCrypto') {
       if (
         preSetPaymentMethod &&
@@ -2621,7 +2619,7 @@ const ExternalServicesOfferSelector: React.FC<
               Number(paymentMethodData.baseRampFee ?? 0) +
               Number(paymentMethodData.appliedFee);
 
-            sellOffers.ramp.externalId = uuid.v4().toString();
+            sellOffers.ramp.externalId = crypto.randomUUID();
 
             const quotePrecision = dispatch(
               GetPrecision(coin, chain, quoteWallet.tokenAddress),

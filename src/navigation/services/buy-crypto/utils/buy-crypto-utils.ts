@@ -36,12 +36,7 @@ import {
 } from '../../utils/external-services-utils';
 
 export type BuyCryptoExchangeKey =
-  | 'banxa'
-  | 'moonpay'
-  | 'ramp'
-  | 'sardine'
-  | 'simplex'
-  | 'transak';
+  'banxa' | 'moonpay' | 'ramp' | 'sardine' | 'simplex' | 'transak';
 
 export const BuyCryptoSupportedExchanges: BuyCryptoExchangeKey[] = [
   'banxa',

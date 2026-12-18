@@ -242,7 +242,7 @@ const makeImportedKey = (wallet: ReturnType<typeof walletFactory>) =>
   ({
     id: 'imported-key',
     wallets: [wallet],
-  } as Parameters<typeof populateImportedKeyPortfolio>[0]['key']);
+  }) as Parameters<typeof populateImportedKeyPortfolio>[0]['key'];
 
 const excessiveMismatchDecisionResult = ({
   shouldPopulate = true,
@@ -459,8 +459,7 @@ const makeInitialBaselineState = (portfolio: Record<string, any> = {}) =>
 
 const getUnlockCallback = () =>
   (DeviceEventEmitter.addListener as jest.Mock).mock.calls[0]?.[1] as
-    | (() => Promise<void>)
-    | undefined;
+    (() => Promise<void>) | undefined;
 
 describe('portfolio runtime effects lock deferral', () => {
   let consoleLogSpy: jest.SpyInstance;

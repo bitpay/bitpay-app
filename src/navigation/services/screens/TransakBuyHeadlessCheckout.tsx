@@ -261,8 +261,8 @@ const ThemedText = React.forwardRef<
       ? Slate30
       : SlateDark
     : theme.dark
-    ? White
-    : Black;
+      ? White
+      : Black;
   return <BaseText ref={ref} style={[{color}, style]} {...rest} />;
 });
 ThemedText.displayName = 'ThemedText';
@@ -1065,8 +1065,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     confirmButtonKind === 'agreeAndConfirm'
       ? 'Agree and Confirm order'
       : confirmButtonKind === 'confirm'
-      ? 'Confirm order'
-      : undefined;
+        ? 'Confirm order'
+        : undefined;
 
   const fiatCurrency = offer.fiatCurrency;
   const exchangeRate = getTransakHeadlessExchangeRate(quote);
@@ -1262,8 +1262,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
                 borderRadius={100}
                 height={50}>
                 {selectedCard
-                  ? confirmButtonText ??
-                    t('Pay with card ending in') + ' ' + selectedCard.last4
+                  ? (confirmButtonText ??
+                    t('Pay with card ending in') + ' ' + selectedCard.last4)
                   : t('Add a card to continue')}
               </Button>
               {usableSavedCards.length ? (
@@ -1279,8 +1279,8 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
                     {!selectedCard
                       ? t('Transak linked cards')
                       : hasOtherSelectableCards
-                      ? t('Select a different card')
-                      : t('Use a different card')}
+                        ? t('Select a different card')
+                        : t('Use a different card')}
                   </LinkText>
                 </TouchableOpacity>
               ) : null}

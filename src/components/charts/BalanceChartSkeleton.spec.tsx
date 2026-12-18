@@ -66,10 +66,12 @@ describe('BalanceChartSkeleton', () => {
   });
 
   it('draws the ghost line with a looping Skia trim driven by a shared value', () => {
-    const {getByTestId, container, unmount} = render(<BalanceChartSkeleton />);
+    const {getByTestId, UNSAFE_root, unmount} = render(
+      <BalanceChartSkeleton />,
+    );
     layout(getByTestId('balance-chart-skeleton'));
 
-    const ghostLine = findGhostLine(container);
+    const ghostLine = findGhostLine(UNSAFE_root);
     expect(ghostLine).toBeDefined();
     expect(ghostLine.props.start).toBe(0);
     // `end` is a Reanimated shared value, so the draw runs on the UI thread.
@@ -92,30 +94,31 @@ describe('BalanceChartSkeleton', () => {
 
   it('holds a fully drawn static line when reduced motion is enabled', () => {
     mockReducedMotion = true;
-    const {getByTestId, getByRole, container} = render(
+    const {getByTestId, getByRole, UNSAFE_root} = render(
       <BalanceChartSkeleton />,
     );
     layout(getByTestId('balance-chart-skeleton'));
 
     expect(withRepeat).not.toHaveBeenCalled();
-    expect(findGhostLine(container).props.end.value).toBe(1);
+    expect(findGhostLine(UNSAFE_root).props.end.value).toBe(1);
     // Still announced as loading.
     expect(getByRole('progressbar')).toBeTruthy();
   });
 
   it('does not animate or announce loading in the static error variant', () => {
     const onRetry = jest.fn();
-    const {getByTestId, queryByRole, getByText, getByRole, container} = render(
-      <BalanceChartSkeleton
-        variant="static"
-        isLoading={false}
-        caption={<BalanceChartErrorCaption onRetry={onRetry} />}
-      />,
-    );
+    const {getByTestId, queryByRole, getByText, getByRole, UNSAFE_root} =
+      render(
+        <BalanceChartSkeleton
+          variant="static"
+          isLoading={false}
+          caption={<BalanceChartErrorCaption onRetry={onRetry} />}
+        />,
+      );
     layout(getByTestId('balance-chart-skeleton'));
 
     expect(withRepeat).not.toHaveBeenCalled();
-    expect(findGhostLine(container).props.end.value).toBe(1);
+    expect(findGhostLine(UNSAFE_root).props.end.value).toBe(1);
     expect(queryByRole('progressbar')).toBeNull();
     expect(getByText("Couldn't load balance history.")).toBeTruthy();
 
@@ -128,7 +131,7 @@ describe('BalanceChartSkeleton', () => {
   it('uses Slate on light and the dimmer mock-up slate on dark', () => {
     const light = render(<BalanceChartSkeleton />);
     layout(light.getByTestId('balance-chart-skeleton'));
-    expect(findGhostLine(light.container).props.color).toBe(Slate);
+    expect(findGhostLine(light.UNSAFE_root).props.color).toBe(Slate);
 
     const dark = render(
       <ThemeProvider theme={BitPayDarkTheme}>
@@ -136,7 +139,7 @@ describe('BalanceChartSkeleton', () => {
       </ThemeProvider>,
     );
     layout(dark.getByTestId('balance-chart-skeleton'));
-    expect(findGhostLine(dark.container).props.color).toBe(GHOST_COLOR_DARK);
+    expect(findGhostLine(dark.UNSAFE_root).props.color).toBe(GHOST_COLOR_DARK);
   });
 
   it('announces the load failure to screen readers when the error caption appears', () => {

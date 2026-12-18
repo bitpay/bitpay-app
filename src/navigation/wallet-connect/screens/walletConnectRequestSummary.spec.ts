@@ -37,7 +37,7 @@ const buildRequest = (method: string, params: any) =>
     id: 1,
     params: {chainId: 'eip155:1', request: {method, params}},
     topic: 'topic-1',
-  } as any);
+  }) as any;
 
 describe('getRequestSummary', () => {
   it('binds eth_signTypedData_v3 to the account named by the request', () => {

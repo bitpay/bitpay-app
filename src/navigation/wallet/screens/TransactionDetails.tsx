@@ -624,8 +624,8 @@ const TransactionDetailsContent = ({
                 {!txs.fiatRateStr
                   ? '...'
                   : isTestnet
-                  ? t('Test Only - No Value')
-                  : txs.fiatRateStr}
+                    ? t('Test Only - No Value')
+                    : txs.fiatRateStr}
               </SubTitle>
             ) : null}
 

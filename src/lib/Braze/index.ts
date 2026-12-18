@@ -107,11 +107,7 @@ export type BrazeUserAttributes = {
 } & Record<string, any>;
 
 export type BrazeStatus =
-  | 'idle'
-  | 'initializing'
-  | 'ready'
-  | 'disabled'
-  | 'failed';
+  'idle' | 'initializing' | 'ready' | 'disabled' | 'failed';
 
 export class BrazeClientWrapper {
   private status: BrazeStatus = 'idle';

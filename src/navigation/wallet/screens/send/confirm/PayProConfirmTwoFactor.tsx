@@ -92,7 +92,7 @@ const PayProConfirmTwoFactor = ({
                 value={value}
                 returnKeyType="next"
                 onSubmitEditing={() => codeRef.current?.focus()}
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="code"

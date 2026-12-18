@@ -84,7 +84,7 @@ const englishOrdinal = (position: number) => {
   const suffix =
     position >= 11 && position <= 13
       ? 'th'
-      : ['th', 'st', 'nd', 'rd'][position % 10] ?? 'th';
+      : (['th', 'st', 'nd', 'rd'][position % 10] ?? 'th');
   return `${position}${suffix}`;
 };
 
@@ -378,10 +378,10 @@ const VerifyPhrase: React.FC<VerifyPhraseScreenProps> = ({route}) => {
                       ? 'right'
                       : 'wrong'
                     : active === index
-                    ? 'active'
-                    : fill[index]
-                    ? 'filled'
-                    : 'blank';
+                      ? 'active'
+                      : fill[index]
+                        ? 'filled'
+                        : 'blank';
                   return (
                     <PhraseCell
                       key={index}
@@ -438,7 +438,7 @@ const VerifyPhrase: React.FC<VerifyPhraseScreenProps> = ({route}) => {
                         }
                         importantForAutofill="no"
                         returnKeyType="next"
-                        blurOnSubmit={false}
+                        submitBehavior="submit"
                         style={[styles.input, {color: colors.textPrimary}]}
                       />
                     </PhraseCell>

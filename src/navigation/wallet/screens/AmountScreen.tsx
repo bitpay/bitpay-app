@@ -14,7 +14,7 @@ import Button, {ButtonState} from '../../../components/button/Button';
 import {HeaderRightContainer} from '../../../components/styled/Containers';
 import {WalletScreens, WalletGroupParamList} from '../WalletGroup';
 import type {HeaderTitleProps} from '@react-navigation/elements';
-import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {Wallet} from '../../../store/wallet/wallet.models';
 import {IsUtxoChain} from '../../../store/wallet/utils/currency';
 import OptionsSheet, {
@@ -75,9 +75,7 @@ export interface AmountScreenParamList {
   tokenAddress?: string;
   context?: string;
   headerTitle?:
-    | string
-    | ((props: HeaderTitleProps) => React.ReactNode)
-    | undefined;
+    string | ((props: HeaderTitleProps) => React.ReactNode) | undefined;
   wallet?: Wallet;
   sendTo?: {
     name: string | undefined;
@@ -86,12 +84,6 @@ export interface AmountScreenParamList {
     destinationTag: number | undefined;
   };
 }
-
-const AmountModalContainerHOC = gestureHandlerRootHOC(
-  (props: React.PropsWithChildren<{}>) => {
-    return <>{props.children}</>;
-  },
-);
 
 const AmountScreen: React.FC<
   NativeStackScreenProps<WalletGroupParamList, WalletScreens.AMOUNT>
@@ -187,7 +179,7 @@ const AmountScreen: React.FC<
   }, [getHeaderRight, headerTitle, navigation, sendMaxEnabled]);
 
   return (
-    <AmountModalContainerHOC>
+    <GestureHandlerRootView>
       <WalletScreenContainer hasHeaderTitle={!!headerTitle}>
         <Amount
           buttonState={buttonState}
@@ -208,7 +200,7 @@ const AmountScreen: React.FC<
           options={assetOptions}
         />
       </WalletScreenContainer>
-    </AmountModalContainerHOC>
+    </GestureHandlerRootView>
   );
 };
 

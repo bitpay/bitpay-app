@@ -822,14 +822,14 @@ const InviteCosigners: React.FC<Props> = ({route}) => {
               'The wallet creation timed out. This session is no longer valid — please create a new wallet.',
             )
           : err.message === 'CEREMONY_STUCK'
-          ? t(
-              'Session out of sync with the server. This can happen if a device was restarted during the ceremony — please create a new wallet.',
-            )
-          : err.message === 'CEREMONY_VERSION_MISMATCH'
-          ? t(
-              'A co-signer is running an incompatible app version. Everyone must update to the same version — please create a new wallet.',
-            )
-          : err.message || t('Failed to create wallet');
+            ? t(
+                'Session out of sync with the server. This can happen if a device was restarted during the ceremony — please create a new wallet.',
+              )
+            : err.message === 'CEREMONY_VERSION_MISMATCH'
+              ? t(
+                  'A co-signer is running an incompatible app version. Everyone must update to the same version — please create a new wallet.',
+                )
+              : err.message || t('Failed to create wallet');
       dispatch(
         showBottomNotificationModal({
           type: 'error',

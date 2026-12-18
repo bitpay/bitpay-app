@@ -309,7 +309,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({navigation, route}) => {
                 keyboardType={'email-address'}
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="email"

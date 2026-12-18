@@ -311,8 +311,8 @@ const EnableTwoFactor = ({navigation}: EnableTwoFactorProps) => {
   const otpIssuer = apiUrl.includes('test')
     ? 'BitPay%20Test'
     : apiUrl.includes('8088')
-    ? 'BitPay%20Local'
-    : 'BitPay';
+      ? 'BitPay%20Local'
+      : 'BitPay';
   const twoFactorSetupCode = `otpauth://totp/%5Bbitpay%5D%20${email}?secret=${otpAuthKey}&issuer=${otpIssuer}`;
 
   return (
@@ -442,7 +442,7 @@ const EnableTwoFactor = ({navigation}: EnableTwoFactorProps) => {
                         maxLength={TWO_FACTOR_CODE_LENGTH}
                         value={value}
                         returnKeyType="next"
-                        blurOnSubmit={false}
+                        submitBehavior="submit"
                       />
                     )}
                     name="code"

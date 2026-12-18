@@ -233,8 +233,7 @@ export type KeyWalletsAccountRow = AccountRowProps & {
 };
 
 export type KeyWalletsMergedAccountRow =
-  | WalletRowProps
-  | (AccountRowProps & {assetsByChain?: AssetsByChainData[]});
+  WalletRowProps | (AccountRowProps & {assetsByChain?: AssetsByChainData[]});
 
 export interface KeyWalletsRowProps extends SearchableItem {
   key: string;

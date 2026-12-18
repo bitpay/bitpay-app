@@ -201,11 +201,11 @@ const MultipleOutputsTx = ({
     const img = CurrencyListIcons[coinAbbreviation]
       ? CurrencyListIcons[coinAbbreviation]
       : foundToken &&
-        // @ts-ignore
-        foundToken?.logoURI
-      ? // @ts-ignore
-        (foundToken.logoURI as string)
-      : '';
+          // @ts-ignore
+          foundToken?.logoURI
+        ? // @ts-ignore
+          (foundToken.logoURI as string)
+        : '';
     const badgeImg = getBadgeImg(coinAbbreviation, chain);
     const icon = tx.customData?.recipientEmail ? (
       <ContactIcon

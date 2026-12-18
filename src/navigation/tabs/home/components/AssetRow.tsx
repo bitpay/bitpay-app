@@ -242,8 +242,8 @@ const DeltaFiat: React.FC<
   const color = hasPnl
     ? getDifferenceColor(isPositive, theme.dark)
     : theme.dark
-    ? Slate30
-    : SlateDark;
+      ? Slate30
+      : SlateDark;
   return <BaseText style={[styles.deltaFiat, {color}, style]} {...rest} />;
 };
 
@@ -277,8 +277,8 @@ const PercentText: React.FC<
   const color = hasPnl
     ? getDifferenceColor(isPositive, theme.dark)
     : theme.dark
-    ? Slate30
-    : SlateDark;
+      ? Slate30
+      : SlateDark;
   return <BaseText style={[styles.deltaFiat, {color}, style]} {...rest} />;
 };
 

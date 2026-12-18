@@ -309,15 +309,15 @@ const SwapCryptoExpandibleCard: React.FC<
               ? Action
               : SlateDark
             : selected
-            ? Action
-            : Slate30,
+              ? Action
+              : Slate30,
           backgroundColor: theme.dark
             ? selected
               ? '#2240C440'
               : 'transparent'
             : selected
-            ? '#ECEFFD'
-            : 'transparent',
+              ? '#ECEFFD'
+              : 'transparent',
         },
         style,
       ]}

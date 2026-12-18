@@ -78,7 +78,7 @@ const buildRequest = (method: string, params: any, chainId = 'eip155:1') =>
     id: 1,
     params: {chainId, request: {method, params}},
     topic: TOPIC,
-  } as any);
+  }) as any;
 
 const buildSession = (namespaceAccounts: string[], accounts?: string[]) =>
   ({
@@ -107,7 +107,7 @@ const buildSession = (namespaceAccounts: string[], accounts?: string[]) =>
     pairingTopic: 'pairing-1',
     proposalParams: {optionalNamespaces: {}, requiredNamespaces: {}},
     topic: TOPIC,
-  } as any);
+  }) as any;
 
 const makeStore = (sessions: any[] = [], keys: any = {}) => {
   const state = {
@@ -482,7 +482,7 @@ describe('walletConnectV2Init', () => {
 
 describe('walletConnectV2ApproveCallRequest', () => {
   const wallet = (receiveAddress: string, chain = 'eth') =>
-    ({chain, keyId: 'key-1', network: 'livenet', receiveAddress} as any);
+    ({chain, keyId: 'key-1', network: 'livenet', receiveAddress}) as any;
 
   const typedDataRequest = (account: string, chainId?: string) =>
     buildRequest(

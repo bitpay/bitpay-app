@@ -5,8 +5,7 @@ import {usePortfolioBalanceChartSurface} from './usePortfolioBalanceChartSurface
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 let latestResult:
-  | ReturnType<typeof usePortfolioBalanceChartSurface>
-  | undefined;
+  ReturnType<typeof usePortfolioBalanceChartSurface> | undefined;
 
 const wallet = {id: 'wallet-1'} as any;
 

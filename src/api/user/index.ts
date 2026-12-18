@@ -31,9 +31,8 @@ const fetchBasicInfo = async (
     token,
     params || {includeExternalData: false, includeMethodData: false},
   );
-  const {data} = await GraphQlApi.getInstance().request<FetchBasicInfoResponse>(
-    query,
-  );
+  const {data} =
+    await GraphQlApi.getInstance().request<FetchBasicInfoResponse>(query);
 
   if (data.errors) {
     const msg = data.errors.map(e => e.message).join(', ');

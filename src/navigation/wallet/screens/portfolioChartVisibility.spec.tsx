@@ -94,8 +94,7 @@ const mockDispatch: jest.Mock = jest.fn((action: any): any =>
   typeof action === 'function' ? action(mockDispatch, () => mockState) : action,
 );
 let mockTransitionEndListener:
-  | ((event: {data: {closing: boolean}}) => void)
-  | undefined;
+  ((event: {data: {closing: boolean}}) => void) | undefined;
 const mockParentNavigation = {
   navigate: jest.fn(),
   preload: jest.fn(),
@@ -382,8 +381,9 @@ jest.mock(
 jest.mock(
   '../../../portfolio/ui/hooks/usePortfolioBalanceChartEligibleWallets',
   () =>
-    jest.fn(({enabled = true, wallets}: {enabled?: boolean; wallets?: any[]}) =>
-      enabled ? wallets || [] : [],
+    jest.fn(
+      ({enabled = true, wallets}: {enabled?: boolean; wallets?: any[]}) =>
+        enabled ? wallets || [] : [],
     ),
 );
 

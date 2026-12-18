@@ -49,3 +49,29 @@ index ca2e06c..2d8ccc3 100644
 +    const val CAMERA_DEVICES = "CameraDevices"
 +  }
  }
+diff --git a/node_modules/react-native-vision-camera/ios/React/CameraDevicesManager.swift b/node_modules/react-native-vision-camera/ios/React/CameraDevicesManager.swift
+index f3aa276..e548179 100644
+--- a/node_modules/react-native-vision-camera/ios/React/CameraDevicesManager.swift
++++ b/node_modules/react-native-vision-camera/ios/React/CameraDevicesManager.swift
+@@ -40,7 +40,7 @@ final class CameraDevicesManager: RCTEventEmitter {
+     return false
+   }
+ 
+-  override func constantsToExport() -> [AnyHashable: Any]! {
++  override func constantsToExport() -> [AnyHashable: Any] {
+     let devices = getDevicesJson()
+     let preferredDevice = getPreferredDeviceJson()
+     VisionLogger.log(level: .info, message: "Found \(devices.count) initial Camera Devices.")
+diff --git a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
+index f7bd9e8..9954405 100644
+--- a/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
++++ b/node_modules/react-native-vision-camera/ios/React/CameraViewManager.swift
+@@ -14,7 +14,7 @@ import Foundation
+ final class CameraViewManager: RCTViewManager {
+   // pragma MARK: Properties
+ 
+-  override var methodQueue: DispatchQueue! {
++  override var methodQueue: DispatchQueue {
+     return DispatchQueue.main
+   }
+ 

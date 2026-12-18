@@ -300,26 +300,26 @@ const ProcessTx =
             ),
           )
         : tx.fee !== undefined && tx.fee !== null
-        ? // @ts-ignore
-          dispatch(
-            FormatAmountStr(
-              BitpaySupportedCoins[chain]?.feeCurrency,
-              chain,
-              undefined,
-              tx.fee,
-            ),
-          )
-        : tx.fees !== undefined && tx.fees !== null
-        ? // @ts-ignore
-          dispatch(
-            FormatAmountStr(
-              BitpaySupportedCoins[chain]?.feeCurrency,
-              chain,
-              undefined,
-              tx.fees,
-            ),
-          )
-        : 'N/A';
+          ? // @ts-ignore
+            dispatch(
+              FormatAmountStr(
+                BitpaySupportedCoins[chain]?.feeCurrency,
+                chain,
+                undefined,
+                tx.fee,
+              ),
+            )
+          : tx.fees !== undefined && tx.fees !== null
+            ? // @ts-ignore
+              dispatch(
+                FormatAmountStr(
+                  BitpaySupportedCoins[chain]?.feeCurrency,
+                  chain,
+                  undefined,
+                  tx.fees,
+                ),
+              )
+            : 'N/A';
 
     if (tx.amountStr) {
       tx.amountValueStr = tx.amountStr.split(' ')[0];
@@ -500,20 +500,23 @@ const GetNewTransactions =
               return reject(err);
             }
 
-            return setTimeout(() => {
-              return resolve(
-                dispatch(
-                  GetNewTransactions(
-                    newTxs,
-                    skip,
-                    wallet,
-                    requestLimit,
-                    lastTransactionId,
-                    ++tries,
+            return setTimeout(
+              () => {
+                return resolve(
+                  dispatch(
+                    GetNewTransactions(
+                      newTxs,
+                      skip,
+                      wallet,
+                      requestLimit,
+                      lastTransactionId,
+                      ++tries,
+                    ),
                   ),
-                ),
-              );
-            }, 2000 + 3000 * tries);
+                );
+              },
+              2000 + 3000 * tries,
+            );
           } else {
             return reject(err);
           }
@@ -817,8 +820,8 @@ export const GetTransactionHistory =
       const lastTransactionId = refresh
         ? null
         : transactionsHistory[0]
-        ? transactionsHistory[0].txid
-        : null;
+          ? transactionsHistory[0].txid
+          : null;
       const skip = refresh ? 0 : transactionsHistory.length;
 
       const cachedAt = transactionHistory?.fetchedAt;
@@ -1379,8 +1382,8 @@ export const buildTransactionDetails =
           receipt?.effectiveGasPrice > 0
             ? receipt?.gasUsed * receipt?.effectiveGasPrice
             : fees != null
-            ? fees
-            : fee;
+              ? fees
+              : fee;
 
         const amountTokenAddress = tokenSymbol
           ? tokenAddress

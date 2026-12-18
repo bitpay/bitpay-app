@@ -144,10 +144,10 @@ const CloudBackupPassword = () => {
         {failure
           ? ''
           : mode === 'change'
-          ? t('Change Backup Password')
-          : creating
-          ? t('Create Backup Password')
-          : t('Enter Backup Password')}
+            ? t('Change Backup Password')
+            : creating
+              ? t('Create Backup Password')
+              : t('Enter Backup Password')}
       </HeaderTitle>
     );
   }, [creating, failure, mode, t]);
@@ -337,14 +337,14 @@ const CloudBackupPassword = () => {
             offline
               ? t('You’re offline')
               : storageFull
-              ? t('{{cloudName}} storage is full', {
-                  cloudName: isIOS ? 'iCloud' : 'Google',
-                })
-              : unavailable
-              ? isIOS
-                ? t('Turn on iCloud Drive')
-                : t('Sign in to {{cloudName}}', {cloudName})
-              : t('Backup failed')
+                ? t('{{cloudName}} storage is full', {
+                    cloudName: isIOS ? 'iCloud' : 'Google',
+                  })
+                : unavailable
+                  ? isIOS
+                    ? t('Turn on iCloud Drive')
+                    : t('Sign in to {{cloudName}}', {cloudName})
+                  : t('Backup failed')
           }
           message={
             offline
@@ -352,26 +352,26 @@ const CloudBackupPassword = () => {
                   'Connect to the internet and try again. Your key is still safe on this phone.',
                 )
               : storageFull
-              ? isIOS
-                ? t(
-                    'Free up space in iCloud, then try again. The backup is very small.',
-                  )
-                : t(
-                    'Free up space in your Google account, then try again. The backup is very small.',
-                  )
-              : unavailable
-              ? isIOS
-                ? t(
-                    'Open the Settings app, tap your name, then iCloud, and turn on iCloud Drive. Make sure BitPay is allowed to use it, then come back and try again.',
-                  )
-                : t(
-                    'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again. You can also write down your recovery phrase instead.',
-                    {cloudName},
-                  )
-              : t(
-                  "We couldn't confirm your backup in {{cloudName}}. Check your internet connection and try again.",
-                  {cloudName},
-                )
+                ? isIOS
+                  ? t(
+                      'Free up space in iCloud, then try again. The backup is very small.',
+                    )
+                  : t(
+                      'Free up space in your Google account, then try again. The backup is very small.',
+                    )
+                : unavailable
+                  ? isIOS
+                    ? t(
+                        'Open the Settings app, tap your name, then iCloud, and turn on iCloud Drive. Make sure BitPay is allowed to use it, then come back and try again.',
+                      )
+                    : t(
+                        'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again. You can also write down your recovery phrase instead.',
+                        {cloudName},
+                      )
+                  : t(
+                      "We couldn't confirm your backup in {{cloudName}}. Check your internet connection and try again.",
+                      {cloudName},
+                    )
           }
           primary={
             reconnectToGoogle && !offline ? t('Connect') : t('Try Again')
@@ -425,7 +425,7 @@ const CloudBackupPassword = () => {
                 onSubmitEditing={() =>
                   creating ? confirmPasswordRef.current?.focus() : onSubmit()
                 }
-                blurOnSubmit={!creating}
+                submitBehavior={creating ? 'submit' : 'blurAndSubmit'}
               />
               {creating && password ? (
                 <PasswordStrength value={password} />

@@ -757,7 +757,7 @@ describe('refreshTransakHeadlessUserAuthIfNeeded', () => {
     const getState = () =>
       ({
         BUY_CRYPTO: {tokens: {transakHeadlessUser: {sandbox: stored}}},
-      } as any);
+      }) as any;
     return {
       dispatch,
       result: refreshTransakHeadlessUserAuthIfNeeded(wallet, 'sandbox')(
@@ -831,7 +831,7 @@ describe('refreshTransakHeadlessUserAuthIfNeeded', () => {
     const getState = () =>
       ({
         BUY_CRYPTO: {tokens: {transakHeadlessUser: {sandbox: current}}},
-      } as any);
+      }) as any;
 
     await refreshTransakHeadlessUserAuthIfNeeded(wallet, 'sandbox')(
       dispatch,
@@ -872,7 +872,7 @@ describe('forgetTransakHeadlessUserAuth', () => {
             },
           },
         },
-      } as any);
+      }) as any;
     forgetTransakHeadlessUserAuth('sandbox', rejectedAccessToken)(
       dispatch,
       getState,

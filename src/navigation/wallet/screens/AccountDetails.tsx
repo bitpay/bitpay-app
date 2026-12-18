@@ -948,9 +948,8 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
       mnemonic,
     };
     try {
-      let {key: _syncKey, wallets: _syncWallets} = await serverAssistedImport(
-        opts,
-      );
+      let {key: _syncKey, wallets: _syncWallets} =
+        await serverAssistedImport(opts);
 
       if (_syncKey.fingerPrint === key.properties!.fingerPrint) {
         // Filter for new wallets
@@ -2312,8 +2311,8 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
           ? groupedHistory
           : memorizedAssetsByChainList
         : isActivityTab
-        ? searchResultsHistory
-        : searchResultsAssets;
+          ? searchResultsHistory
+          : searchResultsAssets;
 
     if (isActivityTab) {
       return filteredSections;
@@ -2369,8 +2368,8 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
           activeTab === 'wallets'
             ? listFooterComponentAssetsTab
             : activeTab === 'activity'
-            ? listFooterComponentTxsTab
-            : listFooterComponentAllocationTab
+              ? listFooterComponentTxsTab
+              : listFooterComponentAllocationTab
         }
         keyExtractor={sectionListKeyExtractor}
         //@ts-ignore
@@ -2379,16 +2378,16 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
           activeTab === 'wallets'
             ? (renderAssetsSectionHeader as any)
             : activeTab === 'activity'
-            ? renderSectionHeader
-            : undefined
+              ? renderSectionHeader
+              : undefined
         }
         stickySectionHeadersEnabled={activeTab === 'activity'}
         renderItem={
           activeTab === 'wallets'
             ? memoizedRenderAssetsItem
             : activeTab === 'activity'
-            ? renderTransaction
-            : () => null
+              ? renderTransaction
+              : () => null
         }
         {...(activeTab === 'activity' && {
           stickyHeaderIndices: [groupedHistory?.length],

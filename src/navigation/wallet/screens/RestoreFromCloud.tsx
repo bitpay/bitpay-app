@@ -146,10 +146,10 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
               reason === 'network'
                 ? 'offline'
                 : reason === 'unavailable'
-                ? isIOS
-                  ? 'icloudOff'
-                  : 'signIn'
-                : 'other',
+                  ? isIOS
+                    ? 'icloudOff'
+                    : 'signIn'
+                  : 'other',
           });
         }
       } finally {
@@ -283,14 +283,14 @@ const RestoreFromCloud = ({navigation, route}: RestoreFromCloudProps) => {
           {cloudName},
         )
       : groups.length === 2
-      ? t(
-          'We found 2 keys backed up to {{cloudName}}. Choose one to restore. You can restore the other one later.',
-          {cloudName},
-        )
-      : t(
-          'We found {{number}} keys backed up to {{cloudName}}. Choose one to restore. You can restore the others later.',
-          {number: groups.length, cloudName},
-        );
+        ? t(
+            'We found 2 keys backed up to {{cloudName}}. Choose one to restore. You can restore the other one later.',
+            {cloudName},
+          )
+        : t(
+            'We found {{number}} keys backed up to {{cloudName}}. Choose one to restore. You can restore the others later.',
+            {number: groups.length, cloudName},
+          );
   const backedUp = (group: CloudBackupGroup) =>
     t('Backed up {{date}}', {
       date: moment(group.files[0].createdAt).format('lll'),

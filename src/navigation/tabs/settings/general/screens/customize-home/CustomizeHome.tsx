@@ -121,8 +121,8 @@ const LayoutSelector = memo(
                     color: theme.dark
                       ? NeutralSlate
                       : focused
-                      ? NeutralSlate
-                      : SlateDark,
+                        ? NeutralSlate
+                        : SlateDark,
                   },
                 ]}>
                 {option === 'carousel' ? t('Carousel') : t('List View')}

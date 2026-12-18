@@ -198,7 +198,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
       {value: 0, programmatic: true},
       fullscreen
         ? '100%'
-        : (snapPoints?.[0] as `${number}%` | undefined) ?? 'content',
+        : ((snapPoints?.[0] as `${number}%` | undefined) ?? 'content'),
     ],
     [fullscreen, snapPoints],
   );
@@ -274,7 +274,7 @@ const SheetModal: React.FC<SheetModalProps> = ({
       scrimColor={`rgba(0, 0, 0, ${
         usesModalLayout
           ? MODAL_LAYOUT_BACKDROP_OPACITY
-          : backdropOpacity ?? DEFAULT_BACKDROP_OPACITY
+          : (backdropOpacity ?? DEFAULT_BACKDROP_OPACITY)
       })`}
       scrimAccessibilityLabel={t('Dismiss modal')}
       scrollCoordination="none"
@@ -282,8 +282,8 @@ const SheetModal: React.FC<SheetModalProps> = ({
         disableAnimations
           ? 1
           : usesModalLayout
-          ? MODAL_LAYOUT_SETTLE_DURATION
-          : undefined
+            ? MODAL_LAYOUT_SETTLE_DURATION
+            : undefined
       }
       onCloseRequest={
         usesModalLayout || enableBackdropDismiss !== false

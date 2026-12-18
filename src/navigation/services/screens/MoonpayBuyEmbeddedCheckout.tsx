@@ -717,8 +717,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
             ? newQuoteData.signature
             : null
           : newQuoteData.executable !== false
-          ? newQuoteData.signature
-          : null;
+            ? newQuoteData.signature
+            : null;
 
         // Both flows re-render off their signature: it gates the pay button
         // and is the quote their frame is mounted with.
@@ -914,9 +914,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
       setCardQuoteSignature(null);
       setCardQuoteFailed(false);
       try {
-        const quote: MoonpayQuoteEmbeddedData = await moonpayGetQuoteEmbedded(
-          reqData,
-        );
+        const quote: MoonpayQuoteEmbeddedData =
+          await moonpayGetQuoteEmbedded(reqData);
         if (!quote?.signature || !quote.executable) {
           throw new Error(
             'MoonPay returned a non-executable quote for the selected card',
@@ -1623,8 +1622,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                         color: paymentExpired
                           ? Caution
                           : theme.dark
-                          ? White
-                          : Black,
+                            ? White
+                            : Black,
                       }}>
                       {remainingTimeStr === 'expired'
                         ? t('Expired')
@@ -1897,13 +1896,13 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                   }
                   state={
                     cardPaymentMethod
-                      ? cardPaymentButtonState ??
+                      ? (cardPaymentButtonState ??
                         (!cardQuoteSignature && !cardQuoteFailed
                           ? 'loading'
-                          : undefined)
+                          : undefined))
                       : loadingCardPaymentMethod
-                      ? 'loading'
-                      : undefined
+                        ? 'loading'
+                        : undefined
                   }
                   borderRadius={100}
                   height={50}>
@@ -1925,8 +1924,8 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                       {!cardPaymentMethod
                         ? t('MoonPay linked cards')
                         : hasOtherSelectableCards
-                        ? t('Select a different card')
-                        : t('Use a different card')}
+                          ? t('Select a different card')
+                          : t('Use a different card')}
                     </LegalLink>
                   </TouchableOpacity>
                 ) : null}

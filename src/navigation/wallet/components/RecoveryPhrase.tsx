@@ -890,8 +890,8 @@ const RecoveryPhrase = () => {
       keyOpts.n = advancedOpts.isMultisig
         ? 2
         : keyOpts.derivationStrategy === 'BIP48'
-        ? 2
-        : 1;
+          ? 2
+          : 1;
 
       keyOpts.coin = advancedOpts.coin.toLowerCase();
       keyOpts.chain = advancedOpts.chain.toLowerCase();
@@ -1257,22 +1257,22 @@ const RecoveryPhrase = () => {
   const phraseStatus = phraseMessage
     ? {error: true, text: phraseMessage}
     : invalidChips.length === 1
-    ? {
-        error: true,
-        text: t('“{{word}}” isn’t a recovery phrase word.', {
-          word: invalidChips[0],
-        }),
-      }
-    : invalidChips.length
-    ? {
-        error: true,
-        text: t('{{number}} words aren’t recovery phrase words.', {
-          number: invalidChips.length,
-        }),
-      }
-    : pasted && (chips.length === 11 || chips.length === 23)
-    ? {error: false, text: t('One word is missing.')}
-    : null;
+      ? {
+          error: true,
+          text: t('“{{word}}” isn’t a recovery phrase word.', {
+            word: invalidChips[0],
+          }),
+        }
+      : invalidChips.length
+        ? {
+            error: true,
+            text: t('{{number}} words aren’t recovery phrase words.', {
+              number: invalidChips.length,
+            }),
+          }
+        : pasted && (chips.length === 11 || chips.length === 23)
+          ? {error: false, text: t('One word is missing.')}
+          : null;
   const phraseHasError = !!phraseStatus?.error;
   const selectedInvalidChip =
     selectedChip !== null && !isEnglishRecoveryWord(chips[selectedChip])
@@ -1281,8 +1281,8 @@ const RecoveryPhrase = () => {
   const suggestions = typed
     ? getEnglishWordsStartingWith(typed, SUGGESTION_COUNT)
     : selectedInvalidChip
-    ? getNearestEnglishWords(selectedInvalidChip, SUGGESTION_COUNT)
-    : [];
+      ? getNearestEnglishWords(selectedInvalidChip, SUGGESTION_COUNT)
+      : [];
   const suggestionBar = (
     <ScrollView
       testID="phrase-suggestions"
@@ -1390,13 +1390,13 @@ const RecoveryPhrase = () => {
                   borderBottomColor: phraseHasError
                     ? Caution
                     : chipsFocused
-                    ? colors.inputFocusBorder
-                    : colors.inputBorder,
+                      ? colors.inputFocusBorder
+                      : colors.inputBorder,
                   backgroundColor: phraseHasError
                     ? colors.inputErrorBg
                     : chipsFocused
-                    ? colors.inputFocusBg
-                    : colors.screenBg,
+                      ? colors.inputFocusBg
+                      : colors.screenBg,
                 },
               ]}>
               {chips.map((chip, index) => {
@@ -1435,8 +1435,8 @@ const RecoveryPhrase = () => {
                             ? Action
                             : Caution
                           : valid
-                          ? 'transparent'
-                          : Caution,
+                            ? 'transparent'
+                            : Caution,
                         backgroundColor: valid
                           ? colors.surfaceMuted
                           : colors.inputErrorBg,

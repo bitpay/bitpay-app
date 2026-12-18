@@ -3,22 +3,22 @@ process.env.NODE_ENV = 'test';
 
 module.exports = {
   preset: '@react-native/jest-preset',
-  resolver: '<rootDir>/test/reanimatedResolver.js',
+  resolver: 'react-native-reanimated/jest/resolver',
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFiles: [
     '<rootDir>/node_modules/react-native-gesture-handler/jestSetup.js',
+    '<rootDir>/node_modules/react-native-gesture-handler/jest-setup/disableRootViewCheck.js',
     '<rootDir>/test/setup.js',
   ],
   transformIgnorePatterns: [
     '\\.snap$',
-    'node_modules/(?!(@walletconnect/react-native-compat|@freakycoder|@react-native|react-native|(react-native(-.*))|@react-navigation|(react-navigation(-.*))|@sentry|@shopify/flash-list|uuid|victory|(victory(-.*))|lodash-es))',
+    'node_modules/(?!(@walletconnect/react-native-compat|@freakycoder|@react-native|react-native|(react-native(-.*))|@react-navigation|(react-navigation(-.*))|@sentry|@shopify/flash-list|uuid|victory|(victory(-.*))|lodash-es|react-redux))',
   ],
   transform: {
     '^.+\\.svg$': 'jest-transform-stub',
     '^.+\\.(js|jsx|ts|tsx)$': 'babel-jest',
   },
   cacheDirectory: '.jest/cache',
-  setupFilesAfterEnv: ['<rootDir>/test/afterEnv.ts'],
   moduleNameMapper: {
     '\\.(jpg|ico|jpeg|png|gif|eot|otf|webp|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$':
       '<rootDir>/test/mock.js',

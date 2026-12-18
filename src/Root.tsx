@@ -524,9 +524,12 @@ export default () => {
 
     const startSilentInterval = () => {
       if (intervalRef.current) return;
-      intervalRef.current = setInterval(() => {
-        dispatch(AppEffects.renewSubscription());
-      }, 10 * 60 * 1000);
+      intervalRef.current = setInterval(
+        () => {
+          dispatch(AppEffects.renewSubscription());
+        },
+        10 * 60 * 1000,
+      );
     };
 
     const stopSilentInterval = () => {

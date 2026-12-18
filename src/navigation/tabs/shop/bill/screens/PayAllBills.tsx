@@ -379,10 +379,7 @@ const PayAllBills = ({
     account: BillPayAccount,
     accountIndex: number,
     paymentOption:
-      | 'nextPaymentMinimumAmount'
-      | 'lastStatementBalance'
-      | 'balance'
-      | 'other',
+      'nextPaymentMinimumAmount' | 'lastStatementBalance' | 'balance' | 'other',
     customAmount?: number,
   ) => {
     if (
@@ -504,9 +501,8 @@ const PayAllBills = ({
                             {t('Due {{date}}', {
                               date: moment(
                                 new Date(
-                                  account[
-                                    account.type
-                                  ].paddedNextPaymentDueDate!,
+                                  account[account.type]
+                                    .paddedNextPaymentDueDate!,
                                 ),
                               )
                                 .utc()

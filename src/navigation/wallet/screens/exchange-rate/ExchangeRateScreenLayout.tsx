@@ -650,7 +650,7 @@ const ExchangeRateScreenLayout = ({
                     {ui.walletName}
                   </WalletName>
                   <WalletSub numberOfLines={1} ellipsizeMode="tail">
-                    {shared.hideAllBalances ? '****' : ui.cryptoBalance ?? ''}
+                    {shared.hideAllBalances ? '****' : (ui.cryptoBalance ?? '')}
                   </WalletSub>
                 </WalletLeft>
                 <WalletRight>
@@ -658,8 +658,8 @@ const ExchangeRateScreenLayout = ({
                     {shared.hideAllBalances
                       ? '****'
                       : ui.network === Network.testnet
-                      ? t('Test - No Value')
-                      : ui.fiatBalanceFormat || '$0.00'}
+                        ? t('Test - No Value')
+                        : ui.fiatBalanceFormat || '$0.00'}
                   </WalletAmount>
                   <RightChevron />
                 </WalletRight>

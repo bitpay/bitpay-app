@@ -283,9 +283,12 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
       if (signingStartedAt.current === null) {
         signingStartedAt.current = Date.now();
       }
-      const timer = setTimeout(() => {
-        setShowSigningHelp(true);
-      }, 2 * 60 * 1000);
+      const timer = setTimeout(
+        () => {
+          setShowSigningHelp(true);
+        },
+        2 * 60 * 1000,
+      );
       return () => clearTimeout(timer);
     } else {
       signingStartedAt.current = null;
@@ -442,8 +445,8 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                         ? '#004D27'
                         : Success25
                       : theme.dark
-                      ? '#2240C440'
-                      : LightBlue,
+                        ? '#2240C440'
+                        : LightBlue,
                 },
               ]}>
               {status === 'complete' ? (
@@ -537,8 +540,8 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                                       ? '#004D27'
                                       : Success25
                                     : theme.dark
-                                    ? '#2A2A2A'
-                                    : LightBlue,
+                                      ? '#2A2A2A'
+                                      : LightBlue,
                               },
                             ]}
                           />
@@ -642,8 +645,8 @@ const TSSProgressTracker: React.FC<TSSProgressTrackerProps> = ({
                                             ? White
                                             : Black
                                           : theme.dark
-                                          ? White
-                                          : SlateDark,
+                                            ? White
+                                            : SlateDark,
                                       },
                                     ]}>
                                     {copayer.name}

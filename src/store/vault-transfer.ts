@@ -172,10 +172,10 @@ function plan(inventory: Inventory, candidates: string[]): TransferRecord {
     typeof sources.mmkv === 'string'
       ? 'mmkv'
       : jsonReadable(sources.main)
-      ? 'main'
-      : jsonReadable(sources.bak)
-      ? 'bak'
-      : null;
+        ? 'main'
+        : jsonReadable(sources.bak)
+          ? 'bak'
+          : null;
   if (sources.async === undefined) {
     let established = false;
     try {

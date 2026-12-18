@@ -5,8 +5,7 @@ import useExchangeRateSharedModel from './useExchangeRateSharedModel';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 let latestSharedModel:
-  | ReturnType<typeof useExchangeRateSharedModel>
-  | undefined;
+  ReturnType<typeof useExchangeRateSharedModel> | undefined;
 let mockRouteParams: any;
 let mockState: any;
 const mockDispatch = jest.fn();
