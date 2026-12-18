@@ -373,6 +373,36 @@ export const formatFiatAmount = (
   return `${numberString.trim()} ${code || currency}`;
 };
 
+// Unit prices can be much smaller than the fiat amounts used for balances.
+export const formatMarketPrice = (
+  value: number,
+  currency: string,
+  currencyAbbreviation?: string,
+) => {
+  const magnitude = Math.abs(value);
+  if (!magnitude || magnitude >= 1) {
+    return formatFiatAmount(value, currency, {
+      customPrecision: 'minimal',
+      currencyAbbreviation,
+    });
+  }
+
+  // Show up to four significant digits within the chart's eight-decimal limit.
+  const minimum = 1e-8;
+  const options: Intl.NumberFormatOptions = {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: Math.min(8, 3 - Math.floor(Math.log10(magnitude))),
+  };
+  if (magnitude < minimum) {
+    return (
+      (value < 0 ? '>' : '<') +
+      formatLocaleNumber(Math.sign(value) * minimum, options)
+    );
+  }
+  return formatLocaleNumber(value, options);
+};
+
 type FormatFiatOptions = {
   fiatAmount: number;
   defaultAltCurrencyIsoCode: string;
@@ -543,6 +573,8 @@ export const getRateByCurrencyName = (
     chain,
   );
   if (
+    !tokenAddress &&
+    chain.toLowerCase() === 'matic' &&
     currencyAbbreviation?.toLowerCase() === 'pol' &&
     rates.matic &&
     rates.matic.length > 0

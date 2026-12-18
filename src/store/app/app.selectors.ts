@@ -2,12 +2,27 @@ import {ContentCard} from '@braze/react-native-sdk';
 import {createSelector} from 'reselect';
 import {AppSelector} from '..';
 import {
+  isAnonymousBrazeEid,
   isCardOffer,
   isDoMore,
   isMarketingCarousel,
   isShopWithCrypto,
   sortNewestFirst,
 } from '../../utils/braze';
+
+// Braze retains the last account's EID for push delivery after logout.
+export const selectMixpanelEid: AppSelector<string | undefined> = ({
+  APP,
+  BITPAY_ID,
+}) => {
+  const {brazeEid, network} = APP;
+  const user = BITPAY_ID.user[network];
+  const paired = !!BITPAY_ID.apiToken[network];
+  if (user || paired) {
+    return paired && user?.eid === brazeEid ? brazeEid : undefined;
+  }
+  return isAnonymousBrazeEid(brazeEid) ? brazeEid : undefined;
+};
 
 export const selectBrazeContentCards: AppSelector<ContentCard[]> = ({APP}) =>
   APP.brazeContentCards;

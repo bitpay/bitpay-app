@@ -14,6 +14,10 @@ import type {FiatRateInterval} from '../../../../store/rate/rate.models';
 import type {PortfolioPopulateProgress} from '../../../../utils/portfolio/assets';
 import {usePortfolioAnalysis} from '../../../../portfolio/ui/hooks/usePortfolioAnalysis';
 import usePortfolioBalanceChartReadiness from '../../../../portfolio/ui/hooks/usePortfolioBalanceChartReadiness';
+import {
+  selectMarketQuote,
+  useMarketQuotes,
+} from '../../../watchlist/marketQuotes';
 import {formatFiatAmount} from '../../../../utils/helper-methods';
 import {shouldUseCompactFiatAmountText} from '../../../../utils/fiatAmountText';
 import ExchangeRateScreenLayout from './ExchangeRateScreenLayout';
@@ -183,6 +187,7 @@ const AssetBalanceHistoryScreen = ({
     rangeLabel: idleRangeLabel,
     gainLossMode: displayedTimeframe,
     assetKey: shared.assetContext.currencyAbbreviation.toLowerCase(),
+    marketKey: shared.marketKey,
   });
 
   const {isRefreshing, onRefresh} = useAssetScreenRefresh(shared);
@@ -226,7 +231,11 @@ const AssetBalanceHistoryScreen = ({
           {currencyDisplay: 'symbol'},
         );
 
-  const marketPriceDisplay = shared.formatDisplayPrice(shared.currentFiatRate);
+  const quotes = useMarketQuotes(shared.rates);
+  const marketPriceDisplay = shared.formatDisplayPrice(
+    selectMarketQuote(quotes, shared.assetContext, shared.resolvedQuoteCurrency)
+      .currentPrice,
+  );
   const shouldRenderBalanceChart =
     balanceChartReadiness.shouldMountBalanceChart && shared.hasWalletsForAsset;
 

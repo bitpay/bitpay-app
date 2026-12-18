@@ -1,3 +1,4 @@
+import {tradeAssetParams} from '../../../../utils/tradeAsset';
 import {Effect} from '../../../index';
 import {
   CustomTransactionData,
@@ -2601,11 +2602,7 @@ export const sendCrypto =
                     context: 'buyCrypto',
                     ...(assetContext?.currencyAbbreviation &&
                     assetContext?.chain
-                      ? {
-                          currencyAbbreviation:
-                            assetContext.currencyAbbreviation,
-                          chain: assetContext.chain,
-                        }
+                      ? tradeAssetParams(assetContext)
                       : {}),
                   },
                 );

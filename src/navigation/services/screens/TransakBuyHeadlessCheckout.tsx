@@ -1,3 +1,7 @@
+import {
+  tradeSourceProperties,
+  type TradeSource,
+} from '../../../store/analytics/trade-source';
 import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
@@ -284,6 +288,7 @@ const LinkText = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
 LinkText.displayName = 'LinkText';
 
 export interface TransakBuyHeadlessCheckoutProps {
+  tradeSource?: TradeSource;
   wallet: Wallet;
   toAddress: string;
   offer: CryptoOffer;
@@ -316,6 +321,7 @@ const getOrderRedirectUrl = (
 const TransakBuyHeadlessCheckout: React.FC = () => {
   const {
     params: {
+      tradeSource,
       wallet,
       toAddress,
       offer,
@@ -647,6 +653,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     const fiatTotalAmount = order.fiatAmount ?? quote.fiatAmount;
     const fee = order.totalFeeInFiat ?? quote.totalFee;
     const newData: TransakPaymentData = {
+      tradeSource,
       address: toAddress,
       chain: wallet.chain,
       created_on: Date.now(),
@@ -794,6 +801,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       const fee = order.totalFeeInFiat ?? quote.totalFee;
       dispatch(
         Analytics.track('Purchased Buy Crypto', {
+          ...tradeSourceProperties(tradeSource),
           exchange: 'transak',
           fiatAmount: fiatTotalAmount || '',
           feeAmount: fee || '',

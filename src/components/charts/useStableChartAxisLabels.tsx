@@ -27,6 +27,7 @@ export const useStableChartAxisLabels = (args: {
   currencyAbbreviationRef?: LatestRef<string | undefined>;
   contentOpacityRef?: LatestRef<number | NumberSharedValue | undefined>;
   maskWhenBalancesHidden?: boolean;
+  marketPrice?: boolean;
 }) => {
   const getMinPayloadRef = useRef(args.getMinPayload);
   getMinPayloadRef.current = args.getMinPayload;
@@ -46,6 +47,7 @@ export const useStableChartAxisLabels = (args: {
   const maskWhenBalancesHiddenRef = useRef(args.maskWhenBalancesHidden);
   maskWhenBalancesHiddenRef.current = args.maskWhenBalancesHidden;
 
+  const {marketPrice} = args;
   const renderAxisLabel = useCallback(
     (type: ChartAxisLabelType, width?: number) => {
       const payload =
@@ -66,12 +68,13 @@ export const useStableChartAxisLabels = (args: {
           quoteCurrency={quoteCurrencyRef.current.current}
           currencyAbbreviation={currencyAbbreviationRef.current?.current}
           type={type}
+          marketPrice={marketPrice}
           contentOpacity={contentOpacityRef.current?.current}
           maskWhenBalancesHidden={maskWhenBalancesHiddenRef.current}
         />
       );
     },
-    [],
+    [marketPrice],
   );
 
   const MinAxisLabel = useCallback(

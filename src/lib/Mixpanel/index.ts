@@ -14,6 +14,9 @@ export const MixpanelWrapper = (() => {
   let status: MixpanelStatus = client ? 'idle' : 'disabled';
   let initPromise: Promise<void> | null = null;
   let loggedNotReadyWarning = false;
+  let identifiedUser: string | undefined;
+  let lastProfile: string | undefined;
+  let identityVersion = 0;
 
   const isReady = () => status === 'ready';
 
@@ -82,6 +85,9 @@ export const MixpanelWrapper = (() => {
      * Associate future track() calls with the given distinctId.
      */
     async identify(distinctId: string | undefined): Promise<void> {
+      const version = ++identityVersion;
+      identifiedUser = undefined;
+      lastProfile = undefined;
       if (!distinctId) {
         return;
       }
@@ -93,10 +99,23 @@ export const MixpanelWrapper = (() => {
 
       try {
         await client?.identify(distinctId);
+        if (version === identityVersion) identifiedUser = distinctId;
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
 
         logManager.error(`[Mixpanel] identify failed: ${errMsg}`);
+      }
+    },
+
+    setUserProperties(eid: string, properties: MixpanelProperties) {
+      if (!isReady() || !client || eid !== identifiedUser) return;
+      const signature = JSON.stringify(properties);
+      if (signature === lastProfile) return;
+      try {
+        client.getPeople().set(properties);
+        lastProfile = signature;
+      } catch {
+        logManager.warn('[Mixpanel] Failed to update user properties');
       }
     },
 
@@ -134,6 +153,9 @@ export const MixpanelWrapper = (() => {
      * Reset local Mixpanel state, typically on logout.
      */
     async reset(): Promise<void> {
+      identityVersion++;
+      identifiedUser = undefined;
+      lastProfile = undefined;
       if (!isReady()) {
         logNotReadyOnce('reset');
         return;

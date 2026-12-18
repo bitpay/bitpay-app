@@ -1,3 +1,4 @@
+import {type TradeSource} from '../analytics/trade-source';
 import {BuyCryptoActionType, BuyCryptoActionTypes} from './buy-crypto.types';
 import {
   BanxaPaymentData,
@@ -85,6 +86,14 @@ export const removePaymentRequestRamp = (payload: {
 }): BuyCryptoActionType => ({
   type: BuyCryptoActionTypes.REMOVE_PAYMENT_REQUEST_RAMP,
   payload,
+});
+
+export const rememberSardineSource = (
+  externalId: string,
+  tradeSource: TradeSource,
+): BuyCryptoActionType => ({
+  type: BuyCryptoActionTypes.SARDINE_CHECKOUT_STARTED,
+  payload: {externalId, tradeSource, startedAt: Date.now()},
 });
 
 export const successPaymentRequestSardine = (payload: {

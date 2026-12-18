@@ -1,3 +1,4 @@
+import {type TradeSource} from '../analytics/trade-source';
 import {PaymentMethodKey} from '../../navigation/services/buy-crypto/constants/BuyCryptoConstants';
 
 export interface BuyCryptoLimits {
@@ -33,6 +34,7 @@ export type BanxaStatusKey =
   | 'refunded';
 
 export interface BanxaPaymentData {
+  tradeSource?: TradeSource;
   address: string;
   chain: string;
   created_on: number;
@@ -569,6 +571,7 @@ export interface MoonpayBankTransferDepositInfo {
 }
 
 export interface MoonpayPaymentData {
+  tradeSource?: TradeSource;
   address: string;
   chain: string;
   created_on: number;
@@ -659,6 +662,7 @@ export interface SardineGetOrderDetailsRequestData {
 }
 
 export interface SardinePaymentData {
+  tradeSource?: TradeSource;
   address: string;
   chain: string;
   created_on: number;
@@ -731,6 +735,7 @@ export interface SimplexGetQuoteRequestData {
 }
 
 export interface SimplexPaymentData {
+  tradeSource?: TradeSource;
   address: string | undefined;
   chain: string;
   created_on: number;
@@ -779,6 +784,7 @@ export interface WyrePaymentData {
 }
 
 export interface TransakPaymentData {
+  tradeSource?: TradeSource;
   address: string;
   chain: string;
   created_on: number;

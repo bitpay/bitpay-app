@@ -1,3 +1,7 @@
+import {
+  tradeSourceProperties,
+  type TradeSource,
+} from '../../../../store/analytics/trade-source';
 import React, {ReactNode} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../../../../contexts';
@@ -171,6 +175,7 @@ interface ButtonListProps {
 }
 
 interface Props {
+  tradeSource?: TradeSource;
   send: {
     label?: string;
     hide?: boolean;
@@ -198,7 +203,15 @@ interface Props {
   maxWidth?: number;
 }
 
-const LinkingButtons = ({buy, sell, receive, send, swap, maxWidth}: Props) => {
+const LinkingButtons = ({
+  buy,
+  sell,
+  receive,
+  send,
+  swap,
+  maxWidth,
+  tradeSource,
+}: Props) => {
   const {t} = useTranslation();
   const navigation = useNavigation();
   const dispatch = useAppDispatch();
@@ -212,10 +225,12 @@ const LinkingButtons = ({buy, sell, receive, send, swap, maxWidth}: Props) => {
           dispatch(
             Analytics.track('Clicked Buy Crypto', {
               context: 'LinkingButtons',
+              ...tradeSourceProperties(tradeSource),
             }),
           );
           navigation.navigate(ExternalServicesScreens.ROOT_BUY_AND_SELL, {
             context: 'buyCrypto',
+            tradeSource,
           });
         },
   );
@@ -226,10 +241,12 @@ const LinkingButtons = ({buy, sell, receive, send, swap, maxWidth}: Props) => {
           dispatch(
             Analytics.track('Clicked Sell Crypto', {
               context: 'LinkingButtons',
+              ...tradeSourceProperties(tradeSource),
             }),
           );
           navigation.navigate(ExternalServicesScreens.ROOT_BUY_AND_SELL, {
             context: 'sellCrypto',
+            tradeSource,
           });
         },
   );
@@ -240,9 +257,10 @@ const LinkingButtons = ({buy, sell, receive, send, swap, maxWidth}: Props) => {
           dispatch(
             Analytics.track('Clicked Swap Crypto', {
               context: 'LinkingButtons',
+              ...tradeSourceProperties(tradeSource),
             }),
           );
-          navigation.navigate('SwapCryptoRoot');
+          navigation.navigate('SwapCryptoRoot', {tradeSource});
         },
   );
   const buttonsList: Array<ButtonListProps> = [

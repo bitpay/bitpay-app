@@ -275,6 +275,11 @@ export const setBrazeEid = (eid: string): AppActionType => ({
   payload: eid,
 });
 
+export const pushSubscriptionsSynced = (eid: string): AppActionType => ({
+  type: AppActionTypes.PUSH_SUBSCRIPTIONS_SYNCED,
+  payload: eid,
+});
+
 export const showBiometricModal = (
   config: BiometricModalConfig,
 ): AppActionType => ({

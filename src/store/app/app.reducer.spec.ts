@@ -659,6 +659,23 @@ describe('Braze actions', () => {
     });
     expect(state.brazeEid).toBe('eid-xyz');
   });
+
+  it('keeps every pending wallet destination except the active one across account changes', () => {
+    const change = (state: AppState, eid: string) =>
+      appReducer(state, {type: AppActionTypes.SET_BRAZE_EID, payload: eid});
+    const a = change(freshState(), 'A');
+    const b = change(a, 'B');
+    const c = change(change(b, 'B'), 'C');
+    expect(c.pendingPushEids).toEqual(['A', 'B']);
+    expect(change(c, 'A').pendingPushEids).toEqual(['B', 'C']);
+    const acknowledge = (eid: string) =>
+      appReducer(c, {
+        type: AppActionTypes.PUSH_SUBSCRIPTIONS_SYNCED,
+        payload: eid,
+      });
+    expect(acknowledge('B')).toBe(c);
+    expect(acknowledge('C').pendingPushEids).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------

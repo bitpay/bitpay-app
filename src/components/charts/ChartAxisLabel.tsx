@@ -7,7 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useTheme} from '../../contexts';
 import {BaseText} from '../styled/Text';
-import {formatFiatAmount} from '../../utils/helper-methods';
+import {formatFiatAmount, formatMarketPrice} from '../../utils/helper-methods';
 import {HIDDEN_BALANCE_MASK} from '../../utils/hideBalances';
 import {useAppSelector} from '../../utils/hooks';
 import {Slate30, SlateDark} from '../../styles/colors';
@@ -25,6 +25,7 @@ export type ChartAxisLabelProps = {
   textColor?: string;
   contentOpacity?: number | NumberSharedValue;
   maskWhenBalancesHidden?: boolean;
+  marketPrice?: boolean;
 };
 
 const AnimatedBaseText = Animated.createAnimatedComponent(BaseText);
@@ -51,6 +52,7 @@ const ChartAxisLabel = ({
   textColor,
   contentOpacity = 1,
   maskWhenBalancesHidden = false,
+  marketPrice = false,
 }: ChartAxisLabelProps): React.ReactElement => {
   const theme = useTheme();
   const hideAllBalances = useAppSelector(({APP}) => APP.hideAllBalances);
@@ -65,10 +67,23 @@ const ChartAxisLabel = ({
       return HIDDEN_BALANCE_MASK;
     }
 
+    if (marketPrice) {
+      return formatMarketPrice(
+        normalizedValue,
+        quoteCurrency,
+        currencyAbbreviation,
+      );
+    }
     return formatFiatAmount(normalizedValue, quoteCurrency, {
       currencyAbbreviation,
     });
-  }, [currencyAbbreviation, maskValue, normalizedValue, quoteCurrency]);
+  }, [
+    currencyAbbreviation,
+    marketPrice,
+    maskValue,
+    normalizedValue,
+    quoteCurrency,
+  ]);
 
   // We need an accurate text width to position the label without clipping.
   // Measuring via onLayout is correct, but between timeframes the label text can

@@ -100,6 +100,21 @@ describe('custom modal list preloading', () => {
     expect(second.data[0].availableWallets).toEqual([wallet]);
   });
 
+  it('excludes same-ticker wallets for a different contract in the manual picker', () => {
+    const asset = {
+      currencyAbbreviation: 'usdc',
+      chain: 'sol',
+      tokenAddress: 'Mint',
+    };
+    const expected = makeWallet(asset);
+    const other = makeWallet({...asset, id: 'other', tokenAddress: 'mint'});
+    const list = resolveCustomGlobalSelectList({
+      customToSelectCurrencies: [{...asset, name: 'USD Coin'}],
+      wallets: [other, expected],
+    });
+    expect(list.data[0].availableWallets).toEqual([expected]);
+  });
+
   it('invalidates the warm list when a displayed balance changes', () => {
     const first = resolveCustomGlobalSelectList({
       customToSelectCurrencies: [btc],

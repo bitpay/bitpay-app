@@ -73,6 +73,7 @@ export enum AppActionTypes {
   BRAZE_INITIALIZED = 'APP/BRAZE_INITIALIZED',
   BRAZE_CONTENT_CARDS_FETCHED = 'APP/BRAZE_CONTENT_CARDS_FETCHED',
   SET_BRAZE_EID = 'APP/SET_BRAZE_EID',
+  PUSH_SUBSCRIPTIONS_SYNCED = 'APP/PUSH_SUBSCRIPTIONS_SYNCED',
   SHOW_BIOMETRIC_MODAL = 'APP/SHOW_BIOMETRIC_MODAL',
   DISMISS_BIOMETRIC_MODAL = 'APP/DISMISS_BIOMETRIC_MODAL',
   BIOMETRIC_LOCK_ACTIVE = 'APP/BIOMETRIC_LOCK_ACTIVE',
@@ -361,6 +362,11 @@ interface SetBrazeEid {
   payload: string;
 }
 
+interface PushSubscriptionsSynced {
+  type: typeof AppActionTypes.PUSH_SUBSCRIPTIONS_SYNCED;
+  payload: string;
+}
+
 interface SetHomeCarouselConfig {
   type: typeof AppActionTypes.SET_HOME_CAROUSEL_CONFIG;
   payload: HomeCarouselConfig[] | HomeCarouselConfig;
@@ -546,6 +552,7 @@ export type AppActionType =
   | BrazeInitialized
   | BrazeContentCardsFetched
   | SetBrazeEid
+  | PushSubscriptionsSynced
   | ShowBiometricModal
   | DismissBiometricModal
   | BiometricLockActive

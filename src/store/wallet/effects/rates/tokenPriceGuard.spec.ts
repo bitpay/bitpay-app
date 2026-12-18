@@ -55,11 +55,26 @@ describe('tokenPriceGuard', () => {
   describe('getTokenPriceReferenceFromSeries', () => {
     it('takes the latest point and the change across the series', () => {
       const reference = getTokenPriceReferenceFromSeries(
-        series([1, 1.02]),
+        {
+          fetchedOn: now,
+          points: [
+            {ts: now - 86400000, rate: 1},
+            {ts: now - 60000, rate: 1.02},
+          ],
+        },
         now,
       );
       expect(reference?.usdPrice).toBe(1.02);
       expect(reference?.percentChange).toBeCloseTo(2);
+    });
+
+    it('keeps the price without estimating a day from two recent points', () => {
+      const reference = getTokenPriceReferenceFromSeries(
+        series([1, 1.02]),
+        now,
+      );
+      expect(reference?.usdPrice).toBe(1.02);
+      expect(reference?.percentChange).toBeUndefined();
     });
 
     it('ignores a stale series', () => {

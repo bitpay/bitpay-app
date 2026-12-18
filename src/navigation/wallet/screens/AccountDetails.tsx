@@ -1,3 +1,4 @@
+import {usePortfolioMarketKey} from '../../../store/watchlist/coin-registry';
 import {
   useFocusEffect,
   useIsFocused,
@@ -1819,6 +1820,7 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
       : accountWallets;
   }, [accountItem?.wallets, selectedChainFilterOption]);
 
+  const marketKey = usePortfolioMarketKey();
   const accountAllocationData = useMemo(() => {
     if (activeTab !== 'allocation') {
       return {
@@ -1832,8 +1834,14 @@ const AccountDetails: React.FC<AccountDetailsScreenProps> = ({route}) => {
     return buildAllocationDataFromWalletRows(
       filteredAccountWallets,
       defaultAltCurrency.isoCode,
+      {marketKey},
     );
-  }, [activeTab, defaultAltCurrency.isoCode, filteredAccountWallets]);
+  }, [
+    marketKey,
+    activeTab,
+    defaultAltCurrency.isoCode,
+    filteredAccountWallets,
+  ]);
 
   const itemSeparatorComponent = useCallback(() => <BorderBottom />, []);
 

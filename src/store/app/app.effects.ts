@@ -1,6 +1,7 @@
 import {mark as perfMark} from '../../perf/PerfMonitor';
 import {whenStartupSettled} from '../../utils/startupSignals';
 import BitAuth from 'bitauth';
+import type WalletClient from '@bitpay-labs/bitcore-wallet-client';
 import i18n, {t} from 'i18next';
 import {debounce, throttle} from '../../utils/debounce';
 import {
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 import {shareNative} from '../../utils/share';
 import Braze from '@braze/react-native-sdk';
+import {isAnonymousBrazeEid} from '../../utils/braze';
 import RNBootSplash from 'react-native-bootsplash';
 import InAppReview from 'react-native-in-app-review';
 import InAppBrowser, {
@@ -47,6 +49,7 @@ import {
 import {Analytics} from '../analytics/analytics.effects';
 import {reportVaultMigrationStatus} from '../vault-telemetry';
 import {BitPayIdEffects} from '../bitpay-id';
+import {accountGuard} from '../bitpay-id/account-request';
 import {SumSubEffects} from '../sumsub';
 import {zenledgerInitialize} from '../zenledger';
 import {Effect, RootState} from '../index';
@@ -278,12 +281,18 @@ export const startAppInit = (): Effect => async (dispatch, getState) => {
 
     try {
       const walletStoreInitResult = dispatch(startWalletStoreInit());
-      void Promise.resolve(walletStoreInitResult).catch(error => {
-        logManager.error(
-          'Failed background wallet store init: ' +
-            (error instanceof Error ? error.message : JSON.stringify(error)),
-        );
-      });
+      void Promise.resolve(walletStoreInitResult)
+        .then(() => {
+          if (getState().APP.pendingPushEids?.length) {
+            dispatch(syncWalletPushSubscriptions());
+          }
+        })
+        .catch(error => {
+          logManager.error(
+            'Failed background wallet store init: ' +
+              (error instanceof Error ? error.message : JSON.stringify(error)),
+          );
+        });
     } catch (error: unknown) {
       logManager.error(
         'Failed starting background wallet store init: ' +
@@ -420,10 +429,7 @@ const initAnalytics = (): Effect<void> => async (dispatch, getState) => {
   await dispatch(Analytics.initialize());
 
   // Create a Braze EID for all users
-  let eid = APP.brazeEid;
-  if (!eid) {
-    eid = dispatch(createBrazeEid());
-  }
+  const eid = getState().APP.brazeEid || dispatch(createBrazeEid());
   logManager.debug('[initAnalytics] Braze EID: ', eid);
   await dispatch(Analytics.identify(eid));
   dispatch(reportVaultMigrationStatus());
@@ -461,7 +467,9 @@ const fetchInitialUserData = (): Effect<void> => async (dispatch, getState) => {
   try {
     logManager.info('App is paired with BitPayID, refreshing user data...');
 
+    const isCurrent = accountGuard(getState, network);
     const {errors, data} = await UserApi.fetchInitialUserData(token);
+    if (!isCurrent()) return;
 
     // handle partial errors
     if (errors) {
@@ -622,12 +630,6 @@ const initializeBrazeContentCards = (): Effect => dispatch => {
     logManager.error(errMsg);
     logManager.error(err instanceof Error ? err.message : JSON.stringify(err));
   }
-};
-
-export const isAnonymousBrazeEid = (str: string): boolean => {
-  const uuidV4Regex =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  return uuidV4Regex.test(str);
 };
 
 const createBrazeEid = (): Effect<string | undefined> => dispatch => {
@@ -848,45 +850,47 @@ const trackAppInstalled =
     );
   };
 
-export const subscribePushNotifications =
-  (walletClient: any, eid: string): Effect =>
-  () => {
-    const opts = {
-      externalUserId: eid,
-      platform: Platform.OS,
-      packageName: 'BitPay',
-      walletId: walletClient.credentials.walletId,
-    };
-    walletClient.pushNotificationsSubscribe(opts, (err: any) => {
-      if (err) {
-        logManager.error(
-          'Push Notifications error subscribing: ' + JSON.stringify(err),
-        );
-      } else {
-        logManager.info(
-          'Push Notifications success subscribing: ' +
-            walletClient.credentials.walletName,
-        );
+// BWC reports these operations through callbacks. Callers that only request
+// a renewal can still dispatch without awaiting the result.
+const updateWalletPush = async (
+  wallet: WalletClient,
+  eid: string,
+  subscribe: boolean,
+) => {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const done = (err?: Error) => (err ? reject(err) : resolve());
+      if (!subscribe) {
+        wallet.pushNotificationsUnsubscribe(eid, done)?.catch(reject);
+        return;
       }
+      const opts = {
+        externalUserId: eid,
+        platform: Platform.OS,
+        packageName: 'BitPay',
+        walletId: wallet.credentials.walletId,
+      };
+      wallet.pushNotificationsSubscribe(opts, done)?.catch(reject);
     });
-  };
+    return true;
+  } catch (err) {
+    logManager.error(
+      'Failed to update wallet push subscription',
+      err instanceof Error ? err.message : String(err),
+    );
+    return false;
+  }
+};
+
+export const subscribePushNotifications =
+  (wallet: WalletClient, eid: string): Effect<Promise<boolean>> =>
+  () =>
+    updateWalletPush(wallet, eid, true);
 
 export const unSubscribePushNotifications =
-  (walletClient: any, eid: string): Effect =>
-  () => {
-    walletClient.pushNotificationsUnsubscribe(eid, (err: any) => {
-      if (err) {
-        logManager.error(
-          'Push Notifications error unsubscribing: ' + JSON.stringify(err),
-        );
-      } else {
-        logManager.info(
-          'Push Notifications success unsubscribing: ' +
-            walletClient.credentials.walletName,
-        );
-      }
-    });
-  };
+  (wallet: WalletClient, eid: string): Effect<Promise<boolean>> =>
+  () =>
+    updateWalletPush(wallet, eid, false);
 
 export const subscribeEmailNotifications =
   (
@@ -934,29 +938,10 @@ export const checkNotificationsPermissions = async (): Promise<boolean> => {
 };
 
 export const renewSubscription = (): Effect => (dispatch, getState) => {
-  const {
-    WALLET: {keys},
-    APP,
-  } = getState();
-
-  if (!APP.notificationsAccepted) {
-    return;
-  }
-
-  logManager.debug('Renewing Push Notifications...');
-
-  let eid = APP.brazeEid;
-  if (!eid) {
-    eid = dispatch(createBrazeEid());
-  }
-
-  if (eid) {
-    getAllWalletClients(keys).then(walletClients => {
-      walletClients.forEach(walletClient => {
-        dispatch(subscribePushNotifications(walletClient, eid!));
-      });
-    });
-  }
+  const {APP} = getState();
+  if (!APP.notificationsAccepted && !APP.pendingPushEids?.length) return;
+  if (!APP.brazeEid) dispatch(createBrazeEid());
+  dispatch(syncWalletPushSubscriptions());
 };
 
 export const requestNotificationsPermissions =
@@ -987,66 +972,65 @@ export const setNotifications =
       : Braze.NotificationSubscriptionTypes.UNSUBSCRIBED;
 
     Braze.setPushNotificationSubscriptionType(value);
-    const {
-      WALLET: {keys},
-      APP,
-    } = getState();
-
-    let eid = APP.brazeEid;
-    if (eid) {
-      getAllWalletClients(keys).then(walletClients => {
-        if (accepted) {
-          walletClients.forEach(walletClient => {
-            dispatch(subscribePushNotifications(walletClient, eid!));
-          });
-        } else {
-          walletClients.forEach(walletClient => {
-            dispatch(unSubscribePushNotifications(walletClient, eid!));
-          });
-        }
-        logManager.info('Push Notifications: ' + value);
-      });
-    }
+    dispatch(
+      syncWalletPushSubscriptions(
+        accepted ? undefined : getState().APP.brazeEid,
+      ),
+    );
   };
 
-/**
- * Moves the BWS push notification subscriptions of every wallet from one Braze
- * EID to another (e.g. from the anonymous EID to the BitPay ID EID after
- * login). The new EID is subscribed first, only if push notifications are
- * enabled, and the old one is always unsubscribed, so BWS stops sending to a
- * Braze user that no longer exists after the merge.
- */
-export const movePushNotificationsSubscription =
-  (oldEid: string, newEid: string): Effect<Promise<void>> =>
-  async (dispatch, getState) => {
-    if (!oldEid || !newEid || oldEid === newEid) {
-      return;
-    }
+// Serialize changes on this device so that a slow subscribe cannot complete
+// after a newer account has already removed that subscription.
+const pushUpdates = new WeakMap<() => RootState, Promise<void>>();
 
-    try {
-      const {
-        WALLET: {keys},
-        APP,
-      } = getState();
-      const walletClients = await getAllWalletClients(keys);
-
-      walletClients.forEach(walletClient => {
-        if (APP.notificationsAccepted) {
-          dispatch(subscribePushNotifications(walletClient, newEid));
+export const syncWalletPushSubscriptions =
+  (optOutEid?: string): Effect<Promise<void>> =>
+  (dispatch, getState) => {
+    const previous = pushUpdates.get(getState) ?? Promise.resolve();
+    const update = previous
+      .then(async () => {
+        const wallets = await getAllWalletClients(getState().WALLET.keys);
+        const {brazeEid, notificationsAccepted, pendingPushEids} =
+          getState().APP;
+        if (!brazeEid || !wallets.length) return;
+        const oldEids = pendingPushEids ?? [];
+        // Only an explicit opt-out should remove the active destination.
+        const targets =
+          notificationsAccepted || optOutEid === brazeEid
+            ? [brazeEid, ...oldEids]
+            : oldEids;
+        const results = await Promise.all(
+          wallets.flatMap(wallet =>
+            targets.map(eid =>
+              updateWalletPush(
+                wallet,
+                eid,
+                notificationsAccepted && eid === brazeEid,
+              ),
+            ),
+          ),
+        );
+        // Retry the whole idempotent move on startup, login or renewal. A new
+        // account may have added destinations while these requests were running.
+        const current = getState().APP;
+        if (
+          oldEids.length &&
+          results.every(Boolean) &&
+          current.brazeEid === brazeEid &&
+          current.notificationsAccepted === notificationsAccepted &&
+          current.pendingPushEids === pendingPushEids
+        ) {
+          dispatch(AppActions.pushSubscriptionsSynced(brazeEid));
         }
-        dispatch(unSubscribePushNotifications(walletClient, oldEid));
+      })
+      .catch(err => {
+        logManager.error(
+          '[syncWalletPushSubscriptions] Failed to update wallet subscriptions.',
+          err instanceof Error ? err.message : String(err),
+        );
       });
-
-      logManager.info(
-        `[movePushNotificationsSubscription] Moved ${walletClients.length} wallet subscriptions to the new EID.`,
-      );
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
-      logManager.error(
-        '[movePushNotificationsSubscription] Failed to move push subscriptions.',
-        errMsg,
-      );
-    }
+    pushUpdates.set(getState, update);
+    return update;
   };
 
 export const setConfirmTxNotifications =
@@ -1103,8 +1087,10 @@ export const setEmailNotifications =
     const _email = accepted ? email : null;
     dispatch(setEmailNotificationsAccepted(accepted, _email));
 
-    // Subscribe to incoming transaction notifications
+    // Logout or a newer preference can supersede this while wallets load.
+    const preference = getState().APP.emailNotifications;
     getAllWalletClients(keys).then(walletClients => {
+      if (getState().APP.emailNotifications !== preference) return;
       if (accepted && email) {
         const prefs = {
           email,
@@ -1343,6 +1329,8 @@ export const incomingShopLink =
     return {merchantName};
   };
 
+let exchangeRateLinkNonce = 0;
+
 export const TOKEN_WALLET_LOOKUP_TIMEOUT = 3000;
 export const TOKEN_WALLET_LOOKUP_INTERVAL = 500;
 
@@ -1472,10 +1460,18 @@ export const incomingLink =
         };
       }
     } else if (pathSegments[0] === 'exchange-rate') {
+      // Capture the open before navigation or the token catalog can delay it.
+      const openedAt = Date.now();
       handler = () => {
         navigationRef.navigate(RootStacks.TABS, {
           screen: TabsScreens.HOME,
-          params,
+          params: {
+            exchangeRateLink: {
+              ...params,
+              openedAt,
+              nonce: ++exchangeRateLinkNonce,
+            },
+          },
         });
       };
     } else if (pathSegments[0] === 'email-opt-in') {

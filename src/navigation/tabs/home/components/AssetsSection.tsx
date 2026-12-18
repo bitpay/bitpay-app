@@ -1,5 +1,6 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import {shallowEqual} from 'react-redux';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import {useTheme} from '../../../../contexts';
 import {NavigationProp, useNavigation} from '@react-navigation/native';
@@ -19,7 +20,9 @@ import {
 } from '../../../../utils/portfolio/assets';
 import AssetsGainLossDropdown from './AssetsGainLossDropdown';
 import {useAppSelector} from '../../../../utils/hooks';
+import type {RootState} from '../../../../store';
 import {selectShowPortfolioValue} from '../../../../store/app/app.selectors';
+import {usePortfolioMarketKey} from '../../../../store/watchlist/coin-registry';
 import {
   CharcoalBlack,
   GhostWhite,
@@ -32,8 +35,6 @@ import {
   buildAllocationDataFromWalletRows,
   toAllocationWallet,
 } from '../../../../utils/portfolio/allocation';
-import type {Key} from '../../../../store/wallet/wallet.models';
-import type {Rates} from '../../../../store/rate/rate.models';
 import useRuntimeFiatRateSeriesCache from '../../../../portfolio/ui/hooks/useRuntimeFiatRateSeriesCache';
 import {HISTORIC_RATES_CACHE_DURATION} from '../../../../constants/wallet';
 import {getLastDayTimestampStartOfHourMs} from '../../../../utils/helper-methods';
@@ -101,9 +102,24 @@ const SKELETON_ASSET_ITEMS: AssetRowItem[] = Array.from(
     hasPnl: true,
   }),
 );
-const EMPTY_ASSET_SECTION_RATES: Rates = {};
-const EMPTY_ASSET_SECTION_KEYS: Record<string, Key> = {};
-const EMPTY_ASSET_SECTION_CAROUSEL_CONFIG: [] = [];
+
+const selectAssetInputs = (state: RootState) => ({
+  portfolioPopulateInProgress: !!state.PORTFOLIO.populateStatus?.inProgress,
+  rates: state.RATE.rates,
+  quoteCurrency: state.APP.defaultAltCurrency?.isoCode || 'USD',
+  portfolioChartsEnabled: selectShowPortfolioValue(state),
+  homeCarouselConfig: state.APP.homeCarouselConfig,
+  keys: state.WALLET.keys,
+});
+
+const EMPTY_ASSET_INPUTS: ReturnType<typeof selectAssetInputs> = {
+  portfolioPopulateInProgress: false,
+  rates: {},
+  quoteCurrency: 'USD',
+  portfolioChartsEnabled: false,
+  homeCarouselConfig: [],
+  keys: {},
+};
 
 type AssetsSectionProps = {
   active?: boolean;
@@ -118,67 +134,35 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [gainLossMode, setGainLossMode] = useState<GainLossMode>('1D');
-  const subscribedPortfolioPopulateInProgress = useAppSelector(({PORTFOLIO}) =>
-    active ? !!PORTFOLIO.populateStatus?.inProgress : false,
-  );
-  const subscribedRates = useAppSelector(({RATE}) =>
-    active ? RATE.rates : EMPTY_ASSET_SECTION_RATES,
-  );
-  const subscribedDefaultAltCurrency = useAppSelector(({APP}) =>
-    active ? APP.defaultAltCurrency : undefined,
-  );
-  const subscribedShowPortfolioValue = useAppSelector(state =>
-    active ? selectShowPortfolioValue(state) : false,
-  );
-  const subscribedHomeCarouselConfig = useAppSelector(({APP}) =>
-    active ? APP.homeCarouselConfig : EMPTY_ASSET_SECTION_CAROUSEL_CONFIG,
-  );
-  const subscribedKeys = useAppSelector(({WALLET}) =>
-    active ? WALLET.keys : EMPTY_ASSET_SECTION_KEYS,
-  ) as Record<string, Key>;
-  const lastActiveInputsRef = useRef({
-    portfolioPopulateInProgress: subscribedPortfolioPopulateInProgress,
-    rates: subscribedRates,
-    defaultAltCurrency: subscribedDefaultAltCurrency,
-    showPortfolioValue: subscribedShowPortfolioValue,
-    homeCarouselConfig: subscribedHomeCarouselConfig,
-    keys: subscribedKeys,
-  });
-  if (active) {
-    lastActiveInputsRef.current = {
-      portfolioPopulateInProgress: subscribedPortfolioPopulateInProgress,
-      rates: subscribedRates,
-      defaultAltCurrency: subscribedDefaultAltCurrency,
-      showPortfolioValue: subscribedShowPortfolioValue,
-      homeCarouselConfig: subscribedHomeCarouselConfig,
-      keys: subscribedKeys,
-    };
-  }
   const {
     portfolioPopulateInProgress,
     rates,
-    defaultAltCurrency,
-    showPortfolioValue,
+    quoteCurrency,
+    portfolioChartsEnabled,
     homeCarouselConfig,
     keys,
-  } = lastActiveInputsRef.current;
-  const quoteCurrency = defaultAltCurrency?.isoCode || 'USD';
+  } = useAppSelector(
+    active ? selectAssetInputs : () => EMPTY_ASSET_INPUTS,
+    // Retain the last selection while Home is offscreen.
+    active ? shallowEqual : () => true,
+  );
   const focusRefreshToken = useScreenFocusRefreshToken();
-  const portfolioChartsEnabled = showPortfolioValue === true;
   const visibleWallets = useMemo(() => {
     return getVisibleWalletsFromKeys(keys, homeCarouselConfig);
   }, [homeCarouselConfig, keys]);
   const hasAnyVisibleWalletBalance = useMemo(() => {
     return walletsHaveNonZeroLiveBalance(visibleWallets);
   }, [visibleWallets]);
+  const marketKey = usePortfolioMarketKey();
   const topAssetKeys = useMemo(() => {
     const allocationData = buildAllocationDataFromWalletRows(
       visibleWallets.map(toAllocationWallet),
       quoteCurrency,
+      {marketKey},
     );
 
     return allocationData.rows.slice(0, 4).map(row => row.key);
-  }, [quoteCurrency, visibleWallets]);
+  }, [marketKey, quoteCurrency, visibleWallets]);
   const legacyAssetRowsEnabled = !portfolioChartsEnabled;
   const legacyAssetRateRequests = useMemo(() => {
     if (!legacyAssetRowsEnabled) {
@@ -186,27 +170,27 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
     }
 
     return buildLegacyLastDayRateRequestsForAssetRows({
+      marketKey,
       wallets: visibleWallets,
       orderedAssetKeys: topAssetKeys,
     });
-  }, [legacyAssetRowsEnabled, topAssetKeys, visibleWallets]);
-  const legacyAssetBaselineRef = useRef({
+  }, [marketKey, legacyAssetRowsEnabled, topAssetKeys, visibleWallets]);
+  const createLegacyAssetBaseline = () => ({
     focusRefreshToken,
     quoteCurrency,
-    value: getLastDayTimestampStartOfHourMs(),
+    timestampMs: getLastDayTimestampStartOfHourMs(),
   });
+  const [legacyAssetBaseline, setLegacyAssetBaseline] = useState(
+    createLegacyAssetBaseline,
+  );
   if (
     active &&
-    (legacyAssetBaselineRef.current.focusRefreshToken !== focusRefreshToken ||
-      legacyAssetBaselineRef.current.quoteCurrency !== quoteCurrency)
+    (legacyAssetBaseline.focusRefreshToken !== focusRefreshToken ||
+      legacyAssetBaseline.quoteCurrency !== quoteCurrency)
   ) {
-    legacyAssetBaselineRef.current = {
-      focusRefreshToken,
-      quoteCurrency,
-      value: getLastDayTimestampStartOfHourMs(),
-    };
+    setLegacyAssetBaseline(createLegacyAssetBaseline());
   }
-  const legacyAssetBaselineTimestampMs = legacyAssetBaselineRef.current.value;
+  const legacyAssetBaselineTimestampMs = legacyAssetBaseline.timestampMs;
   const {cache: legacyAssetFiatRateSeriesCache} = useRuntimeFiatRateSeriesCache(
     {
       quoteCurrency,
@@ -220,6 +204,7 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
   );
   const previewItems = useMemo(() => {
     return buildAssetPreviewRowItemsFromWallets({
+      marketKey,
       wallets: visibleWallets,
       quoteCurrency,
       orderedAssetKeys: topAssetKeys,
@@ -230,6 +215,7 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
       baselineTimestampMs: legacyAssetBaselineTimestampMs,
     });
   }, [
+    marketKey,
     legacyAssetBaselineTimestampMs,
     legacyAssetFiatRateSeriesCache,
     portfolioChartsEnabled,
@@ -245,6 +231,7 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
     hasAnyPortfolioData,
     presentationResetToken,
   } = usePortfolioAssetRows({
+    marketKey,
     gainLossMode,
     enabled: active && enabled && portfolioChartsEnabled,
     assetKeys: topAssetKeys,

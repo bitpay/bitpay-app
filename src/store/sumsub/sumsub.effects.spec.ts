@@ -1,3 +1,4 @@
+import {successPairingBitPayId} from '../bitpay-id/bitpay-id.actions';
 /**
  * Tests for sumsub.effects.ts
  */
@@ -429,4 +430,27 @@ describe('startGetKycStatus — home banner baseline', () => {
       state: 'success',
     });
   });
+});
+
+it('discards a KYC status response after a new pairing', async () => {
+  const store = makeStore();
+  mockFetchKycStatus.mockResolvedValueOnce({status: 'approved'});
+  const first = store.dispatch(startGetKycStatus());
+  store.dispatch(successPairingBitPayId(NET, 'other'));
+  await expect(first).resolves.toBeNull();
+  expect(store.getState().SUMSUB.kyc[NET]).toBeNull();
+  expect(store.getState().SUMSUB.statusFetched[NET]).toBe(false);
+});
+
+it('ignores an SDK completion from a previous pairing', async () => {
+  const store = makeStore();
+  mockFetchAccessToken.mockResolvedValueOnce(ACCESS_TOKEN);
+  mockStartKycAttempt.mockResolvedValueOnce(undefined);
+  mockLaunchSumSubSdk.mockImplementationOnce(async () => {
+    store.dispatch(successPairingBitPayId(NET, 'other'));
+    return {status: 'Pending'};
+  });
+  await store.dispatch(startKycVerification());
+  expect(mockLaunchSumSubSdk).toHaveBeenCalled();
+  expect(store.getState().SUMSUB.sdkStatus[NET]).toBeNull();
 });
