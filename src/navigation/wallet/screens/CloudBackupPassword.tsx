@@ -425,7 +425,7 @@ const CloudBackupPassword = () => {
                 onSubmitEditing={() =>
                   creating ? confirmPasswordRef.current?.focus() : onSubmit()
                 }
-                blurOnSubmit={!creating}
+                submitBehavior={creating ? 'submit' : 'blurAndSubmit'}
               />
               {creating && password ? (
                 <PasswordStrength value={password} />

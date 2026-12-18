@@ -442,7 +442,7 @@ const EnableTwoFactor = ({navigation}: EnableTwoFactorProps) => {
                         maxLength={TWO_FACTOR_CODE_LENGTH}
                         value={value}
                         returnKeyType="next"
-                        blurOnSubmit={false}
+                        submitBehavior="submit"
                       />
                     )}
                     name="code"

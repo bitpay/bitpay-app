@@ -77,7 +77,7 @@ const EnterEmail = ({
                 keyboardType={'email-address'}
                 value={value}
                 returnKeyType="next"
-                blurOnSubmit={false}
+                submitBehavior="submit"
               />
             )}
             name="email"

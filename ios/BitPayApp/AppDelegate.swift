@@ -94,10 +94,6 @@ private func showBundleTamperedAlert(in scene: UIWindowScene) {
 // MARK: - React Native Factory Delegate
 
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
-    override func sourceURL(for bridge: RCTBridge) -> URL? {
-        return bundleURL()
-    }
-
     override func bundleURL() -> URL? {
 #if MAESTRO
         // On CI there is no Metro server — use the embedded bundle (requires FORCE_BUNDLING=YES in xcodebuild)
@@ -315,16 +311,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate, BrazeInAppMessageUIDelega
     }
 
     // MARK: - Deep Linking
-    func handleOpen(_ urlContext: UIOpenURLContext) {
+    func handleOpen(_ urlContext: UIOpenURLContext, in scene: UIScene) {
         var options: [UIApplication.OpenURLOptionsKey: Any] = [:]
         options[.sourceApplication] = urlContext.options.sourceApplication
         options[.annotation] = urlContext.options.annotation
-        RCTLinkingManager.application(UIApplication.shared, open: urlContext.url, options: options)
+        RCTLinkingManager.scene(scene, openURLContexts: [urlContext])
         AppsFlyerAttribution.shared().handleOpen(urlContext.url, options: options)
     }
 
-    func handleUserActivity(_ userActivity: NSUserActivity) {
-        RCTLinkingManager.application(UIApplication.shared, continue: userActivity) { _ in }
+    func handleUserActivity(_ userActivity: NSUserActivity, in scene: UIScene) {
+        RCTLinkingManager.scene(scene, continue: userActivity)
         AppsFlyerAttribution.shared().continue(userActivity, restorationHandler: nil)
     }
 
@@ -420,19 +416,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         // Under the app life cycle UIKit also delivered cold-start URLs, activities and shortcuts
         // to the open/continue/performAction callbacks; keep that so AppsFlyer still sees them.
-        connectionOptions.urlContexts.forEach { AppDelegate.shared.handleOpen($0) }
-        connectionOptions.userActivities.forEach { AppDelegate.shared.handleUserActivity($0) }
+        connectionOptions.urlContexts.forEach { AppDelegate.shared.handleOpen($0, in: scene) }
+        connectionOptions.userActivities.forEach { AppDelegate.shared.handleUserActivity($0, in: scene) }
         if let shortcutItem = connectionOptions.shortcutItem {
             RNQuickActionManager.onQuickActionPress(shortcutItem) { _ in }
         }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        URLContexts.forEach { AppDelegate.shared.handleOpen($0) }
+        URLContexts.forEach { AppDelegate.shared.handleOpen($0, in: scene) }
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        AppDelegate.shared.handleUserActivity(userActivity)
+        AppDelegate.shared.handleUserActivity(userActivity, in: scene)
     }
 
     // MARK: - Quick Actions

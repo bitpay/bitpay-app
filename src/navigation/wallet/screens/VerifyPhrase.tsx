@@ -438,7 +438,7 @@ const VerifyPhrase: React.FC<VerifyPhraseScreenProps> = ({route}) => {
                         }
                         importantForAutofill="no"
                         returnKeyType="next"
-                        blurOnSubmit={false}
+                        submitBehavior="submit"
                         style={[styles.input, {color: colors.textPrimary}]}
                       />
                     </PhraseCell>

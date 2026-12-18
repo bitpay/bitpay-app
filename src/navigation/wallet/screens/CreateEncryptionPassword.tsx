@@ -214,7 +214,7 @@ const CreateEncryptionPassword = () => {
                   value={value}
                   returnKeyType="next"
                   onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-                  blurOnSubmit={false}
+                  submitBehavior="submit"
                 />
               )}
               name="password"
