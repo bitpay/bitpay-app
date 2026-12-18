@@ -352,16 +352,17 @@ describe('deleteCloudBackupFiles', () => {
     ]);
   });
 
-  it('keeps the backups newer than the one it is told to keep', async () => {
+  it('removes the backups newer than the one it is told to keep', async () => {
     const keyOld = getCloudBackupFileName(100, 'aaaa1111');
     const keyKept = getCloudBackupFileName(200, 'aaaa1111');
     const keyNewer = getCloudBackupFileName(300, 'aaaa1111');
     deleteStorageMock.readdir.mockResolvedValue([keyNewer, keyKept, keyOld]);
 
-    await expect(deleteCloudBackupFiles('aaaa1111', keyKept)).resolves.toBe(1);
+    await expect(deleteCloudBackupFiles('aaaa1111', keyKept)).resolves.toBe(2);
 
     expect(deleteStorageMock.unlink.mock.calls.map(([path]) => path)).toEqual([
       `BitPay Backups/${keyOld}`,
+      `BitPay Backups/${keyNewer}`,
     ]);
   });
 
