@@ -8,6 +8,7 @@ import {BwcProvider} from '../../lib/bwc';
 import {
   CloudBackupError,
   CloudBackupFileEntry,
+  CloudBackupKind,
   getCloudBackupGroupId,
   listCloudBackups,
   readCloudBackupFile,
@@ -29,12 +30,16 @@ const readBackupCopy = async (name: string): Promise<string | undefined> => {
 export const checkCloudBackupPassword = async (
   password: string,
   keyRef: string,
+  kind: CloudBackupKind = 'phrase',
 ): Promise<CloudBackupPasswordCheck> => {
   const groupId = getCloudBackupGroupId(keyRef);
   const files =
     (await listCloudBackups()).find(
-      group => group.kind === 'phrase' && group.groupId === groupId,
+      group => group.kind === kind && group.groupId === groupId,
     )?.files || [];
+  if (kind === 'keyshare') {
+    return checkCloudKeysharePassword(files, password);
+  }
   let unreadable = false;
   for (const {name} of files) {
     const text = await readBackupCopy(name);
@@ -118,11 +123,11 @@ const isKeyshareEnvelope = (value: unknown) => {
 export const decryptCloudKeyshare = async (
   files: CloudBackupFileEntry[],
   password: string,
-): Promise<string> => {
+): Promise<{keyshare: string; createdAt: number}> => {
   const encryption = BwcProvider.getInstance().getEncryption();
   let wrongPassword = false;
   let unreadable = false;
-  for (const {name} of files) {
+  for (const {name, createdAt} of files) {
     const text = await readBackupCopy(name);
     if (text === undefined) {
       unreadable = true;
@@ -141,7 +146,7 @@ export const decryptCloudKeyshare = async (
     if (
       (parseJson(decrypted) as {isTSS?: unknown} | undefined)?.isTSS === true
     ) {
-      return decrypted;
+      return {keyshare: decrypted, createdAt};
     }
   }
   if (wrongPassword) {
@@ -150,4 +155,25 @@ export const decryptCloudKeyshare = async (
   throw unreadable
     ? new CloudBackupError('unknown')
     : new InvalidCloudBackupError('damaged');
+};
+
+const checkCloudKeysharePassword = async (
+  files: CloudBackupFileEntry[],
+  password: string,
+): Promise<CloudBackupPasswordCheck> => {
+  if (!files.length) {
+    return 'none';
+  }
+  try {
+    await decryptCloudKeyshare(files, password);
+    return 'match';
+  } catch (err) {
+    if (err instanceof WrongCloudBackupPasswordError) {
+      return 'wrong';
+    }
+    if (err instanceof InvalidCloudBackupError) {
+      return 'none';
+    }
+    throw err;
+  }
 };
