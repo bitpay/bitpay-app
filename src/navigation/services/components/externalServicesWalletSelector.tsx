@@ -1,3 +1,4 @@
+import {sameTradeAsset, type TradeAsset} from '../../../utils/tradeAsset';
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, Text, View, ViewProps} from 'react-native';
 import {useTheme} from '../../../contexts';
@@ -186,6 +187,7 @@ interface ExternalServicesWalletSelectorScreenProps {
   fromAccount?: {keyId: string; accountAddress: string}; // used when entering from an EVM/SVM account (AccountDetails)
   currencyAbbreviation?: string | undefined; // used from charts and deeplinks.
   chain?: string | undefined; // used from charts and deeplinks.
+  tokenAddress?: string | null;
   partner?: BuyCryptoExchangeKey | undefined; // used from deeplinks.
   loading?: boolean; // shows skeleton while initializing
 }
@@ -205,6 +207,7 @@ const ExternalServicesWalletSelector: React.FC<
   fromAccount,
   currencyAbbreviation,
   chain,
+  tokenAddress,
   loading,
 }) => {
   const {t} = useTranslation();
@@ -253,8 +256,10 @@ const ExternalServicesWalletSelector: React.FC<
     livenetOnly: !__DEV__,
   });
 
+  // The chart preselects a wallet. Opening the Buy picker explicitly lets
+  // the user choose a different supported asset, including existing wallets.
   const globalSelectRoute =
-    fromCurrencyAbbreviation && fromChain
+    context !== 'buyCrypto' && fromCurrencyAbbreviation && fromChain
       ? {
           ...route,
           params: {
@@ -262,6 +267,7 @@ const ExternalServicesWalletSelector: React.FC<
             assetContext: {
               currencyAbbreviation: fromCurrencyAbbreviation,
               chain: fromChain,
+              tokenAddress,
             },
           },
         }
@@ -283,6 +289,25 @@ const ExternalServicesWalletSelector: React.FC<
     }
   };
 
+  const supported =
+    context === 'buyCrypto'
+      ? buyCryptoSupportedCoinsFullObj
+      : sellCryptoSupportedCoinsFullObj;
+  const requested =
+    tokenAddress !== undefined && fromChain && fromCurrencyAbbreviation
+      ? {
+          chain: fromChain,
+          currencyAbbreviation: fromCurrencyAbbreviation,
+          tokenAddress,
+        }
+      : undefined;
+  const contractSupported =
+    !tokenAddress ||
+    (requested && supported?.some(coin => sameTradeAsset(requested, coin)));
+  const matchesRequestedAsset = (wallet: Wallet) =>
+    tokenAddress === undefined ||
+    (!!requested && !!contractSupported && sameTradeAsset(requested, wallet));
+
   const isWalletBuySupported = (wallet: Wallet): boolean => {
     return (
       wallet.credentials &&
@@ -303,6 +328,9 @@ const ExternalServicesWalletSelector: React.FC<
     const keysList: Key[] = Object.values(allKeys).filter(
       key => key.backupComplete,
     );
+
+    // Keep the picker unselected if the provider only supports a namesake.
+    if (!contractSupported) return;
 
     if (!keysList[0]) {
       await sleep(300);
@@ -367,7 +395,9 @@ const ExternalServicesWalletSelector: React.FC<
       });
 
       const walletIdToFind = preSetWallet?.id || lastPurchaseWalletId;
-      fromWalletData = allWallets.find(wallet => wallet.id === walletIdToFind);
+      fromWalletData = allWallets.find(
+        wallet => wallet.id === walletIdToFind && matchesRequestedAsset(wallet),
+      );
       if (fromWalletData) {
         setWallet(fromWalletData);
         return;
@@ -492,6 +522,7 @@ const ExternalServicesWalletSelector: React.FC<
   };
 
   const walletIsSupported = (wallet: Wallet): boolean => {
+    if (!matchesRequestedAsset(wallet)) return false;
     if (context === 'sellCrypto') {
       const symbol = getExternalServiceSymbol(
         wallet.currencyAbbreviation.toLowerCase(),
@@ -539,7 +570,17 @@ const ExternalServicesWalletSelector: React.FC<
     );
   };
 
-  const setWallet = (wallet: Wallet) => {
+  const setWallet = (wallet: Wallet, choice?: TradeAsset) => {
+    if (
+      choice ? !sameTradeAsset(choice, wallet) : !matchesRequestedAsset(wallet)
+    ) {
+      walletError(
+        context === 'sellCrypto'
+          ? 'walletNotSupported'
+          : 'walletNotSupportedToBuy',
+      );
+      return;
+    }
     if (context === 'buyCrypto') {
       if (
         wallet.credentials &&
@@ -621,7 +662,11 @@ const ExternalServicesWalletSelector: React.FC<
 
     // When coming from charts/exchange-rate with preselected coin, delay auto-select
     // until the supported coin lists are available.
-    if (context === 'buyCrypto' && !buyCryptoSupportedCoins?.length) {
+    if (
+      context === 'buyCrypto' &&
+      (!buyCryptoSupportedCoins?.length ||
+        (tokenAddress && !buyCryptoSupportedCoinsFullObj?.length))
+    ) {
       return;
     }
     if (context === 'sellCrypto' && !sellCryptoSupportedCoinsFullObj?.length) {
@@ -637,7 +682,9 @@ const ExternalServicesWalletSelector: React.FC<
     preSetWallet?.id,
     fromCurrencyAbbreviation,
     fromChain,
+    tokenAddress,
     buyCryptoSupportedCoins?.length,
+    buyCryptoSupportedCoinsFullObj?.length,
     sellCryptoSupportedCoinsFullObj?.length,
   ]);
 
@@ -645,8 +692,25 @@ const ExternalServicesWalletSelector: React.FC<
     newWallet?: Wallet,
     createNewWalletData?: AddWalletData | undefined,
   ) => {
+    const choice =
+      context === 'buyCrypto'
+        ? newWallet ?? createNewWalletData?.currency
+        : undefined;
+    // Validate the explicit choice before password prompts or wallet creation.
+    if (
+      choice &&
+      (!buyCryptoSupportedCoinsFullObj.some(coin =>
+        sameTradeAsset(choice, coin),
+      ) ||
+        !buyCryptoSupportedCoins.includes(
+          getExternalServiceSymbol(choice.currencyAbbreviation, choice.chain),
+        ))
+    ) {
+      await walletError('walletNotSupportedToBuy');
+      return;
+    }
     if (newWallet?.currencyAbbreviation) {
-      setWallet(newWallet);
+      setWallet(newWallet, choice);
       dispatch(
         Analytics.track(
           context === 'buyCrypto'
@@ -736,7 +800,7 @@ const ExternalServicesWalletSelector: React.FC<
             },
           ),
         );
-        setWallet(createdToWallet);
+        setWallet(createdToWallet, choice);
         await sleep(300);
         hideOngoingProcess();
       } catch (err: any) {

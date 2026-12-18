@@ -102,19 +102,29 @@ export const buildExchangeRateHistoricalRateRequestGroups = (args: {
       : {}),
     intervals,
   };
-  const needsFxBridge = displayQuoteCurrency !== CANONICAL_FIAT_QUOTE;
-  const bridgeRequest: FiatRateCacheRequest = {
-    coin: FX_BRIDGE_COIN,
-    intervals,
-  };
+  if (displayQuoteCurrency === CANONICAL_FIAT_QUOTE) {
+    return {...emptyGroups, canonicalRequests: [assetRequest]};
+  }
 
+  // Request the same one-day market as Home and Watchlist. Longer
+  // timeframes still use canonical history and the BTC bridge.
+  const longer = intervals.filter(interval => interval !== '1D');
+  const bridge = {coin: FX_BRIDGE_COIN, intervals: longer};
+  const isBridge =
+    !assetRequest.tokenAddress && assetRequest.coin === FX_BRIDGE_COIN;
   return {
     canonicalQuoteCurrency: CANONICAL_FIAT_QUOTE,
-    canonicalRequests: dedupeRequests([
-      assetRequest,
-      needsFxBridge ? bridgeRequest : undefined,
-    ]),
+    canonicalRequests: longer.length
+      ? dedupeRequests([{...assetRequest, intervals: longer}, bridge])
+      : [],
     displayQuoteCurrency,
-    displayQuoteRequests: needsFxBridge ? dedupeRequests([bridgeRequest]) : [],
+    displayQuoteRequests: isBridge
+      ? [assetRequest]
+      : [
+          ...(intervals.includes('1D')
+            ? [{...assetRequest, intervals: ['1D' as const]}]
+            : []),
+          ...(longer.length ? [bridge] : []),
+        ],
   };
 };

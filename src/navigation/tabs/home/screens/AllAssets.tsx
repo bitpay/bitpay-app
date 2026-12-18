@@ -1,3 +1,4 @@
+import {usePortfolioMarketKey} from '../../../../store/watchlist/coin-registry';
 import React, {
   useCallback,
   useDeferredValue,
@@ -190,6 +191,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
     portfolioQuoteCurrency,
     defaultAltCurrencyIsoCode: defaultAltCurrency?.isoCode,
   }).toUpperCase();
+  const marketKey = usePortfolioMarketKey();
   const legacyAssetRowsEnabled = !portfolioChartsEnabled;
   const legacyAssetRateRequests = useMemo(() => {
     if (!legacyAssetRowsEnabled) {
@@ -197,9 +199,10 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
     }
 
     return buildLegacyLastDayRateRequestsForAssetRows({
+      marketKey,
       wallets: visibleWallets,
     });
-  }, [legacyAssetRowsEnabled, visibleWallets]);
+  }, [marketKey, legacyAssetRowsEnabled, visibleWallets]);
   const legacyAssetBaselineTimestampMs = useMemo(
     () => getLastDayTimestampStartOfHourMs(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- quoteCurrency is an intentional trigger to recompute the baseline timestamp when the quote currency changes
@@ -220,6 +223,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
     }
 
     return buildAssetPreviewRowItemsFromWallets({
+      marketKey,
       wallets: visibleWallets,
       quoteCurrency: defaultAltCurrency.isoCode,
       includeLegacyLastDayPnl: true,
@@ -229,6 +233,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
     });
   }, [
     defaultAltCurrency.isoCode,
+    marketKey,
     legacyAssetBaselineTimestampMs,
     legacyAssetFiatRateSeriesCache,
     portfolioChartsEnabled,
@@ -241,6 +246,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
     isPopulateLoadingByKey,
     presentationResetToken,
   } = usePortfolioAssetRows({
+    marketKey,
     gainLossMode,
     keyId,
     externalRefreshToken: focusRefreshToken,

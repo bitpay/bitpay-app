@@ -1,3 +1,4 @@
+import {accountGuard} from '../bitpay-id/account-request';
 import {t} from 'i18next';
 import {Effect} from '../index';
 import {SumSubApi} from '../../api/sumsub';
@@ -19,6 +20,7 @@ export const startGetKycStatus =
     const network = APP.network;
     const user = BITPAY_ID.user[network];
     const apiToken = BITPAY_ID.apiToken[network];
+    const isCurrent = accountGuard(getState, network);
 
     if (!user || !apiToken) {
       return SUMSUB.kyc[network];
@@ -26,6 +28,7 @@ export const startGetKycStatus =
 
     try {
       const kyc = await SumSubApi.fetchKycStatus(apiToken);
+      if (!isCurrent()) return null;
       dispatch(SumSubActions.setKyc(network, kyc));
       // Backend past notStarted is authoritative → drop the stale SDK fallback.
       if (kyc?.status && kyc.status !== 'notStarted') {
@@ -44,6 +47,7 @@ export const startGetKycStatus =
       }
       return kyc;
     } catch (err) {
+      if (!isCurrent()) return null;
       const msg = err instanceof Error ? err.message : JSON.stringify(err);
       dispatch(LogActions.error(`[SumSub] Failed to fetch KYC status: ${msg}`));
       return getState().SUMSUB.kyc[network];
@@ -56,6 +60,7 @@ export const startKycVerification =
     const network = APP.network;
     const user = BITPAY_ID.user[network];
     const apiToken = BITPAY_ID.apiToken[network];
+    const isCurrent = accountGuard(getState, network);
 
     if (!user || !apiToken) {
       dispatch(
@@ -78,6 +83,7 @@ export const startKycVerification =
 
     try {
       const accessToken = await getAccessToken();
+      if (!isCurrent()) return;
 
       if (!accessToken) {
         dispatch(
@@ -99,8 +105,11 @@ export const startKycVerification =
       }
 
       // onTokenExpired must resolve to a string; coerce a null refresh to ''.
-      const onTokenExpired = async (): Promise<string> =>
-        (await getAccessToken()) || '';
+      const onTokenExpired = async (): Promise<string> => {
+        if (!isCurrent()) return '';
+        const token = await getAccessToken();
+        return isCurrent() && token ? token : '';
+      };
 
       const locale = (APP.defaultLanguage || 'en').split('-')[0];
 
@@ -111,6 +120,7 @@ export const startKycVerification =
         dispatch(LogActions.error(`[SumSub] startKycAttempt failed: ${msg}`));
       }
 
+      if (!isCurrent()) return;
       const result = await launchSumSubSdk(
         accessToken,
         onTokenExpired,
@@ -121,6 +131,7 @@ export const startKycVerification =
         },
       );
 
+      if (!isCurrent()) return;
       dispatch(
         LogActions.debug(`[SumSub] SDK closed — status: ${result.status}`),
       );
@@ -135,12 +146,14 @@ export const startKycVerification =
           ),
         );
         await sleep(MODAL_HANDOFF_DELAY);
+        if (!isCurrent()) return;
         dispatch(showBottomNotificationModal(CustomErrorMessage({errMsg})));
         return;
       }
 
       // Re-fetch the backend object (authoritative; also clears stale sdkStatus).
       const backendKyc = await dispatch(startGetKycStatus());
+      if (!isCurrent()) return;
 
       // If the backend still lags on notStarted, keep the SDK status as a
       // fallback so a cancelled-midway user shows "action required", not
@@ -154,6 +167,7 @@ export const startKycVerification =
       const msg = err instanceof Error ? err.message : JSON.stringify(err);
       dispatch(LogActions.error(`[SumSub] SDK error: ${msg}`));
       await sleep(MODAL_HANDOFF_DELAY);
+      if (!isCurrent()) return;
       dispatch(
         showBottomNotificationModal(
           CustomErrorMessage({

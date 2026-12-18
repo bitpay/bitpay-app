@@ -1,4 +1,12 @@
+import type {PortfolioMarketKey} from '../../../../utils/portfolio/assetGroup';
+import {type TradeSource} from '../../../../store/analytics/trade-source';
 import React from 'react';
+import {useWindowDimensions} from 'react-native';
+import {
+  useWatchlistCoin,
+  WatchlistHeaderActions,
+} from '../../../watchlist/WatchlistAssetActions';
+import {watchlistImage} from '../../../watchlist/watchlistRows';
 import {
   type NavigationProp,
   RouteProp,
@@ -23,16 +31,12 @@ import type {Wallet} from '../../../../store/wallet/wallet.models';
 import {
   formatCurrencyAbbreviation,
   formatFiat,
-  formatFiatAmount,
+  formatMarketPrice,
 } from '../../../../utils/helper-methods';
 import {useAppDispatch, useAppSelector} from '../../../../utils/hooks';
 import {selectShowPortfolioValue} from '../../../../store/app/app.selectors';
 import {getAssetTheme} from '../../../../utils/portfolio/assetTheme';
-import {resolveCurrentRatesAsOfMs} from '../../../../portfolio/ui/common';
-import {
-  getAssetCurrentDisplayQuoteRate,
-  resolveActivePortfolioDisplayQuoteCurrency,
-} from '../../../../utils/portfolio/displayCurrency';
+import {resolveActivePortfolioDisplayQuoteCurrency} from '../../../../utils/portfolio/displayCurrency';
 import usePortfolioWalletSnapshotPresence from '../../../../portfolio/ui/hooks/usePortfolioWalletSnapshotPresence';
 import {
   findSupportedCurrencyOptionForAsset,
@@ -62,15 +66,15 @@ export type ExchangeRateWalletWithUi = {
 };
 
 export type ExchangeRateSharedModel = {
+  tradeSource?: TradeSource;
   assetContext: ExchangeRateAssetContext;
+  marketKey?: PortfolioMarketKey;
   assetTotalFiatBalance: number;
   assetWallets: Wallet[];
   chartLineColor: string;
   currencyAbbreviation: string;
   currencyImageSource: any;
   currencyName: string;
-  currentFiatRate: number | undefined;
-  asOfMs: number;
   formatDisplayPrice: (value?: number) => string;
   gradientBackgroundColor: string;
   hasValidNormalizedCoin: boolean;
@@ -116,6 +120,7 @@ const formatAssetWalletCryptoBalance = (value: unknown): string => {
 };
 
 const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
+  const {width: windowWidth} = useWindowDimensions();
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp<any>>();
   const dispatch = useAppDispatch();
@@ -124,9 +129,6 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
     ({APP}: RootState) => APP.homeCarouselConfig,
   );
   const rates = useAppSelector(({RATE}: RootState) => RATE.rates);
-  const ratesUpdatedAt = useAppSelector(
-    ({RATE}: RootState) => RATE.ratesUpdatedAt,
-  );
   const defaultAltCurrency = useAppSelector(
     ({APP}: RootState) => APP.defaultAltCurrency,
   );
@@ -148,7 +150,6 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
     'btc'
   ).toLowerCase();
   const coin = BitpaySupportedCoins[coinKey] ?? BitpaySupportedCoins.btc;
-  const currencyName = params?.currencyName || coin.name || 'Bitcoin';
 
   const assetContext = useMemo<ExchangeRateAssetContext>(() => {
     const chain = (
@@ -176,6 +177,17 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
     params?.network,
     params?.tokenAddress,
   ]);
+
+  const {
+    coin: watchlistCoin,
+    asset: catalogAsset,
+    confirmedMarketKey,
+  } = useWatchlistCoin(assetContext);
+  const currencyName =
+    (!catalogAsset?.builtIn && catalogAsset?.name) ||
+    params?.currencyName ||
+    coin.name ||
+    'Bitcoin';
 
   const assetCurrencyOption = useMemo(
     () =>
@@ -215,35 +227,17 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
     [assetContext.chain, assetContext.tokenAddress],
   );
 
-  const currentFiatRate =
-    !rates || !assetContext.currencyAbbreviation || !resolvedQuoteCurrency
-      ? undefined
-      : getAssetCurrentDisplayQuoteRate({
-          rates,
-          currencyAbbreviation: assetContext.currencyAbbreviation,
-          chain: assetContext.chain,
-          tokenAddress: assetContext.tokenAddress,
-          quoteCurrency: resolvedQuoteCurrency,
-        });
-  // Captured once on mount (lazy initializer), same as the previous
-  // useRef(Date.now()).current.
-  const [fallbackAsOfMs] = React.useState<number>(() => Date.now());
-  const asOfMs =
-    resolveCurrentRatesAsOfMs({
-      ratesUpdatedAt,
-      rates,
-    }) ?? fallbackAsOfMs;
-
   const formatDisplayPrice = useCallback(
     (value?: number) => {
       if (value == null) {
         return '--';
       }
 
-      return formatFiatAmount(value, resolvedQuoteCurrency, {
-        customPrecision: 'minimal',
-        currencyAbbreviation: assetContext.currencyAbbreviation,
-      });
+      return formatMarketPrice(
+        value,
+        resolvedQuoteCurrency,
+        assetContext.currencyAbbreviation,
+      );
     },
     [assetContext.currencyAbbreviation, resolvedQuoteCurrency],
   );
@@ -261,11 +255,15 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
     // PnL matches the asset list even after some wallets reach zero balance.
     return getWalletsMatchingExchangeRateAsset({
       wallets: visibleWallets,
+      chain: assetContext.chain,
+      confirmedMarketKey,
       currencyAbbreviation: assetContext.currencyAbbreviation,
       tokenAddress: assetContext.tokenAddress,
       includeZeroBalance: isAssetBalanceHistoryMode,
     });
   }, [
+    assetContext.chain,
+    confirmedMarketKey,
     assetContext.currencyAbbreviation,
     assetContext.tokenAddress,
     isAssetBalanceHistoryMode,
@@ -275,11 +273,15 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
   const historicalAssetWallets = useMemo(() => {
     return getWalletsMatchingExchangeRateAsset({
       wallets: visibleWallets,
+      chain: assetContext.chain,
+      confirmedMarketKey,
       currencyAbbreviation: assetContext.currencyAbbreviation,
       tokenAddress: assetContext.tokenAddress,
       includeZeroBalance: true,
     });
   }, [
+    assetContext.chain,
+    confirmedMarketKey,
     assetContext.currencyAbbreviation,
     assetContext.tokenAddress,
     visibleWallets,
@@ -293,6 +295,8 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
   const walletsForAssetDisplay = useMemo(() => {
     const liveBalanceWallets = getWalletsMatchingExchangeRateAsset({
       wallets: visibleWallets,
+      chain: assetContext.chain,
+      confirmedMarketKey,
       currencyAbbreviation: assetContext.currencyAbbreviation,
       tokenAddress: assetContext.tokenAddress,
     });
@@ -319,6 +323,8 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
 
     return [...liveBalanceWallets, ...historicalZeroBalanceWallets];
   }, [
+    assetContext.chain,
+    confirmedMarketKey,
     assetContext.currencyAbbreviation,
     assetContext.tokenAddress,
     assetWalletSnapshotPresence.checked,
@@ -368,6 +374,7 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
   const marketStatsCacheKey = getMarketStatsCacheKey({
     fiatCode: resolvedQuoteCurrency,
     coin: normalizedCoin,
+    ...historicalRateIdentity,
   });
 
   const marketStats = useAppSelector(
@@ -440,26 +447,58 @@ const useExchangeRateSharedModel = (): ExchangeRateSharedModel => {
   const chartLineColor =
     theme.dark && rawCoinColor === Black ? White : rawCoinColor;
 
+  const hasWatchlistActions = !isAssetBalanceHistoryMode && !!watchlistCoin;
   useLayoutEffect(() => {
     navigation.setOptions({
       headerTitle: () =>
-        React.createElement(HeaderTitle, {style: {fontSize: 20}}, currencyName),
+        React.createElement(
+          HeaderTitle,
+          {
+            numberOfLines: 1,
+            ellipsizeMode: 'tail',
+            style: {
+              fontSize: 20,
+              // Mirror the 92pt actions, 16pt header gutter and 8pt gap on
+              // both sides so the title stays centered without overlapping.
+              ...(hasWatchlistActions && {
+                maxWidth: Math.max(0, windowWidth - 2 * (92 + 16 + 8)),
+              }),
+            },
+          },
+          currencyName,
+        ),
       headerLeft: () => React.createElement(HeaderBackButton),
+      headerRight: hasWatchlistActions
+        ? () =>
+            React.createElement(WatchlistHeaderActions, {asset: assetContext})
+        : undefined,
     });
-  }, [currencyName, navigation]);
+  }, [
+    currencyName,
+    navigation,
+    hasWatchlistActions,
+    assetContext,
+    windowWidth,
+  ]);
 
   return {
+    tradeSource: params?.tradeSource,
+    marketKey: confirmedMarketKey,
     aboutToDisplay,
     assetContext,
     assetTotalFiatBalance,
     assetWallets,
-    asOfMs,
     chartLineColor,
     circulatingSupplyToDisplay,
-    currencyAbbreviation,
-    currencyImageSource: assetCurrencyOption?.img || coin.img,
+    currencyAbbreviation:
+      catalogAsset && !catalogAsset.builtIn
+        ? catalogAsset.symbol
+        : currencyAbbreviation,
+    currencyImageSource:
+      catalogAsset && !catalogAsset.builtIn
+        ? watchlistImage(catalogAsset)
+        : assetCurrencyOption?.img || coin.img,
     currencyName,
-    currentFiatRate,
     formatDisplayPrice,
     gradientBackgroundColor,
     hasValidNormalizedCoin,

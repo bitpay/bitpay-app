@@ -1,23 +1,31 @@
-import React, {useCallback, useRef, useState} from 'react';
+import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {selectNotificationsAccepted} from '../../../../../store/app/app.selectors';
-import {Alert, Linking, View, ScrollView, StyleSheet} from 'react-native';
-import {
-  Hr,
-  ScreenGutter,
-  SettingTitle,
-} from '../../../../../components/styled/Containers';
+import {View, ScrollView, StyleSheet} from 'react-native';
+import {Hr, SettingTitle} from '../../../../../components/styled/Containers';
 import ToggleSwitch from '../../../../../components/toggle-switch/ToggleSwitch';
 import {SettingsContainer} from '../../SettingsRoot';
 import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {AppEffects} from '../../../../../store/app';
+import {
+  showNotificationsDisabled,
+  type PermissionPromptResult,
+} from '../notificationPermission';
+import {permissionPromptResult} from '../../../../watchlist/notificationPrompts.effects';
+import {
+  selectAlertsAvailable,
+  selectAlertContext,
+} from '../../../../../store/watchlist/watchlist.selectors';
+import {
+  showPriceAlertError,
+  changePriceAlertsFromUi,
+} from '../../../../watchlist/watchlistUi.effects';
 
 const styles = StyleSheet.create({
   settingsComponent: {
     flex: 1,
-    marginTop: 15,
-    paddingHorizontal: parseInt(ScreenGutter, 10),
+    marginTop: 10,
   },
   settingRow: {
     flexGrow: 1,
@@ -29,6 +37,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     minHeight: 58,
+    paddingHorizontal: 15,
   },
   settingRowContent: {
     flex: 1,
@@ -64,29 +73,57 @@ const PushNotifications = () => {
     null,
   );
   const isUpdatingRef = useRef(false);
+  const pushAttempt = useRef(0);
+  // A trip to OS Settings can outlive both the toggle and this screen.
+  useLayoutEffect(() => {
+    return () => {
+      pushAttempt.current += 1;
+    };
+  }, [notificationsAccepted]);
   const pushNotifications = pendingPreference ?? notificationsAccepted;
 
-  const openSettings = useCallback(() => {
-    Alert.alert(
-      t('Notifications Disabled'),
-      t(
-        'If you want to get important updates on your account, new features, promos and more, go to Settings and tap Allow Notifications.',
-      ),
-      [
-        {text: t('Cancel'), style: 'cancel'},
-        {
-          text: t('Change Settings'),
-          onPress: () => Linking.openSettings(),
-        },
-      ],
-    );
-  }, [t]);
+  const priceAlertsEnabled = useAppSelector(
+    state => state.WATCHLIST.priceAlertsEnabled,
+  );
+  const alertsAvailable = useAppSelector(selectAlertsAvailable);
+  const [updatingAlerts, setUpdatingAlerts] = useState(false);
+  const status = useAppSelector(state => state.WATCHLIST.request?.status);
+  const registered = useAppSelector(
+    state => selectAlertContext(state)?.registration?.registered,
+  );
+  const alertsDisabled =
+    !pushNotifications ||
+    updatingAlerts ||
+    (!registered && (status === 'loading' || status === 'saving'));
+  const alertBusy = useRef(false);
+  const reportPermission = useCallback(
+    (result: PermissionPromptResult) => {
+      dispatch(permissionPromptResult(result, 'PushNotifications'));
+    },
+    [dispatch],
+  );
+  const changeAlerts = async () => {
+    if (alertBusy.current || alertsDisabled) {
+      return;
+    }
+    alertBusy.current = true;
+    setUpdatingAlerts(true);
+    try {
+      await dispatch(changePriceAlertsFromUi(!priceAlertsEnabled));
+    } catch {
+      dispatch(showPriceAlertError());
+    } finally {
+      alertBusy.current = false;
+      setUpdatingAlerts(false);
+    }
+  };
 
   const onPress = useCallback(async () => {
     if (isUpdatingRef.current) {
       return;
     }
 
+    const attempt = ++pushAttempt.current;
     const nextPreference = !pushNotifications;
     isUpdatingRef.current = true;
     setPendingPreference(nextPreference);
@@ -95,22 +132,29 @@ const PushNotifications = () => {
       const systemEnabled = nextPreference
         ? await AppEffects.checkNotificationsPermissions()
         : true;
+      if (attempt !== pushAttempt.current) return;
       const permissionGranted =
         systemEnabled ||
         (nextPreference
           ? await dispatch(AppEffects.requestNotificationsPermissions())
           : true);
 
+      if (attempt !== pushAttempt.current) return;
       if (permissionGranted) {
+        if (!systemEnabled) reportPermission('allowed');
         dispatch(AppEffects.setNotifications(nextPreference));
       } else {
-        openSettings();
+        showNotificationsDisabled(result => {
+          if (attempt !== pushAttempt.current) return;
+          reportPermission(result);
+          if (result === 'allowed') dispatch(AppEffects.setNotifications(true));
+        });
       }
     } finally {
       isUpdatingRef.current = false;
       setPendingPreference(null);
     }
-  }, [dispatch, openSettings, pushNotifications]);
+  }, [dispatch, reportPermission, pushNotifications]);
 
   return (
     <SettingsContainer>
@@ -121,12 +165,37 @@ const PushNotifications = () => {
             onPress={onPress}>
             <SettingRow style={styles.settingRowContent}>
               <SettingTitle style={styles.settingTitle}>
-                {t('Enable Push Notifications')}
+                {t('Push Notifications')}
               </SettingTitle>
             </SettingRow>
             <ToggleSwitch onChange={onPress} isEnabled={pushNotifications} />
           </SettingRowContainer>
           <Hr />
+          {alertsAvailable ? (
+            <>
+              <SettingRowContainer
+                accessibilityRole="switch"
+                accessibilityState={{
+                  checked: pushNotifications && priceAlertsEnabled,
+                  disabled: alertsDisabled,
+                }}
+                accessibilityLabel={t('Price Alerts')}
+                disabled={alertsDisabled}
+                onPress={changeAlerts}>
+                <SettingRow style={styles.settingRowContent}>
+                  <SettingTitle style={styles.settingTitle}>
+                    {t('Price Alerts')}
+                  </SettingTitle>
+                </SettingRow>
+                <ToggleSwitch
+                  onChange={changeAlerts}
+                  isEnabled={pushNotifications && priceAlertsEnabled}
+                  isDisabled={alertsDisabled}
+                />
+              </SettingRowContainer>
+              <Hr />
+            </>
+          ) : null}
         </View>
       </SettingsComponent>
     </SettingsContainer>

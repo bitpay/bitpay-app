@@ -1,4 +1,9 @@
 import {
+  addPortfolioAmount,
+  portfolioAssetKey,
+  type PortfolioMarketKey,
+} from '../../../utils/portfolio/assetGroup';
+import {
   formatCurrencyAbbreviation,
   formatFiatAmount,
 } from '../../../utils/helper-methods';
@@ -93,6 +98,7 @@ export function buildAssetRowMetricsFromAnalysis(args: {
   currentRatesByAssetId?: Record<string, number>;
   gainLossMode: GainLossMode;
   collapseAcrossChains?: boolean;
+  marketKey?: PortfolioMarketKey;
 }): AssetRowMetrics[] {
   const collapseAcrossChains = args.collapseAcrossChains !== false;
   const isTodayGainLoss = args.gainLossMode === '1D';
@@ -114,7 +120,9 @@ export function buildAssetRowMetricsFromAnalysis(args: {
     }
 
     const assetId = getAssetIdFromWallet(wallet.summary);
-    const groupKey = collapseAcrossChains ? coin : assetId;
+    const groupKey = collapseAcrossChains
+      ? portfolioAssetKey(wallet.summary, args.marketKey)
+      : assetId;
     const list = walletsByGroupKey.get(groupKey) || [];
     list.push(wallet);
     walletsByGroupKey.set(groupKey, list);
@@ -137,7 +145,7 @@ export function buildAssetRowMetricsFromAnalysis(args: {
         ) || first
       : first;
 
-    let totalAtomic = 0n;
+    const total = {totalAtomic: 0n, decimals: 0};
     let liveFiatValue = 0;
     let missingLiveRate = false;
     const uniqueAssetIds = new Set<string>();
@@ -151,7 +159,7 @@ export function buildAssetRowMetricsFromAnalysis(args: {
         credentials: wallet.credentials,
       });
       const atomic = parseAtomicToBigint(wallet.summary.balanceAtomic || '0');
-      totalAtomic += atomic;
+      addPortfolioAmount(total, atomic, decimals);
       const currentRate = args.currentRatesByAssetId?.[assetId];
       if (
         atomic > 0n &&
@@ -165,7 +173,7 @@ export function buildAssetRowMetricsFromAnalysis(args: {
       }
     }
 
-    if (totalAtomic <= 0n) {
+    if (total.totalAtomic <= 0n) {
       continue;
     }
 
@@ -173,14 +181,10 @@ export function buildAssetRowMetricsFromAnalysis(args: {
       .map(assetId => assetSummaryByAssetId.get(assetId))
       .filter((summary): summary is AssetPnlSummary => !!summary);
     const aggregatedSummary = aggregateAssetSummaries(summaries);
-    const repDecimals = resolveWalletAtomicDecimals({
-      unitDecimals: repWallet.summary.unitDecimals,
-      credentials: repWallet.credentials,
-    });
     const cryptoAmount = formatBigIntDecimal(
-      totalAtomic,
-      repDecimals,
-      Math.min(repDecimals, 8),
+      total.totalAtomic,
+      total.decimals,
+      Math.min(total.decimals, 8),
     );
     const fiatValue = missingLiveRate
       ? aggregatedSummary.fiatValue
@@ -215,6 +219,7 @@ export function buildAssetRowsFromAnalysis(args: {
   quoteCurrency: string;
   gainLossMode: GainLossMode;
   collapseAcrossChains?: boolean;
+  marketKey?: PortfolioMarketKey;
 }): AssetRowItem[] {
   const quoteCurrency = (args.quoteCurrency || 'USD').toUpperCase();
 

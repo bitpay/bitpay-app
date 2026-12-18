@@ -1,5 +1,7 @@
 import React from 'react';
 import {act, fireEvent, render} from '@testing-library/react-native';
+import {AppActions} from '../../store/app';
+import {SearchRoundContainer, SearchRoundInput} from '../styled/Containers';
 import ChainSearch from './ChainSearch';
 
 const mockDispatch = jest.fn();
@@ -31,21 +33,6 @@ jest.mock('../../utils/object', () => ({
   ...jest.requireActual('../../utils/object'),
   cloneDeep: (value: unknown) => mockCloneDeep(value),
 }));
-
-jest.mock('../styled/Containers', () => {
-  const ReactLib = require('react');
-  const {TextInput, View} = require('react-native');
-
-  return {
-    SearchRoundContainer: ({children}: {children: React.ReactNode}) =>
-      ReactLib.createElement(View, null, children),
-    SearchRoundInput: (props: Record<string, unknown>) =>
-      ReactLib.createElement(TextInput, {
-        ...props,
-        testID: 'chain-search-input',
-      }),
-  };
-});
 
 jest.mock('../styled/Text', () => {
   const ReactLib = require('react');
@@ -139,6 +126,35 @@ describe('ChainSearch', () => {
     jest.useRealTimers();
   });
 
+  it('lets the text field fill the search bar without the network filter', () => {
+    const {getByLabelText, queryByText, props, UNSAFE_getByType} = renderSearch(
+      {context: 'buy'},
+    );
+    // A content-sized wrapper prevents the input from flexing across the row.
+    const bar = UNSAFE_getByType(SearchRoundContainer);
+    expect(React.Children.toArray(bar.props.children)).toContainEqual(
+      expect.objectContaining({type: SearchRoundInput}),
+    );
+    const input = getByLabelText('Search');
+    expect(input).toHaveStyle({flex: 1, alignSelf: 'stretch'});
+    expect(queryByText('All Networks')).toBeNull();
+    fireEvent.changeText(input, 'Bitcoin Cow');
+    act(() => jest.advanceTimersByTime(300));
+    expect(props.setSearchVal).toHaveBeenLastCalledWith('bitcoin cow');
+  });
+
+  it('keeps the network filter independently tappable alongside the field', () => {
+    const {getByLabelText, getByText} = renderSearch({hideFilter: false});
+    expect(getByLabelText('Search')).toHaveStyle({
+      flex: 1,
+      alignSelf: 'stretch',
+    });
+    fireEvent.press(getByText('All Networks'));
+    expect(AppActions.showChainSelectorModal).toHaveBeenCalledWith(
+      expect.objectContaining({context: 'accountsettings'}),
+    );
+  });
+
   it('does not clone or publish the full list when search is inactive', () => {
     const {props} = renderSearch();
 
@@ -152,14 +168,14 @@ describe('ChainSearch', () => {
   });
 
   it('preserves filtering behavior when the user searches', () => {
-    const {getByTestId, props} = renderSearch();
+    const {getByLabelText, props} = renderSearch();
 
     act(() => {
       jest.advanceTimersByTime(300);
     });
     jest.clearAllMocks();
 
-    fireEvent.changeText(getByTestId('chain-search-input'), 'btc');
+    fireEvent.changeText(getByLabelText('Search'), 'btc');
     act(() => {
       jest.advanceTimersByTime(300);
     });
@@ -172,12 +188,12 @@ describe('ChainSearch', () => {
   it('cancels pending searches when its inputs change or it unmounts', () => {
     const setSearchVal = jest.fn();
     const setSearchResults = jest.fn();
-    const {getByTestId, rerender, unmount} = renderSearch({
+    const {getByLabelText, rerender, unmount} = renderSearch({
       setSearchResults,
       setSearchVal,
     });
 
-    fireEvent.changeText(getByTestId('chain-search-input'), 'btc');
+    fireEvent.changeText(getByLabelText('Search'), 'btc');
     rerender(
       <ChainSearch
         context="accountsettings"
@@ -196,7 +212,7 @@ describe('ChainSearch', () => {
 
     expect(setSearchVal).not.toHaveBeenCalledWith('btc');
 
-    fireEvent.changeText(getByTestId('chain-search-input'), 'eth');
+    fireEvent.changeText(getByLabelText('Search'), 'eth');
     unmount();
 
     act(() => {

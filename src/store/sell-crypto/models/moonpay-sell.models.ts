@@ -1,3 +1,4 @@
+import {type TradeSource} from '../../analytics/trade-source';
 import {WithdrawalMethodKey} from '../../../navigation/services/sell-crypto/constants/SellCryptoConstants';
 
 export type MoonpaySellOrderStatus =
@@ -11,6 +12,7 @@ export type MoonpaySellOrderStatus =
   | 'completed';
 
 export interface MoonpaySellOrderData {
+  tradeSource?: TradeSource;
   env: 'dev' | 'prod';
   wallet_id: string;
   refund_address: string;

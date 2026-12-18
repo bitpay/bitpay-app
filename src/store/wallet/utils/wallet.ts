@@ -880,6 +880,7 @@ export const buildUIFormattedWallet: (
     chainName,
     currencyAbbreviation: formatCurrencyAbbreviation(currencyAbbreviation),
     chain,
+    tokenAddress,
     walletName: walletName || credentials.walletName,
     cryptoBalance: balance.crypto,
     cryptoLockedBalance: balance.cryptoLocked,

@@ -11,7 +11,6 @@ import {
 } from '../../../../constants/wallet';
 import {DEFAULT_DATE_RANGE} from '../../../../constants/rate';
 import {failedGetRates, successGetRates} from '../../../rate/rate.actions';
-import moment from 'moment';
 import {addAltCurrencyList} from '../../../app/app.actions';
 import {AltCurrenciesRowProps} from '../../../../components/list/AltCurrenciesRow';
 import {BitpaySupportedTokenOptsByAddress} from '../../../../constants/tokens';
@@ -25,7 +24,11 @@ import {
   getMultipleTokenPrices,
   UnifiedTokenPriceObj,
 } from '../../../../store/moralis/moralis.effects';
-import {calculateUsdToAltFiat} from '../../../../store/buy-crypto/buy-crypto.effects';
+import {
+  FX_BRIDGE_COIN,
+  MARKET_QUOTE_MAX_AGE_MS,
+} from '../../../../portfolio/core/fiatRatesShared';
+import {getUsdToTargetSpotFxRate} from '../../../../utils/portfolio/displayCurrency';
 import {IsERCToken} from '../../utils/currency';
 import {UpdateAllKeyAndWalletStatusContext} from '../status/status';
 import {tokenManager} from '../../../../managers/TokenManager';
@@ -38,6 +41,7 @@ import {
   type TokenPriceRef,
 } from './tokenPriceGuard';
 import type {Key, Wallet} from '../../wallet.models';
+import {watchedTokenAddresses} from '../../../watchlist/watched-token-rates';
 
 const ratesRequestsInFlight = new WeakMap<object, Promise<Rates>>();
 
@@ -109,7 +113,7 @@ export const startGetRates =
 
         // needs alt currency list set on init
         const {tokenRates, tokenLastDayRates} = (await dispatch<any>(
-          getTokenRates(),
+          getTokenRates(rates, lastDayRates, yesterday),
         )) as any;
 
         const previousRates = getState().RATE.rates;
@@ -125,7 +129,9 @@ export const startGetRates =
           }
         });
         Object.keys(previousLastDayRates).forEach(key => {
-          if (!allLastDayRates[key]?.length) {
+          // Keep an old pair only on a failed refresh. A new price without
+          // a baseline must not inherit a previous comparison.
+          if (!allLastDayRates[key]?.length && !tokenRates[key]?.length) {
             allLastDayRates[key] = previousLastDayRates[key];
           }
         });
@@ -201,17 +207,19 @@ export const getContractAddresses =
   };
 
 export const getTokenRates =
-  (): Effect<
+  (
+    rates: Rates,
+    lastDayRates: Rates,
+    historicalTimestamp = getLastDayTimestampStartOfHourMs(),
+  ): Effect<
     Promise<{tokenRates: Rates; tokenLastDayRates: Rates} | undefined>
   > =>
   (dispatch, getState) => {
     return new Promise(async resolve => {
       logManager.info('getTokenRates: starting...');
 
-      let tokenRates: {[key in string]: any} = {};
-      let tokenLastDayRates: {[key in string]: any} = {};
-      const shouldSkipLogging = true;
-      const decimalPrecision = 6;
+      const tokenRates: Rates = {};
+      const tokenLastDayRates: Rates = {};
 
       try {
         const {
@@ -227,10 +235,26 @@ export const getTokenRates =
         };
 
         logManager.info('getTokenRates: selecting alternative currencies');
-        const altCurrencies = altCurrencyList.map(
-          (altCurrency: AltCurrenciesRowProps) =>
-            altCurrency.isoCode.toLowerCase(),
-        );
+        // Use both FX snapshots from this request, before Redux is updated.
+        // Unit prices keep their precision until display.
+        // Validate both FX legs at the hour BWS was asked for, before
+        // applying a rolling token percentage to a previous-day price.
+        const historicalFx = {
+          [FX_BRIDGE_COIN]: (lastDayRates[FX_BRIDGE_COIN] ?? []).filter(
+            ({fetchedOn, ts}) => {
+              const age = historicalTimestamp - (fetchedOn ?? ts);
+              return age >= 0 && age <= MARKET_QUOTE_MAX_AGE_MS;
+            },
+          ),
+        };
+        const conversions = altCurrencyList.map(({isoCode}) => ({
+          code: isoCode.toUpperCase(),
+          current: getUsdToTargetSpotFxRate({rates, quoteCurrency: isoCode}),
+          previous: getUsdToTargetSpotFxRate({
+            rates: historicalFx,
+            quoteCurrency: isoCode,
+          }),
+        }));
         const chunkArray = (array: string[], size: number) => {
           const chunked_arr = [];
           for (let i = 0; i < array.length; i += size) {
@@ -240,8 +264,17 @@ export const getTokenRates =
         };
 
         const priceTasks: {chain: string; chunk: string[]}[] = [];
+        const watchedPriceTasks: {chain: string; chunk: string[]}[] = [];
         for (const chain of SUPPORTED_VM_TOKENS) {
           const contractAddresses = dispatch(getContractAddresses(chain));
+          const watched = watchedTokenAddresses(
+            chain,
+            contractAddresses || [],
+            getState().WATCHLIST?.items || [],
+          );
+          for (const chunk of chunkArray(watched, 25)) {
+            watchedPriceTasks.push({chain, chunk});
+          }
           if (contractAddresses?.length > 0) {
             for (const chunk of chunkArray(contractAddresses, 25)) {
               priceTasks.push({chain, chunk});
@@ -252,6 +285,7 @@ export const getTokenRates =
             );
           }
         }
+        priceTasks.push(...watchedPriceTasks);
 
         const priceResults = await mapWithConcurrency(
           priceTasks,
@@ -279,12 +313,12 @@ export const getTokenRates =
         > = [];
         for (const {chain, data} of priceResults) {
           data.forEach((tokenInfo: UnifiedTokenPriceObj) => {
-            const {
-              usdPrice,
-              tokenAddress,
-              '24hrPercentChange': percentChange,
-            } = tokenInfo;
-            if (!usdPrice || !tokenAddress || percentChange == null) {
+            const {usdPrice, tokenAddress} = tokenInfo;
+            if (
+              !Number.isFinite(Number(usdPrice)) ||
+              Number(usdPrice) <= 0 ||
+              !tokenAddress
+            ) {
               return;
             }
             const key = addTokenChainSuffix(tokenAddress, chain);
@@ -317,9 +351,10 @@ export const getTokenRates =
         }).catch(() => {});
 
         for (const token of pricedTokens) {
+          const change = token.tokenInfo['24hrPercentChange'];
           const guarded = guardTokenUsdPrice({
             usdPrice: Number(token.tokenInfo.usdPrice),
-            percentChange: Number(token.tokenInfo['24hrPercentChange']),
+            percentChange: change == null ? undefined : Number(change),
             reference: getCachedTokenPriceReference(token),
           });
           if (guarded.replaced) {
@@ -327,45 +362,38 @@ export const getTokenRates =
               `getTokenRates: ${token.key} live price ${token.tokenInfo.usdPrice} USD is far from the reference ${guarded.usdPrice} USD; using the reference`,
             );
           }
-          const usdPrice = guarded.usdPrice;
-          const percentChange = guarded.percentChange;
-          const lastUpdate = Date.now();
-          const formattedTokenAddress = token.key;
-          tokenRates[formattedTokenAddress] = [];
-          tokenLastDayRates[formattedTokenAddress] = [];
-
-          altCurrencies.forEach((altCurrency: string) => {
-            const rate =
-              dispatch(
-                calculateUsdToAltFiat(
-                  usdPrice,
-                  altCurrency,
-                  decimalPrecision,
-                  shouldSkipLogging,
-                ),
-              ) || 0;
-            tokenRates[formattedTokenAddress].push({
-              code: altCurrency.toUpperCase(),
-              fetchedOn: lastUpdate,
-              name: tokensOptsByAddress[formattedTokenAddress]?.symbol,
-              rate,
-              ts: lastUpdate,
-            });
-            const sign = Number(percentChange) >= 0 ? 1 : -1;
-            const lastDayRate =
-              rate / (1 + (sign * Math.abs(Number(percentChange))) / 100);
-            const yesterday = moment
-              .unix(lastUpdate)
-              .subtract(1, 'days')
-              .unix();
-            tokenLastDayRates[formattedTokenAddress].push({
-              code: altCurrency.toUpperCase(),
-              fetchedOn: yesterday,
-              name: tokensOptsByAddress[formattedTokenAddress]?.symbol,
-              rate: lastDayRate,
-              ts: yesterday,
-            });
-          });
+          const {usdPrice, percentChange} = guarded;
+          const previousUsd =
+            percentChange != null &&
+            Number.isFinite(percentChange) &&
+            percentChange > -100
+              ? usdPrice / (1 + percentChange / 100)
+              : undefined;
+          const now = Date.now();
+          const yesterday = now - 24 * 60 * 60 * 1000;
+          const name = token.symbol;
+          tokenRates[token.key] = [];
+          tokenLastDayRates[token.key] = [];
+          for (const {code, current, previous} of conversions) {
+            if (current) {
+              tokenRates[token.key].push({
+                code,
+                name,
+                rate: usdPrice * current,
+                ts: now,
+                fetchedOn: guarded.asOfMs ?? now,
+              });
+            }
+            if (previous && previousUsd != null) {
+              tokenLastDayRates[token.key].push({
+                code,
+                name,
+                rate: previousUsd * previous,
+                ts: yesterday,
+                fetchedOn: guarded.previousAsOfMs ?? yesterday,
+              });
+            }
+          }
         }
 
         logManager.info('getTokenRates: success');

@@ -176,11 +176,40 @@ export class BrazeClientWrapper {
     return this.initError;
   }
 
+  async getDeviceId(): Promise<string | null> {
+    if (!(await this.ensureReady())) {
+      return null;
+    }
+    return new Promise(resolve => {
+      // A missing native callback must not block the price alert queue.
+      const timeout = setTimeout(() => resolve(null), 2000);
+      try {
+        Braze.getDeviceId((error, id) => {
+          clearTimeout(timeout);
+          if (
+            error ||
+            typeof id !== 'string' ||
+            !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ||
+            id === '00000000-0000-0000-0000-000000000000'
+          ) {
+            resolve(null);
+            return;
+          }
+          resolve(id.toLowerCase());
+        });
+      } catch {
+        clearTimeout(timeout);
+        resolve(null);
+      }
+    });
+  }
+
   async identify(
     userId: string | undefined,
     attributes?: BrazeUserAttributes,
+    isCurrent: () => boolean = () => true,
   ): Promise<void> {
-    if (!(await this.ensureReady())) {
+    if (!(await this.ensureReady()) || !isCurrent()) {
       return;
     }
 
@@ -197,9 +226,13 @@ export class BrazeClientWrapper {
       // subsequent server-side merge call.
       Braze.requestImmediateDataFlush();
       Braze.changeUser(userId);
+      // The previous identity no longer matches the SDK, even if another
+      // login interrupts this permission check before we apply the traits.
+      this.lastSeenIdentity = {};
       const {status} = await checkNotifications().catch(() => ({
         status: null,
       }));
+      if (!isCurrent()) return;
       const normalized = status?.toLowerCase?.();
       const granted =
         normalized === RESULTS.GRANTED || normalized === RESULTS.LIMITED;
@@ -209,6 +242,7 @@ export class BrazeClientWrapper {
 
         if (Platform.OS === 'ios') {
           await NativeModules.PushPermissionManager.askForPermission();
+          if (!isCurrent()) return;
         }
       }
     }

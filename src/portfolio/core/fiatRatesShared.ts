@@ -41,6 +41,7 @@ export type FiatRateCacheRequest = FiatRateAssetRef & {
 
 export const CANONICAL_FIAT_QUOTE = 'USD';
 export const FX_BRIDGE_COIN = 'btc';
+export const MARKET_QUOTE_MAX_AGE_MS = 10 * 60 * 1000;
 
 // Persist only the intervals that add unique rate granularity.
 // Longer fixed windows read from ALL instead of storing duplicate daily histories.

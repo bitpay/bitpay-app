@@ -8,6 +8,7 @@ import {
   CANONICAL_FIAT_QUOTE,
   DEFAULT_STORED_FIAT_RATE_INTERVALS,
   FX_BRIDGE_COIN,
+  MARKET_QUOTE_MAX_AGE_MS,
   type FiatRateCacheRequest,
   getFiatRateSeriesCacheKey,
   getFiatRateSeriesUrl,
@@ -433,6 +434,43 @@ export async function ensureWorkletRates(
   }
 }
 
+export async function getWorkletRateSeriesWithFx(
+  args: PortfolioWorkletKvConfig & {
+    maxPointSkewMs?: number;
+    quoteCurrency: string;
+    coin: string;
+    interval: FiatRateInterval;
+    chain?: string;
+    tokenAddress?: string;
+  },
+): Promise<FiatRateSeries | null> {
+  'worklet';
+
+  return getFiatRateSeriesWithFx({
+    getSeries: query => {
+      'worklet';
+
+      return Promise.resolve(
+        loadWorkletStoredRateSeries({
+          storage: args.storage,
+          registryKey: args.registryKey,
+          quoteCurrency: query.quoteCurrency,
+          coin: query.coin,
+          interval: query.interval,
+          chain: query.chain,
+          tokenAddress: query.tokenAddress,
+        }),
+      );
+    },
+    quoteCurrency: args.quoteCurrency,
+    coin: args.coin,
+    interval: args.interval,
+    chain: args.chain,
+    tokenAddress: args.tokenAddress,
+    maxPointSkewMs: args.maxPointSkewMs,
+  });
+}
+
 export async function getWorkletRateSeriesCache(
   args: PortfolioWorkletKvConfig & {
     cfg: BwsConfig;
@@ -533,34 +571,35 @@ export async function getWorkletRateSeriesCache(
 
   const cache: FiatRateSeriesCache = {};
   for (const read of cacheReads) {
-    const preferDirectTargetSeries =
+    const canConvert =
       quoteCurrency !== CANONICAL_FIAT_QUOTE &&
-      read.coin === FX_BRIDGE_COIN &&
-      !read.chain &&
-      !read.tokenAddress;
-    const series = await getFiatRateSeriesWithFx({
-      getSeries: query => {
-        'worklet';
-
-        return Promise.resolve(
-          loadWorkletStoredRateSeries({
-            storage: args.storage,
-            registryKey: args.registryKey,
-            quoteCurrency: query.quoteCurrency,
-            coin: query.coin,
-            interval: query.interval,
-            chain: query.chain,
-            tokenAddress: query.tokenAddress,
-          }),
-        );
-      },
+      !(read.coin === FX_BRIDGE_COIN && !read.chain && !read.tokenAddress);
+    const query = {
+      storage: args.storage,
+      registryKey: args.registryKey,
       quoteCurrency,
-      coin: read.coin,
-      interval: read.interval,
-      chain: read.chain,
-      tokenAddress: read.tokenAddress,
-      preferDirectTargetSeries,
-    });
+      ...read,
+    };
+    const daily = read.interval === '1D';
+    let series =
+      !canConvert || daily ? loadWorkletStoredRateSeries(query) : null;
+    const last = series?.points[series.points.length - 1];
+    const age = last ? Date.now() - last.ts : Infinity;
+    const fresh =
+      last &&
+      Number.isFinite(last.rate) &&
+      last.rate > 0 &&
+      age >= 0 &&
+      age <= MARKET_QUOTE_MAX_AGE_MS;
+    // A recently written cache can contain old observations. Use only
+    // aligned FX samples as a fallback for one-day market prices.
+    if (canConvert && !fresh) {
+      const converted = await getWorkletRateSeriesWithFx({
+        ...query,
+        maxPointSkewMs: daily ? MARKET_QUOTE_MAX_AGE_MS : undefined,
+      });
+      series = converted ?? series;
+    }
     if (!series?.points?.length) {
       continue;
     }
@@ -574,41 +613,6 @@ export async function getWorkletRateSeriesCache(
   }
 
   return cache;
-}
-
-export async function getWorkletRateSeriesWithFx(
-  args: PortfolioWorkletKvConfig & {
-    quoteCurrency: string;
-    coin: string;
-    interval: FiatRateInterval;
-    chain?: string;
-    tokenAddress?: string;
-  },
-): Promise<FiatRateSeries | null> {
-  'worklet';
-
-  return getFiatRateSeriesWithFx({
-    getSeries: query => {
-      'worklet';
-
-      return Promise.resolve(
-        loadWorkletStoredRateSeries({
-          storage: args.storage,
-          registryKey: args.registryKey,
-          quoteCurrency: query.quoteCurrency,
-          coin: query.coin,
-          interval: query.interval,
-          chain: query.chain,
-          tokenAddress: query.tokenAddress,
-        }),
-      );
-    },
-    quoteCurrency: args.quoteCurrency,
-    coin: args.coin,
-    interval: args.interval,
-    chain: args.chain,
-    tokenAddress: args.tokenAddress,
-  });
 }
 
 export function listWorkletRates(

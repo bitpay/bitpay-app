@@ -1,3 +1,6 @@
+import {sameTradeAsset} from '../../../utils/tradeAsset';
+import {matchesTokenContract} from '../../../store/watchlist/coins';
+import {type TradeSource} from '../../../store/analytics/trade-source';
 import React, {
   useCallback,
   useMemo,
@@ -461,6 +464,7 @@ export type AssetContext = {
 };
 
 export type GlobalSelectParamList = {
+  tradeSource?: TradeSource;
   context: GlobalSelectModalContext;
   _preloadContent?: boolean;
   recipient?: {
@@ -588,10 +592,8 @@ const buildSelectableCurrenciesList = (
       currency;
 
     if (!selectedChainFilterOption || chain === selectedChainFilterOption) {
-      const filteredWallets = wallets.filter(
-        wallet =>
-          wallet.currencyAbbreviation === currencyAbbreviation &&
-          wallet.chain === chain,
+      const filteredWallets = wallets.filter(wallet =>
+        sameTradeAsset(currency, wallet),
       );
 
       const coinEntry = coins[currencyAbbreviation] || {
@@ -968,8 +970,14 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
   // (uncompiled) behaviour.
   'use no memo';
   const {t} = useTranslation();
-  let {context, recipient, amount, selectedAccountAddress, assetContext} =
-    route.params || {};
+  let {
+    context,
+    recipient,
+    amount,
+    selectedAccountAddress,
+    assetContext,
+    tradeSource,
+  } = route.params || {};
   const [isFocused, setIsFocused] = useState(
     () => useAsModal || navigation.isFocused(),
   );
@@ -1190,7 +1198,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
         assetContext.currencyAbbreviation.toLowerCase();
       const filterChain = assetContext.chain.toLowerCase();
       const filterNetwork = assetContext.network?.toLowerCase();
-      const filterTokenAddress = assetContext.tokenAddress?.toLowerCase();
+      const filterTokenAddress = assetContext.tokenAddress;
 
       filteredWallets = filteredWallets.filter(wallet => {
         if (wallet.currencyAbbreviation !== filterCurrencyAbbreviation) {
@@ -1204,7 +1212,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
         }
 
         if (filterTokenAddress) {
-          return wallet.tokenAddress?.toLowerCase() === filterTokenAddress;
+          return matchesTokenContract(filterChain, filterTokenAddress, wallet);
         }
 
         return true;
@@ -1677,7 +1685,10 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
           copayerId: wallet.credentials?.copayerId,
         });
       } else if (context === 'swapFrom') {
-        navigation.navigate('SwapCryptoRoot', {selectedWallet: wallet});
+        navigation.navigate('SwapCryptoRoot', {
+          selectedWallet: wallet,
+          tradeSource,
+        });
       } else {
         setReceiveWallet(wallet);
       }
@@ -1685,6 +1696,7 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
     [
       amount,
       context,
+      tradeSource,
       createProposalAndNavigate,
       dispatch,
       globalSelectOnDismiss,
@@ -2012,11 +2024,14 @@ const GlobalSelect: React.FC<GlobalSelectScreenProps | GlobalSelectProps> = ({
       }
 
       const {keyId, wallets: selectedAccountWallets} = selectedAccount;
-      const matchingWallets = selectedAccountWallets.filter(
-        w =>
-          w.currencyAbbreviation.toLowerCase() ===
-            selectedCurrency.currencyAbbreviation.toLowerCase() &&
-          w.chain.toLowerCase() === selectedNetwork.toLowerCase(),
+      const requestedAsset = {
+        currencyAbbreviation: selectedCurrency.currencyAbbreviation,
+        chain: selectedNetwork,
+        tokenAddress:
+          selectedCurrency.tokenAddresses?.[selectedNetwork]?.tokenAddress,
+      };
+      const matchingWallets = selectedAccountWallets.filter(w =>
+        sameTradeAsset(requestedAsset, w),
       );
       // A testnet wallet shares the account (and address) of its mainnet
       // wallet; the mainnet one wins unless it is the only match.

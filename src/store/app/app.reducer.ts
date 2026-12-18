@@ -146,6 +146,7 @@ export interface AppState {
   brazeContentCardSubscription: EventSubscription | null;
   brazeContentCards: ContentCard[];
   brazeEid: string | undefined;
+  pendingPushEids?: string[];
   showBiometricModal: boolean;
   biometricModalConfig: BiometricModalConfig | undefined;
   biometricLockActive: boolean;
@@ -604,11 +605,23 @@ export const appReducer = (
         brazeContentCards: action.payload.contentCards,
       };
 
-    case AppActionTypes.SET_BRAZE_EID:
+    case AppActionTypes.SET_BRAZE_EID: {
+      if (state.brazeEid === action.payload) return state;
+      // Persist the previous destinations in the same update as the new EID.
+      const pending = new Set(state.pendingPushEids);
+      if (state.brazeEid) pending.add(state.brazeEid);
+      pending.delete(action.payload);
       return {
         ...state,
         brazeEid: action.payload,
+        pendingPushEids: [...pending],
       };
+    }
+
+    case AppActionTypes.PUSH_SUBSCRIPTIONS_SYNCED:
+      return state.brazeEid === action.payload
+        ? {...state, pendingPushEids: []}
+        : state;
 
     case AppActionTypes.SHOW_BIOMETRIC_MODAL:
       return {

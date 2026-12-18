@@ -8,6 +8,7 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {debounce} from './utils/debounce';
 import Braze from '@braze/react-native-sdk';
 import React, {useEffect, useMemo, useRef} from 'react';
+import {useWatchlistLifecycle} from './store/watchlist/useWatchlistLifecycle';
 import {useStore} from 'react-redux';
 import {
   Appearance,
@@ -162,6 +163,10 @@ import PaymentSent from './navigation/wallet/components/PaymentSent';
 import {TopToast} from './components/backup/TopToast';
 import AllAssets from './navigation/tabs/home/screens/AllAssets';
 import Allocation from './navigation/tabs/home/screens/Allocation';
+import WatchlistScreen from './navigation/watchlist/WatchlistScreen';
+import SelectWatchlistCrypto from './navigation/watchlist/SelectCrypto';
+import PriceAlertSheet from './navigation/watchlist/PriceAlertSheet';
+import {AlertNotificationPrompt} from './navigation/watchlist/WatchlistNotifications';
 import {
   getBaseEVMAccountCreationCoinsAndTokens,
   getBaseSVMAccountCreationCoinsAndTokens,
@@ -190,6 +195,8 @@ const {Timer, SilentPushEvent, InAppMessageModule} = NativeModules;
 // ROOT NAVIGATION CONFIG
 export type RootStackParamList = {
   StartupGate: undefined;
+  Watchlist: undefined;
+  WatchlistSelectCrypto: undefined;
   Tabs: NavigatorScreenParams<TabsStackParamList>;
   AllAssets: {keyId?: string} | undefined;
   Allocation:
@@ -356,6 +363,7 @@ const StartupGate = () => {
 
 export default () => {
   useTranslation();
+  useWatchlistLifecycle();
   const dispatch = useAppDispatch();
   const reduxStore = useStore();
   const linking = useDeeplinks();
@@ -1200,6 +1208,21 @@ export default () => {
               }}
             />
             <Root.Screen
+              name="WatchlistSelectCrypto"
+              component={SelectWatchlistCrypto}
+              options={{
+                ...baseNavigatorOptions,
+                headerShown: false,
+                presentation: 'fullScreenModal',
+                animation: 'slide_from_bottom',
+              }}
+            />
+            <Root.Screen
+              name="Watchlist"
+              component={WatchlistScreen}
+              options={{...baseNavigatorOptions, headerShown: true}}
+            />
+            <Root.Screen
               name={'AllAssets'}
               component={AllAssets}
               options={{
@@ -1297,6 +1320,8 @@ export default () => {
             id="overlay:moonpay-credentials"
             onRender={logReactProfiler}>
             <MoonpayEmbeddedCredentialManager />
+            <PriceAlertSheet />
+            <AlertNotificationPrompt />
           </PerformanceProfiler>
           <TopToast />
         </NavigationContainer>

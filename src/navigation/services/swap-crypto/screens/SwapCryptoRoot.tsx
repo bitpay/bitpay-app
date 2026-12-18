@@ -1,3 +1,7 @@
+import {
+  tradeSourceProperties,
+  type TradeSource,
+} from '../../../../store/analytics/trade-source';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ethers} from 'ethers';
 import {
@@ -266,6 +270,7 @@ import {
 
 export type SwapCryptoRootScreenParams =
   | {
+      tradeSource?: TradeSource;
       selectedWallet?: Wallet;
       selectedAccount?: string;
       partner?: SwapCryptoExchangeKey;
@@ -2173,6 +2178,8 @@ const SwapCryptoRoot: React.FC = () => {
 
     dispatch(
       Analytics.track('Requested Swap Crypto', {
+        ...tradeSourceProperties(route.params?.tradeSource),
+        coin: fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
         exchange: 'changelly',
         amountFrom: amountFrom,
         amountTo: selectedOffer.amountReceiving || '',
@@ -3842,6 +3849,8 @@ const SwapCryptoRoot: React.FC = () => {
 
     dispatch(
       Analytics.track('Successful Crypto Swap', {
+        ...tradeSourceProperties(route.params?.tradeSource),
+        coin: fromWalletSelected.currencyAbbreviation?.toLowerCase() || '',
         fromCoin: fromWalletSelected.currencyAbbreviation,
         fromChain: fromWalletSelected.chain || '',
         toCoin: toWalletSelected.currencyAbbreviation,

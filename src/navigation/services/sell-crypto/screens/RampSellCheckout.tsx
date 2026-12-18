@@ -1,3 +1,4 @@
+import {tradeSourceProperties} from '../../../../store/analytics/trade-source';
 import React, {useEffect, useRef, useState} from 'react';
 import {ScrollView, StyleSheet, ViewProps} from 'react-native';
 import {
@@ -627,6 +628,7 @@ const RampSellCheckout: React.FC = () => {
 
     dispatch(
       Analytics.track('Successful Crypto Sell', {
+        ...tradeSourceProperties(sellOrder?.tradeSource),
         coin: wallet.currencyAbbreviation.toLowerCase(),
         chain: wallet.chain.toLowerCase(),
         amount: amountExpected,

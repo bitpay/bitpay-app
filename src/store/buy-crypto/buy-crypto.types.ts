@@ -1,3 +1,4 @@
+import {type TradeSource} from '../analytics/trade-source';
 import {
   BanxaPaymentData,
   BanxaIncomingData,
@@ -26,6 +27,7 @@ export enum BuyCryptoActionTypes {
   SUCCESS_PAYMENT_REQUEST_RAMP = 'BUY_CRYPTO/SUCCESS_PAYMENT_REQUEST_RAMP',
   UPDATE_PAYMENT_REQUEST_RAMP = 'BUY_CRYPTO/UPDATE_PAYMENT_REQUEST_RAMP',
   REMOVE_PAYMENT_REQUEST_RAMP = 'BUY_CRYPTO/REMOVE_PAYMENT_REQUEST_RAMP',
+  SARDINE_CHECKOUT_STARTED = 'BUY_CRYPTO/SARDINE_CHECKOUT_STARTED',
   SUCCESS_PAYMENT_REQUEST_SARDINE = 'BUY_CRYPTO/SUCCESS_PAYMENT_REQUEST_SARDINE',
   UPDATE_PAYMENT_REQUEST_SARDINE = 'BUY_CRYPTO/UPDATE_PAYMENT_REQUEST_SARDINE',
   REMOVE_PAYMENT_REQUEST_SARDINE = 'BUY_CRYPTO/REMOVE_PAYMENT_REQUEST_SARDINE',
@@ -213,6 +215,14 @@ export type BuyCryptoActionType =
   | successPaymentRequestRamp
   | updatePaymentRequestRamp
   | removePaymentRequestRamp
+  | {
+      type: BuyCryptoActionTypes.SARDINE_CHECKOUT_STARTED;
+      payload: {
+        externalId: string;
+        tradeSource: TradeSource;
+        startedAt: number;
+      };
+    }
   | successPaymentRequestSardine
   | updatePaymentRequestSardine
   | removePaymentRequestSardine

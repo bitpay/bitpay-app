@@ -1,3 +1,7 @@
+import {
+  tradeSourceProperties,
+  type TradeSource,
+} from '../../../store/analytics/trade-source';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
@@ -498,6 +502,7 @@ const WebViewCloseText = React.forwardRef<
 WebViewCloseText.displayName = 'WebViewCloseText';
 
 export interface MoonpayBuyEmbeddedCheckoutProps {
+  tradeSource?: TradeSource;
   wallet: Wallet;
   toAddress: string;
   offer: CryptoOffer;
@@ -518,6 +523,7 @@ const CARD_SELECTOR_MODAL_HEIGHT = Math.min(560, HEIGHT * 0.55);
 const MoonpayBuyEmbeddedCheckout: React.FC = () => {
   let {
     params: {
+      tradeSource,
       wallet,
       toAddress,
       offer,
@@ -1068,6 +1074,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
       : Number(offer.amountReceiving);
 
     const newData: MoonpayPaymentData = {
+      tradeSource,
       address: toAddress,
       created_on: Date.now(),
       crypto_amount: cryptoAmountReceiving,
@@ -1094,6 +1101,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
     );
 
     const analyticsData = {
+      ...tradeSourceProperties(tradeSource),
       exchange: 'moonpay',
       fiatAmount: offer.amountCost || '',
       feeAmount:
