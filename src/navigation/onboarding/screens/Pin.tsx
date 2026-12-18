@@ -1,6 +1,6 @@
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import React, {useEffect, useState} from 'react';
-import {ScrollView, StyleSheet, View} from 'react-native';
+import {NativeModules, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import ReactNativeBiometrics, {BiometryTypes} from 'react-native-biometrics';
 import Button from '../../../components/button/Button';
@@ -8,6 +8,7 @@ import haptic from '../../../components/haptic-feedback/haptic';
 import {BaseText} from '../../../components/styled/Text';
 import {useBackupColors} from '../../../components/backup/colors';
 import {BiometricErrorNotification} from '../../../constants/BiometricError';
+import {LOCK_AUTHORIZED_TIME} from '../../../constants/Lock';
 import {AppActions, AppEffects} from '../../../store/app';
 import {showBottomNotificationModal} from '../../../store/app/app.actions';
 import {
@@ -88,7 +89,14 @@ const PinScreen = ({
         if (!success || !navigation.isFocused()) {
           return;
         }
+        const timeSinceBoot = await NativeModules.Timer.getRelativeTime();
+        if (!navigation.isFocused()) {
+          return;
+        }
+
         logger.debug(`[Biometrics] ${type} is supported`);
+        const authorizedUntil = Number(timeSinceBoot) + LOCK_AUTHORIZED_TIME;
+        dispatch(AppActions.lockAuthorizedUntil(authorizedUntil));
         dispatch(AppActions.biometricLockActive(true));
         dispatch(AppActions.setPinInteractionDone());
         navigation.replace('TermsOfUse');

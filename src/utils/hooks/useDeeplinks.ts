@@ -4,7 +4,7 @@ import {
   LinkingOptions,
 } from '@react-navigation/native';
 import {useMemo, useRef} from 'react';
-import {DeviceEventEmitter, Linking, NativeModules} from 'react-native';
+import {Linking} from 'react-native';
 import AppsFlyer from 'react-native-appsflyer';
 import {
   APP_CRYPTO_PREFIX,
@@ -24,8 +24,6 @@ import useAppDispatch from './useAppDispatch';
 import {useLogger} from './useLogger';
 import {DebugScreens} from '../../navigation/Debug';
 import {GiftCardScreens} from '../../navigation/tabs/shop/gift-card/GiftCardGroup';
-import useAppSelector from './useAppSelector';
-import {DeviceEmitterEvents} from '../../constants/device-emitter-events';
 import {ExternalServicesScreens} from '../../navigation/services/ExternalServicesGroup';
 
 const getLinkingConfig = (): LinkingOptions<RootStackParamList>['config'] => ({
@@ -121,23 +119,17 @@ export const useUrlEventHandler = () => {
   return handlerRef.current;
 };
 
-export const useDeeplinks = () => {
+export const useDeeplinks = (
+  runWhenUnlocked: (openLink: () => void) => void,
+) => {
   const urlEventHandler = useUrlEventHandler();
   const logger = useLogger();
-  const biometricLockActive = useAppSelector(
-    ({APP}) => APP.biometricLockActive,
-  );
-  const pinLockActive = useAppSelector(({APP}) => APP.pinLockActive);
-  const lockAuthorizedUntil = useAppSelector(
-    ({APP}) => APP.lockAuthorizedUntil,
-  );
-  const inAppBrowserOpen = useAppSelector(({APP}) => APP.inAppBrowserOpen);
 
   const memoizedSubscribe = useMemo<
     LinkingOptions<RootStackParamList>['subscribe']
   >(
     () => listener => {
-      const subscription = Linking.addEventListener('url', async ({url}) => {
+      const subscription = Linking.addEventListener('url', ({url}) => {
         let handled = false;
         const handleUrl = async () => {
           const urlObj = new URL(url);
@@ -160,34 +152,7 @@ export const useDeeplinks = () => {
           }
         };
 
-        if (pinLockActive || biometricLockActive) {
-          if (lockAuthorizedUntil) {
-            const timeSinceBoot = await NativeModules.Timer.getRelativeTime();
-            const totalSecs =
-              Number(lockAuthorizedUntil) - Number(timeSinceBoot);
-            if (totalSecs < 0 && !inAppBrowserOpen) {
-              const lockDismissedSubscription = DeviceEventEmitter.addListener(
-                DeviceEmitterEvents.APP_LOCK_MODAL_DISMISSED,
-                () => {
-                  lockDismissedSubscription.remove();
-                  handleUrl();
-                },
-              );
-            } else {
-              handleUrl();
-            }
-          } else {
-            const lockDismissedSubscription = DeviceEventEmitter.addListener(
-              DeviceEmitterEvents.APP_LOCK_MODAL_DISMISSED,
-              () => {
-                lockDismissedSubscription.remove();
-                handleUrl();
-              },
-            );
-          }
-        } else {
-          handleUrl();
-        }
+        runWhenUnlocked(handleUrl);
       });
 
       const appsFlyerUnsubscribe = AppsFlyer.onDeepLink(udlData => {
@@ -207,7 +172,7 @@ export const useDeeplinks = () => {
           const {deep_link_value} = data;
 
           if (deep_link_value) {
-            urlEventHandler({url: deep_link_value});
+            runWhenUnlocked(() => urlEventHandler({url: deep_link_value}));
           }
 
           return;
@@ -221,14 +186,7 @@ export const useDeeplinks = () => {
         appsFlyerUnsubscribe();
       };
     },
-    [
-      logger,
-      urlEventHandler,
-      pinLockActive,
-      biometricLockActive,
-      lockAuthorizedUntil,
-      inAppBrowserOpen,
-    ],
+    [logger, urlEventHandler, runWhenUnlocked],
   );
 
   return useMemo<LinkingOptions<RootStackParamList>>(

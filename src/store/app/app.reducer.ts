@@ -36,6 +36,7 @@ export const appReduxPersistBlackList: Array<keyof AppState> = [
   'appWasInit',
   'biometricModalConfig',
   'brazeContentCardSubscription',
+  'checkingBiometricForSending',
   'failedAppInit',
   'inAppBrowserOpen',
   'inAppNotificationData',
