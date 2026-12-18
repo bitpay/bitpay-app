@@ -554,6 +554,63 @@ describe('getWalletsMatchingExchangeRateAsset', () => {
       },
     } as Wallet);
 
+  it('requires the exact contract or a confirmed cross-chain market for chart balances', () => {
+    const args = {
+      currencyAbbreviation: 'usdc',
+      chain: 'eth',
+      tokenAddress: '0xABC',
+      wallets: [
+        makeWallet({
+          id: 'other',
+          coin: 'usdc',
+          chain: 'eth',
+          tokenAddress: '0xdef',
+          sat: 1,
+        }),
+        makeWallet({
+          id: 'exact',
+          coin: 'usdc',
+          chain: 'eth',
+          tokenAddress: '0xabc',
+          sat: 1,
+        }),
+        makeWallet({
+          id: 'sol',
+          coin: 'usdc',
+          chain: 'sol',
+          tokenAddress: 'Mint',
+          sat: 1,
+        }),
+        makeWallet({
+          id: 'sol-lookalike',
+          coin: 'usdc',
+          chain: 'sol',
+          tokenAddress: 'mint',
+          sat: 1,
+        }),
+      ],
+    };
+    expect(getWalletsMatchingExchangeRateAsset(args).map(w => w.id)).toEqual([
+      'exact',
+    ]);
+    const confirmedMarketKey = ({tokenAddress}: any) =>
+      ['0xABC', 'Mint'].includes(tokenAddress)
+        ? 'market:usd-coin'
+        : 'market:other';
+    expect(
+      getWalletsMatchingExchangeRateAsset({...args, confirmedMarketKey}).map(
+        w => w.id,
+      ),
+    ).toEqual(['exact', 'sol']);
+    expect(
+      getWalletsMatchingExchangeRateAsset({
+        ...args,
+        chain: 'sol',
+        tokenAddress: 'Mint',
+      }).map(w => w.id),
+    ).toEqual(['sol']);
+  });
+
   it('excludes zero-balance wallets by default', () => {
     const wallets = [
       makeWallet({id: 'btc-funded', coin: 'btc', sat: 1000}),

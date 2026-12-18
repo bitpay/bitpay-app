@@ -50,6 +50,7 @@ import {
   keyExtractor,
   getSignificantDigits,
   formatFiatAmount,
+  formatMarketPrice,
   formatFiat,
   findContact,
   getContactObj,
@@ -376,6 +377,30 @@ describe('getSignificantDigits', () => {
 
   it('returns undefined when called with undefined', () => {
     expect(getSignificantDigits(undefined)).toBeUndefined();
+  });
+});
+
+describe('formatMarketPrice', () => {
+  it.each([
+    [43532.62, '$43,532.62'],
+    [100, '$100'],
+    [0.72894, '$0.7289'],
+    [0.043495, '$0.0435'],
+    [0.000012, '$0.000012'],
+    [0.00000034, '$0.00000034'],
+    [0.00000001, '$0.00000001'],
+    [0.000000001, '<$0.00000001'],
+    [-0.000000001, '>-$0.00000001'],
+  ] as const)(
+    'formats %s independently of token support',
+    (price, expected) => {
+      expect(formatMarketPrice(price, 'USD', 'TKN')).toBe(expected);
+    },
+  );
+
+  it('keeps the quote currency and sign without changing balance precision', () => {
+    expect(formatMarketPrice(-0.000012, 'EUR')).toBe('-€0.000012');
+    expect(formatFiatAmount(0.000012, 'USD')).toBe('$0.00');
   });
 });
 
@@ -1137,6 +1162,18 @@ describe('getRateByCurrencyName', () => {
       tokenAddress,
     );
     expect(result).toEqual([{code: 'USD', name: 'US Dollar', rate: 1}]);
+  });
+
+  it('does not use the native POL rate for a contract named POL', () => {
+    const contract = '0x1111111111111111111111111111111111111111';
+    const quotes = [{code: 'USD', rate: 23}];
+    const tokenRates = {...rates, [contract + '_e']: quotes};
+    expect(getRateByCurrencyName(tokenRates, 'pol', 'eth', contract)).toBe(
+      quotes,
+    );
+    expect(
+      getRateByCurrencyName(rates, 'pol', 'matic', contract),
+    ).toBeUndefined();
   });
 
   it('returns matic rates when currencyAbbreviation is pol and matic rates exist', () => {

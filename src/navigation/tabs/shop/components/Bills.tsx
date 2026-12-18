@@ -238,6 +238,7 @@ export const Bills = () => {
         }),
       );
       setConnectButtonState(undefined);
+      if (!userInfo) return;
       if (userInfo.methodVerified) {
         navigation.navigate(BillScreens.CONNECT_BILLS_OPTIONS, {});
         return;

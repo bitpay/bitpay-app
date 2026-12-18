@@ -6,13 +6,12 @@ import {
 import UserApi from '../../api/user';
 import {BasicUserInfo, InitialUserData} from '../../api/user/user.types';
 import {Network} from '../../constants';
-import {MixpanelWrapper} from '../../lib/Mixpanel';
+import {isAnonymousBrazeEid} from '../../utils/braze';
 import {isAxiosError, isRateLimitError} from '../../utils/axios';
 import {generateSalt, hashPassword} from '../../utils/password';
 import {Analytics} from '../analytics/analytics.effects';
 import {
-  isAnonymousBrazeEid,
-  movePushNotificationsSubscription,
+  syncWalletPushSubscriptions,
   setEmailNotifications,
   submitDeviceEvent,
 } from '../app/app.effects';
@@ -21,6 +20,7 @@ import {Effect} from '../index';
 import {ShopActions, ShopEffects} from '../shop';
 import {SumSubActions, SumSubEffects} from '../sumsub';
 import {BitPayIdActions} from './index';
+import {accountGuard, invalidateAccountRequests} from './account-request';
 import {t} from 'i18next';
 import BitPayIdApi from '../../api/bitpay';
 import {ReceivingAddress, SecuritySettings, Session} from './bitpay-id.models';
@@ -90,8 +90,9 @@ export const mergeBrazeUser =
 export const startBitPayIdAnalyticsInit =
   (user: BasicUserInfo): Effect<void> =>
   async (dispatch, getState) => {
-    const {APP} = getState();
-    const acceptedEmailNotifications = !!APP.emailNotifications?.accepted;
+    const {APP, BITPAY_ID} = getState();
+    const token = BITPAY_ID.apiToken[APP.network];
+    const isCurrent = accountGuard(getState, APP.network);
 
     if (user) {
       const {eid, name} = user;
@@ -111,8 +112,23 @@ export const startBitPayIdAnalyticsInit =
         }
       }
 
+      const stillPaired = () => {
+        const state = getState();
+        return (
+          !!token &&
+          isCurrent() &&
+          state.BITPAY_ID.user[APP.network]?.eid === eid
+        );
+      };
+      if (!stillPaired()) return;
       const previousBrazeEid = APP.brazeEid;
       dispatch(setBrazeEid(eid));
+      // Wallet subscriptions belong to the device and survive logout. Do not
+      // let a cancelled analytics request strand a previous destination.
+      const pushSync = getState().APP.pendingPushEids?.length
+        ? dispatch(syncWalletPushSubscriptions())
+        : undefined;
+      if (!stillPaired()) return;
       await dispatch(
         Analytics.identify(eid, {
           email,
@@ -121,6 +137,7 @@ export const startBitPayIdAnalyticsInit =
         }),
       );
 
+      if (!stillPaired()) return;
       const brazeEidChanged = !!previousBrazeEid && previousBrazeEid !== eid;
 
       if (brazeEidChanged && isAnonymousBrazeEid(previousBrazeEid)) {
@@ -139,20 +156,13 @@ export const startBitPayIdAnalyticsInit =
         }
         await sleep(5000);
         Analytics.endMergingUser();
+        if (!stillPaired()) return;
       }
 
-      // Logout keeps the BitPay ID EID, so the EID only changes here: from the
-      // anonymous one (merged above, the anonymous Braze user is gone) or from
-      // a previous BitPay ID user. Either way, the wallets on this device must
-      // stop notifying the previous EID and notify the new one.
-      if (brazeEidChanged) {
-        await dispatch(
-          movePushNotificationsSubscription(previousBrazeEid, eid),
-        );
-      }
-
-      // Set email notifications and push notifications after Braze EID is set
-      dispatch(setEmailNotifications(acceptedEmailNotifications, email));
+      await pushSync;
+      if (!stillPaired()) return;
+      const accepted = !!getState().APP.emailNotifications?.accepted;
+      dispatch(setEmailNotifications(accepted, email));
     }
   };
 
@@ -220,6 +230,7 @@ export const startCreateAccount =
     try {
       ongoingProcessManager.show('CREATING_ACCOUNT');
       const {APP, BITPAY_ID} = getState();
+      const isCurrent = accountGuard(getState, APP.network);
       const salt = generateSalt();
       const hashedPassword = hashPassword(params.password);
 
@@ -239,6 +250,7 @@ export const startCreateAccount =
       });
 
       // New users accept email notifications by default
+      if (!isCurrent()) return;
       dispatch(setEmailNotificationsAccepted(true, params.email));
 
       // refresh session
@@ -249,10 +261,11 @@ export const startCreateAccount =
         APP.network,
         session.csrfToken,
       );
-      await dispatch(
+      if (!isCurrent()) return;
+      const paired = await dispatch(
         startPairAndLoadUser(APP.network, secret, undefined, 'signup'),
       );
-
+      if (!paired) return;
       dispatch(BitPayIdActions.successCreateAccount());
     } catch (err) {
       let errMsg;
@@ -342,6 +355,7 @@ export const startLogin =
       dispatch(BitPayIdActions.updateLoginStatus(null));
 
       const {APP, BITPAY_ID} = getState();
+      const isCurrent = accountGuard(getState, APP.network);
 
       let typeLogin = 'basicAuth';
       let session: Session | null = null;
@@ -398,16 +412,21 @@ export const startLogin =
         APP.network,
         session.csrfToken,
       );
-      await dispatch(startPairAndLoadUser(APP.network, secret));
+      if (!isCurrent()) return false;
+      const paired = await dispatch(startPairAndLoadUser(APP.network, secret));
+      if (!paired) return false;
 
       if (signedInPasskey) {
-        const {BITPAY_ID: bitpay_id} = getState();
+        const stillPaired = accountGuard(getState, APP.network);
+        const user = getState().BITPAY_ID.user[APP.network];
+        if (!user) return false;
         // Updating lists of credentials
         const {credentials} = await getPasskeyCredentials(
-          bitpay_id.user[APP.network].email,
+          user.email,
           APP.network,
           session.csrfToken,
         );
+        if (!stillPaired()) return false;
         dispatch(setPasskeyCredentials(credentials));
       }
 
@@ -546,13 +565,17 @@ export const startTwoFactorPairing =
       ongoingProcessManager.show('LOGGING_IN');
 
       const {APP, BITPAY_ID} = getState();
+      const isCurrent = accountGuard(getState, APP.network);
       const secret = await AuthApi.generatePairingCode(
         APP.network,
         BITPAY_ID.session.csrfToken,
       );
 
-      await dispatch(startPairAndLoadUser(APP.network, secret, code));
-
+      if (!isCurrent()) return;
+      const paired = await dispatch(
+        startPairAndLoadUser(APP.network, secret, code),
+      );
+      if (!paired) return;
       dispatch(BitPayIdActions.successSubmitTwoFactorPairing());
     } catch (err: any) {
       let errMsg;
@@ -590,9 +613,12 @@ export const startEmailPairing =
 
       const {APP} = getState();
 
+      const isCurrent = accountGuard(getState, APP.network);
       const secret = await AuthApi.generatePairingCode(APP.network, csrfToken);
 
-      await dispatch(startPairAndLoadUser(APP.network, secret));
+      if (!isCurrent()) return;
+      const paired = await dispatch(startPairAndLoadUser(APP.network, secret));
+      if (!paired) return;
 
       dispatch(
         Analytics.track('Log In User success', {
@@ -649,14 +675,19 @@ export const startPairAndLoadUser =
     secret: string,
     code?: string,
     deviceEvent: DeviceEvent = 'login',
-  ): Effect<Promise<void>> =>
+  ): Effect<Promise<boolean>> =>
   async (dispatch, getState) => {
+    if (network !== getState().APP.network) return false;
+    invalidateAccountRequests(getState);
+    const isCurrent = accountGuard(getState, network);
+    let token: string;
     try {
-      const token = await AuthApi.pair(secret, code);
-
+      token = await AuthApi.pair(secret, code);
+      if (!isCurrent()) return false;
       dispatch(BitPayIdActions.successPairingBitPayId(network, token));
       logManager.info('Successfully paired with BitPayID.');
     } catch (err: any) {
+      if (!isCurrent()) return false;
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logManager.error(
         '[startPairAndLoadUser] An error occurred while pairing.',
@@ -666,10 +697,8 @@ export const startPairAndLoadUser =
     }
 
     try {
-      const {APP, BITPAY_ID} = getState();
-      const token = BITPAY_ID.apiToken[APP.network];
-
       const {errors, data} = await UserApi.fetchInitialUserData(token);
+      if (!isCurrent(token)) return false;
 
       // handle partial errors
       if (errors) {
@@ -716,6 +745,7 @@ export const startPairAndLoadUser =
         errMsg,
       );
     }
+    return isCurrent(token);
   };
 
 export const startDisconnectBitPayId =
@@ -723,17 +753,29 @@ export const startDisconnectBitPayId =
     ongoingProcessManager.show('LOGGING_OUT');
 
     const {APP} = getState();
+    invalidateAccountRequests(getState);
+    dispatch(BitPayIdActions.bitPayIdDisconnected(APP.network));
+    // These caches are scoped to a network, so clear them before another
+    // account can pair while the previous session is signing out.
+    dispatch(setEmailNotificationsAccepted(false, null));
+    dispatch(setPasskeyStatus(false));
+    dispatch(setPasskeyCredentials([]));
+    dispatch(SumSubActions.resetKyc(APP.network));
+    dispatch(resetKycGetVerifiedModal());
+    dispatch(ShopActions.clearedBillPayAccounts({network: APP.network}));
+    dispatch(ShopActions.clearedBillPayPayments({network: APP.network}));
+    const stillSignedOut = accountGuard(getState, APP.network);
 
     try {
       const {isAuthenticated, csrfToken} =
         (await AuthApi.fetchSession(APP.network)) || {};
 
+      if (!stillSignedOut()) return ongoingProcessManager.hide();
       if (isAuthenticated && csrfToken) {
         await AuthApi.logout(APP.network, csrfToken);
+        if (!stillSignedOut()) return ongoingProcessManager.hide();
         dispatch(Analytics.track('Log Out User success', {}));
       }
-      dispatch(setPasskeyStatus(false));
-      dispatch(setPasskeyCredentials([]));
     } catch (err: any) {
       // log but swallow this error
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
@@ -745,7 +787,7 @@ export const startDisconnectBitPayId =
 
     try {
       const session = await AuthApi.fetchSession(APP.network);
-
+      if (!stillSignedOut()) return ongoingProcessManager.hide();
       dispatch(BitPayIdActions.successFetchSession(session));
     } catch (err: any) {
       // log but swallow this error
@@ -756,8 +798,9 @@ export const startDisconnectBitPayId =
       );
     }
 
+    if (!stillSignedOut()) return ongoingProcessManager.hide();
     try {
-      await MixpanelWrapper.reset();
+      await Analytics.resetIdentity();
     } catch (err: any) {
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logManager.debug(
@@ -770,6 +813,7 @@ export const startDisconnectBitPayId =
     // Keep tracking current EID as part of logout
     // until login with a different user or uninstall the app
 
+    if (!stillSignedOut()) return ongoingProcessManager.hide();
     try {
       await clearAllCookiesEverywhere();
     } catch (err: any) {
@@ -780,12 +824,6 @@ export const startDisconnectBitPayId =
       );
     }
 
-    dispatch(BitPayIdActions.bitPayIdDisconnected(APP.network));
-    dispatch(SumSubActions.resetKyc(APP.network));
-    dispatch(resetKycGetVerifiedModal());
-    dispatch(ShopActions.clearedBillPayAccounts({network: APP.network}));
-    dispatch(ShopActions.clearedBillPayPayments({network: APP.network}));
-    dispatch(setEmailNotificationsAccepted(false, null)); // Only uncheck accepted, keep subscription status
     ongoingProcessManager.hide();
   };
 
@@ -795,17 +833,21 @@ export const startFetchBasicInfo =
     params: {includeExternalData?: boolean} = {
       includeExternalData: false,
     },
-  ): Effect<Promise<BasicUserInfo>> =>
+  ): Effect<Promise<BasicUserInfo | undefined>> =>
   async (dispatch, getState) => {
+    const {network} = getState().APP;
+    const isCurrent = accountGuard(getState, network);
+    if (!token || !isCurrent(token)) return;
     try {
-      const {APP} = getState();
       const user = await UserApi.fetchBasicInfo(token, {
         ...params,
         includeMethodData: true,
       });
-      dispatch(BitPayIdActions.successFetchBasicInfo(APP.network, user));
+      if (!isCurrent(token)) return;
+      dispatch(BitPayIdActions.successFetchBasicInfo(network, user));
       return user;
     } catch (err: any) {
+      if (!isCurrent(token)) return;
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logManager.error(
         '[startFetchBasicInfo] Failed to fetch basic user info',

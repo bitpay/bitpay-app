@@ -1,3 +1,4 @@
+import {type TradeSource} from '../analytics/trade-source';
 import {
   BanxaPaymentData,
   LastPurchaseData,
@@ -30,6 +31,11 @@ export interface BuyCryptoState {
   moonpay: {[key in string]: MoonpayPaymentData};
   ramp: {[key in string]: RampPaymentData};
   sardine: {[key in string]: SardinePaymentData};
+  // Sardine creates its payment record only when the user returns to the app.
+  pendingSardineSources?: Record<
+    string,
+    {tradeSource: TradeSource; startedAt: number}
+  >;
   simplex: {[key in string]: SimplexPaymentData};
   transak: {[key in string]: TransakPaymentData};
   wyre: {[key in string]: WyrePaymentData};
@@ -259,10 +265,27 @@ export const buyCryptoReducer = (
         ramp: {...rampPaymentRequestsList},
       };
 
-    case BuyCryptoActionTypes.SUCCESS_PAYMENT_REQUEST_SARDINE:
-      const {sardinePaymentData} = action.payload;
+    case BuyCryptoActionTypes.SARDINE_CHECKOUT_STARTED: {
+      const {externalId: checkoutId, tradeSource, startedAt} = action.payload;
+      const cutoff = startedAt - 24 * 60 * 60 * 1000;
+      const pending = Object.entries(state.pendingSardineSources ?? {}).filter(
+        ([, entry]) => entry.startedAt >= cutoff,
+      );
       return {
         ...state,
+        pendingSardineSources: {
+          ...Object.fromEntries(pending),
+          [checkoutId]: {tradeSource, startedAt},
+        },
+      };
+    }
+    case BuyCryptoActionTypes.SUCCESS_PAYMENT_REQUEST_SARDINE:
+      const {sardinePaymentData} = action.payload;
+      const pendingSardineSources = {...state.pendingSardineSources};
+      delete pendingSardineSources[sardinePaymentData.external_id];
+      return {
+        ...state,
+        pendingSardineSources,
         sardine: {
           ...state.sardine,
           [sardinePaymentData.external_id]: sardinePaymentData,

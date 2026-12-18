@@ -57,6 +57,9 @@ jest.mock(
 
 jest.mock('../../../../utils/helper-methods', () => ({
   formatFiatAmount: jest.fn(() => '$100.00'),
+  getRateByCurrencyName: (rates: Record<string, unknown>, coin: string) =>
+    rates[coin],
+  getLastDayTimestampStartOfHourMs: (now: number) => now - 86400000,
 }));
 
 jest.mock('../../../../utils/hooks', () => ({
@@ -166,7 +169,6 @@ const sharedFactory = () =>
     hideAllBalances: false,
     showPortfolioValue: true,
     formatDisplayPrice: () => '$100.00',
-    currentFiatRate: 100,
     currencyAbbreviation: 'BTC',
   } as any);
 

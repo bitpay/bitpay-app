@@ -1,6 +1,16 @@
 import React from 'react';
+import {StyleSheet} from 'react-native';
 import TestRenderer, {act} from 'react-test-renderer';
 import useExchangeRateSharedModel from './useExchangeRateSharedModel';
+import {priceAlertsContextKey} from '../../../../store/watchlist/watchlist.effects';
+import {getCoinCatalog} from '../../../../store/watchlist/coin-registry';
+import {resolveExchangeRateLink} from '../../../watchlist/exchangeRateLink';
+import {tokenManager} from '../../../../managers/TokenManager';
+
+jest.mock('../../../../store/watchlist/asset-metadata', () => ({
+  ...jest.requireActual('../../../../store/watchlist/asset-metadata'),
+  fetchAssetMetadata: jest.fn().mockResolvedValue(undefined),
+}));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -11,6 +21,17 @@ let mockRouteParams: any;
 let mockState: any;
 const mockDispatch = jest.fn();
 const mockSetOptions = jest.fn();
+let mockWindowWidth = 393;
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({
+    width: mockWindowWidth,
+    height: 844,
+    scale: 3,
+    fontScale: 1,
+  })),
+}));
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
@@ -47,10 +68,6 @@ jest.mock('../../../../constants/currencies', () => ({
   },
 }));
 
-jest.mock('../../../../constants/SupportedCurrencyOptions', () => ({
-  SupportedCurrencyOptions: [],
-}));
-
 jest.mock('../../../../store/market-stats', () => ({
   fetchMarketStats: jest.fn((args: unknown) => ({
     type: 'FETCH_MARKET_STATS',
@@ -71,7 +88,9 @@ jest.mock('../../../../utils/helper-methods', () => ({
     String(value || '').toUpperCase(),
   ),
   formatFiat: jest.fn(() => '$0.00'),
-  formatFiatAmount: jest.fn((value: number) => String(value)),
+  formatMarketPrice: jest.fn(
+    (value: number, currency: string) => currency + ' ' + value,
+  ),
   getRateByCurrencyName: jest.fn(
     (
       rates: Record<string, Array<{code: string; rate: number}>>,
@@ -158,6 +177,7 @@ const mockBuildUIFormattedWallet = jest.requireMock(
 
 describe('useExchangeRateSharedModel', () => {
   beforeEach(() => {
+    mockWindowWidth = 393;
     latestSharedModel = undefined;
     mockDispatch.mockReset();
     mockSetOptions.mockReset();
@@ -195,6 +215,8 @@ describe('useExchangeRateSharedModel', () => {
     mockState = {
       APP: {
         defaultAltCurrency: {isoCode: 'EUR'},
+        identity: {},
+        network: 'livenet',
         hideAllBalances: false,
         homeCarouselConfig: undefined,
         showPortfolioValue: true,
@@ -221,16 +243,42 @@ describe('useExchangeRateSharedModel', () => {
       WALLET: {
         keys: {},
       },
+      WATCHLIST: {items: [], contexts: {}},
     };
   });
 
-  it('derives the live display-quote spot rate from canonical USD plus the BTC bridge', async () => {
+  it('keeps a centered long title clear of both watchlist actions after resizing', async () => {
+    mockRouteParams.currencyName = 'An unusually long Ethereum asset title';
+    let renderer: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<HookHarness />);
+    });
+    for (const width of [393, 320, 768]) {
+      mockWindowWidth = width;
+      await act(async () => renderer!.update(<HookHarness />));
+      const options = mockSetOptions.mock.calls.at(-1)![0];
+      expect(options.headerRight).toBeDefined();
+      const title = options.headerTitle();
+      const style = StyleSheet.flatten(title.props.style);
+      expect(style.maxWidth).toBeGreaterThan(0);
+      // The centered title must end before the 92pt actions plus 16pt gutter.
+      expect((width + style.maxWidth) / 2).toBeLessThan(width - 108);
+      expect(title.props.numberOfLines).toBe(1);
+      expect(title.props.ellipsizeMode).toBe('tail');
+    }
+    await act(async () => renderer!.unmount());
+  });
+
+  it('formats market prices with the resolved display currency', async () => {
     await act(async () => {
       TestRenderer.create(<HookHarness />);
     });
 
     expect(latestSharedModel?.resolvedQuoteCurrency).toBe('EUR');
-    expect(latestSharedModel?.currentFiatRate).toBeCloseTo(1800, 8);
+    expect(latestSharedModel?.formatDisplayPrice(0.000012)).toBe(
+      'EUR 0.000012',
+    );
+    expect(latestSharedModel?.formatDisplayPrice(undefined)).toBe('--');
   });
 
   it('scopes asset wallets to the route key when opening asset details from key All Assets', async () => {
@@ -414,5 +462,144 @@ describe('useExchangeRateSharedModel', () => {
     expect(
       latestSharedModel?.walletsForAsset.map(({ui}) => ui.cryptoBalance),
     ).toEqual(['2.345678', '0.000000']);
+  });
+  it('uses the grouped listed token’s own name, symbol and image without a wallet', async () => {
+    tokenManager.setTokenOptions({
+      tokenDataByAddress: {},
+      tokenOptionsByAddress: {
+        '0xabc_e': {
+          name: 'Listed Token',
+          symbol: 'LIST',
+          address: '0xabc',
+          decimals: 18,
+          logoURI: 'https://example.test/list.png',
+        },
+      },
+    });
+    mockRouteParams = {
+      currencyAbbreviation: 'list',
+      chain: 'eth',
+      tokenAddress: '0xabc',
+    };
+    let renderer: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<HookHarness />);
+    });
+    expect(latestSharedModel?.currencyName).toBe('Listed Token');
+    expect(latestSharedModel?.currencyAbbreviation).toBe('LIST');
+    expect(latestSharedModel?.currencyImageSource).toBe(
+      'https://example.test/list.png',
+    );
+    expect(latestSharedModel?.assetContext.tokenAddress).toBe('0xabc');
+    await act(async () => {
+      renderer!.unmount();
+      tokenManager.clear();
+    });
+  });
+  it('opens token B’s exact page, chart and alert without borrowing token A’s star or bell', async () => {
+    tokenManager.setTokenOptions({
+      tokenDataByAddress: {},
+      tokenOptionsByAddress: {
+        '0xa_e': {
+          name: 'Token A',
+          symbol: 'SAME',
+          address: '0xa',
+          decimals: 18,
+          logoURI: 'a.png',
+        },
+        '0xb_m': {
+          name: 'Token B',
+          symbol: 'SAME',
+          address: '0xb',
+          decimals: 18,
+          logoURI: 'b.png',
+        },
+      },
+    });
+    const catalog = getCoinCatalog();
+    const row = catalog.fromSelector({chain: 'eth', tokenAddress: '0xa'})!;
+    mockState.WATCHLIST.items = [row];
+    mockState.APP.identity.livenet = {pub: 'test-identity'};
+    mockState.WATCHLIST.contexts[priceAlertsContextKey('test-identity')] = {
+      alerts: {
+        [row.id]: {
+          alert: {
+            chain: 'eth',
+            tokenAddress: '0xa',
+            thresholdPct: 10,
+            code: 'USD',
+          },
+        },
+      },
+    };
+    const resolved = resolveExchangeRateLink(
+      {currencyAbbreviation: 'same', chain: 'matic', tokenAddress: '0xb'},
+      catalog,
+      true,
+    );
+    if (resolved.status !== 'resolved') throw new Error('link did not resolve');
+    mockRouteParams = {...resolved.asset, currencyName: resolved.coin.name};
+    let renderer: TestRenderer.ReactTestRenderer,
+      header: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<HookHarness />);
+    });
+    expect(latestSharedModel).toMatchObject({
+      currencyName: 'Token B',
+      currencyAbbreviation: 'SAME',
+      currencyImageSource: 'b.png',
+      historicalRateIdentity: {chain: 'matic', tokenAddress: '0xb'},
+    });
+    await act(async () => {
+      header = TestRenderer.create(
+        mockSetOptions.mock.calls.at(-1)![0].headerRight(),
+      );
+    });
+    const buttons = [
+      ...new Map(
+        header!.root
+          .findAll(
+            node =>
+              node.props.accessibilityRole === 'button' &&
+              typeof node.props.onPress === 'function',
+          )
+          .map(node => [node.props.accessibilityLabel, node]),
+      ).values(),
+    ];
+    expect(buttons[0].props.accessibilityState.selected).toBe(false);
+    expect(buttons[1].props.accessibilityState.selected).toBe(false);
+    mockDispatch.mockImplementation(action =>
+      typeof action === 'function'
+        ? action(mockDispatch, () => mockState)
+        : action,
+    );
+    await act(async () => {
+      buttons[1].props.onPress();
+    });
+    const opened = mockDispatch.mock.calls.find(
+      ([action]) => action?.type === 'WATCHLIST/UPDATE',
+    )![0];
+    expect(opened.payload.alertSheet.coin).toEqual(resolved.coin);
+    expect(opened.payload.alertSheet.isEdit).toBe(false);
+    await act(async () => {
+      header!.unmount();
+      renderer!.unmount();
+      tokenManager.clear();
+    });
+  });
+  it('keeps the built-in USDC.e page name and abbreviation instead of its USDC row label', async () => {
+    mockRouteParams = {
+      currencyName: 'USDC.e',
+      currencyAbbreviation: 'usdc.e',
+      chain: 'matic',
+      tokenAddress: '0x2791bca1f2de4661ed88a30c99a7a9449aa84174',
+    };
+    let renderer: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<HookHarness />);
+    });
+    expect(latestSharedModel?.currencyName).toBe('USDC.e');
+    expect(latestSharedModel?.currencyAbbreviation).toBe('USDC.E');
+    await act(async () => renderer!.unmount());
   });
 });

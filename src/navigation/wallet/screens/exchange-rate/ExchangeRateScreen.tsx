@@ -1,6 +1,11 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import type {GraphPoint} from 'react-native-graph';
+import {useAppSelector} from '../../../../utils/hooks';
+import {
+  selectMarketQuote,
+  useMarketQuotes,
+} from '../../../watchlist/marketQuotes';
 import {useTheme} from '../../../../contexts';
 import BalanceChartSkeleton from '../../../../components/charts/BalanceChartSkeleton';
 import ChartSelectionDot from '../../../../components/charts/ChartSelectionDot';
@@ -22,7 +27,6 @@ import {
   FIAT_RATE_SERIES_CACHED_INTERVALS,
   getFiatRateSeriesCacheKey,
 } from '../../../../store/rate/rate.models';
-import {formatFiatAmount} from '../../../../utils/helper-methods';
 import {shouldUseCompactFiatAmountText} from '../../../../utils/fiatAmountText';
 import {
   calculatePercentageDifferenceRaw,
@@ -30,7 +34,6 @@ import {
 } from '../../../../utils/portfolio/rate';
 import {White} from '../../../../styles/colors';
 import useRuntimeFiatRateSeriesCache from '../../../../portfolio/ui/hooks/useRuntimeFiatRateSeriesCache';
-import {getFiatRateSeriesFromCacheWithFx} from '../../../../portfolio/core/pnl/fxRates';
 import useExchangeRateChartData, {
   type ChartDataType,
   defaultDisplayData,
@@ -168,41 +171,33 @@ const ExchangeRateScreen = ({shared}: ExchangeRateScreenProps) => {
     shared.resolvedQuoteCurrency,
   ]);
 
-  const fiatRateSeriesCache = useMemo(() => {
-    const mergedCache = {
+  const mergedCache = useMemo(
+    () => ({
       ...canonicalFiatRateSeriesCache,
       ...displayQuoteFiatRateSeriesCache,
-    };
-    const selectedSeries = getFiatRateSeriesFromCacheWithFx({
-      fiatRateSeriesCache: mergedCache,
-      quoteCurrency: shared.resolvedQuoteCurrency,
-      coin: shared.normalizedCoin,
-      interval: seriesDataInterval,
-      chain: shared.historicalRateIdentity.chain,
-      tokenAddress: shared.historicalRateIdentity.tokenAddress,
-    });
+    }),
+    [canonicalFiatRateSeriesCache, displayQuoteFiatRateSeriesCache],
+  );
+  const previous = useAppSelector(state => state.RATE.lastDayRates);
+  const quotes = useMarketQuotes(shared.rates, previous, mergedCache);
+  const quote = useMemo(
+    () =>
+      selectMarketQuote(
+        quotes,
+        shared.assetContext,
+        shared.resolvedQuoteCurrency,
+        seriesDataInterval,
+      ),
+    [
+      quotes,
+      shared.assetContext,
+      shared.resolvedQuoteCurrency,
+      seriesDataInterval,
+    ],
+  );
+  const daily = selectedTimeframe === '1D';
 
-    if (!selectedSeries?.points?.length) {
-      return mergedCache;
-    }
-
-    return {
-      ...mergedCache,
-      [selectedSeriesKey]: selectedSeries,
-    };
-  }, [
-    canonicalFiatRateSeriesCache,
-    displayQuoteFiatRateSeriesCache,
-    selectedSeriesKey,
-    seriesDataInterval,
-    shared.historicalRateIdentity.chain,
-    shared.historicalRateIdentity.tokenAddress,
-    shared.normalizedCoin,
-    shared.resolvedQuoteCurrency,
-  ]);
-
-  const selectedSeries = fiatRateSeriesCache[selectedSeriesKey];
-
+  const selectedSeries = quote.series;
   const {
     pointsForChartRaw,
     displayData: derivedDisplayData,
@@ -211,8 +206,8 @@ const ExchangeRateScreen = ({shared}: ExchangeRateScreenProps) => {
     selectedSeriesPoints: selectedSeries?.points,
     selectedTimeframe,
     seriesDataInterval,
-    currentFiatRate: shared.currentFiatRate,
-    nowMs: shared.asOfMs,
+    currentFiatRate: quote.currentPrice,
+    nowMs: quote.asOfMs,
   });
 
   useEffect(() => {
@@ -251,105 +246,50 @@ const ExchangeRateScreen = ({shared}: ExchangeRateScreenProps) => {
     });
   }, [displayedRangeMs, rangeLabel, selectedPoint?.date, selectedTimeframe]);
 
-  const fallbackHistoricalPrice = useMemo(() => {
-    if (displayData.data.length) {
-      return displayData.data[displayData.data.length - 1].value;
-    }
-    return undefined;
-  }, [displayData.data]);
-
-  const latestPriceValue = shared.currentFiatRate ?? fallbackHistoricalPrice;
-
   const formattedTopPrice = shared.formatDisplayPrice(
-    selectedPoint?.price ?? latestPriceValue ?? fallbackHistoricalPrice,
+    selectedPoint?.price ?? quote.currentPrice,
   );
-
-  const formattedMarketPrice = shared.formatDisplayPrice(
-    latestPriceValue ?? fallbackHistoricalPrice,
-  );
+  const formattedMarketPrice = shared.formatDisplayPrice(quote.currentPrice);
 
   const topValueIsLarge = useMemo(() => {
     return shouldUseCompactFiatAmountText(formattedTopPrice);
   }, [formattedTopPrice]);
 
   const timeframeChange = useMemo(() => {
+    if (daily || quote.currentPrice == null) return;
     return getExchangeRateTimeframeChange({
-      fiatRateSeriesCache,
+      fiatRateSeriesCache: {[selectedSeriesKey]: selectedSeries ?? undefined},
       fiatCode: shared.resolvedQuoteCurrency,
       normalizedCoin: shared.normalizedCoin,
       timeframe: selectedTimeframe,
-      currentRate: shared.currentFiatRate,
+      currentRate: quote.currentPrice,
       historicalRateIdentity: shared.historicalRateIdentity,
-      nowMs: shared.asOfMs,
+      nowMs: quotes.now,
     });
   }, [
-    fiatRateSeriesCache,
-    shared.asOfMs,
+    selectedSeries,
+    selectedSeriesKey,
+    daily,
+    quotes.now,
     selectedTimeframe,
-    shared.currentFiatRate,
+    quote.currentPrice,
     shared.historicalRateIdentity,
     shared.normalizedCoin,
     shared.resolvedQuoteCurrency,
   ]);
 
-  const percentChangeToDisplay = useMemo(() => {
-    if (selectedPoint) {
-      return selectedPoint.percentChange;
-    }
-    if (timeframeChange) {
-      return timeframeChange.percentChange;
-    }
-    if (displayData.data.length) {
-      return displayData.percentChange;
-    }
-    return 0;
-  }, [
-    displayData.data.length,
-    displayData.percentChange,
-    selectedPoint,
-    timeframeChange,
-  ]);
-
-  const priceChangeToDisplay = useMemo(() => {
-    if (selectedPoint) {
-      return formatFiatAmount(
-        selectedPoint.priceChange,
-        shared.resolvedQuoteCurrency,
-        {
-          customPrecision: 'minimal',
-          currencyAbbreviation: shared.assetContext.currencyAbbreviation,
-        },
-      );
-    }
-    if (timeframeChange) {
-      return formatFiatAmount(
-        timeframeChange.priceChange,
-        shared.resolvedQuoteCurrency,
-        {
-          customPrecision: 'minimal',
-          currencyAbbreviation: shared.assetContext.currencyAbbreviation,
-        },
-      );
-    }
-    if (displayData.data.length) {
-      return formatFiatAmount(
-        displayData.priceChange,
-        shared.resolvedQuoteCurrency,
-        {
-          customPrecision: 'minimal',
-          currencyAbbreviation: shared.assetContext.currencyAbbreviation,
-        },
-      );
-    }
-    return undefined;
-  }, [
-    displayData.data.length,
-    displayData.priceChange,
-    selectedPoint,
-    shared.assetContext.currencyAbbreviation,
-    shared.resolvedQuoteCurrency,
-    timeframeChange,
-  ]);
+  const baseline = daily ? quote.baselineRate : timeframeChange?.baselineRate;
+  const percentChangeToDisplay =
+    selectedPoint?.percentChange ??
+    (daily ? quote.average : timeframeChange?.percentChange) ??
+    Number.NaN;
+  const priceChange =
+    selectedPoint?.priceChange ??
+    (quote.currentPrice != null && baseline != null
+      ? quote.currentPrice - baseline
+      : undefined);
+  const priceChangeToDisplay =
+    priceChange == null ? undefined : shared.formatDisplayPrice(priceChange);
 
   const chartPoints = displayData.data;
   const currencyAbbreviationRef = useRef(shared.currencyAbbreviation);
@@ -398,6 +338,7 @@ const ExchangeRateScreen = ({shared}: ExchangeRateScreenProps) => {
     },
     quoteCurrencyRef,
     currencyAbbreviationRef,
+    marketPrice: true,
   });
 
   const onPointSelected = useCallback(
@@ -405,8 +346,7 @@ const ExchangeRateScreen = ({shared}: ExchangeRateScreenProps) => {
       if (!gestureStarted.current || !chartPoints.length) {
         return;
       }
-      const baselineValue =
-        timeframeChange?.baselineRate ?? chartPoints[0]?.value ?? point.value;
+      const baselineValue = baseline ?? chartPoints[0]?.value ?? point.value;
       const percentChangeAtPoint = calculatePercentageDifferenceRaw(
         point.value,
         baselineValue,
@@ -419,7 +359,7 @@ const ExchangeRateScreen = ({shared}: ExchangeRateScreenProps) => {
       });
       haptic('impactLight');
     },
-    [chartPoints, timeframeChange?.baselineRate],
+    [chartPoints, baseline],
   );
 
   const onGestureEnd = useCallback(() => {

@@ -1883,6 +1883,7 @@ describe('incomingData', () => {
             status: 'paymentRequestSent',
             user_id: 'wallet1',
             is_embedded: isEmbeddedOrder,
+            tradeSource: 'PriceAlertPush',
           },
         }),
       );
@@ -1894,7 +1895,11 @@ describe('incomingData', () => {
       );
       expect(trackSpy).toHaveBeenCalledWith(
         'Purchased Buy Crypto',
-        expect.objectContaining({exchange: 'moonpay', isEmbedded}),
+        expect.objectContaining({
+          exchange: 'moonpay',
+          isEmbedded,
+          source: 'PriceAlertPush',
+        }),
       );
       trackSpy.mockRestore();
     },
@@ -1925,6 +1930,33 @@ describe('incomingData', () => {
       expect.stringContaining('Incoming-data (redirect): Ramp URL'),
     );
     expect(navigationResetSpy).toHaveBeenCalled();
+  });
+
+  it('matches Sardine completions to the local order even when redirects arrive out of order', async () => {
+    const store = configureTestStore({});
+    store.dispatch(BuyCryptoActions.rememberSardineSource('a', 'HomeRoot'));
+    store.dispatch(BuyCryptoActions.rememberSardineSource('b', 'Watchlist'));
+    const spy = jest.spyOn(Analytics, 'track');
+    try {
+      for (const id of ['b', 'a', 'unknown']) {
+        await store.dispatch(
+          incomingData(
+            `bitpay://sardine?sardineExternalId=${id}&order_id=paid&coin=ETH&chain=eth&tradeSource=PriceAlertPush`,
+          ),
+        );
+      }
+      const purchases = spy.mock.calls.filter(
+        ([name]) => name === 'Purchased Buy Crypto',
+      );
+      expect(purchases.map(([, properties]) => properties?.source)).toEqual([
+        'Watchlist',
+        'HomeRoot',
+        undefined,
+      ]);
+      expect(store.getState().BUY_CRYPTO.pendingSardineSources).toEqual({});
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('Should handle sardine URI with no sardineExternalId — logs warn and returns early', async () => {
@@ -1966,6 +1998,54 @@ describe('incomingData', () => {
     );
     expect(navigationResetSpy).toHaveBeenCalled();
   });
+
+  it.each([
+    ['&success=false', 'failed'],
+    ['', 'failed'],
+    ['&success=true', 'success'],
+  ])(
+    'tracks only successful Simplex buys and always returns to the order (%s)',
+    async (query, status) => {
+      const store = configureTestStore({
+        BUY_CRYPTO: {
+          simplex: {pay123: {payment_id: 'pay123', tradeSource: 'Watchlist'}},
+        },
+      });
+      const track = jest.spyOn(Analytics, 'track');
+      const reset = jest.spyOn(Root.navigationRef, 'reset');
+      try {
+        await store.dispatch(
+          incomingData(`bitpay://simplex?paymentId=pay123${query}`),
+        );
+        expect(store.getState().BUY_CRYPTO.simplex.pay123.status).toBe(status);
+        expect(reset).toHaveBeenCalledWith(
+          expect.objectContaining({
+            routes: expect.arrayContaining([
+              expect.objectContaining({name: 'SimplexSettings'}),
+            ]),
+          }),
+        );
+        const purchases = track.mock.calls.filter(
+          ([name]) => name === 'Purchased Buy Crypto',
+        );
+        if (status === 'success') {
+          expect(purchases).toEqual([
+            [
+              'Purchased Buy Crypto',
+              expect.objectContaining({
+                exchange: 'simplex',
+                source: 'Watchlist',
+              }),
+            ],
+          ]);
+        } else {
+          expect(purchases).toHaveLength(0);
+        }
+      } finally {
+        track.mockRestore();
+      }
+    },
+  );
 
   it('Should handle transak URI with no transakExternalId — logs warn and returns early', async () => {
     const data = 'bitpay://transak?someOtherParam=123';
@@ -2018,6 +2098,7 @@ describe('incomingData', () => {
             user_id: 'wallet1',
             payment_method: 'creditCard',
             is_headless: isHeadless,
+            tradeSource: 'Watchlist',
           },
         }),
       );
@@ -2029,7 +2110,11 @@ describe('incomingData', () => {
       );
       expect(trackSpy).toHaveBeenCalledWith(
         'Purchased Buy Crypto',
-        expect.objectContaining({exchange: 'transak', isEmbedded}),
+        expect.objectContaining({
+          exchange: 'transak',
+          isEmbedded,
+          source: 'Watchlist',
+        }),
       );
       trackSpy.mockRestore();
     },

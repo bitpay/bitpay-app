@@ -437,10 +437,9 @@ jest.mock('../../tabs/home/components/offers/MockOffers', () =>
   jest.fn(() => []),
 );
 jest.mock('../../tabs/home/components/offers/OffersCarousel', () => () => null);
-jest.mock(
-  '../../tabs/home/components/exchange-rates/ExchangeRatesList',
-  () => () => null,
-);
+jest.mock('../../watchlist/WatchlistHomeSection', () => ({
+  WatchlistHomeSection: () => null,
+}));
 jest.mock(
   '../../tabs/home/components/SecurePasskeyBannerGate',
   () => () => null,
@@ -450,7 +449,6 @@ jest.mock(
   '../../tabs/home/components/KeyMigrationFailureModal',
   () => () => null,
 );
-jest.mock('../../tabs/home/homeExchangeRates', () => jest.fn(() => []));
 jest.mock('../../tabs/home/components/LinkingButtons', () => {
   const ReactLib = require('react');
   const {View} = require('react-native');
@@ -886,7 +884,16 @@ const resetState = (
     },
   ];
   mockState = {
+    WATCHLIST: {
+      items: [],
+      contexts: {},
+      order: 0,
+      priceAlertsEnabled: true,
+      permissionPromptShown: false,
+      permissionAllowed: false,
+    },
     APP: {
+      identity: {},
       brazeContentCards: [],
       defaultAltCurrency: {isoCode: 'USD', name: 'US Dollar'},
       dismissedMarketingCardIds: [],

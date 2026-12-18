@@ -1,10 +1,9 @@
+import {selectWatchlistItems} from '../../../store/watchlist/watchlist.groups';
 import {useIsFocused, useScrollToTop, useTheme} from '@react-navigation/native';
 import {markOnce as perfMarkOnce} from '../../../perf/PerfMonitor';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
-  AppState,
-  AppStateStatus,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -14,11 +13,7 @@ import {
   View,
 } from 'react-native';
 import {createSelector} from 'reselect';
-import {
-  EXCHANGE_RATES_CURRENCIES,
-  STATIC_CONTENT_CARDS_ENABLED,
-} from '../../../constants/config';
-import {SupportedCurrencyOptions} from '../../../constants/SupportedCurrencyOptions';
+import {STATIC_CONTENT_CARDS_ENABLED} from '../../../constants/config';
 import {
   setShowKeyMigrationFailureModal,
   setShowKycGetVerifiedModal,
@@ -40,7 +35,13 @@ import useRuntimeFiatRateSeriesCache from '../../../portfolio/ui/hooks/useRuntim
 import type {FiatRateCacheRequest} from '../../../portfolio/core/fiatRatesShared';
 import {BalanceUpdateError} from '../../wallet/components/ErrorMessages';
 import Crypto from './components/Crypto';
-import ExchangeRatesList from './components/exchange-rates/ExchangeRatesList';
+import {useMarketQuotes} from '../../watchlist/marketQuotes';
+import {useExchangeRateLink} from '../../watchlist/useExchangeRateLink';
+import {WatchlistHomeSection} from '../../watchlist/WatchlistHomeSection';
+import {
+  watchlistRowsForQuotes,
+  watchlistAsset,
+} from '../../watchlist/watchlistRows';
 import ProfileButton from './components/HeaderProfileButton';
 import ScanButton from './components/HeaderScanButton';
 import HomeSection from './components/HomeSection';
@@ -67,10 +68,6 @@ import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../../../Root';
 import {TabsScreens, TabsStackParamList} from '../TabsStack';
-import {
-  BitpaySupportedCoins,
-  BitpaySupportedTokens,
-} from '../../../constants/currencies';
 import {HISTORIC_RATES_CACHE_DURATION} from '../../../constants/wallet';
 import SecurePasskeyBannerGate from './components/SecurePasskeyBannerGate';
 import KycBannerGate from './components/KycBannerGate';
@@ -83,7 +80,6 @@ import DefaultMarketingCards from './components/DefaultMarketingCards';
 import AllocationSection from './components/AllocationSection';
 import AssetsSection from './components/AssetsSection';
 import {selectShowPortfolioValue} from '../../../store/app/app.selectors';
-import {getCoinAndChainFromCurrencyCode} from '../../bitpay-id/utils/bitpay-id-utils';
 import {getPortfolioAllocationTotalFiat} from '../../../utils/portfolio/allocation';
 import type {Key} from '../../../store/wallet/wallet.models';
 import type {Rates} from '../../../store/rate/rate.models';
@@ -93,7 +89,6 @@ import {
   walletsHaveNonZeroLiveBalance,
 } from '../../../utils/portfolio/assets';
 import {sortNewestFirst} from '../../../utils/braze';
-import buildHomeExchangeRateItems from './homeExchangeRates';
 import {logManager} from '../../../managers/LogManager';
 import {formatUnknownError} from '../../../utils/errors/formatUnknownError';
 import type {RootState} from '../../../store';
@@ -288,7 +283,6 @@ const HomeArchaxFooter = React.memo(() => {
 });
 
 type HomeExchangeRatesSectionProps = {
-  currencyAbbreviation?: string;
   navigation: HomeScreenProps['navigation'];
   forceReloadOnMountRef: React.MutableRefObject<boolean>;
   reloadRef: React.MutableRefObject<ExchangeRatesReload | undefined>;
@@ -296,16 +290,15 @@ type HomeExchangeRatesSectionProps = {
   visible: boolean;
 };
 
-const HomeExchangeRatesSection = React.memo(
+const HomeWatchlistSection = React.memo(
   ({
-    currencyAbbreviation,
     navigation,
     forceReloadOnMountRef,
     reloadRef,
     active,
     visible,
   }: HomeExchangeRatesSectionProps) => {
-    const {t} = useTranslation();
+    const watchlist = useAppSelector(selectWatchlistItems);
     const defaultAltCurrency = useAppSelector(
       ({APP}) => APP.defaultAltCurrency,
     );
@@ -332,11 +325,17 @@ const HomeExchangeRatesSection = React.memo(
     }).toUpperCase();
     const exchangeRateHistoricalRequests = useMemo<FiatRateCacheRequest[]>(
       () =>
-        EXCHANGE_RATES_CURRENCIES.map(coin => ({
-          coin,
-          intervals: ['1D'],
-        })),
-      [],
+        watchlist.map(item => {
+          const asset = watchlistAsset(item);
+          return {
+            coin: asset.currencyAbbreviation,
+            intervals: ['1D'],
+            ...(asset.tokenAddress
+              ? {chain: asset.chain, tokenAddress: asset.tokenAddress}
+              : {}),
+          };
+        }),
+      [watchlist],
     );
     const forceInitialRateSeriesReload = forceReloadOnMountRef.current;
     const {cache: fiatRateSeriesCache, reload: reloadFiatRateSeriesCache} =
@@ -348,29 +347,16 @@ const HomeExchangeRatesSection = React.memo(
         forceOnInitialLoad: forceInitialRateSeriesReload,
         retainCacheWhenDisabled: true,
       });
-    const exchangeRates = useMemo(
-      () =>
-        buildHomeExchangeRateItems({
-          fiatRateSeriesCache,
-          lastDayRates,
-          rates,
-          quoteCurrency,
-          exchangeRateCurrencies: EXCHANGE_RATES_CURRENCIES,
-          supportedCurrencyOptions: SupportedCurrencyOptions,
-          isStableCoinCurrencyName: currencyName =>
-            !!(
-              BitpaySupportedCoins[currencyName]?.properties?.isStableCoin ||
-              BitpaySupportedTokens[currencyName]?.properties?.isStableCoin
-            ),
-        }),
-      [fiatRateSeriesCache, lastDayRates, quoteCurrency, rates],
+    const quotes = useMarketQuotes(
+      rates,
+      lastDayRates,
+      fiatRateSeriesCache,
+      active,
     );
-    const exchangeRatesRef = useRef(exchangeRates);
-
-    useEffect(() => {
-      exchangeRatesRef.current = exchangeRates;
-    }, [exchangeRates]);
-
+    const exchangeRates = useMemo(
+      () => watchlistRowsForQuotes(watchlist, quoteCurrency, quotes),
+      [watchlist, quoteCurrency, quotes],
+    );
     useEffect(() => {
       reloadRef.current = reloadFiatRateSeriesCache;
       if (forceInitialRateSeriesReload) {
@@ -398,60 +384,11 @@ const HomeExchangeRatesSection = React.memo(
       });
     }, [active, navigation, reloadFiatRateSeriesCache]);
 
-    const handleAppStateChange = useCallback(
-      (status: AppStateStatus) => {
-        if (status !== 'active' || !currencyAbbreviation) {
-          return;
-        }
-
-        navigation.setParams({
-          currencyAbbreviation: undefined,
-        });
-
-        const {coin: targetAbbreviation} =
-          getCoinAndChainFromCurrencyCode(currencyAbbreviation);
-        const exchangeRatesSection = exchangeRatesRef.current.find(
-          ({currencyAbbreviation: abbr}) =>
-            abbr.toLowerCase() === targetAbbreviation,
-        );
-
-        if (!exchangeRatesSection) {
-          return;
-        }
-
-        navigation
-          .getParent<NativeStackNavigationProp<RootStackParamList>>()
-          ?.navigate('ExchangeRate', {
-            currencyName: exchangeRatesSection.currencyName,
-            currencyAbbreviation: exchangeRatesSection.currencyAbbreviation,
-            chain: exchangeRatesSection.chain,
-            tokenAddress: exchangeRatesSection.tokenAddress,
-          });
-      },
-      [currencyAbbreviation, navigation],
-    );
-
-    useEffect(() => {
-      const subscriptionAppStateChange = AppState.addEventListener(
-        'change',
-        handleAppStateChange,
-      );
-
-      return () => subscriptionAppStateChange.remove();
-    }, [handleAppStateChange]);
-
-    if (!visible || !exchangeRates.length) {
+    if (!visible) {
       return null;
     }
 
-    return (
-      <HomeSection title={t('Exchange Rates')} label="24H">
-        <ExchangeRatesList
-          items={exchangeRates}
-          defaultAltCurrencyIsoCode={defaultAltCurrency.isoCode}
-        />
-      </HomeSection>
-    );
+    return <WatchlistHomeSection rows={exchangeRates} />;
   },
 );
 
@@ -459,9 +396,18 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
   perfMarkOnce('bp_home_render');
   useEffect(() => perfMarkOnce('bp_home_commit'), []);
   const dispatch = useAppDispatch();
-  const {currencyAbbreviation} = route.params || {};
+  const {currencyAbbreviation, exchangeRateLink} = route.params || {};
+  const legacyExchangeRateLink = useMemo(
+    () => (currencyAbbreviation ? {currencyAbbreviation} : undefined),
+    [currencyAbbreviation],
+  );
   const theme = useTheme();
   const isHomeFocused = useIsFocused();
+  useExchangeRateLink(
+    exchangeRateLink || legacyExchangeRateLink,
+    navigation,
+    isHomeFocused,
+  );
   const [refreshing, setRefreshing] = useState(false);
   const hasKeys = useAppSelector(selectHasHomeKeys);
   const {canPreloadReceive} = useAppSelector(selectHomeFlowPreloadEligibility);
@@ -854,6 +800,7 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
                     id="Home:linking-buttons"
                     onRender={logReactProfiler}>
                     <LinkingButtons
+                      tradeSource="HomeRoot"
                       receive={receiveLinkingButton}
                       send={sendLinkingButton}
                     />
@@ -923,16 +870,15 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
                     <HomeOffersSection />
                   </PerformanceProfiler>
                 ) : null}
-                {shouldActivateHomeDiscoverSection || !!currencyAbbreviation ? (
+                {shouldActivateHomeDiscoverSection ? (
                   <PerformanceProfiler
                     id="Home:exchange-rates"
                     onRender={logReactProfiler}>
-                    <HomeExchangeRatesSection
-                      currencyAbbreviation={currencyAbbreviation}
+                    <HomeWatchlistSection
                       navigation={navigation}
                       forceReloadOnMountRef={forceExchangeRatesReloadOnMountRef}
                       reloadRef={exchangeRatesReloadRef}
-                      active={isHomeFocused || !!currencyAbbreviation}
+                      active={isHomeFocused}
                       visible={shouldActivateHomeDiscoverSection}
                     />
                   </PerformanceProfiler>

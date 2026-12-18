@@ -1,3 +1,4 @@
+import {usePortfolioMarketKey} from '../../../../store/watchlist/coin-registry';
 import React, {useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
@@ -171,14 +172,16 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
   const hasAnyVisibleWalletBalance = useMemo(() => {
     return walletsHaveNonZeroLiveBalance(visibleWallets);
   }, [visibleWallets]);
+  const marketKey = usePortfolioMarketKey();
   const topAssetKeys = useMemo(() => {
     const allocationData = buildAllocationDataFromWalletRows(
       visibleWallets.map(toAllocationWallet),
       quoteCurrency,
+      {marketKey},
     );
 
     return allocationData.rows.slice(0, 4).map(row => row.key);
-  }, [quoteCurrency, visibleWallets]);
+  }, [marketKey, quoteCurrency, visibleWallets]);
   const legacyAssetRowsEnabled = !portfolioChartsEnabled;
   const legacyAssetRateRequests = useMemo(() => {
     if (!legacyAssetRowsEnabled) {
@@ -186,10 +189,11 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
     }
 
     return buildLegacyLastDayRateRequestsForAssetRows({
+      marketKey,
       wallets: visibleWallets,
       orderedAssetKeys: topAssetKeys,
     });
-  }, [legacyAssetRowsEnabled, topAssetKeys, visibleWallets]);
+  }, [marketKey, legacyAssetRowsEnabled, topAssetKeys, visibleWallets]);
   const legacyAssetBaselineRef = useRef({
     focusRefreshToken,
     quoteCurrency,
@@ -220,6 +224,7 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
   );
   const previewItems = useMemo(() => {
     return buildAssetPreviewRowItemsFromWallets({
+      marketKey,
       wallets: visibleWallets,
       quoteCurrency,
       orderedAssetKeys: topAssetKeys,
@@ -230,6 +235,7 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
       baselineTimestampMs: legacyAssetBaselineTimestampMs,
     });
   }, [
+    marketKey,
     legacyAssetBaselineTimestampMs,
     legacyAssetFiatRateSeriesCache,
     portfolioChartsEnabled,
@@ -245,6 +251,7 @@ const AssetsSection: React.FC<AssetsSectionProps> = ({
     hasAnyPortfolioData,
     presentationResetToken,
   } = usePortfolioAssetRows({
+    marketKey,
     gainLossMode,
     enabled: active && enabled && portfolioChartsEnabled,
     assetKeys: topAssetKeys,

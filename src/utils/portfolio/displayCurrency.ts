@@ -1,4 +1,4 @@
-import type {Rates} from '../../store/rate/rate.models';
+import type {Rate, Rates} from '../../store/rate/rate.models';
 import {getRateByCurrencyName} from '../helper-methods';
 import {
   CANONICAL_FIAT_QUOTE,
@@ -17,7 +17,7 @@ function getDirectSpotRate(args: {
   chain: string;
   tokenAddress?: string | null;
   quoteCurrency: string;
-}): number | undefined {
+}): Rate | undefined {
   const walletRates = getRateByCurrencyName(
     args.rates || {},
     args.currencyAbbreviation,
@@ -28,11 +28,11 @@ function getDirectSpotRate(args: {
     rate =>
       normalizeQuoteCurrency(rate?.code) ===
       normalizeQuoteCurrency(args.quoteCurrency),
-  )?.rate;
+  );
 
-  return typeof currentRate === 'number' &&
-    Number.isFinite(currentRate) &&
-    currentRate > 0
+  return currentRate &&
+    Number.isFinite(currentRate.rate) &&
+    currentRate.rate > 0
     ? currentRate
     : undefined;
 }
@@ -59,99 +59,58 @@ export function buildCommittedPortfolioHoldingsRevisionToken(args: {
     : 'uncommitted';
 }
 
-export function getUsdToTargetSpotFxRate(args: {
-  rates?: Rates;
-  quoteCurrency: string;
-  bridgeCoin?: string;
-}): number | undefined {
-  const quoteCurrency = resolveActivePortfolioDisplayQuoteCurrency({
-    quoteCurrency: args.quoteCurrency,
-  });
-  if (quoteCurrency === CANONICAL_FIAT_QUOTE) {
-    return 1;
-  }
+type FxArgs = {rates?: Rates; quoteCurrency: string; bridgeCoin?: string};
 
-  const bridgeCoin = String(args.bridgeCoin || FX_BRIDGE_COIN)
-    .trim()
-    .toLowerCase();
-  if (!bridgeCoin) {
-    return undefined;
-  }
+function getUsdConversion(args: FxArgs) {
+  const quoteCurrency =
+    normalizeQuoteCurrency(args.quoteCurrency) || CANONICAL_FIAT_QUOTE;
+  if (quoteCurrency === CANONICAL_FIAT_QUOTE) return {rate: 1};
 
-  const bridgeCanonicalRate = getDirectSpotRate({
+  const bridge = (args.bridgeCoin || FX_BRIDGE_COIN).trim().toLowerCase();
+  if (!bridge) return;
+  const asset = {
     rates: args.rates,
-    currencyAbbreviation: bridgeCoin,
-    chain: bridgeCoin,
+    currencyAbbreviation: bridge,
+    chain: bridge,
+  };
+  const usd = getDirectSpotRate({
+    ...asset,
     quoteCurrency: CANONICAL_FIAT_QUOTE,
   });
-  const bridgeTargetRate = getDirectSpotRate({
-    rates: args.rates,
-    currencyAbbreviation: bridgeCoin,
-    chain: bridgeCoin,
-    quoteCurrency,
-  });
-
-  if (
-    typeof bridgeCanonicalRate !== 'number' ||
-    !Number.isFinite(bridgeCanonicalRate) ||
-    bridgeCanonicalRate <= 0 ||
-    typeof bridgeTargetRate !== 'number' ||
-    !Number.isFinite(bridgeTargetRate) ||
-    bridgeTargetRate <= 0
-  ) {
-    return undefined;
-  }
-
-  // Rates are stored as fiat units per 1 coin, so USD->target is:
-  // (target fiat per BTC) / (USD per BTC).
-  return bridgeTargetRate / bridgeCanonicalRate;
+  const target = getDirectSpotRate({...asset, quoteCurrency});
+  if (!usd || !target) return;
+  return {
+    rate: target.rate / usd.rate,
+    ts: Math.min(usd.fetchedOn ?? usd.ts, target.fetchedOn ?? target.ts),
+  };
 }
 
-export function getAssetCurrentDisplayQuoteRate(args: {
+export function getUsdToTargetSpotFxRate(args: FxArgs): number | undefined {
+  return getUsdConversion(args)?.rate;
+}
+
+type DisplayQuoteArgs = {
   rates?: Rates;
   currencyAbbreviation: string;
   chain: string;
   tokenAddress?: string | null;
   quoteCurrency: string;
-}): number | undefined {
-  const quoteCurrency = resolveActivePortfolioDisplayQuoteCurrency({
-    quoteCurrency: args.quoteCurrency,
-  });
-  const canonicalRate = getDirectSpotRate({
-    rates: args.rates,
-    currencyAbbreviation: args.currencyAbbreviation,
-    chain: args.chain,
-    tokenAddress: args.tokenAddress,
-    quoteCurrency: CANONICAL_FIAT_QUOTE,
-  });
+};
 
-  if (
-    typeof canonicalRate !== 'number' ||
-    !Number.isFinite(canonicalRate) ||
-    canonicalRate <= 0
-  ) {
-    return undefined;
-  }
+export function getAssetCurrentDisplayQuote(args: DisplayQuoteArgs) {
+  const usd = getDirectSpotRate({...args, quoteCurrency: CANONICAL_FIAT_QUOTE});
+  if (!usd) return;
+  const fx = getUsdConversion(args);
+  if (!fx) return;
+  const rate = usd.rate * fx.rate;
+  if (!Number.isFinite(rate) || rate <= 0) return;
+  // A converted quote is only as current as its oldest input.
+  const ts = usd.fetchedOn ?? usd.ts;
+  return {rate, ts: Math.min(ts, fx.ts ?? ts)};
+}
 
-  if (quoteCurrency === CANONICAL_FIAT_QUOTE) {
-    return canonicalRate;
-  }
-
-  const usdToTargetFx = getUsdToTargetSpotFxRate({
-    rates: args.rates,
-    quoteCurrency,
-  });
-
-  if (
-    typeof usdToTargetFx !== 'number' ||
-    !Number.isFinite(usdToTargetFx) ||
-    usdToTargetFx <= 0
-  ) {
-    return undefined;
-  }
-
-  const derivedRate = canonicalRate * usdToTargetFx;
-  return Number.isFinite(derivedRate) && derivedRate > 0
-    ? derivedRate
-    : undefined;
+export function getAssetCurrentDisplayQuoteRate(
+  args: DisplayQuoteArgs,
+): number | undefined {
+  return getAssetCurrentDisplayQuote(args)?.rate;
 }

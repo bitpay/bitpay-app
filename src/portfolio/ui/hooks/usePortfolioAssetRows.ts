@@ -1,9 +1,12 @@
+import {
+  portfolioAssetKey,
+  type PortfolioMarketKey,
+} from '../../../utils/portfolio/assetGroup';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {AssetRowItem, GainLossMode} from '../../../utils/portfolio/assets';
 import {
   buildAssetFiatPriorityByKey,
   buildWalletIdsByAssetGroupKey,
-  getPortfolioWalletCurrencyAbbreviationLower,
   getPopulateLoadingByAssetKey,
   getVisibleWalletsFromKeys,
   hasCompletedPopulateForWalletIds,
@@ -44,6 +47,7 @@ type Args = {
   gainLossMode: GainLossMode;
   keyId?: string;
   assetKeys?: string[];
+  marketKey?: PortfolioMarketKey;
   externalRefreshToken?: string | number;
   enabled?: boolean;
 };
@@ -278,6 +282,7 @@ export function usePortfolioAssetRows({
   gainLossMode,
   keyId,
   assetKeys,
+  marketKey,
   externalRefreshToken,
   enabled,
 }: Args): Result {
@@ -303,7 +308,7 @@ export function usePortfolioAssetRows({
   ) as Record<string, Key>;
   const assetKeyFilter = useMemo(() => {
     const normalized = (assetKeys || [])
-      .map(key => String(key || '').toLowerCase())
+      .map(key => (key?.includes(':') ? key : String(key || '').toLowerCase()))
       .filter(Boolean);
     return normalized.length ? new Set(normalized) : undefined;
   }, [assetKeys]);
@@ -345,9 +350,7 @@ export function usePortfolioAssetRows({
         continue;
       }
 
-      const groupKey = String(
-        storedWallet.summary.currencyAbbreviation || '',
-      ).toLowerCase();
+      const groupKey = portfolioAssetKey(storedWallet.summary, marketKey);
       if (!groupKey || assetKeyFilter?.has(groupKey) === false) {
         continue;
       }
@@ -359,7 +362,7 @@ export function usePortfolioAssetRows({
 
     const eligibleWalletsByKey = new Map<string, typeof eligibleWallets>();
     for (const wallet of eligibleWallets || []) {
-      const groupKey = getPortfolioWalletCurrencyAbbreviationLower(wallet);
+      const groupKey = portfolioAssetKey(wallet, marketKey);
       if (!groupKey || assetKeyFilter?.has(groupKey) === false) {
         continue;
       }
@@ -421,7 +424,8 @@ export function usePortfolioAssetRows({
       nextSpecs.push({
         key: groupKey,
         assetKey: groupKey,
-        currencyAbbreviation: groupKey,
+        currencyAbbreviation:
+          representative.summary.currencyAbbreviation.toLowerCase(),
         chain: representative.summary.chain,
         tokenAddress: representative.summary.tokenAddress,
         storedWallets: groupStoredWallets,
@@ -458,7 +462,8 @@ export function usePortfolioAssetRows({
             spec: {
               key: groupKey,
               assetKey: groupKey,
-              currencyAbbreviation: groupKey,
+              currencyAbbreviation:
+                representative.summary.currencyAbbreviation.toLowerCase(),
               storedWallets: groupStoredWallets,
               walletIds: storedWalletIds,
               storedWalletIds,
@@ -479,6 +484,7 @@ export function usePortfolioAssetRows({
 
     const priorityByKey = buildAssetFiatPriorityByKey(
       eligibleWallets?.length ? eligibleWallets : wallets,
+      marketKey,
     );
 
     return nextSpecs.sort((left, right) => {
@@ -503,6 +509,7 @@ export function usePortfolioAssetRows({
     analysisEnabled,
     asOfMs,
     assetKeyFilter,
+    marketKey,
     committedPortfolioRevisionToken,
     currentRatesByAssetId,
     eligibleWallets,
@@ -530,8 +537,15 @@ export function usePortfolioAssetRows({
       currentRatesByAssetId,
       gainLossMode,
       collapseAcrossChains: true,
+      marketKey,
     }).filter(row => !assetKeyFilter || assetKeyFilter.has(row.key));
-  }, [assetKeyFilter, currentRatesByAssetId, gainLossMode, storedWallets]);
+  }, [
+    assetKeyFilter,
+    currentRatesByAssetId,
+    gainLossMode,
+    storedWallets,
+    marketKey,
+  ]);
   const items = useMemo(() => {
     if (!analysisEnabled) {
       return [];
@@ -557,10 +571,12 @@ export function usePortfolioAssetRows({
     return sortAssetRowItemsByAssetFiatPriority({
       items: nextItems,
       wallets,
+      marketKey,
     });
   }, [
     analysisEnabled,
     shellMetrics,
+    marketKey,
     quoteCurrency,
     summaryStatesByKey,
     wallets,
@@ -611,8 +627,8 @@ export function usePortfolioAssetRows({
       return undefined;
     }
 
-    return buildWalletIdsByAssetGroupKey(wallets);
-  }, [populateStatus?.inProgress, wallets]);
+    return buildWalletIdsByAssetGroupKey(wallets, marketKey);
+  }, [populateStatus?.inProgress, wallets, marketKey]);
 
   const populateLoadingByKeyPrevRef = useRef<{
     clearEpoch: number;

@@ -1,5 +1,8 @@
 import type {FiatRateSeries} from '../../../rate/rate.models';
-import {getFiatRateSeriesCacheKey} from '../../../../portfolio/core/fiatRatesShared';
+import {
+  getFiatRateSeriesCacheKey,
+  MARKET_QUOTE_MAX_AGE_MS,
+} from '../../../../portfolio/core/fiatRatesShared';
 import type {FiatRateCacheRequest} from '../../../../portfolio/core/fiatRatesShared';
 
 /**
@@ -25,7 +28,7 @@ export const TOKEN_PRICE_MAX_DEVIATION = 0.2;
  * The overridden rate is what every balance and Send's fiat-to-crypto amount
  * entry use, which is why the window is kept tight.
  */
-export const TOKEN_PRICE_REFERENCE_MAX_AGE_MS = 10 * 60 * 1000;
+export const TOKEN_PRICE_REFERENCE_MAX_AGE_MS = MARKET_QUOTE_MAX_AGE_MS;
 
 /** Rate-series cache entries younger than this are reused, not refetched. */
 export const TOKEN_PRICE_REFERENCE_CACHE_MAX_AGE_MS = 5 * 60 * 1000;
@@ -43,6 +46,7 @@ export type TokenPriceReference = {
    * already be minutes old when it is loaded from the rate-series cache.
    */
   asOfMs?: number;
+  previousAsOfMs?: number;
 };
 
 export type TokenPriceRef = {
@@ -68,17 +72,25 @@ export const getTokenPriceReferenceFromSeries = (
       point.rate > 0,
   );
   const last = points[points.length - 1];
-  if (!last || nowMs - last.ts > TOKEN_PRICE_REFERENCE_MAX_AGE_MS) {
+  if (
+    !last ||
+    last.ts > nowMs ||
+    nowMs - last.ts > TOKEN_PRICE_REFERENCE_MAX_AGE_MS
+  ) {
     return undefined;
   }
-  const first = points[0];
+  // A partial 1D series can provide a price without a 24-hour comparison.
+  const yesterday = nowMs - 24 * 60 * 60 * 1000;
+  const first = points.find(
+    point => Math.abs(point.ts - yesterday) <= TOKEN_PRICE_REFERENCE_MAX_AGE_MS,
+  );
   return {
     usdPrice: last.rate,
     asOfMs: last.ts,
-    percentChange:
-      first && first !== last
-        ? ((last.rate - first.rate) / first.rate) * 100
-        : undefined,
+    previousAsOfMs: first?.ts,
+    percentChange: first
+      ? ((last.rate - first.rate) / first.rate) * 100
+      : undefined,
   };
 };
 
@@ -88,9 +100,9 @@ export const getTokenPriceReferenceFromSeries = (
  */
 export const guardTokenUsdPrice = (args: {
   usdPrice: number;
-  percentChange: number;
+  percentChange?: number;
   reference?: TokenPriceReference;
-}): {usdPrice: number; percentChange: number; replaced: boolean} => {
+}): TokenPriceReference & {replaced: boolean} => {
   const {reference} = args;
   const deviation =
     reference && reference.usdPrice > 0
@@ -103,12 +115,9 @@ export const guardTokenUsdPrice = (args: {
       replaced: false,
     };
   }
-  return {
-    usdPrice: reference.usdPrice,
-    // The live 24 h change was computed against the same wrong price.
-    percentChange: reference.percentChange ?? 0,
-    replaced: true,
-  };
+  // The live change belongs to the rejected price. Keep the reference's
+  // timestamps and leave an unknown comparison missing.
+  return {...reference, replaced: true};
 };
 
 /**
@@ -201,6 +210,7 @@ export const getCachedTokenPriceReference = (
   if (
     !entry ||
     asOfMs === undefined ||
+    asOfMs > nowMs ||
     nowMs - asOfMs > TOKEN_PRICE_REFERENCE_MAX_AGE_MS
   ) {
     return undefined;

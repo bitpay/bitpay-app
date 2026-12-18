@@ -1,3 +1,9 @@
+import {matchesTokenContract} from '../../store/watchlist/coins';
+import {
+  addPortfolioAmount,
+  portfolioAssetKey,
+  type PortfolioMarketKey,
+} from './assetGroup';
 import {Network} from '../../constants';
 import type {HomeCarouselConfig} from '../../store/app/app.models';
 import type {
@@ -396,6 +402,7 @@ export const sortAssetRowItemsByHasRate = (
 
 const buildAssetFiatPriorityEntries = (
   wallets: Wallet[] | undefined,
+  marketKey?: PortfolioMarketKey,
 ): Array<{
   wallet: Wallet;
   index: number;
@@ -405,17 +412,18 @@ const buildAssetFiatPriorityEntries = (
   return (wallets || []).map((wallet, index) => ({
     wallet,
     index,
-    groupKey: getPortfolioWalletCurrencyAbbreviationLower(wallet),
+    groupKey: portfolioAssetKey(wallet, marketKey),
     fiatBalance: Math.max(0, toNumber(wallet.balance?.fiat)),
   }));
 };
 
 export const buildAssetFiatPriorityByKey = (
   wallets: Wallet[] | undefined,
+  marketKey?: PortfolioMarketKey,
 ): Record<string, {fiatBalance: number; firstIndex: number}> => {
   const out: Record<string, {fiatBalance: number; firstIndex: number}> = {};
 
-  for (const item of buildAssetFiatPriorityEntries(wallets)) {
+  for (const item of buildAssetFiatPriorityEntries(wallets, marketKey)) {
     if (!item.groupKey) {
       continue;
     }
@@ -437,10 +445,14 @@ export const buildAssetFiatPriorityByKey = (
 };
 
 export const sortAssetRowItemsByAssetFiatPriority = (args: {
+  marketKey?: PortfolioMarketKey;
   items: AssetRowItem[];
   wallets: Wallet[] | undefined;
 }): AssetRowItem[] => {
-  const priorityByKey = buildAssetFiatPriorityByKey(args.wallets);
+  const priorityByKey = buildAssetFiatPriorityByKey(
+    args.wallets,
+    args.marketKey,
+  );
   const indexedItems = (args.items || []).map((item, index) => ({
     item,
     index,
@@ -474,7 +486,7 @@ type AssetPreviewGroup = {
   chain: string;
   tokenAddress?: string;
   representativeWallet: Wallet;
-  representativeUnitDecimals: number;
+  decimals: number;
   fiatValue: number;
   lastDayFiatValue: number;
   totalAtomic: bigint;
@@ -484,11 +496,12 @@ type AssetPreviewGroup = {
 const buildAssetPreviewGroupsFromWallets = (args: {
   wallets: Wallet[] | undefined;
   orderedAssetKeys?: string[];
+  marketKey?: PortfolioMarketKey;
 }): AssetPreviewGroup[] => {
   const groupByKey = new Map<string, AssetPreviewGroup>();
 
   for (const [index, wallet] of (args.wallets || []).entries()) {
-    const key = getPortfolioWalletCurrencyAbbreviationLower(wallet);
+    const key = portfolioAssetKey(wallet, args.marketKey);
     if (!key) {
       continue;
     }
@@ -505,11 +518,12 @@ const buildAssetPreviewGroupsFromWallets = (args: {
     if (!existing) {
       groupByKey.set(key, {
         key,
-        currencyAbbreviation: key,
+        currencyAbbreviation:
+          getPortfolioWalletCurrencyAbbreviationLower(wallet),
         chain: getPortfolioWalletChain(wallet),
         tokenAddress: getPortfolioWalletTokenAddress(wallet),
         representativeWallet: wallet,
-        representativeUnitDecimals: unitDecimals,
+        decimals: unitDecimals,
         fiatValue,
         lastDayFiatValue,
         totalAtomic: atomicBalance,
@@ -520,7 +534,7 @@ const buildAssetPreviewGroupsFromWallets = (args: {
 
     existing.fiatValue += fiatValue;
     existing.lastDayFiatValue += lastDayFiatValue;
-    existing.totalAtomic += atomicBalance;
+    addPortfolioAmount(existing, atomicBalance, unitDecimals);
     existing.firstIndex = Math.min(existing.firstIndex, index);
 
     const shouldPromoteRepresentative =
@@ -533,7 +547,6 @@ const buildAssetPreviewGroupsFromWallets = (args: {
       existing.chain = getPortfolioWalletChain(wallet);
       existing.tokenAddress = getPortfolioWalletTokenAddress(wallet);
       existing.representativeWallet = wallet;
-      existing.representativeUnitDecimals = unitDecimals;
     }
   }
 
@@ -541,7 +554,11 @@ const buildAssetPreviewGroupsFromWallets = (args: {
   const groupsByKey = new Map(groups.map(group => [group.key, group]));
   const orderedGroups = Array.isArray(args.orderedAssetKeys)
     ? args.orderedAssetKeys
-        ?.map(key => groupsByKey.get(String(key || '').toLowerCase()))
+        ?.map(key =>
+          groupsByKey.get(
+            key?.includes(':') ? key : String(key || '').toLowerCase(),
+          ),
+        )
         .filter(
           (group): group is NonNullable<typeof group> =>
             !!group && group.fiatValue > 0,
@@ -563,11 +580,13 @@ const buildAssetPreviewGroupsFromWallets = (args: {
 export const buildLegacyLastDayRateRequestsForAssetRows = (args: {
   wallets: Wallet[] | undefined;
   orderedAssetKeys?: string[];
+  marketKey?: PortfolioMarketKey;
 }): FiatRateCacheRequest[] => {
   return buildLegacyLastDayRateRequestsForAssetIdentities(
     buildAssetPreviewGroupsFromWallets({
       wallets: args.wallets,
       orderedAssetKeys: args.orderedAssetKeys,
+      marketKey: args.marketKey,
     }).filter(group => group.fiatValue > 0),
   );
 };
@@ -576,6 +595,7 @@ export const buildAssetPreviewRowItemsFromWallets = (args: {
   wallets: Wallet[] | undefined;
   quoteCurrency?: string;
   orderedAssetKeys?: string[];
+  marketKey?: PortfolioMarketKey;
   showScopedPnlLoading?: boolean;
   includeLegacyLastDayPnl?: boolean;
   rates?: Rates;
@@ -588,6 +608,7 @@ export const buildAssetPreviewRowItemsFromWallets = (args: {
   const orderedGroups = buildAssetPreviewGroupsFromWallets({
     wallets: args.wallets,
     orderedAssetKeys: args.orderedAssetKeys,
+    marketKey: args.marketKey,
   });
 
   return orderedGroups.map(group => {
@@ -616,8 +637,8 @@ export const buildAssetPreviewRowItemsFromWallets = (args: {
       name: formatCurrencyAbbreviation(group.currencyAbbreviation),
       cryptoAmount: formatBigIntDecimal(
         group.totalAtomic,
-        group.representativeUnitDecimals,
-        Math.min(group.representativeUnitDecimals, 8),
+        group.decimals,
+        Math.min(group.decimals, 8),
       ),
       fiatAmount: formatFiatAmount(group.fiatValue, quoteCurrency, {
         customPrecision: 'minimal',
@@ -1077,6 +1098,7 @@ export const getVisibleWalletsFromKeys = (
 
 export const buildWalletIdsByAssetGroupKey = (
   wallets: Wallet[] | undefined,
+  marketKey?: PortfolioMarketKey,
 ): Record<string, string[]> => {
   const map: Record<string, string[]> = {};
   for (const w of wallets || []) {
@@ -1085,7 +1107,7 @@ export const buildWalletIdsByAssetGroupKey = (
       continue;
     }
 
-    const groupKey = getPortfolioWalletCurrencyAbbreviationLower(w);
+    const groupKey = portfolioAssetKey(w, marketKey);
     if (!id || !groupKey) {
       continue;
     }
@@ -1374,40 +1396,26 @@ export const walletsHaveNonZeroLiveBalance = (
 export const getWalletsMatchingExchangeRateAsset = (args: {
   wallets: Wallet[] | undefined;
   currencyAbbreviation?: string;
+  chain?: string;
   tokenAddress?: string;
+  confirmedMarketKey?: PortfolioMarketKey;
   includeZeroBalance?: boolean;
 }): Wallet[] => {
-  const targetCurrencyAbbreviation = (
-    args.currencyAbbreviation || ''
-  ).toLowerCase();
-  if (!targetCurrencyAbbreviation) {
+  if (!args.currencyAbbreviation || (args.tokenAddress && !args.chain))
     return [];
-  }
-
-  const isTokenSelection = !!toOptionalString(args.tokenAddress);
-
+  const group = portfolioAssetKey(args, args.confirmedMarketKey);
   return (args.wallets || [])
     .filter(w => w.network !== Network.testnet)
     .filter(wallet =>
       args.includeZeroBalance ? true : walletHasNonZeroLiveBalance(wallet),
     )
-    .filter(wallet => {
-      const matchesCurrency =
-        getPortfolioWalletCurrencyAbbreviationLower(wallet) ===
-        targetCurrencyAbbreviation;
-      if (!matchesCurrency) {
-        return false;
-      }
-
-      // Asset rows are collapsed across chains. For token assets (like USDC),
-      // aggregate all token wallets with the same ticker across supported
-      // chains instead of narrowing to a single token contract.
-      if (isTokenSelection) {
-        return !!getPortfolioWalletTokenAddress(wallet);
-      }
-
-      return true;
-    });
+    .filter(
+      wallet =>
+        (args.tokenAddress &&
+          args.chain &&
+          matchesTokenContract(args.chain, args.tokenAddress, wallet)) ||
+        portfolioAssetKey(wallet, args.confirmedMarketKey) === group,
+    );
 };
 
 export const getPopulateLoadingByAssetKey = (args: {
