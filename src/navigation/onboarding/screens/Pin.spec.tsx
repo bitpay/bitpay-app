@@ -96,16 +96,29 @@ describe('Pin', () => {
     },
   );
 
-  it('prompts for biometrics when tapped before sensor detection finishes', async () => {
-    mockIsSensorAvailable.mockReturnValueOnce(new Promise(() => {}));
-    mockSimplePrompt.mockResolvedValue({success: true});
+  it('keeps the biometric button loading until sensor detection finishes', async () => {
+    let finishDetection: (result: object) => void = () => {};
+    mockIsSensorAvailable.mockReturnValueOnce(
+      new Promise(resolve => {
+        finishDetection = resolve;
+      }),
+    );
     const navigation = {replace: jest.fn(), isFocused: () => true};
     const {getByTestId} = renderPin(navigation);
 
-    await act(async () => fireEvent.press(getByTestId('biometric-button')));
+    expect(getByTestId('biometric-button').props.state).toBe('loading');
+    expect(getByTestId('biometric-button').props.accessibilityLabel).toBe(
+      'Loading',
+    );
 
-    expect(mockSimplePrompt).toHaveBeenCalledTimes(1);
-    expect(navigation.replace).toHaveBeenCalledWith('TermsOfUse');
+    await act(async () =>
+      finishDetection({available: true, biometryType: 'FaceID'}),
+    );
+
+    expect(getByTestId('biometric-button').props.state).toBeUndefined();
+    expect(getByTestId('biometric-button').props.accessibilityLabel).toBe(
+      'Enable Face ID',
+    );
   });
 
   it('skips to the terms when the app lock is already set up', () => {

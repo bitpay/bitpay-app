@@ -116,6 +116,7 @@ const PinScreen = ({
     return null;
   }
 
+  const detectingBiometry = biometryType === undefined;
   const enableLabel =
     biometryType === BiometryTypes.FaceID
       ? t('Enable Face ID')
@@ -148,6 +149,10 @@ const PinScreen = ({
           <>
             <Button
               testID="biometric-button"
+              accessibilityLabel={
+                detectingBiometry ? t('Loading') : enableLabel
+              }
+              state={detectingBiometry ? 'loading' : undefined}
               disabled={checkingBiometry}
               onPress={onSetBiometricPress}>
               {enableLabel}
