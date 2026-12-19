@@ -106,7 +106,11 @@ const PinScreen = ({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : JSON.stringify(err);
       logger.error(`[Biometrics] failed with error: ${errMsg}`);
-      dispatch(showBottomNotificationModal(BiometricErrorNotification(errMsg)));
+      if (navigation.isFocused()) {
+        dispatch(
+          showBottomNotificationModal(BiometricErrorNotification(errMsg)),
+        );
+      }
     } finally {
       setCheckingBiometry(false);
     }
