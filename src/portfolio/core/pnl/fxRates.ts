@@ -33,21 +33,6 @@ function normalizePoints(
     .sort((a, b) => a.ts - b.ts);
 }
 
-function makeNearestRateGetter(
-  pointsRaw: FiatRatePoint[],
-): (ts: number) => number | undefined {
-  'worklet';
-
-  const points = normalizePoints(pointsRaw);
-  const nearest = makeNearestFinder(points);
-
-  return (targetTs: number) => {
-    'worklet';
-
-    return nearest(targetTs)?.rate;
-  };
-}
-
 function getSeriesFromCache(args: {
   fiatRateSeriesCache: FiatRateSeriesCache;
   quoteCurrency: string;
@@ -78,6 +63,7 @@ function deriveTargetSeries(args: {
   baseCoinSeries: FiatRateSeries;
   bridgeTargetSeries: FiatRateSeries;
   bridgeCanonicalSeries: FiatRateSeries;
+  maxPointSkewMs?: number;
 }): FiatRateSeries | null {
   'worklet';
 
@@ -106,25 +92,29 @@ function deriveTargetSeries(args: {
   )
     return null;
 
-  const bridgeTargetRateAt = makeNearestRateGetter(bridgeTargetPoints);
-  const bridgeCanonicalRateAt = makeNearestRateGetter(bridgeCanonicalPoints);
+  const targetAt = makeNearestFinder(bridgeTargetPoints);
+  const canonicalAt = makeNearestFinder(bridgeCanonicalPoints);
 
   const derivedPoints: FiatRatePoint[] = [];
   for (const p of basePoints) {
-    const bridgeTargetRate = bridgeTargetRateAt(p.ts);
-    const bridgeCanonicalRate = bridgeCanonicalRateAt(p.ts);
-    if (
-      !Number.isFinite(bridgeTargetRate) ||
-      !Number.isFinite(bridgeCanonicalRate) ||
-      (bridgeCanonicalRate as number) <= 0
-    ) {
+    const target = targetAt(p.ts);
+    const canonical = canonicalAt(p.ts);
+    if (!target || !canonical || canonical.rate <= 0 || target.rate <= 0)
       continue;
-    }
 
-    const rate =
-      (p.rate * (bridgeTargetRate as number)) / (bridgeCanonicalRate as number);
+    let ts = p.ts;
+    if (args.maxPointSkewMs != null) {
+      // Keep the oldest input's time so an FX quote expires even when
+      // the asset continues to receive new samples.
+      ts = Math.min(p.ts, target.ts, canonical.ts);
+      if (Math.max(p.ts, target.ts, canonical.ts) - ts > args.maxPointSkewMs)
+        continue;
+    }
+    const rate = (p.rate * target.rate) / canonical.rate;
     if (!Number.isFinite(rate)) continue;
-    derivedPoints.push({ts: p.ts, rate});
+    const last = derivedPoints[derivedPoints.length - 1];
+    if (last && last.ts === ts) last.rate = rate;
+    else derivedPoints.push({ts, rate});
   }
 
   if (!derivedPoints.length) return null;
@@ -149,6 +139,7 @@ export async function getFiatRateSeriesWithFx(args: {
   canonicalQuote?: string;
   bridgeCoin?: string;
   preferDirectTargetSeries?: boolean;
+  maxPointSkewMs?: number;
 }): Promise<FiatRateSeries | null> {
   'worklet';
 
@@ -211,6 +202,7 @@ export async function getFiatRateSeriesWithFx(args: {
     baseCoinSeries,
     bridgeTargetSeries,
     bridgeCanonicalSeries,
+    maxPointSkewMs: args.maxPointSkewMs,
   });
 }
 
@@ -224,6 +216,7 @@ export function getFiatRateSeriesFromCacheWithFx(args: {
   canonicalQuote?: string;
   bridgeCoin?: string;
   preferDirectTargetSeries?: boolean;
+  maxPointSkewMs?: number;
 }): FiatRateSeries | null {
   'worklet';
 
@@ -287,5 +280,6 @@ export function getFiatRateSeriesFromCacheWithFx(args: {
     baseCoinSeries,
     bridgeTargetSeries,
     bridgeCanonicalSeries,
+    maxPointSkewMs: args.maxPointSkewMs,
   });
 }

@@ -1,3 +1,4 @@
+import type {PortfolioMarketKey} from '../../../../utils/portfolio/assetGroup';
 import {
   buildBalanceHistoryChartChangeRowData,
   type ChangeRowData,
@@ -29,12 +30,14 @@ export const buildAssetBalanceHistoryIdleSummary = (args: {
   rangeLabel: string;
   gainLossMode: GainLossMode;
   assetKey?: string;
+  marketKey?: PortfolioMarketKey;
 }): AssetBalanceHistoryIdleSummary => {
   const rows = buildAssetRowMetricsFromAnalysis({
     storedWallets: args.storedWallets,
     analysis: args.analysis,
     gainLossMode: args.gainLossMode,
     collapseAcrossChains: true,
+    marketKey: args.marketKey,
   });
   const normalizedAssetKey = String(args.assetKey || '').toLowerCase();
   const row =

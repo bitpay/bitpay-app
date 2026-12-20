@@ -1,3 +1,7 @@
+import {
+  tradeSourceProperties,
+  type TradeSource,
+} from '../../../../store/analytics/trade-source';
 import React, {useEffect, useRef, useState} from 'react';
 import {ScrollView, StyleSheet, View, ViewProps} from 'react-native';
 import {
@@ -169,6 +173,7 @@ const ScanButtonContainer: React.FC<
 );
 
 export interface SimplexSellCheckoutProps {
+  tradeSource?: TradeSource;
   simplexQuoteOffer: SellCryptoOffer;
   wallet: Wallet;
   amount: number;
@@ -184,6 +189,7 @@ let countDown: NodeJS.Timeout | undefined;
 const SimplexSellCheckout: React.FC = () => {
   let {
     params: {
+      tradeSource,
       simplexQuoteOffer,
       wallet,
       amount,
@@ -567,6 +573,7 @@ const SimplexSellCheckout: React.FC = () => {
 
       dispatch(
         Analytics.track('Successful Crypto Sell', {
+          ...tradeSourceProperties(tradeSource),
           coin: wallet.currencyAbbreviation.toLowerCase(),
           chain: wallet.chain.toLowerCase(),
           amount: amountExpected,

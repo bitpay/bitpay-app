@@ -19,12 +19,6 @@ jest.mock('../../../../managers/TokenManager', () => ({
   tokenManager: {getTokenOptions: () => ({tokenOptionsByAddress: {}})},
 }));
 
-const mockStartTSSSigning = jest.fn();
-jest.mock('../tss-send/tss-send', () => ({
-  ...jest.requireActual('../tss-send/tss-send'),
-  startTSSSigning: (...args: any[]) => mockStartTSSSigning(...args),
-}));
-
 jest.mock('../status/status', () => ({
   ...jest.requireActual('../status/status'),
   startUpdateWalletStatus: jest.fn(() => ({type: 'TEST/UPDATE_WALLET_STATUS'})),
@@ -46,10 +40,11 @@ import {
 } from './send';
 import * as Root from '../../../../Root';
 import * as PayPro from '../paypro/paypro';
+import * as TssSend from '../tss-send/tss-send';
 import {ethers} from 'ethers';
 import {abiERC20} from '../../../../navigation/wallet-connect/constants/abis/abi-erc20';
 import {Request} from '@bitpay-labs/bitcore-wallet-client/ts_build/src/lib/request';
-import {Wallet} from '../../wallet.models';
+import {TransactionProposal, Wallet} from '../../wallet.models';
 
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111';
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222';
@@ -303,9 +298,16 @@ describe('hardware wallet keys', () => {
 });
 
 describe('publishAndSign with a TSS key', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('reports TSS progress complete without broadcasting again when the proposal is already broadcasted', async () => {
     const broadcasted = {id: 'txp1', status: 'broadcasted', txid: 'tx1'};
-    mockStartTSSSigning.mockReturnValue(() => Promise.resolve(broadcasted));
+    // send and tss-send import each other. Spy only after both have initialized.
+    jest
+      .spyOn(TssSend, 'startTSSSigning')
+      .mockReturnValue(async () => broadcasted as TransactionProposal);
     const store = configureTestStore({});
     const wallet = {
       id: 'tss-wallet',
@@ -327,6 +329,7 @@ describe('publishAndSign with a TSS key', () => {
     );
 
     expect(result).toBe(broadcasted);
+    expect(TssSend.startTSSSigning).toHaveBeenCalledTimes(1);
     expect(onStatusChange).toHaveBeenCalledWith('complete');
     expect(wallet.broadcastTxProposal).not.toHaveBeenCalled();
   });
@@ -452,6 +455,30 @@ describe('sendCrypto', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
+
+  it.each([undefined, ACCOUNT_B])(
+    'keeps the chart asset through No funds and Add funds (%s)',
+    tokenAddress => {
+      const navigate = jest
+        .spyOn(Root.navigationRef, 'navigate')
+        .mockImplementation(() => undefined);
+      const state = getState();
+      state.WALLET.keys['key-1'].wallets[0].balance.sat = 0;
+      const dispatchSpy = jest.fn();
+      const asset = {
+        currencyAbbreviation: tokenAddress ? 'usdc' : 'eth',
+        chain: 'eth',
+        tokenAddress,
+      };
+      sendCrypto('ExchangeRate', asset)(dispatchSpy, () => state, undefined);
+      dispatchSpy.mock.calls[0][0].payload.actions[0].action();
+      expect(navigate).toHaveBeenCalledWith('BuyAndSellRoot', {
+        context: 'buyCrypto',
+        ...asset,
+        tokenAddress: tokenAddress ?? null,
+      });
+    },
+  );
 
   it('opens the global Send To screen when no asset is preselected', () => {
     const navigateSpy = jest

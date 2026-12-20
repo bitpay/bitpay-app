@@ -1,6 +1,8 @@
+import {type TradeSource} from '../../analytics/trade-source';
 import {PaymentMethodKey} from '../../../navigation/services/buy-crypto/constants/BuyCryptoConstants';
 
 export interface RampPaymentData {
+  tradeSource?: TradeSource;
   address: string;
   chain: string;
   created_on: number;

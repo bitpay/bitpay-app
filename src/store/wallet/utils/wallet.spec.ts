@@ -1447,6 +1447,28 @@ describe('buildUIFormattedWallet', () => {
     expect(result.chain).toBe('btc');
   });
 
+  it.each([true, false])(
+    'preserves the Solana mint exactly when skipping fiat is %s',
+    skipFiat => {
+      const tokenAddress = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+      const wallet = {
+        ...makeFullWallet(),
+        chain: 'sol',
+        currencyAbbreviation: 'usdc',
+        tokenAddress,
+      };
+      const row = buildUIFormattedWallet(
+        wallet,
+        'USD',
+        {},
+        jest.fn(() => 0) as any,
+        undefined,
+        skipFiat,
+      );
+      expect(row.tokenAddress).toBe(tokenAddress);
+    },
+  );
+
   it('includes fiat balance calculations when skipFiatCalculations is false', () => {
     const dispatch = makeDispatch() as any;
     const wallet = makeFullWallet();

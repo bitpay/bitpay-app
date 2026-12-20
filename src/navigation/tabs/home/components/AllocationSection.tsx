@@ -1,3 +1,4 @@
+import {usePortfolioMarketKey} from '../../../../store/watchlist/coin-registry';
 import React, {useMemo} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
@@ -571,12 +572,14 @@ const AllocationSection: React.FC = () => {
     });
   }, [visibleWallets]);
 
+  const marketKey = usePortfolioMarketKey();
   const allocationData = useMemo(() => {
     return buildAllocationDataFromWalletRows(
       walletRows,
       defaultAltCurrency.isoCode,
+      {marketKey},
     );
-  }, [defaultAltCurrency.isoCode, walletRows]);
+  }, [marketKey, defaultAltCurrency.isoCode, walletRows]);
 
   return (
     <Container>

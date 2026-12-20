@@ -5,6 +5,13 @@ import {
   ContentCardBase,
 } from '@braze/react-native-sdk';
 
+// The app generates a UUID v4 before the device is paired with a BitPay ID.
+export const isAnonymousBrazeEid = (eid: string | undefined): boolean =>
+  !!eid &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    eid,
+  );
+
 export const DEFAULT_CONTENT_CARD_BASE: ContentCardBase = {
   id: '',
   created: 0,

@@ -1,3 +1,4 @@
+import {type TradeSource} from '../../store/analytics/trade-source';
 import React from 'react';
 import {Theme} from '@react-navigation/native';
 import Backup, {BackupParamList} from './screens/Backup';
@@ -218,6 +219,7 @@ export type WalletGroupParamList = {
   Addresses: {keyId: string; walletId: string; copayerId?: string};
   AllAddresses: AllAddressesParamList;
   ExchangeRate: {
+    tradeSource?: TradeSource;
     currencyName: string;
     currencyAbbreviation: string;
     chain: string;

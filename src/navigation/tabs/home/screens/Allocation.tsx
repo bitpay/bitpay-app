@@ -1,3 +1,4 @@
+import {usePortfolioMarketKey} from '../../../../store/watchlist/coin-registry';
 import React, {useCallback, useLayoutEffect, useMemo} from 'react';
 import {ImageRequireSource, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
@@ -362,12 +363,14 @@ const Allocation: React.FC<Props> = ({navigation, route}) => {
     route.params?.keyId,
   ]);
 
+  const marketKey = usePortfolioMarketKey();
   const allocationData = useMemo(() => {
     return buildAllocationDataFromWalletRows(
       walletRows,
       defaultAltCurrency.isoCode,
+      {marketKey},
     );
-  }, [defaultAltCurrency.isoCode, walletRows]);
+  }, [marketKey, defaultAltCurrency.isoCode, walletRows]);
 
   const listHeaderComponent = useMemo(() => {
     return (

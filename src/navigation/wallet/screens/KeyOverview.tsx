@@ -1,3 +1,4 @@
+import {usePortfolioMarketKey} from '../../../store/watchlist/coin-registry';
 import React, {
   useCallback,
   useEffect,
@@ -1201,12 +1202,14 @@ const KeyOverview = () => {
     }));
   }, [renderableKeyWallets]);
 
+  const marketKey = usePortfolioMarketKey();
   const allocationData = useMemo(() => {
     return buildAllocationDataFromWalletRows(
       allocationWalletRows,
       defaultAltCurrency.isoCode,
+      {marketKey},
     );
-  }, [allocationWalletRows, defaultAltCurrency.isoCode]);
+  }, [marketKey, allocationWalletRows, defaultAltCurrency.isoCode]);
 
   const isKeyPopulateLoading = useAppSelector(({PORTFOLIO}) =>
     isPopulateLoadingForWallets({

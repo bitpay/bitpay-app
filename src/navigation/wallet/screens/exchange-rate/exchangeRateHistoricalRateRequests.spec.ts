@@ -20,18 +20,19 @@ describe('buildExchangeRateHistoricalRateRequestGroups', () => {
       canonicalRequests: [
         {
           coin: 'eth',
-          intervals: ['1D', '1M', '1W', 'ALL'],
+          intervals: ['1M', '1W', 'ALL'],
         },
         {
           coin: FX_BRIDGE_COIN,
-          intervals: ['1D', '1M', '1W', 'ALL'],
+          intervals: ['1M', '1W', 'ALL'],
         },
       ],
       displayQuoteCurrency: 'EUR',
       displayQuoteRequests: [
+        {coin: 'eth', intervals: ['1D']},
         {
           coin: FX_BRIDGE_COIN,
-          intervals: ['1D', '1M', '1W', 'ALL'],
+          intervals: ['1M', '1W', 'ALL'],
         },
       ],
     });
@@ -50,7 +51,7 @@ describe('buildExchangeRateHistoricalRateRequestGroups', () => {
       canonicalRequests: [
         {
           coin: FX_BRIDGE_COIN,
-          intervals: ['1D', '1M', '1W', 'ALL'],
+          intervals: ['1M', '1W', 'ALL'],
         },
       ],
       displayQuoteCurrency: 'EUR',
@@ -83,4 +84,19 @@ describe('buildExchangeRateHistoricalRateRequestGroups', () => {
       displayQuoteRequests: [],
     });
   });
+});
+
+it('requests a single one-day quote for the exact contract in the selected fiat currency', () => {
+  const identity = {chain: 'eth', tokenAddress: '0xabc'};
+  const groups = buildExchangeRateHistoricalRateRequestGroups({
+    quoteCurrency: 'EUR',
+    normalizedCoin: 'usdc',
+    historicalRateIdentity: identity,
+    intervals: ['1D'],
+    hasValidNormalizedCoin: true,
+  });
+  expect(groups.canonicalRequests).toEqual([]);
+  expect(groups.displayQuoteRequests).toEqual([
+    {coin: 'usdc', ...identity, intervals: ['1D']},
+  ]);
 });

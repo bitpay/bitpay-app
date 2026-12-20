@@ -1,4 +1,6 @@
+import {type WatchlistProperties} from '../watchlist/watchlist.analytics';
 import {Effect} from '..';
+import {selectMixpanelEid} from '../app/app.selectors';
 import {check, request, RESULTS, PERMISSIONS} from 'react-native-permissions';
 import {APP_ANALYTICS_ENABLED} from '../../constants/config';
 import {BrazeWrapper} from '../../lib/Braze';
@@ -44,6 +46,14 @@ export const Analytics = (() => {
   let _isInitialized = false;
   let _initPromise: Promise<void> | null = null;
   let _isMergingUser = false;
+  let pendingIdentity: {eid?: string; traits?: Record<string, any>} | undefined;
+  let profile: {eid: string; properties: WatchlistProperties} | undefined;
+
+  const syncProfile = () => {
+    if (!APP_ANALYTICS_ENABLED || !_isInitialized || _isMergingUser || !profile)
+      return;
+    MixpanelWrapper.setUserProperties(profile.eid, profile.properties);
+  };
 
   const flushQueue = () => {
     const queue = _preInitQueue;
@@ -118,10 +128,44 @@ export const Analytics = (() => {
         userEid: string | undefined,
         traits?: Record<string, any> | undefined,
       ): Effect<Promise<void>> =>
-      async () => {
-        await BrazeWrapper.identify(userEid, traits);
-        await MixpanelWrapper.identify(userEid);
+      async (_, getState) => {
+        // Startup can identify the same account without traits while Braze
+        // is waiting for permissions. Carry its pending fields forward.
+        const attempt = {eid: userEid, traits};
+        if (
+          userEid &&
+          pendingIdentity?.eid === userEid &&
+          pendingIdentity.traits
+        ) {
+          attempt.traits = {...pendingIdentity.traits, ...traits};
+        }
+        pendingIdentity = attempt;
+        const isCurrent = () => pendingIdentity === attempt;
+        try {
+          await BrazeWrapper.identify(userEid, attempt.traits, isCurrent);
+          if (!isCurrent() || userEid !== selectMixpanelEid(getState())) return;
+          await MixpanelWrapper.identify(userEid);
+          if (isCurrent()) syncProfile();
+        } finally {
+          if (isCurrent()) pendingIdentity = undefined;
+        }
       },
+
+    resetIdentity: () => {
+      pendingIdentity = undefined;
+      profile = undefined;
+      return MixpanelWrapper.reset();
+    },
+
+    // Keep just the latest snapshot while identification or account merging is in flight.
+    watchlistProfile: (
+      eid: string | undefined,
+      properties?: WatchlistProperties,
+    ) => {
+      if (!APP_ANALYTICS_ENABLED) return;
+      profile = eid && properties ? {eid, properties} : undefined;
+      syncProfile();
+    },
 
     /**
      * Send an event through the analytics SDK when a screen has been viewed.
@@ -205,6 +249,7 @@ export const Analytics = (() => {
      */
     endMergingUser: () => {
       _isMergingUser = false;
+      syncProfile();
     },
     /**
      * Check if still merging user data.

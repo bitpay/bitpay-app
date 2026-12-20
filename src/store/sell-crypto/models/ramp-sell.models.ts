@@ -1,3 +1,4 @@
+import {type TradeSource} from '../../analytics/trade-source';
 import {WithdrawalMethodKey} from '../../../navigation/services/sell-crypto/constants/SellCryptoConstants';
 import {RampAssetInfo} from '../../buy-crypto/models/ramp.models';
 
@@ -14,6 +15,7 @@ export type RampSellOrderStatus =
   | 'expired';
 
 export interface RampSellOrderData {
+  tradeSource?: TradeSource;
   env: 'dev' | 'prod';
   wallet_id: string;
   address_to: string;

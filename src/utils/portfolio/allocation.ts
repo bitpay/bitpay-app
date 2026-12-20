@@ -1,3 +1,4 @@
+import {portfolioAssetKey, type PortfolioMarketKey} from './assetGroup';
 import type {WalletRowProps} from '../../components/list/WalletRow';
 import {formatCurrencyAbbreviation, formatFiatAmount} from '../helper-methods';
 import type {Key, Wallet} from '../../store/wallet/wallet.models';
@@ -103,6 +104,7 @@ export const buildAllocationDataFromWalletRows = (
   wallets: AllocationWallet[],
   defaultAltCurrencyIsoCode: string,
   opts?: {
+    marketKey?: PortfolioMarketKey;
     topN?: number;
     includeOther?: boolean;
   },
@@ -120,7 +122,7 @@ export const buildAllocationDataFromWalletRows = (
       return;
     }
 
-    const assetKey = (w.currencyAbbreviation || '').toLowerCase();
+    const assetKey = portfolioAssetKey(w, opts?.marketKey);
     const existing = byAssetKey.get(assetKey);
     if (existing) {
       existing.fiatValue += fiat;

@@ -1,3 +1,4 @@
+import {accountGuard} from '../bitpay-id/account-request';
 import axios from 'axios';
 import moment from 'moment';
 import {ShopActions} from '.';
@@ -352,6 +353,7 @@ export const startGetBillPayAccounts =
   (): Effect<Promise<BillPayAccount[]>> => async (dispatch, getState) => {
     const {APP, BITPAY_ID} = getState();
     const user = BITPAY_ID.user[APP.network];
+    const isCurrent = accountGuard(getState, APP.network);
     const accounts = user?.methodEntityId
       ? await BitPayIdApi.getInstance()
           .request('getBillPayAccounts', BITPAY_ID.apiToken[APP.network])
@@ -362,6 +364,7 @@ export const startGetBillPayAccounts =
             return res.data.data as BillPayAccount[];
           })
       : [];
+    if (!isCurrent()) return [];
     const billPayAccounts = accounts
       .filter(account => !!account.type && !!account[account.type])
       .map(account => ({
@@ -396,6 +399,7 @@ export const startFindBillPayments =
   } = {}): Effect<Promise<BillPayPayment[]>> =>
   async (dispatch, getState) => {
     const {APP, BITPAY_ID} = getState();
+    const isCurrent = accountGuard(getState, APP.network);
     const billPayPayments = await BitPayIdApi.getInstance()
       .request('findBillPayments', BITPAY_ID.apiToken[APP.network], {
         partnerAccountId,
@@ -407,6 +411,7 @@ export const startFindBillPayments =
         }
         return res.data.data as BillPayPayment[];
       });
+    if (!isCurrent()) return [];
     const storedBillPayPayments = billPayPayments.map(billPayPayment => ({
       ...billPayPayment,
       payments: billPayPayment.payments.map(payment => ({

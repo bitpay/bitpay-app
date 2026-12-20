@@ -1,3 +1,4 @@
+import {tradeSourceProperties} from '../analytics/trade-source';
 import crypto from 'crypto';
 import {WalletScreens} from '../../navigation/wallet/WalletGroup';
 import {navigationRef} from '../../Root';
@@ -2010,6 +2011,7 @@ const handleBanxaUri =
     if (order) {
       dispatch(
         Analytics.track('Purchased Buy Crypto', {
+          ...tradeSourceProperties(order?.tradeSource),
           exchange: 'banxa',
           fiatAmount: order?.fiat_total_amount || '',
           feeAmount:
@@ -2331,6 +2333,7 @@ const handleMoonpayUri =
 
       dispatch(
         Analytics.track('Sell Crypto Order Created', {
+          ...tradeSourceProperties(order?.tradeSource),
           exchange: 'moonpay',
           cryptoAmount:
             Number(baseCurrencyAmount) ?? Number(order?.crypto_amount),
@@ -2412,6 +2415,7 @@ const handleMoonpayUri =
 
       dispatch(
         Analytics.track('Purchased Buy Crypto', {
+          ...tradeSourceProperties(order?.tradeSource),
           exchange: 'moonpay',
           fiatAmount: order?.fiat_total_amount || '',
           feeAmount:
@@ -2491,6 +2495,7 @@ const handleRampUri =
 
     dispatch(
       Analytics.track('Purchased Buy Crypto', {
+        ...tradeSourceProperties(order?.tradeSource),
         exchange: 'ramp',
         fiatAmount: order?.fiat_total_amount || '',
         feeAmount:
@@ -2537,7 +2542,7 @@ const handleRampUri =
 
 const handleSardineUri =
   (data: string): Effect<void> =>
-  dispatch => {
+  (dispatch, getState) => {
     logManager.info('Incoming-data (redirect): Sardine URL: ' + data);
 
     data = data.replace('?order_id', '&order_id');
@@ -2567,7 +2572,12 @@ const handleSardineUri =
       | PaymentMethodKey
       | undefined;
 
+    const {BUY_CRYPTO} = getState();
+    const sardineSource =
+      BUY_CRYPTO.pendingSardineSources?.[sardineExternalId]?.tradeSource ??
+      BUY_CRYPTO.sardine[sardineExternalId]?.tradeSource;
     const newData: SardinePaymentData = {
+      tradeSource: sardineSource,
       address,
       chain,
       created_on: Number(createdOn),
@@ -2593,6 +2603,7 @@ const handleSardineUri =
     if (order_id) {
       dispatch(
         Analytics.track('Purchased Buy Crypto', {
+          ...tradeSourceProperties(sardineSource),
           exchange: 'sardine',
           fiatAmount: Number(fiatTotalAmount) || '',
           feeAmount:
@@ -2745,31 +2756,34 @@ const handleSimplexUri =
         }),
       );
 
-      const {BUY_CRYPTO} = getState();
-      const order = BUY_CRYPTO.simplex[paymentId];
+      if (success === 'true') {
+        const {BUY_CRYPTO} = getState();
+        const order = BUY_CRYPTO.simplex[paymentId];
 
-      dispatch(
-        Analytics.track('Purchased Buy Crypto', {
-          exchange: 'simplex',
-          fiatAmount: order?.fiat_total_amount || '',
-          feeAmount:
-            (order?.fiat_total_amount &&
-              order?.fiat_base_amount &&
-              Number(order.fiat_total_amount) -
-                Number(order.fiat_base_amount)) ||
-            '',
-          fiatCurrency: order?.fiat_total_amount_currency || '',
-          coin: order?.coin?.toLowerCase() || '',
-          chain: order?.chain?.toLowerCase() || '',
-          cryptoAmount: order?.crypto_amount || '',
-          paymentMethod: order?.payment_method || '',
-          exchangeRate:
-            (order?.crypto_amount &&
-              order?.fiat_base_amount &&
-              Number(order.fiat_base_amount) / Number(order.crypto_amount)) ||
-            '',
-        }),
-      );
+        dispatch(
+          Analytics.track('Purchased Buy Crypto', {
+            ...tradeSourceProperties(order?.tradeSource),
+            exchange: 'simplex',
+            fiatAmount: order?.fiat_total_amount || '',
+            feeAmount:
+              (order?.fiat_total_amount &&
+                order?.fiat_base_amount &&
+                Number(order.fiat_total_amount) -
+                  Number(order.fiat_base_amount)) ||
+              '',
+            fiatCurrency: order?.fiat_total_amount_currency || '',
+            coin: order?.coin?.toLowerCase() || '',
+            chain: order?.chain?.toLowerCase() || '',
+            cryptoAmount: order?.crypto_amount || '',
+            paymentMethod: order?.payment_method || '',
+            exchangeRate:
+              (order?.crypto_amount &&
+                order?.fiat_base_amount &&
+                Number(order.fiat_base_amount) / Number(order.crypto_amount)) ||
+              '',
+          }),
+        );
+      }
 
       navigationRef.reset({
         index: 2,
@@ -2823,6 +2837,7 @@ const handleTransakUri =
 
       dispatch(
         Analytics.track('Purchased Buy Crypto', {
+          ...tradeSourceProperties(order?.tradeSource),
           exchange: 'transak',
           fiatAmount: order?.fiat_total_amount || '',
           feeAmount:
