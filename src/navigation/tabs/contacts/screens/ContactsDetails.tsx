@@ -34,6 +34,7 @@ import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {getContactSendRecipient} from '../../../wallet/screens/send/sendTo.utils';
 import {useTranslation} from 'react-i18next';
 import CopiedSvg from '../../../../../assets/img/copied-success.svg';
+import TruncatedAddress from '../../../../components/address/TruncatedAddress';
 import {IsVMChain} from '../../../../store/wallet/utils/currency';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 
@@ -81,6 +82,8 @@ const styles = StyleSheet.create({
   },
   addressText: {
     fontSize: 16,
+  },
+  addressTextContainer: {
     maxWidth: 250,
   },
   addressContainer: {
@@ -384,9 +387,11 @@ const ContactsDetails = ({
               <View style={styles.copyImgContainer}>
                 {copied ? <CopiedSvg width={17} /> : null}
               </View>
-              <AddressText numberOfLines={1} ellipsizeMode={'tail'}>
-                {contact.address}
-              </AddressText>
+              <TruncatedAddress
+                address={contact.address}
+                TextComponent={AddressText}
+                style={styles.addressTextContainer}
+              />
             </AddressContainer>
           </View>
 
