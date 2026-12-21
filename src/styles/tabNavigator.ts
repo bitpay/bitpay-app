@@ -77,19 +77,31 @@ export const ScreenOptions = (
     }
   };
 
+  const tabBarHeight =
+    (langAdjustments ? getLangAdjustments(defaultLanguage).tabBarHeight : 56) *
+    scale;
+  const indicatorHeight =
+    (langAdjustments
+      ? getLangAdjustments(defaultLanguage).tabBarIndicatorHeight
+      : 46) * scale;
+
   return {
     swipeEnabled: false,
     tabBarAllowFontScaling: false,
+    // The indicator is pinned to the bottom of the bar, so its vertical margin
+    // has to grow with the bar or the pill drifts down as the font scales.
     tabBarIndicatorStyle: {
-      height:
-        (langAdjustments
-          ? getLangAdjustments(defaultLanguage).tabBarIndicatorHeight
-          : 46) * scale,
+      height: indicatorHeight,
       borderRadius: 50,
       backgroundColor: Action,
       width: tabWidth * scale,
-      margin: gutter,
+      marginVertical: (tabBarHeight - indicatorHeight) / 2,
       marginHorizontal: marginHorizontal * scale,
+    },
+    // Tab items only take the height of their label by default and sit at the
+    // top of the bar; stretch them so the label stays centered on the pill.
+    tabBarItemStyle: {
+      height: tabBarHeight,
     },
     tabBarActiveTintColor: White,
     tabBarInactiveTintColor: dark ? White : SlateDark,
@@ -113,10 +125,7 @@ export const ScreenOptions = (
       borderRadius: 50,
       backgroundColor: dark ? LightBlack : NeutralSlate,
       elevation: 0,
-      height:
-        (langAdjustments
-          ? getLangAdjustments(defaultLanguage).tabBarHeight
-          : 56) * scale,
+      height: tabBarHeight,
     },
   };
 };
