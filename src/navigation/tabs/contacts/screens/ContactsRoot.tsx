@@ -1,138 +1,119 @@
-import React, {useState, useCallback, useLayoutEffect} from 'react';
+import React, {useState, useCallback, useLayoutEffect, useMemo} from 'react';
 import {useTranslation} from 'react-i18next';
-import {debounce} from '../../../../utils/debounce';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTheme} from '../../../../contexts';
-import {FlatList, StyleSheet, View} from 'react-native';
+import {FlatList, Pressable, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useSelector} from 'react-redux';
-import {useForm, Controller} from 'react-hook-form';
 import {
   StackActions,
   useFocusEffect,
   useNavigation,
 } from '@react-navigation/core';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import AddressBookIcon from '../../../../../assets/img/tab-icons/contacts.svg';
+import {
+  NativeStackNavigationOptions,
+  NativeStackScreenProps,
+} from '@react-navigation/native-stack';
 import AddContactIcon from '../../../../../assets/img/addcontact-icon.svg';
 import AddContactIconWhite from '../../../../../assets/img/addcontact-icon-white.svg';
 import {
   ActiveOpacity,
-  HEIGHT,
-  WIDTH,
+  HeaderRightContainer,
 } from '../../../../components/styled/Containers';
-import {BaseText, H4, HeaderTitle} from '../../../../components/styled/Text';
-import {SlateDark, White, LightBlack, Cloud} from '../../../../styles/colors';
+import {H4, HeaderTitle} from '../../../../components/styled/Text';
+import {LightBlack, NeutralSlate} from '../../../../styles/colors';
 import BoxInput from '../../../../components/form/BoxInput';
 import {RootState} from '../../../../store';
 import ContactRow, {
   ContactRowProps,
 } from '../../../../components/list/ContactRow';
 import {ContactsScreens, ContactsGroupParamList} from '../ContactsGroup';
+import {hasNativeSearchBar} from '../utils/nativeSearchBar';
 
 const horizontalPadding = 20;
 
 const styles = StyleSheet.create({
-  contactsContainer: {
+  container: {
     flex: 1,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginLeft: 8,
-  },
-  contentTitle: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    paddingLeft: 7,
-  },
-  contentIcon: {
-    paddingRight: 10,
-  },
-  sectionHeaderContainer: {
-    flexDirection: 'row',
-    marginVertical: 10,
-    marginHorizontal: 15,
-  },
-  searchBox: {
-    width: WIDTH - horizontalPadding * 2,
-    fontSize: 16,
-    position: 'relative',
   },
   searchContainer: {
     paddingHorizontal: horizontalPadding,
-    marginVertical: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
-  searchResults: {
-    marginBottom: 50,
+  listContent: {
+    paddingHorizontal: horizontalPadding,
+    paddingBottom: 40,
   },
   noResultsContainer: {
-    display: 'flex',
-    flexDirection: 'column',
     alignItems: 'center',
-    minHeight: HEIGHT - 300,
-    paddingTop: 20,
+    paddingTop: 40,
   },
   noResultsHeader: {
     fontSize: 17,
   },
-  hr: {
-    alignSelf: 'center',
-    borderBottomWidth: 1,
-    marginHorizontal: horizontalPadding,
-    width: WIDTH - horizontalPadding * 2,
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nativeAddButton: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 
-const Title: React.FC<{children?: React.ReactNode}> = ({children}) => {
+const AddContactButton: React.FC<{
+  onPress: () => void;
+  nativeHeader: boolean;
+}> = ({onPress, nativeHeader}) => {
+  const {t} = useTranslation();
   const theme = useTheme();
+  const Icon = theme.dark ? AddContactIconWhite : AddContactIcon;
+
+  // The native iOS 26 header already wraps bar items in a Liquid Glass
+  // capsule, so the button there is the bare icon. Gesture handler touchables
+  // do not get touches inside native header items, hence Pressable.
+  if (nativeHeader) {
+    return (
+      <Pressable
+        testID="contacts-add-contact-button"
+        accessibilityRole="button"
+        accessibilityLabel={t('Add Contact')}
+        hitSlop={8}
+        onPress={onPress}
+        style={({pressed}) => [
+          styles.nativeAddButton,
+          {opacity: pressed ? ActiveOpacity : 1},
+        ]}>
+        <Icon width={18} height={18} />
+      </Pressable>
+    );
+  }
+
   return (
-    <BaseText style={[styles.title, {color: theme.dark ? White : SlateDark}]}>
-      {children}
-    </BaseText>
+    <HeaderRightContainer>
+      <TouchableOpacity
+        activeOpacity={ActiveOpacity}
+        testID="contacts-add-contact-button"
+        accessibilityRole="button"
+        accessibilityLabel={t('Add Contact')}
+        onPress={onPress}>
+        <View
+          style={[
+            styles.addButton,
+            {backgroundColor: theme.dark ? LightBlack : NeutralSlate},
+          ]}>
+          <Icon width={16} height={16} />
+        </View>
+      </TouchableOpacity>
+    </HeaderRightContainer>
   );
 };
-
-const SearchBox: React.FC<React.ComponentProps<typeof BoxInput>> = ({
-  style,
-  ...rest
-}) => <BoxInput style={[styles.searchBox, style]} {...rest} />;
-
-const NoResultsHeader: React.FC<{children?: React.ReactNode}> = ({
-  children,
-}) => <H4 style={styles.noResultsHeader}>{children}</H4>;
-
-const Hr: React.FC = () => {
-  const theme = useTheme();
-  return (
-    <View
-      style={[styles.hr, {borderBottomColor: theme.dark ? LightBlack : Cloud}]}
-    />
-  );
-};
-
-interface HideableViewProps {
-  show: boolean;
-  children?: React.ReactNode;
-}
-
-const HideableView: React.FC<HideableViewProps> = ({show, children}) => (
-  <View style={show ? {display: 'flex'} : {display: 'none'}}>{children}</View>
-);
-
-const SectionHeaderContainer: React.FC<{
-  justifyContent?: string;
-  children?: React.ReactNode;
-}> = ({justifyContent, children}) => (
-  <View
-    style={[
-      styles.sectionHeaderContainer,
-      {justifyContent: (justifyContent as any) || 'flex-start'},
-    ]}>
-    {children}
-  </View>
-);
 
 const ContactsRoot = ({}: NativeStackScreenProps<
   ContactsGroupParamList,
@@ -140,54 +121,82 @@ const ContactsRoot = ({}: NativeStackScreenProps<
 >) => {
   const {t} = useTranslation();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const contacts = useSelector(({CONTACT}: RootState) => CONTACT.list);
   const navigation = useNavigation();
-  const {control} = useForm();
-  const [searchResults, setSearchResults] = useState([] as ContactRowProps[]);
   const [searchVal, setSearchVal] = useState('');
+  const nativeSearchBar = hasNativeSearchBar();
+
+  const contactList = contacts as Array<ContactRowProps>;
+
+  const goToCreateContact = useCallback(() => {
+    navigation.navigate('ContactsAdd');
+  }, [navigation]);
 
   useLayoutEffect(() => {
+    const headerSearchBarOptions: NativeStackNavigationOptions['headerSearchBarOptions'] =
+      nativeSearchBar
+        ? {
+            placement: 'integrated',
+            placeholder: t('Search Contacts'),
+            autoCapitalize: 'none',
+            hideWhenScrolling: false,
+            textColor: theme.colors.text,
+            onChangeText: e => setSearchVal(e.nativeEvent.text),
+            onCancelButtonPress: () => setSearchVal(''),
+          }
+        : undefined;
+
     navigation.setOptions({
+      // Plain title for the native header (accessibility, back menu); the
+      // visible title is headerTitle.
+      title: t('My Contacts'),
       headerTitle: () => {
         return contacts.length ? (
           <HeaderTitle>{t('My Contacts')}</HeaderTitle>
         ) : null;
       },
+      headerRight: () => (
+        <AddContactButton
+          onPress={goToCreateContact}
+          nativeHeader={nativeSearchBar}
+        />
+      ),
+      headerSearchBarOptions,
     });
-  }, [navigation, contacts, t]);
+  }, [
+    navigation,
+    contacts,
+    t,
+    goToCreateContact,
+    nativeSearchBar,
+    theme.colors.text,
+  ]);
 
-  const contactList = contacts as Array<ContactRowProps>;
-
-  const updateSearchResults = debounce((text: string) => {
-    setSearchVal(text);
-    const results = contactList.filter(contact =>
-      contact.name.toLowerCase().includes(text.toLocaleLowerCase()),
+  const filteredContacts = useMemo(() => {
+    const query = searchVal.trim().toLowerCase();
+    if (!query) {
+      return contactList;
+    }
+    return contactList.filter(contact =>
+      contact.name.toLowerCase().includes(query),
     );
-    setSearchResults(results);
-  }, 300);
+  }, [contactList, searchVal]);
 
   const keyExtractor = (item: ContactRowProps, index: number) => {
     return item.address + item.coin + item.network + index;
   };
 
   const renderItem = useCallback(
-    ({item}) => (
-      <View style={{paddingHorizontal: 20}}>
-        <ContactRow
-          contact={item}
-          onPress={() => {
-            navigation.navigate('ContactsDetails', {contact: item});
-          }}
-        />
-      </View>
+    ({item}: {item: ContactRowProps}) => (
+      <ContactRow
+        contact={item}
+        onPress={() => {
+          navigation.navigate('ContactsDetails', {contact: item});
+        }}
+      />
     ),
     [navigation],
   );
-
-  const goToCreateContact = () => {
-    navigation.navigate('ContactsAdd');
-  };
 
   useFocusEffect(
     useCallback(() => {
@@ -203,71 +212,44 @@ const ContactsRoot = ({}: NativeStackScreenProps<
     return null;
   }
 
+  const list = (
+    <FlatList
+      style={styles.container}
+      contentContainerStyle={styles.listContent}
+      data={filteredContacts}
+      renderItem={renderItem}
+      keyExtractor={keyExtractor}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      // The native header is transparent: let UIKit inset the list under the
+      // glass header and above the search bar at the bottom.
+      contentInsetAdjustmentBehavior={nativeSearchBar ? 'automatic' : 'never'}
+      ListEmptyComponent={
+        <View style={styles.noResultsContainer}>
+          <H4 style={styles.noResultsHeader}>{t('No Results')}</H4>
+        </View>
+      }
+    />
+  );
+
+  if (nativeSearchBar) {
+    return list;
+  }
+
   return (
-    <SafeAreaView style={[styles.contactsContainer, {paddingTop: insets.top}]}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.searchContainer}>
-        <Controller
-          control={control}
-          rules={{
-            required: true,
-          }}
-          render={({field: {onChange, onBlur, value}}) => (
-            <SearchBox
-              placeholder={t('Search Contacts')}
-              onBlur={onBlur}
-              onChangeText={(text: string) => {
-                onChange(text);
-                updateSearchResults(text);
-              }}
-              value={value}
-              type="search"
-            />
-          )}
-          name="search"
+        <BoxInput
+          testID="contacts-search-input"
+          placeholder={t('Search Contacts')}
+          onChangeText={setSearchVal}
+          value={searchVal}
+          type="search"
+          autoCapitalize="none"
+          autoCorrect={false}
         />
       </View>
-      <SectionHeaderContainer justifyContent={'space-between'}>
-        <View style={styles.contentTitle}>
-          <AddressBookIcon />
-          <Title>{t('Contacts')}</Title>
-        </View>
-        <TouchableOpacity
-          activeOpacity={ActiveOpacity}
-          testID="contacts-add-contact-button"
-          accessibilityLabel={t('Add Contact')}
-          onPress={goToCreateContact}>
-          <View style={styles.contentIcon}>
-            {theme.dark ? <AddContactIconWhite /> : <AddContactIcon />}
-          </View>
-        </TouchableOpacity>
-      </SectionHeaderContainer>
-      <Hr />
-      <HideableView show={!!searchVal}>
-        {searchResults.length ? (
-          <View style={styles.searchResults}>
-            <FlatList
-              contentContainerStyle={{paddingBottom: 250, marginTop: 5}}
-              data={searchResults}
-              renderItem={renderItem}
-              keyExtractor={keyExtractor}
-            />
-          </View>
-        ) : (
-          <View style={styles.noResultsContainer}>
-            <NoResultsHeader>{t('No Results')}</NoResultsHeader>
-          </View>
-        )}
-      </HideableView>
-      <HideableView show={!searchVal}>
-        <View style={styles.searchResults}>
-          <FlatList
-            contentContainerStyle={{paddingBottom: 250, marginTop: 5}}
-            data={contactList}
-            renderItem={renderItem}
-            keyExtractor={keyExtractor}
-          />
-        </View>
-      </HideableView>
+      {list}
     </SafeAreaView>
   );
 };
