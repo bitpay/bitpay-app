@@ -7,6 +7,7 @@ import {useTranslation} from 'react-i18next';
 import {
   Animated,
   DeviceEventEmitter,
+  Keyboard,
   StyleSheet,
   View,
   NativeModules,
@@ -447,6 +448,12 @@ const PinModalContent: React.FC<{onModalHide: () => void}> = React.memo(
     const isVisible = useAppSelector(({APP}) => APP.showPinModal);
     const dispatch = useAppDispatch();
     const store = useStore<RootState>();
+
+    useEffect(() => {
+      if (isVisible) {
+        Keyboard.dismiss();
+      }
+    }, [isVisible]);
 
     const handleBackdropPress = useCallback(() => {
       const {pinModalConfig} = store.getState().APP;

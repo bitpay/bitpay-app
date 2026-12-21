@@ -1,5 +1,5 @@
 import React from 'react';
-import {NativeModules} from 'react-native';
+import {Keyboard, NativeModules} from 'react-native';
 import {StackActions} from '@react-navigation/native';
 import {Provider} from 'react-redux';
 import {act, fireEvent, render} from '@test/render';
@@ -413,6 +413,21 @@ describe('PinModal', () => {
 
     await act(async () => releaseCurrentTimer('1000'));
     expect(app(store).showPinModal).toBe(false);
+    screen.unmount();
+  });
+
+  it('dismisses the keyboard when the lock appears', () => {
+    const dismissKeyboard = jest.spyOn(Keyboard, 'dismiss');
+    const store = createStore();
+    store.dispatch(AppActions.dismissPinModal());
+    const screen = mount(store);
+
+    expect(dismissKeyboard).not.toHaveBeenCalled();
+
+    act(() => store.dispatch(AppActions.showPinModal({type: 'check'})));
+
+    expect(dismissKeyboard).toHaveBeenCalledTimes(1);
+    dismissKeyboard.mockRestore();
     screen.unmount();
   });
 });
