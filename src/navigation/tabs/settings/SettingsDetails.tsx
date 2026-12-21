@@ -65,6 +65,9 @@ const SettingsDetails = ({
   const screenOptions = React.useMemo<NativeStackNavigationOptions>(
     () => ({
       ...commonOptions,
+      // baseNavigatorOptions sets headerTitle: '', which CustomHeader would
+      // render instead of each screen's `title` option.
+      headerTitle: undefined,
       freezeOnBlur: true,
     }),
     [commonOptions],
