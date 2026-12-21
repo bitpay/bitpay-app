@@ -117,4 +117,21 @@ describe('Pin', () => {
     expect(navigation.replace).toHaveBeenCalledWith('TermsOfUse');
     expect(queryByTestId('pin-button')).toBeNull();
   });
+
+  it.each([false, true])(
+    'reports a failed prompt only while the screen is focused (%s)',
+    async focused => {
+      mockSimplePrompt.mockRejectedValue(
+        new Error('Canceled by another authentication.'),
+      );
+      const navigation = {replace: jest.fn(), isFocused: () => focused};
+      const {getByTestId} = renderPin(navigation);
+      await act(async () => undefined);
+      await act(async () => fireEvent.press(getByTestId('biometric-button')));
+
+      expect(mockSimplePrompt).toHaveBeenCalledTimes(1);
+      expect(mockDispatch).toHaveBeenCalledTimes(focused ? 1 : 0);
+      expect(navigation.replace).not.toHaveBeenCalled();
+    },
+  );
 });
