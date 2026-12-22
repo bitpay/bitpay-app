@@ -23,6 +23,10 @@ import {t as i18nextT} from 'i18next';
 const t = i18nextT as (key: string) => string;
 import {Root} from '../../Root';
 import {useStackScreenOptions} from '../utils/headerHelpers';
+import {
+  hasNativeSearchBar,
+  nativeSearchHeaderOptions,
+} from '../utils/nativeSearchBar';
 
 interface WalletConnectProps {
   WalletConnect: typeof Root;
@@ -97,6 +101,7 @@ const WalletConnectGroup = ({WalletConnect, theme}: WalletConnectProps) => {
         component={WalletConnectConnections}
         options={{
           headerTitle: () => WalletConnectHeader(),
+          ...(hasNativeSearchBar() ? nativeSearchHeaderOptions : {}),
         }}
       />
       <WalletConnect.Screen

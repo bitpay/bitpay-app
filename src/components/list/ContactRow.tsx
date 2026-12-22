@@ -7,6 +7,7 @@ import {GhostWhite} from '../../styles/colors';
 import AngleRight from '../../../assets/img/angle-right.svg';
 import ContactIcon from '../../navigation/tabs/contacts/components/ContactIcon';
 import {getCurrencyAbbreviation} from '../../utils/helper-methods';
+import TruncatedAddress from '../address/TruncatedAddress';
 
 const styles = StyleSheet.create({
   contactContainer: {
@@ -74,9 +75,16 @@ const ContactRow = ({contact, onPress}: Props) => {
           <H5 numberOfLines={2} ellipsizeMode={'tail'}>
             {name}
           </H5>
-          <ListItemSubText numberOfLines={1} ellipsizeMode={'tail'}>
-            {email ? email : address}
-          </ListItemSubText>
+          {email ? (
+            <ListItemSubText numberOfLines={1} ellipsizeMode={'tail'}>
+              {email}
+            </ListItemSubText>
+          ) : (
+            <TruncatedAddress
+              address={address}
+              TextComponent={ListItemSubText}
+            />
+          )}
         </Column>
         <AngleRight />
       </View>

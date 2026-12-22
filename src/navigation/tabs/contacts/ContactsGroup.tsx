@@ -9,6 +9,10 @@ import ContactsAdd from './screens/ContactsAdd';
 import {ContactRowProps} from '../../../components/list/ContactRow';
 import {Root} from '../../../Root';
 import {useStackScreenOptions} from '../../utils/headerHelpers';
+import {
+  hasNativeSearchBar,
+  nativeSearchHeaderOptions,
+} from '../../utils/nativeSearchBar';
 
 interface ContactsProps {
   Contacts: typeof Root;
@@ -36,7 +40,11 @@ const ContactsGroup = ({Contacts, theme}: ContactsProps) => {
   const commonOptions = useStackScreenOptions(theme);
   return (
     <Contacts.Group screenOptions={commonOptions}>
-      <Contacts.Screen name={ContactsScreens.ROOT} component={ContactsRoot} />
+      <Contacts.Screen
+        name={ContactsScreens.ROOT}
+        component={ContactsRoot}
+        options={hasNativeSearchBar() ? nativeSearchHeaderOptions : undefined}
+      />
       <Contacts.Screen
         name={ContactsScreens.DETAILS}
         component={ContactsDetails}
