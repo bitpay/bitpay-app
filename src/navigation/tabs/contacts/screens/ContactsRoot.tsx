@@ -1,7 +1,7 @@
 import React, {useState, useCallback, useLayoutEffect, useMemo} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useTheme} from '../../../../contexts';
-import {FlatList, Pressable, StyleSheet, View} from 'react-native';
+import {FlatList, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from '../../../../components/safe-area/SafeAreaView';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useSelector} from 'react-redux';
@@ -10,10 +10,8 @@ import {
   useFocusEffect,
   useNavigation,
 } from '@react-navigation/core';
-import {
-  NativeStackNavigationOptions,
-  NativeStackScreenProps,
-} from '@react-navigation/native-stack';
+import {NativeStackScreenProps} from '@react-navigation/native-stack';
+import NativeHeaderAddButton from '../../../../components/add/NativeHeaderAddButton';
 import AddContactIcon from '../../../../../assets/img/addcontact-icon.svg';
 import AddContactIconWhite from '../../../../../assets/img/addcontact-icon-white.svg';
 import {
@@ -28,7 +26,10 @@ import ContactRow, {
   ContactRowProps,
 } from '../../../../components/list/ContactRow';
 import {ContactsScreens, ContactsGroupParamList} from '../ContactsGroup';
-import {hasNativeSearchBar} from '../utils/nativeSearchBar';
+import {
+  createNativeSearchBarOptions,
+  hasNativeSearchBar,
+} from '../../../utils/nativeSearchBar';
 
 const horizontalPadding = 20;
 
@@ -59,12 +60,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nativeAddButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
 
 const AddContactButton: React.FC<{
@@ -75,23 +70,13 @@ const AddContactButton: React.FC<{
   const theme = useTheme();
   const Icon = theme.dark ? AddContactIconWhite : AddContactIcon;
 
-  // The native iOS 26 header already wraps bar items in a Liquid Glass
-  // capsule, so the button there is the bare icon. Gesture handler touchables
-  // do not get touches inside native header items, hence Pressable.
   if (nativeHeader) {
     return (
-      <Pressable
+      <NativeHeaderAddButton
         testID="contacts-add-contact-button"
-        accessibilityRole="button"
         accessibilityLabel={t('Add Contact')}
-        hitSlop={8}
         onPress={onPress}
-        style={({pressed}) => [
-          styles.nativeAddButton,
-          {opacity: pressed ? ActiveOpacity : 1},
-        ]}>
-        <Icon width={18} height={18} />
-      </Pressable>
+      />
     );
   }
 
@@ -133,19 +118,6 @@ const ContactsRoot = ({}: NativeStackScreenProps<
   }, [navigation]);
 
   useLayoutEffect(() => {
-    const headerSearchBarOptions: NativeStackNavigationOptions['headerSearchBarOptions'] =
-      nativeSearchBar
-        ? {
-            placement: 'integrated',
-            placeholder: t('Search Contacts'),
-            autoCapitalize: 'none',
-            hideWhenScrolling: false,
-            textColor: theme.colors.text,
-            onChangeText: e => setSearchVal(e.nativeEvent.text),
-            onCancelButtonPress: () => setSearchVal(''),
-          }
-        : undefined;
-
     navigation.setOptions({
       // Plain title for the native header (accessibility, back menu); the
       // visible title is headerTitle.
@@ -161,7 +133,13 @@ const ContactsRoot = ({}: NativeStackScreenProps<
           nativeHeader={nativeSearchBar}
         />
       ),
-      headerSearchBarOptions,
+      headerSearchBarOptions: nativeSearchBar
+        ? createNativeSearchBarOptions({
+            placeholder: t('Search Contacts'),
+            textColor: theme.colors.text,
+            onSearch: setSearchVal,
+          })
+        : undefined,
     });
   }, [
     navigation,

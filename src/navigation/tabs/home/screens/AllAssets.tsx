@@ -14,6 +14,11 @@ import {useTranslation} from 'react-i18next';
 
 import type {RootStackParamList} from '../../../../Root';
 import {useStackScreenOptions} from '../../../utils/headerHelpers';
+import {
+  createNativeSearchBarOptions,
+  hasNativeSearchBar,
+  nativeSearchHeaderOptions,
+} from '../../../utils/nativeSearchBar';
 import {HeaderTitle, BaseText, H5} from '../../../../components/styled/Text';
 import {ScreenGutter} from '../../../../components/styled/Containers';
 import GhostSvg from '../../../../../assets/img/ghost-cheeky.svg';
@@ -69,6 +74,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 12,
   },
+  nativeFiltersRow: {
+    justifyContent: 'flex-end',
+  },
   searchInputContainer: {
     flex: 1,
     minWidth: 160,
@@ -105,9 +113,10 @@ const ScreenContainer: React.FC<{children?: React.ReactNode}> = ({
   children,
 }) => <SafeAreaView style={styles.screenContainer}>{children}</SafeAreaView>;
 
-const FiltersRow: React.FC<{children?: React.ReactNode}> = ({children}) => (
-  <View style={styles.filtersRow}>{children}</View>
-);
+const FiltersRow: React.FC<React.ComponentProps<typeof View>> = ({
+  style,
+  ...rest
+}) => <View style={[styles.filtersRow, style]} {...rest} />;
 
 const SearchInputContainer: React.FC<{children?: React.ReactNode}> = ({
   children,
@@ -157,6 +166,7 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
   const {t} = useTranslation();
   const theme = useTheme();
   const commonOptions = useStackScreenOptions(theme);
+  const nativeSearchBar = hasNativeSearchBar();
   const portfolioQuoteCurrency = useAppSelector(
     ({PORTFOLIO}) => PORTFOLIO.quoteCurrency,
   );
@@ -252,9 +262,20 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
   useLayoutEffect(() => {
     navigation.setOptions({
       ...commonOptions,
+      ...(nativeSearchBar ? nativeSearchHeaderOptions : {}),
+      // Plain title for the native header (accessibility, back menu); the
+      // visible title is headerTitle.
+      title: t('Assets'),
       headerTitle: () => <HeaderTitle>{t('Assets')}</HeaderTitle>,
+      headerSearchBarOptions: nativeSearchBar
+        ? createNativeSearchBarOptions({
+            placeholder: t('Search assets'),
+            textColor: theme.colors.text,
+            onSearch: setQuery,
+          })
+        : undefined,
     });
-  }, [commonOptions, navigation, t]);
+  }, [commonOptions, navigation, nativeSearchBar, t, theme.colors.text]);
 
   const normalizedDeferredQuery = deferredQuery.trim().toLowerCase();
   const hasActiveQuery = query.trim().length > 0;
@@ -337,6 +358,17 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
   });
 
   const renderListHeader = useMemo(() => {
+    if (nativeSearchBar) {
+      return portfolioChartsEnabled ? (
+        <FiltersRow style={styles.nativeFiltersRow}>
+          <AssetsGainLossDropdown
+            value={gainLossMode}
+            onChange={setGainLossMode}
+          />
+        </FiltersRow>
+      ) : null;
+    }
+
     return (
       <FiltersRow>
         <SearchInputContainer>
@@ -363,7 +395,14 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
         ) : null}
       </FiltersRow>
     );
-  }, [gainLossMode, portfolioChartsEnabled, query, t, theme.dark]);
+  }, [
+    gainLossMode,
+    nativeSearchBar,
+    portfolioChartsEnabled,
+    query,
+    t,
+    theme.dark,
+  ]);
 
   const renderItem = useCallback(
     ({item, index}: ListRenderItemInfo<AssetRowItem>) => {
@@ -432,21 +471,31 @@ const AllAssets: React.FC<Props> = ({navigation, route}) => {
     return null;
   }, [query, t, visibleItems.length]);
 
-  return (
-    <ScreenContainer>
-      <FlashList
-        data={filteredItems}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        ListHeaderComponent={renderListHeader}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={{paddingHorizontal: LIST_HORIZONTAL_GUTTER}}
-        maintainVisibleContentPosition={{disabled: true}}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      />
-    </ScreenContainer>
+  const list = (
+    <FlashList
+      // The system search bar is reachable from any scroll position: start the
+      // results at the top. The in-list search box must not be remounted.
+      key={nativeSearchBar && hasActiveQuery ? 'results' : 'all'}
+      data={filteredItems}
+      renderItem={renderItem}
+      keyExtractor={keyExtractor}
+      ListHeaderComponent={renderListHeader}
+      ListEmptyComponent={renderEmpty}
+      contentContainerStyle={{paddingHorizontal: LIST_HORIZONTAL_GUTTER}}
+      maintainVisibleContentPosition={{disabled: true}}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      // The native header is transparent: let UIKit inset the list under the
+      // glass header and above the search bar at the bottom.
+      contentInsetAdjustmentBehavior={nativeSearchBar ? 'automatic' : 'never'}
+    />
   );
+
+  if (nativeSearchBar) {
+    return list;
+  }
+
+  return <ScreenContainer>{list}</ScreenContainer>;
 };
 
 export default AllAssets;

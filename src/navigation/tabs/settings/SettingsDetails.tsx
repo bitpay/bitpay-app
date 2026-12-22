@@ -23,6 +23,10 @@ import LanguageSettings from './general/screens/LanguageSettings';
 import MoonpayConnectionSettings from './components/MoonpayConnectionSettings';
 import TransakConnectionSettings from './components/TransakConnectionSettings';
 import {useStackScreenOptions} from '../../../navigation/utils/headerHelpers';
+import {
+  hasNativeSearchBar,
+  nativeSearchHeaderOptions,
+} from '../../../navigation/utils/nativeSearchBar';
 import type {SettingsGroupParamList} from './SettingsGroup';
 
 export type SettingsDetailsParamList = {
@@ -138,7 +142,10 @@ const SettingsDetails = ({
       <Stack.Screen
         name="Display Currency"
         component={AltCurrencySettings}
-        options={{title: t('Display Currency')}}
+        options={{
+          title: t('Display Currency'),
+          ...(hasNativeSearchBar() ? nativeSearchHeaderOptions : {}),
+        }}
       />
       <Stack.Screen
         name="Language"

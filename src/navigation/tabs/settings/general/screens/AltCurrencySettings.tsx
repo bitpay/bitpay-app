@@ -1,7 +1,13 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {useTheme} from '../../../../../contexts';
 import {RootState} from '../../../../../store';
-import {debounce} from '../../../../../utils/debounce';
 import AltCurrenciesRow, {
   AltCurrenciesRowProps,
 } from '../../../../../components/list/AltCurrenciesRow';
@@ -15,7 +21,6 @@ import {
   NoResultsDescription,
 } from '../../../../../components/styled/Containers';
 import {
-  FlatList,
   ActivityIndicator,
   Keyboard,
   SectionList,
@@ -23,7 +28,7 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from '../../../../../components/safe-area/SafeAreaView';
-import {BaseText} from '../../../../../components/styled/Text';
+import {BaseText, HeaderTitle} from '../../../../../components/styled/Text';
 import {setDefaultAltCurrency} from '../../../../../store/app/app.actions';
 import {useAppDispatch, useAppSelector} from '../../../../../utils/hooks';
 
@@ -38,6 +43,11 @@ import {useTranslation} from 'react-i18next';
 import {Analytics} from '../../../../../store/analytics/analytics.effects';
 import {sleep} from '../../../../../utils/helper-methods';
 import {useOngoingProcess} from '../../../../../contexts';
+import type {SearchBarCommands} from 'react-native-screens';
+import {
+  createNativeSearchBarOptions,
+  hasNativeSearchBar,
+} from '../../../../utils/nativeSearchBar';
 
 const LIST_READY_FALLBACK_MS = 2000;
 
@@ -50,8 +60,15 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     paddingHorizontal: parseInt(ScreenGutter, 10),
   },
-  searchResults: {
-    marginBottom: 50,
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingTop: 5,
+    paddingBottom: 150,
+  },
+  nativeListContent: {
+    paddingBottom: 0,
   },
   label: {
     fontWeight: '500',
@@ -92,10 +109,6 @@ const Header = ({style, ...rest}: React.ComponentProps<typeof View>) => (
   <View style={[styles.header, style]} {...rest} />
 );
 
-const SearchResults = ({style, ...rest}: React.ComponentProps<typeof View>) => (
-  <View style={[styles.searchResults, style]} {...rest} />
-);
-
 const Label = ({style, ...rest}: React.ComponentProps<typeof BaseText>) => {
   const theme = useTheme();
   return (
@@ -130,10 +143,18 @@ const ListHeader = ({
   );
 };
 
+interface AltCurrencySection {
+  title?: string;
+  data: AltCurrenciesRowProps[];
+}
+
 const AltCurrencySettings = () => {
   const {t} = useTranslation();
+  const theme = useTheme();
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
+  const nativeSearchBar = hasNativeSearchBar();
+  const searchBarRef = useRef<SearchBarCommands>(null);
   const {showOngoingProcess, hideOngoingProcess} = useOngoingProcess();
   const alternativeCurrencies = useAppSelector(
     ({APP}: RootState) => APP.altCurrencyList,
@@ -183,35 +204,35 @@ const AltCurrencySettings = () => {
 
   const [searchVal, setSearchVal] = useState('');
   const [listReady, setListReady] = useState(false);
-  const [searchResults, setSearchResults] = useState(
-    [] as AltCurrenciesRowProps[],
-  );
 
-  const updateSearchResults = useMemo(
-    () =>
-      debounce((text: string) => {
-        setSearchVal(text);
-        const q = text.trim().toLowerCase();
-        if (!q) {
-          setSearchResults([]);
-          return;
-        }
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: () => <HeaderTitle>{t('Display Currency')}</HeaderTitle>,
+      headerSearchBarOptions: nativeSearchBar
+        ? createNativeSearchBarOptions({
+            ref: searchBarRef,
+            placeholder: t('Search Currency'),
+            textColor: theme.colors.text,
+            onSearch: setSearchVal,
+          })
+        : undefined,
+    });
+  }, [navigation, nativeSearchBar, t, theme.colors.text]);
 
-        const results = alternativeCurrencies.filter(
-          ({name, isoCode}: AltCurrenciesRowProps) =>
-            (name || '').toLowerCase().includes(q) ||
-            (isoCode || '').toLowerCase().includes(q),
-        );
-        setSearchResults(results);
-      }, 300),
-    [alternativeCurrencies],
-  );
+  const query = searchVal.trim().toLowerCase();
 
-  useEffect(() => {
-    return () => {
-      updateSearchResults.cancel();
-    };
-  }, [updateSearchResults]);
+  const sections = useMemo((): AltCurrencySection[] => {
+    if (!query) {
+      return listReady ? altCurrencyList : [];
+    }
+
+    const results = alternativeCurrencies.filter(
+      ({name, isoCode}: AltCurrenciesRowProps) =>
+        (name || '').toLowerCase().includes(query) ||
+        (isoCode || '').toLowerCase().includes(query),
+    );
+    return results.length ? [{data: results}] : [];
+  }, [altCurrencyList, alternativeCurrencies, listReady, query]);
 
   useEffect(() => {
     let completed = false;
@@ -259,6 +280,8 @@ const AltCurrencySettings = () => {
             altCurrency={item}
             selected={selected}
             onPress={async () => {
+              // Keyboard.dismiss() does not reach the system search bar.
+              searchBarRef.current?.blur();
               Keyboard.dismiss();
               showOngoingProcess('LOADING');
               await sleep(500);
@@ -302,34 +325,30 @@ const AltCurrencySettings = () => {
     ],
   );
 
-  return (
-    <AltCurrencySettingsContainer>
-      <Header>
-        <Label>{t('Search Currency')}</Label>
-        <SearchContainer>
-          <SearchInput
-            placeholder={''}
-            testID="alt-currency-search-input"
-            accessibilityLabel={t('Search Currency')}
-            onChangeText={(text: string) => {
-              updateSearchResults(text);
-            }}
-          />
-          <SearchIconContainer>
-            <SearchSvg height={25} width={25} />
-          </SearchIconContainer>
-        </SearchContainer>
-      </Header>
-      {searchVal ? (
-        searchResults.length ? (
-          <SearchResults>
-            <FlatList
-              data={searchResults}
-              renderItem={renderItem}
-              keyExtractor={keyExtractor}
-            />
-          </SearchResults>
-        ) : (
+  const list = (
+    <SectionList
+      // Results start at the top, wherever the full list was scrolled to.
+      key={query ? 'results' : 'all'}
+      style={styles.list}
+      contentContainerStyle={[
+        styles.listContent,
+        nativeSearchBar && styles.nativeListContent,
+      ]}
+      sections={sections}
+      renderItem={renderItem}
+      keyExtractor={keyExtractor}
+      stickySectionHeadersEnabled={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      // The native header is transparent: let UIKit inset the list under the
+      // glass header and above the search bar at the bottom.
+      contentInsetAdjustmentBehavior={nativeSearchBar ? 'automatic' : 'never'}
+      renderSectionHeader={({section: {title}}) =>
+        title ? <ListHeader>{title}</ListHeader> : null
+      }
+      renderSectionFooter={() => <View style={{marginBottom: 30}} />}
+      ListEmptyComponent={
+        query ? (
           <NoResultsContainer>
             <NoResultsImgContainer>
               <GhostSvg style={{marginTop: 20}} />
@@ -339,26 +358,34 @@ const AltCurrencySettings = () => {
               <BaseText style={{fontWeight: 'bold'}}>{searchVal}</BaseText>.
             </NoResultsDescription>
           </NoResultsContainer>
+        ) : (
+          <ActivityIndicator size="small" />
         )
-      ) : (
-        <SearchResults>
-          {listReady ? (
-            <SectionList
-              contentContainerStyle={{paddingBottom: 150, marginTop: 5}}
-              sections={altCurrencyList}
-              renderItem={renderItem}
-              keyExtractor={keyExtractor}
-              stickySectionHeadersEnabled={false}
-              renderSectionHeader={({section: {title}}) => (
-                <ListHeader>{title}</ListHeader>
-              )}
-              renderSectionFooter={() => <View style={{marginBottom: 30}} />}
-            />
-          ) : (
-            <ActivityIndicator size="small" />
-          )}
-        </SearchResults>
-      )}
+      }
+    />
+  );
+
+  if (nativeSearchBar) {
+    return list;
+  }
+
+  return (
+    <AltCurrencySettingsContainer>
+      <Header>
+        <Label>{t('Search Currency')}</Label>
+        <SearchContainer>
+          <SearchInput
+            placeholder={''}
+            testID="alt-currency-search-input"
+            accessibilityLabel={t('Search Currency')}
+            onChangeText={setSearchVal}
+          />
+          <SearchIconContainer>
+            <SearchSvg height={25} width={25} />
+          </SearchIconContainer>
+        </SearchContainer>
+      </Header>
+      {list}
     </AltCurrencySettingsContainer>
   );
 };

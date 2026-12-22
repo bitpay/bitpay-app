@@ -40,7 +40,8 @@ jest.mock('../../../../components/list/ContactRow', () => ({
   },
 }));
 
-jest.mock('../utils/nativeSearchBar', () => ({
+jest.mock('../../../utils/nativeSearchBar', () => ({
+  ...jest.requireActual('../../../utils/nativeSearchBar'),
   hasNativeSearchBar: () => mockNativeSearchBar,
 }));
 

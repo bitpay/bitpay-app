@@ -9,8 +9,10 @@ import ContactsAdd from './screens/ContactsAdd';
 import {ContactRowProps} from '../../../components/list/ContactRow';
 import {Root} from '../../../Root';
 import {useStackScreenOptions} from '../../utils/headerHelpers';
-import {NativeStackNavigationOptions} from '@react-navigation/native-stack';
-import {hasNativeSearchBar} from './utils/nativeSearchBar';
+import {
+  hasNativeSearchBar,
+  nativeSearchHeaderOptions,
+} from '../../utils/nativeSearchBar';
 
 interface ContactsProps {
   Contacts: typeof Root;
@@ -33,17 +35,6 @@ export enum ContactsScreens {
   DETAILS = 'ContactsDetails',
   ADD = 'ContactsAdd',
 }
-
-// iOS 26+: the contacts list uses the native header, so the system search bar
-// can float at the bottom in Liquid Glass. The header is transparent and the
-// list scrolls under it; the back button is the native glass chevron.
-const nativeSearchHeaderOptions: NativeStackNavigationOptions = {
-  header: undefined,
-  headerTransparent: true,
-  headerStyle: undefined,
-  headerBackVisible: true,
-  headerBackButtonDisplayMode: 'minimal',
-};
 
 const ContactsGroup = ({Contacts, theme}: ContactsProps) => {
   const commonOptions = useStackScreenOptions(theme);
