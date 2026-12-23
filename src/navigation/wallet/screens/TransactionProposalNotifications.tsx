@@ -40,7 +40,10 @@ import {
   TSSSigningProgress,
 } from '../../../store/wallet/wallet.models';
 import {RefreshControl, SectionList, StyleSheet, View} from 'react-native';
-import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../components/safe-area/SafeAreaView';
 import TransactionProposalRow from '../../../components/list/TransactionProposalRow';
 import {Air, LightBlack, SlateDark, White} from '../../../styles/colors';
 import {formatCurrencyAbbreviation, sleep} from '../../../utils/helper-methods';
@@ -121,7 +124,11 @@ const styles = StyleSheet.create({
 const NotificationsContainer: React.FC<
   React.ComponentProps<typeof SafeAreaView>
 > = ({style, ...rest}) => (
-  <SafeAreaView style={[styles.notificationsContainer, style]} {...rest} />
+  <SafeAreaView
+    style={[styles.notificationsContainer, style]}
+    edges={ALL_EDGES}
+    {...rest}
+  />
 );
 
 const ListHeaderPadding: React.FC<React.ComponentProps<typeof View>> = ({
