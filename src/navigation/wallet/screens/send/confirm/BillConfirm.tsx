@@ -33,6 +33,7 @@ import {
   SendingTo,
   WalletSelector,
 } from './Shared';
+import {ALL_EDGES} from '../../../../../components/safe-area/SafeAreaView';
 import {AppActions} from '../../../../../store/app';
 import {BASE_BITPAY_URLS} from '../../../../../constants/config';
 import {BillPayAccount} from '../../../../../store/shop/shop.models';
@@ -373,7 +374,7 @@ const BillConfirm: React.FC<
   }, []);
 
   return (
-    <ConfirmContainer>
+    <ConfirmContainer edges={ALL_EDGES}>
       <DetailsList>
         <>
           <Header hr>{t('Summary')}</Header>

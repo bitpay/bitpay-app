@@ -51,6 +51,7 @@ import {
   SendingFrom,
   WalletSelector,
 } from './Shared';
+import {ALL_EDGES} from '../../../../../components/safe-area/SafeAreaView';
 import {AppActions} from '../../../../../store/app';
 import {BASE_BITPAY_URLS} from '../../../../../constants/config';
 import {URL} from '../../../../../constants';
@@ -486,7 +487,7 @@ const Confirm = () => {
   );
 
   return (
-    <ConfirmContainer>
+    <ConfirmContainer edges={ALL_EDGES}>
       <DetailsList>
         <MemoizedGiftCardHeader amount={amount} cardConfig={cardConfig} />
         {wallet ? (
