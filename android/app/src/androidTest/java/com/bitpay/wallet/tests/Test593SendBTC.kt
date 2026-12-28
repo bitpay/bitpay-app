@@ -17,6 +17,7 @@ import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.bitpay.wallet.TestConfig
+import com.bitpay.wallet.utils.CommonUtils
 
 @RunWith(AndroidJUnit4::class)
 class Test593SendBTC : BaseTest() {
@@ -30,6 +31,7 @@ class Test593SendBTC : BaseTest() {
     private val keyboardPage = KeyboardPage()
     private val confirmPaymentPage = ConfirmPaymentPage()
     private val walletPhrase = TestConfig.WALLET_PHRASE
+    private val pinCode = CommonUtils.generateRandomPinCode()
 
     @Test
     fun testSendBTC() {
@@ -38,16 +40,43 @@ class Test593SendBTC : BaseTest() {
         }
 
         allureStep("Enter recovery phrase and import wallet") {
+            importWalletPage.clickRecoveryPhraseOption()
             importWalletPage.enterRecoveryPhrase(walletPhrase)
             allureScreenshot("Recovery phrase entered")
             importWalletPage.clickImportWallet()
         }
 
-        allureStep("Verify 'I understand' checkbox 1 is displayed") {
+        allureStep("Verify Protect your app screen is displayed") {
             assertTrue(
-                "Important screen - checkbox 1 not displayed",
-                onboardingPage.verifyIUnderstandCheckbox1Displayed()
+                "Protect your app screen not displayed",
+                onboardingPage.verifyProtectYourAppScreenIsDisplayed()
             )
+        }
+
+        allureStep("Click pin button") {
+            onboardingPage.clickPinButton()
+        }
+
+        allureStep("Verify Enter your pin screen is displayed") {
+            assertTrue(
+                "Enter your pin screen not displayed",
+                onboardingPage.verifyEnterYourPinScreenIsDisplayed()
+            )
+        }
+
+        allureStep("Enter Pin") {
+            keyboardPage.enterPin(pinCode)
+        }
+
+        allureStep("Verify Confirm pin screen is displayed") {
+            assertTrue(
+                "Confirm pin screen not displayed",
+                onboardingPage.verifyConfirmPinScreenIsDisplayed()
+            )
+        }
+
+        allureStep("Confirm Pin") {
+            keyboardPage.enterPin(pinCode)
         }
 
         allureStep("Check all three 'I understand' checkboxes") {
@@ -58,6 +87,16 @@ class Test593SendBTC : BaseTest() {
 
         allureStep("Click Agree and Continue") {
             onboardingPage.clickAgreeAndContinue()
+        }
+
+        allureStep("Dismiss notification popup") {
+            dismissNearbyDevicesPrompt(allow = false)
+        }
+
+        allureStep("Enter pin code if screen is present") {
+            if (onboardingPage.waitForEnterYourPinScreenIsDisplayed(timeoutMs = 15000)) {
+                keyboardPage.enterPin(pinCode)
+            }
         }
 
         allureStep("Wait for Home page to load") {

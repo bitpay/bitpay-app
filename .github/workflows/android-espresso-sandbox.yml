@@ -166,11 +166,19 @@ jobs:
           echo "=== Android build outputs size ==="
           du -sh android/app/build 2>/dev/null || true
 
+      # Hosted runners ship cmdline-tools that only parse SDK XML v3. API 36
+      # packages need v4, so sdkmanager fetches a corrupt system-image zip.
+      # android-emulator-runner only installs its own tools (20.0 / 14742923)
+      # when this directory is missing — remove the stale ones first.
+      - name: Refresh Android cmdline-tools
+        run: rm -rf "${ANDROID_HOME}/cmdline-tools"
+
       - name: Start Android emulator and run Espresso tests
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 75
         with:
-          api-level: 34
+          api-level: 36
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           avd-name: e2e-emulator
@@ -259,7 +267,7 @@ jobs:
       - name: Upload Results to Testlio
         if: always()
         env:
-          TESTLIO_DEVICE_ID: ${{ secrets.TESTLIO_ANDROID_DEVICE_ID }}
+          TESTLIO_DEVICE_ID: ${{ secrets.TESTLIO_IOS_DEVICE_ID }}
           RUN_API_TOKEN: ${{ inputs.environment == 'Sandbox' && secrets.TESTLIO_RUN_TOKEN || secrets.TESTLIO_RUN_TOKEN_BITPAY }}
         run: |
           if [ "${{ inputs.environment }}" = "Sandbox" ]; then

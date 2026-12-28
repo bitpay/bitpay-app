@@ -83,6 +83,10 @@ class OnboardingPage {
     //    private val iUnderstandCheckBox2 = withTestId("second-term-checkbox")
 //    private val iUnderstandCheckBox3 = withTestId("third-term-checkbox")
     private val agreeAndContinueButton = withTestId("agree-and-continue-button")
+    private val protectYourAppScreen = withText("Protect your app")
+    private val pinButton = withTestId("pin-button")
+    private val pleaseEnterYourPinScreen = withText("Please enter your PIN")
+    private val confirmYourPin = withText("Confirm your PIN")
 
 
     // ---- Actions ----
@@ -124,7 +128,7 @@ class OnboardingPage {
     }
 
     fun clickCreateKey() {
-        WaitUtils.waitForView(createKeyButton)
+        WaitUtils.waitForView(createKeyButton, timeoutMs = 180_000)
         onView(createKeyButton).perform(click())
     }
 
@@ -143,7 +147,7 @@ class OnboardingPage {
             return
         }
 
-        WaitUtils.waitForView(alreadyHaveKeyButton)
+        WaitUtils.waitForView(alreadyHaveKeyButton, timeoutMs = 180_000)
         onView(alreadyHaveKeyButton).perform(click())
     }
 
@@ -394,6 +398,52 @@ class OnboardingPage {
     private fun isAgreeAndContinueEnabled(): Boolean {
         return try {
             WaitUtils.waitForViewEnabled(agreeAndContinueButton, timeoutMs = 3000, intervalMs = 250)
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    fun verifyProtectYourAppScreenIsDisplayed(): Boolean {
+        return try {
+            WaitUtils.waitForView(protectYourAppScreen)
+            onView(protectYourAppScreen).check(matches(isDisplayed()))
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    fun clickPinButton() {
+        Thread.sleep(5000)
+        WaitUtils.waitForView(pinButton)
+        onView(pinButton).perform(click())
+    }
+
+    fun verifyEnterYourPinScreenIsDisplayed(): Boolean {
+        return try {
+            WaitUtils.waitForView(pleaseEnterYourPinScreen)
+            onView(pleaseEnterYourPinScreen).check(matches(isDisplayed()))
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    fun verifyConfirmPinScreenIsDisplayed(): Boolean {
+        return try {
+            WaitUtils.waitForView(confirmYourPin)
+            onView(confirmYourPin).check(matches(isDisplayed()))
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    fun waitForEnterYourPinScreenIsDisplayed(timeoutMs: Long = 30000): Boolean {
+        return try {
+            WaitUtils.waitForView(pleaseEnterYourPinScreen, timeoutMs)
+            onView(pleaseEnterYourPinScreen).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
             false

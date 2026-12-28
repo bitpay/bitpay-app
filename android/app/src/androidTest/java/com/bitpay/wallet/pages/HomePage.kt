@@ -23,6 +23,8 @@ class HomePage {
     private val swapButton = withTestId("swap-button")
     private val receiveButton = withTestId("receive-button")
     private val sendButton = withTestId("send-button")
+    private val myKeyWalletCard = withTestId("wallet-card-My Key")
+    private val lineChartGraph = withTestId("interactive-line-chart-graph")
 
 
     // ---- Actions ----
@@ -90,6 +92,21 @@ class HomePage {
                 return
             }
             Thread.sleep(intervalMs)
+        }
+    }
+
+    fun clickMyKeyInYourCrypto() {
+        WaitUtils.waitForViewEnabled(myKeyWalletCard)
+        onView(myKeyWalletCard).perform(click())
+    }
+
+    fun verifyPortfolioLineChartGraphDisplayed(): Boolean {
+        return try {
+            WaitUtils.waitForView(lineChartGraph)
+            onView(lineChartGraph).check(matches(isDisplayed()))
+            true
+        } catch (e: Throwable) {
+            false
         }
     }
 }

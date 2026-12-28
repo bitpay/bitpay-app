@@ -6,6 +6,7 @@ import com.bitpay.wallet.utils.WaitUtils.withTestId
 import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -14,11 +15,11 @@ import androidx.test.uiautomator.Until
 class ImportWalletPage {
 
     // ---- Locators ----
-    private val recoveryPhraseInputField = withTestId("import-text-input")
+    private val recoveryPhraseInputField = withTestId("phrase-word-input")
     private val importWalletButton = withTestId("import-wallet-button")
 
     // The import pins the app's main thread for minutes; Espresso onView() polling
-    // blocks on idle-sync and starves it further, so the wait below uses
+    // blocks on idle-sync and starves it further, so the wait below uses ##phrase-chips-field
     // UiAutomator (no idle-sync) and matches by text / content-description.
     private val ongoingProcessDesc = By.desc("ongoing-process-message")
     private val importInProgressText = By.textStartsWith("Loading ")
@@ -37,7 +38,9 @@ class ImportWalletPage {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
-
+    private val restoreOrImportBottomSheet = withText("Restore or Import")
+    private val recoveryPhraseOption = withTestId("restore-or-import-phrase")
+    private val protectYourAppScreen = By.text("Protect your app")
     // ---- Actions ----
 
     fun pressKeyboardTick() {
@@ -103,7 +106,8 @@ class ImportWalletPage {
                 device.hasObject(termsHeadingText) ||
                 device.hasObject(agreeAndContinueText) ||
                 device.hasObject(backupPromptText) ||
-                device.hasObject(myKeyText)
+                device.hasObject(myKeyText) ||
+                device.hasObject(protectYourAppScreen)
             ) {
                 return true
             }
@@ -127,6 +131,11 @@ class ImportWalletPage {
             Thread.sleep(1_000)
         }
 
-        return device.wait(Until.hasObject(firstTermCheckboxDesc), 5_000) != null
+        return device.wait(Until.hasObject(protectYourAppScreen), 5_000) != null
+    }
+
+    fun clickRecoveryPhraseOption() {
+        WaitUtils.waitForView(recoveryPhraseOption)
+        onView(recoveryPhraseOption).perform(click())
     }
 }

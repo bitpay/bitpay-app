@@ -7,15 +7,24 @@ import androidx.test.espresso.action.ViewActions
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
+import androidx.test.espresso.matcher.ViewMatchers.isClickable
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import org.hamcrest.CoreMatchers.containsString
+import org.hamcrest.Matchers.allOf
 
 class MyKeyPage {
 
     // ---- Locators ----
     private val myKeyText = withText("My Key")
     private val bitcoinText = withText("Bitcoin")
-
+    private val bitcoinBtcEntry = allOf(
+        isClickable(),
+        hasDescendant(withText("Bitcoin")),
+        hasDescendant(withText(containsString("BTC")))
+    )
 
     // ---- Actions ----
 
@@ -46,5 +55,9 @@ class MyKeyPage {
         }
     }
 
+    fun clickBitcoinWalletEntry() {
+        WaitUtils.waitForView(bitcoinBtcEntry)
+        onView(bitcoinBtcEntry).perform(click())
+    }
 
 }

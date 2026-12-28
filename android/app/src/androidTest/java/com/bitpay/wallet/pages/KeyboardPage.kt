@@ -42,6 +42,16 @@ class KeyboardPage {
         }
     }
 
+    // The PIN pad has no "." key, so enterAmount's "0" matcher can't find its zero.
+    fun enterPin(pin: String) {
+        for (char in pin) {
+            val key = withText(char.toString())
+            WaitUtils.waitForView(key)
+            Thread.sleep(200)
+            onView(key).perform(click())
+        }
+    }
+
     fun clickContinue() {
         WaitUtils.waitForViewEnabled(continueButton)
         onView(continueButton).perform(click())
