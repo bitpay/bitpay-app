@@ -31,13 +31,13 @@ class MyKeyPage {
     fun waitForPageToLoad() {
         WaitUtils.waitForView(
             myKeyText,
-            timeoutMs = 900000
+            timeoutMs = 120000
         )
     }
 
     fun verifyMyKeyDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(myKeyText, 900000)
+            WaitUtils.waitForView(myKeyText, 120000)
             onView(myKeyText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {

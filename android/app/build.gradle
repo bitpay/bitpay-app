@@ -359,7 +359,14 @@ tasks.matching { it.name == 'connectedDebugAndroidTest' }.configureEach { task -
         def run = { List<String> cmd ->
             def proc = new ProcessBuilder(cmd.collect { it.toString() }).redirectErrorStream(true).start()
             def out = proc.inputStream.text
-            proc.waitFor()
+            [proc.waitFor(), out]
+        }
+        def runOrFail = { List<String> cmd ->
+            def (code, out) = run(cmd)
+            if (code != 0) {
+                task.logger.lifecycle(out)
+                throw new GradleException("Command failed (${code}): ${cmd.join(' ')}")
+            }
             out
         }
 
@@ -379,14 +386,19 @@ tasks.matching { it.name == 'connectedDebugAndroidTest' }.configureEach { task -
         def stillFailing = failed.findAll { testName ->
             (1..connectedTestRetries).every { attempt ->
                 task.logger.lifecycle("Retrying ${testName} (attempt ${attempt}/${connectedTestRetries}) with cleared app data")
-                run([adb, 'shell', 'pm', 'clear', appId])
-                testServicesApks.get().files.each { run([adb, 'install', '-r', '-t', '-g', it]) }
-                run([adb, 'shell', 'appops', 'set', 'androidx.test.services', 'MANAGE_EXTERNAL_STORAGE', 'allow'])
-                run([adb, 'install', '-r', '-t', '-g', appApk.get().asFile])
-                run([adb, 'install', '-r', '-t', '-g', testApk.get().asFile])
-                def out = run([adb, 'shell', 'am', 'instrument', '-w', '-e', 'class', testName, runner])
+                // connectedDebugAndroidTest often uninstalls the app, so pm clear
+                // can fail with "package not found". Reinstall still resets state.
+                def (clearCode, clearOut) = run([adb, 'shell', 'pm', 'clear', appId])
+                if (clearCode != 0) {
+                    task.logger.lifecycle("pm clear exited ${clearCode}: ${clearOut.trim()}")
+                }
+                testServicesApks.get().files.each { runOrFail([adb, 'install', '-r', '-t', '-g', it]) }
+                runOrFail([adb, 'shell', 'appops', 'set', 'androidx.test.services', 'MANAGE_EXTERNAL_STORAGE', 'allow'])
+                runOrFail([adb, 'install', '-r', '-t', '-g', appApk.get().asFile])
+                runOrFail([adb, 'install', '-r', '-t', '-g', testApk.get().asFile])
+                def (instrumentCode, out) = run([adb, 'shell', 'am', 'instrument', '-w', '-e', 'class', testName, runner])
                 task.logger.lifecycle(out)
-                !out.contains('OK (1 test)')
+                instrumentCode != 0 || !out.contains('OK (1 test)')
             }
         }
         if (!stillFailing.isEmpty()) {

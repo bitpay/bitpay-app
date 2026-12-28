@@ -1,9 +1,10 @@
 name: iOS XCUITest
 
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 8 * * *' # every day at 08:17 UTC
+  workflow_run:
+    workflows: ["Android Espresso E2E"]
+    types:
+      - completed
 
 concurrency:
   group: e2e-ios-xcui-${{ github.ref }}
@@ -11,13 +12,14 @@ concurrency:
 
 jobs:
   ios-ui-tests:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '17 8 * * *' }}
     runs-on: macos-latest
     timeout-minutes: 180
 
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v4

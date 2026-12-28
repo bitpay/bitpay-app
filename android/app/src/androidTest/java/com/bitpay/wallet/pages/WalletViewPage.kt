@@ -55,13 +55,13 @@ class WalletViewPage {
     fun waitForPageToLoad() {
         WaitUtils.waitForView(
             walletViewScreen,
-            timeoutMs = 900000
+            timeoutMs = 120000
         )
     }
 
     fun verifyWalletViewScreenDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(walletViewScreen, 900000)
+            WaitUtils.waitForView(walletViewScreen, 120000)
             onView(walletViewScreen).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -107,13 +107,13 @@ class WalletViewPage {
     fun waitForReceivedPageToLoad() {
         WaitUtils.waitForView(
             receivedScreenHeader,
-            timeoutMs = 900000
+            timeoutMs = 120000
         )
     }
 
     fun verifyReceivedScreenDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(receivedScreenHeader, 900000)
+            WaitUtils.waitForView(receivedScreenHeader, 120000)
             onView(receivedScreenHeader).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -123,7 +123,7 @@ class WalletViewPage {
 
     fun verifyDetailsTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(DetailsText, 900000)
+            WaitUtils.waitForView(DetailsText, 120000)
             onView(DetailsText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -133,7 +133,7 @@ class WalletViewPage {
 
     fun verifyDateTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(DateText, 900000)
+            WaitUtils.waitForView(DateText, 120000)
             onView(DateText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -143,7 +143,7 @@ class WalletViewPage {
 
     fun verifyConfirmationTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(ConfirmationText, 900000)
+            WaitUtils.waitForView(ConfirmationText, 120000)
             onView(ConfirmationText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -153,7 +153,7 @@ class WalletViewPage {
 
     fun verifyTransactionIdTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(TransactionIdText, 900000)
+            WaitUtils.waitForView(TransactionIdText, 120000)
             onView(TransactionIdText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -163,7 +163,7 @@ class WalletViewPage {
 
     fun verifyTxDescriptionTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(TxDescriptionText, 900000)
+            WaitUtils.waitForView(TxDescriptionText, 120000)
             onView(TxDescriptionText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -173,7 +173,7 @@ class WalletViewPage {
 
     fun verifyViewOnBlockchainBtntDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(viewOnBlockchainBtn, 900000)
+            WaitUtils.waitForView(viewOnBlockchainBtn, 120000)
             onView(viewOnBlockchainBtn).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {

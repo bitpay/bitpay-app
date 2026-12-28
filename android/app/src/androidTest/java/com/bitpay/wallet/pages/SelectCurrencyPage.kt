@@ -65,7 +65,7 @@ class SelectCurrencyPage {
 
     fun verifyBitcoinTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(bitcoinText, timeoutMs = 300000)
+            WaitUtils.waitForView(bitcoinText, timeoutMs = 120000)
             onView(bitcoinText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {
@@ -355,7 +355,7 @@ class SelectCurrencyPage {
 
     fun verifyBitcoinBTCTextDisplayed(): Boolean {
         return try {
-            WaitUtils.waitForView(btcBitcoinText, timeoutMs = 300000)
+            WaitUtils.waitForView(btcBitcoinText, timeoutMs = 120000)
             onView(btcBitcoinText).check(matches(isDisplayed()))
             true
         } catch (e: Throwable) {

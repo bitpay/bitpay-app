@@ -18,7 +18,6 @@ import com.bitpay.wallet.utils.WaitUtils
 import org.junit.Rule
 import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.By
-import com.bitpay.wallet.utils.RetryRule
 import com.bitpay.wallet.MainActivity
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -32,23 +31,12 @@ open class BaseTest {
         var skipOnboardingHandling: Boolean = false
     }
 
-    /**
-     * In-process attempts for this test class. Keep at 1: a retry in the same
-     * process can't reset the app (the wallet vault allows one cold start per
-     * process). Failed tests are retried with cleared data in a fresh process
-     * by the connectedDebugAndroidTest retry in app/build.gradle.
-     */
-    protected open val retryCount: Int = 1
-
-    @get:Rule(order = 0)
+    @get:Rule
     val screenshotOnFailureRule = object : TestWatcher() {
         override fun failed(e: Throwable?, description: Description?) {
             allureScreenshot("Failure - ${description?.methodName}")
         }
     }
-
-    @get:Rule(order = 1)
-    val retryRule by lazy { RetryRule(retryCount) }
 
     val testName = TestName()
 
