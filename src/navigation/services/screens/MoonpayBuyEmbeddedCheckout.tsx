@@ -12,7 +12,10 @@ import {
   ViewProps,
   TextProps,
 } from 'react-native';
-import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../components/safe-area/SafeAreaView';
 import Modal from 'react-native-modal';
 import {
   useTheme,
@@ -247,6 +250,7 @@ export const MoonpayEmbeddedCheckoutContainer: React.FC<ViewProps> = ({
 }) => (
   <SafeAreaView
     style={[styles.moonpayEmbeddedCheckoutContainer, style]}
+    edges={ALL_EDGES}
     {...rest}
   />
 );
