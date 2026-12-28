@@ -29,48 +29,43 @@ final class Test591_OnboardingCreateWallet: XCTestCase {
     )
     
     let onboardingPage = OnboardingPage(app: app)
-    
+    let enterAmountPage = EnterAmountPage(app: app)
+    let pinCode = PinCodeUtil.pinCode
+
     AllureXCTestSupport.step(
-      "(4) On the onboarding screen “Seamlessly buy & swap”, tap Continue without an account."
-    ) {
-      onboardingPage.tapContinuewithoutAnAccount()
-    }
-    
-    AllureXCTestSupport.step(
-      "(5) On the “Turn on notifications” screen, tap Skip."
-    ) {
-      onboardingPage.skipOnboarding()
-    }
-    
-    AllureXCTestSupport.step(
-      "(6) On the “Protect your wallet” screen, tap Skip"
-    ) {
-      onboardingPage.skipOnboarding()  //To skip protect wallet
-    }
-    
-    AllureXCTestSupport.step(
-      "(7) On the “Create a key or import an existing key” screen, tap Create a Key."
+      "(4) On the “Create a key or import an existing key” screen, tap Create a Key."
     ) {
       onboardingPage.createWallet()
     }
     
     AllureXCTestSupport.step(
-      "(8) Wait until wallet creation finishes and the “Would you like to backup your key?” screen is displayed."
+      "(5) On the Protect Your App, tap Use pin instead."
     ) {
       XCTAssertTrue(
-        onboardingPage.isBackupKeyLabelDisplayed(),
-        "Backup key page did not appear after tapping 'Create a Key'"
+        onboardingPage.isProtectYourAppScreenDisplayed(),
+        "Protect your app page did not appear after tapping 'Create a Key'"
       )
-    }
-    
-    AllureXCTestSupport.step("(9) Tap Skip on the backup prompt screen.") {
-      onboardingPage.skipBackup()  //To skip backup key
+      onboardingPage.tapUsePinBtn()
     }
     
     AllureXCTestSupport.step(
-      "(10) On the “Are you sure?” confirmation modal, tap Later. "
+      "(6) Enter your pin"
     ) {
-      onboardingPage.tapLater()
+      XCTAssertTrue(
+        onboardingPage.isEnterYourPinScreenDisplayed(),
+        "Enteer your pin app page did not appear after tapping 'Use pin'"
+      )
+      enterAmountPage.enterAmount(amount: pinCode)
+    }
+    
+    AllureXCTestSupport.step(
+      "(7) Confirm your entered pin."
+    ) {
+      XCTAssertTrue(
+        onboardingPage.isConfirmYourPinScreenDisplayed(),
+        "Confirm your pin app page did not appear"
+      )
+      enterAmountPage.enterAmount(amount: pinCode)
     }
     
     AllureXCTestSupport.step(
@@ -83,6 +78,20 @@ final class Test591_OnboardingCreateWallet: XCTestCase {
       onboardingPage.tapAgreeAndContinueButton()
     }
     
+    AllureXCTestSupport.step("Deny permission for notification") {
+      onboardingPage.handleNotificationPermissionIfDisplayed()
+    }
+    
+    AllureXCTestSupport.step("Enter pin if screen present") {
+      AppFlows.enterPinCodeIfRequired(app: app, timeout: 20)
+    }
+    
+    AllureXCTestSupport.step("Click not now button if bottom sheet displayed") {
+      if onboardingPage.isBackupYourRecoveryPhraseBottomSheetDisplayed() {
+        onboardingPage.tapNotNowBtn()
+      }
+    }
+    
     AllureXCTestSupport.step(
       "(15) Wait until the Home screen finishes loading. "
     ) {
@@ -91,6 +100,7 @@ final class Test591_OnboardingCreateWallet: XCTestCase {
         "Home Page - Your Portfolio Balance text is not displayed"
       )
     }
+    
   }
   
 }

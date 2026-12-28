@@ -19,6 +19,18 @@ class SwapPage {
       NSPredicate(format: "label == 'Select wallet to swap from'")
     ).firstMatch
   }
+
+  var fromWalletSelector: XCUIElement {
+    app.otherElements["swap-crypto-from-wallet-selector"].firstMatch
+  }
+
+  /// Spendable balance under the Swap From selector, e.g. "0.001007 BTC ".
+  /// The selector itself only exposes "Select wallet to swap from".
+  var bitcoinFromBalance: XCUIElement {
+    app.staticTexts.matching(
+      NSPredicate(format: "label ENDSWITH ' BTC '")
+    ).firstMatch
+  }
   
   var cryptoToSwapPage: XCUIElement {
     app.otherElements.matching(
@@ -129,6 +141,20 @@ class SwapPage {
   
   func isSwapPageTitleDisplayed(timeout: TimeInterval = 5) -> Bool {
     return swapTitle.waitForExistence(timeout: timeout)
+  }
+
+  func isSwapCryptoScreenDisplayed(timeout: TimeInterval = 60) -> Bool {
+    return fromWalletSelector.waitForExistence(timeout: timeout)
+  }
+
+  /// Wallet View Swap opens with BTC already selected as Swap From.
+  func isBitcoinPreselectedAsSwapFrom(timeout: TimeInterval = 45) -> Bool {
+    return bitcoinFromBalance.waitForExistence(timeout: timeout)
+  }
+
+  func isAmountAndTargetCurrencyReady(timeout: TimeInterval = 30) -> Bool {
+    return enterAmount.waitForExistence(timeout: timeout)
+      && selectWalletTo.waitForExistence(timeout: timeout)
   }
   
   func tapSelectWalletFrom() {

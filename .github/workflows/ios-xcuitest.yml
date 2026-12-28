@@ -176,6 +176,11 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:BitPayAppUITests/Test591_OnboardingCreateWallet \
             -only-testing:BitPayAppUITests/Test592_ImportWalletRecoveryPhrase \
+            -only-testing:BitPayAppUITests/Test724_ReceiveBTCFromWalletView \
+            -only-testing:BitPayAppUITests/Test725_BuyBTCFromWalletView \
+            -only-testing:BitPayAppUITests/Test726_SellBTCFromWalletView \
+            -only-testing:BitPayAppUITests/Test727_SwapBTCFromWalletView \
+            -only-testing:BitPayAppUITests/Test728_SendBTCFromWalletView \
             -only-testing:BitPayAppUITests/Test593_BTCConfirmPaymentScreen \
             -only-testing:BitPayAppUITests/Test594_BasicSwapBTC \
             -only-testing:BitPayAppUITests/Test595_BasicSellBTC \

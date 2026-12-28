@@ -12,7 +12,7 @@ class ImportRecoveryPhrasePage {
 
   var inputRecoveryPhrase: XCUIElement {
     app.descendants(matching: .any)
-      .matching(NSPredicate(format: "label == 'Enter recovery phrase'"))
+      .matching(NSPredicate(format: "identifier == 'phrase-chips-field'"))
       .firstMatch
   }
 

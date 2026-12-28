@@ -58,6 +58,18 @@ class PortfolioBalancePage {
       .firstMatch
   }
 
+  /// Imported / backed-up key card on Home. Distinct from the onboarding key
+  /// whose accessibility label is "My Key wallet, Needs Backup".
+  var myKeyWallet: XCUIElement {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == 'My Key wallet'"))
+      .firstMatch
+  }
+
+  var yourCryptoSection: XCUIElement {
+    app.staticTexts["Your Crypto"].firstMatch
+  }
+
   // MARK: - Actions
 
   func isYourPortfolioBalanceTextDisplayed(timeout: TimeInterval = 25) -> Bool {
@@ -190,6 +202,28 @@ class PortfolioBalancePage {
   
   func isPortfolioGraphChartDisplayed(timeout: TimeInterval = 120000) -> Bool {
     return graphChart.waitForExistence(timeout: timeout)
+  }
+
+  func tapMyKeyWallet(timeout: TimeInterval = 30) {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      if myKeyWallet.exists && myKeyWallet.isHittable {
+        myKeyWallet.tap()
+        return
+      }
+      app.swipeUp()
+      RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+    }
+
+    XCTAssertTrue(
+      myKeyWallet.waitForExistence(timeout: 5),
+      "My Key wallet card was not found in the Your Crypto section"
+    )
+    if myKeyWallet.isHittable {
+      myKeyWallet.tap()
+    } else {
+      myKeyWallet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
   }
 
 }

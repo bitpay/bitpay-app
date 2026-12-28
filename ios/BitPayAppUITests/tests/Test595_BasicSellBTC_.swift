@@ -13,6 +13,8 @@ final class Test595_BasicSellBTC: XCTestCase {
     let onboardingPage = OnboardingPage(app: app)
     onboardingPage.handleTrackingPermissionIfDisplayed()
     
+    AppFlows.enterPinCodeIfRequired(app: app)
+    
     AppFlows.completeOnboardingIfRequired(app: app)
 
     AppFlows.goToHomeScreen(app: app)

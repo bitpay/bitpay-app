@@ -86,4 +86,33 @@ final class AppFlows {
       RunLoop.current.run(until: Date().addingTimeInterval(0.8))
     }
   }
+
+  /// Unlocks the app with `PinCodeUtil.pinCode` when the PIN lock is shown on launch.
+  static func enterPinCodeIfRequired(app: XCUIApplication, timeout: TimeInterval = 10) {
+    let onboardingPage = OnboardingPage(app: app)
+
+    guard onboardingPage.isEnterYourPinScreenDisplayed(timeout: timeout) else {
+      return
+    }
+
+    EnterAmountPage(app: app).enterAmount(amount: PinCodeUtil.pinCode)
+
+    let incorrectPinText = app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Incorrect PIN, try again'")
+    ).firstMatch
+
+    let deadline = Date().addingTimeInterval(15)
+    while Date() < deadline {
+      if incorrectPinText.exists {
+        XCTFail("Incorrect PIN: app was not locked with PIN \(PinCodeUtil.pinCode)")
+        return
+      }
+      if !onboardingPage.enterYourPinScreen.exists {
+        return
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+    }
+    XCTFail("PIN screen still displayed after entering PIN")
+  }
+
 }

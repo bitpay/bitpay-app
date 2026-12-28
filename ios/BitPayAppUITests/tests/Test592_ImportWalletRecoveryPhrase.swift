@@ -13,6 +13,8 @@ final class Test592_ImportWalletRecoveryPhrase: XCTestCase {
      let onboardingPage = OnboardingPage(app: app)
      onboardingPage.handleTrackingPermissionIfDisplayed()
     
+    AppFlows.enterPinCodeIfRequired(app: app)
+    
     AppFlows.completeOnboardingIfRequired(app: app)
   }
   
@@ -34,6 +36,7 @@ final class Test592_ImportWalletRecoveryPhrase: XCTestCase {
     let selectAnOptionPage = AddCryptoOptionPage(app: app)
     let importRecoveryPhasePage = ImportRecoveryPhrasePage(app: app)
     let myKeyPage = MyKeyPage(app: app)
+    let onboardingPage = OnboardingPage(app: app)
     let walletPhrase = TestConfig.walletPhrase
     
     AllureXCTestSupport.step(
@@ -53,6 +56,14 @@ final class Test592_ImportWalletRecoveryPhrase: XCTestCase {
     
     AllureXCTestSupport.step("(5) Tap Import Key") {
       selectAnOptionPage.tapImportKey()
+    }
+    
+    AllureXCTestSupport.step("(6) Tap Recovery phrase option") {
+      XCTAssertTrue(
+        onboardingPage.isRestorOrImportBottomSheetDisplayed(),
+        "Bottom sheet with recovery phrase option is not displayed"
+      )
+      onboardingPage.tapRecoveryPhraseOpt()
     }
     
     AllureXCTestSupport.step(

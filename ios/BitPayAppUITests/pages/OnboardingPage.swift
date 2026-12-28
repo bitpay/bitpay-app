@@ -102,6 +102,67 @@ class OnboardingPage {
   var onboardingScrollView: XCUIElement {
     app.scrollViews.firstMatch
   }
+  
+  var restoreOrImportBottomSheetText: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Restore or Import'")
+    ).firstMatch
+  }
+  
+  var recoveryPhraseOpt: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Recovery Phrase'")
+    ).firstMatch
+  }
+  
+  var keyshareFileOpt: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Keyshare / File'")
+    ).firstMatch
+  }
+  
+  var protectYourAppScreen: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Protect your app'")
+    ).firstMatch
+  }
+  
+  var biometricBtn: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "identifier == 'biometric-button'")
+    ).firstMatch
+  }
+  
+  var usePinInseadBtn: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "identifier == 'pin-button'")
+    ).firstMatch
+  }
+  
+  var enterYourPinScreen: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Please enter your PIN'")
+    ).firstMatch
+  }
+  
+  var confirmYourPinScreen: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Confirm your PIN'")
+    ).firstMatch
+  }
+  
+  var backupYourRecoveryPhraseBottomSheet: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Back up your recovery phrase'")
+    ).firstMatch
+  }
+  
+  var notNowBtn: XCUIElement {
+    app.descendants(matching: .any).element(
+      matching: NSPredicate(format: "label == 'Not Now'")
+    ).firstMatch
+  }
+
 
   // MARK: - Actions
 
@@ -384,5 +445,49 @@ class OnboardingPage {
       RunLoop.current.run(until: Date().addingTimeInterval(0.2))
     }
     return false
+  }
+  
+  func handleNotificationPermissionIfDisplayed(timeout: TimeInterval = 60) {
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    // iOS renders the label with a typographic apostrophe (U+2019).
+    let dontAllowButton = springboard.alerts.buttons.matching(
+      NSPredicate(format: "label IN {%@, %@}", "Don’t Allow", "Don't Allow")
+    ).firstMatch
+
+    if dontAllowButton.waitForExistence(timeout: timeout) {
+      dontAllowButton.tap()
+    }
+  }
+  
+  func isRestorOrImportBottomSheetDisplayed(timeout: TimeInterval = 120) -> Bool {
+    return restoreOrImportBottomSheetText.waitForExistence(timeout: timeout)
+  }
+  
+  func tapRecoveryPhraseOpt() {
+    recoveryPhraseOpt.tap()
+  }
+  
+  func isProtectYourAppScreenDisplayed(timeout: TimeInterval = 120) -> Bool {
+    return protectYourAppScreen.waitForExistence(timeout: timeout)
+  }
+  
+  func tapUsePinBtn() {
+    usePinInseadBtn.tap()
+  }
+  
+  func isEnterYourPinScreenDisplayed(timeout: TimeInterval = 120) -> Bool {
+    return enterYourPinScreen.waitForExistence(timeout: timeout)
+  }
+  
+  func isConfirmYourPinScreenDisplayed(timeout: TimeInterval = 120) -> Bool {
+    return confirmYourPinScreen.waitForExistence(timeout: timeout)
+  }
+  
+  func isBackupYourRecoveryPhraseBottomSheetDisplayed(timeout: TimeInterval = 120) -> Bool {
+    return backupYourRecoveryPhraseBottomSheet.waitForExistence(timeout: timeout)
+  }
+  
+  func tapNotNowBtn() {
+    notNowBtn.tap()
   }
 }

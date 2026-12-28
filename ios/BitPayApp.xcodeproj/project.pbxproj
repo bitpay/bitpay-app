@@ -32,6 +32,13 @@
 		CD1957F12FB37AD40072A9AE /* SellPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957E12FB37AD40072A9AE /* SellPage.swift */; };
 		CD1957F22FB37AD40072A9AE /* Test591_OnboardingCreateWallet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957E52FB37AD40072A9AE /* Test591_OnboardingCreateWallet.swift */; };
 		CD1957F32FB37AD40072A9AE /* Test596_BasicBuyBTC_.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957EA2FB37AD40072A9AE /* Test596_BasicBuyBTC_.swift */; };
+		A72400022FB37AD40072A9AE /* Test724_ReceiveBTCFromWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72400012FB37AD40072A9AE /* Test724_ReceiveBTCFromWalletView.swift */; };
+		A72400042FB37AD40072A9AE /* WalletDetailsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72400032FB37AD40072A9AE /* WalletDetailsPage.swift */; };
+		A72400062FB37AD40072A9AE /* ReceiveAddressPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72400052FB37AD40072A9AE /* ReceiveAddressPage.swift */; };
+		A72500022FB37AD40072A9AE /* Test725_BuyBTCFromWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72500012FB37AD40072A9AE /* Test725_BuyBTCFromWalletView.swift */; };
+		A72600022FB37AD40072A9AE /* Test726_SellBTCFromWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72600012FB37AD40072A9AE /* Test726_SellBTCFromWalletView.swift */; };
+		A72700022FB37AD40072A9AE /* Test727_SwapBTCFromWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72700012FB37AD40072A9AE /* Test727_SwapBTCFromWalletView.swift */; };
+		A72800022FB37AD40072A9AE /* Test728_SendBTCFromWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72800012FB37AD40072A9AE /* Test728_SendBTCFromWalletView.swift */; };
 		CD1957F62FB37AD40072A9AE /* ConfirmPaymentPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957D72FB37AD40072A9AE /* ConfirmPaymentPage.swift */; };
 		CD1957F72FB37AD40072A9AE /* AllureXCTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957D32FB37AD40072A9AE /* AllureXCTestSupport.swift */; };
 		CD1957F82FB37AD40072A9AE /* EnterAmountPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957D82FB37AD40072A9AE /* EnterAmountPage.swift */; };
@@ -46,6 +53,7 @@
 		CD1958012FB37AD40072A9AE /* SelectCurrencyPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957DF2FB37AD40072A9AE /* SelectCurrencyPage.swift */; };
 		CD1958022FB37AD40072A9AE /* HomePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1957D92FB37AD40072A9AE /* HomePage.swift */; };
 		CD9683A82FB70CCC00192CFF /* AppFlows.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9683A72FB70CC700192CFF /* AppFlows.swift */; };
+		CD9683B12FB70CC700192CFF /* PinCodeUtil.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9683B02FB70CC700192CFF /* PinCodeUtil.swift */; };
 		D34892F44CAB44409EC335A9 /* Archivo-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F4435EB64D2448EC885B3036 /* Archivo-Black.ttf */; };
 		D9739196BA804EA29143DA96 /* Archivo-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 715670CB346B45A7A9EC2044 /* Archivo-Bold.ttf */; };
 		E6807D9059A643129784A5C3 /* Archivo-Thin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 4DCF32F2D2364E70AD2F1E68 /* Archivo-Thin.ttf */; };
@@ -115,7 +123,15 @@
 		CD1957E82FB37AD40072A9AE /* Test594_BasicSwapBTC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test594_BasicSwapBTC.swift; sourceTree = "<group>"; };
 		CD1957E92FB37AD40072A9AE /* Test595_BasicSellBTC_.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test595_BasicSellBTC_.swift; sourceTree = "<group>"; };
 		CD1957EA2FB37AD40072A9AE /* Test596_BasicBuyBTC_.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test596_BasicBuyBTC_.swift; sourceTree = "<group>"; };
+		A72400012FB37AD40072A9AE /* Test724_ReceiveBTCFromWalletView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test724_ReceiveBTCFromWalletView.swift; sourceTree = "<group>"; };
+		A72400032FB37AD40072A9AE /* WalletDetailsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletDetailsPage.swift; sourceTree = "<group>"; };
+		A72400052FB37AD40072A9AE /* ReceiveAddressPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiveAddressPage.swift; sourceTree = "<group>"; };
+		A72500012FB37AD40072A9AE /* Test725_BuyBTCFromWalletView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test725_BuyBTCFromWalletView.swift; sourceTree = "<group>"; };
+		A72600012FB37AD40072A9AE /* Test726_SellBTCFromWalletView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test726_SellBTCFromWalletView.swift; sourceTree = "<group>"; };
+		A72700012FB37AD40072A9AE /* Test727_SwapBTCFromWalletView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test727_SwapBTCFromWalletView.swift; sourceTree = "<group>"; };
+		A72800012FB37AD40072A9AE /* Test728_SendBTCFromWalletView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test728_SendBTCFromWalletView.swift; sourceTree = "<group>"; };
 		CD9683A72FB70CC700192CFF /* AppFlows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppFlows.swift; sourceTree = "<group>"; };
+		CD9683B02FB70CC700192CFF /* PinCodeUtil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinCodeUtil.swift; sourceTree = "<group>"; };
 		CDF085072FACD8A500CA4C1B /* BitPayAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BitPayAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E30DDDCF29E5E048D75CCF1A /* BundleHash.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BitPayApp/BundleHash.swift; sourceTree = "<group>"; };
 		E639E0380D05420CD0D64119 /* Pods-BitPayApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-BitPayApp.release.xcconfig"; path = "Target Support Files/Pods-BitPayApp/Pods-BitPayApp.release.xcconfig"; sourceTree = "<group>"; };
@@ -269,6 +285,8 @@
 				CD1957E02FB37AD40072A9AE /* SelectKeyToDepositPage.swift */,
 				CD1957E12FB37AD40072A9AE /* SellPage.swift */,
 				CD1957E22FB37AD40072A9AE /* SwapPage.swift */,
+				A72400032FB37AD40072A9AE /* WalletDetailsPage.swift */,
+				A72400052FB37AD40072A9AE /* ReceiveAddressPage.swift */,
 			);
 			path = pages;
 			sourceTree = "<group>";
@@ -282,6 +300,11 @@
 				CD1957E82FB37AD40072A9AE /* Test594_BasicSwapBTC.swift */,
 				CD1957E92FB37AD40072A9AE /* Test595_BasicSellBTC_.swift */,
 				CD1957EA2FB37AD40072A9AE /* Test596_BasicBuyBTC_.swift */,
+				A72400012FB37AD40072A9AE /* Test724_ReceiveBTCFromWalletView.swift */,
+				A72500012FB37AD40072A9AE /* Test725_BuyBTCFromWalletView.swift */,
+				A72600012FB37AD40072A9AE /* Test726_SellBTCFromWalletView.swift */,
+				A72700012FB37AD40072A9AE /* Test727_SwapBTCFromWalletView.swift */,
+				A72800012FB37AD40072A9AE /* Test728_SendBTCFromWalletView.swift */,
 			);
 			path = tests;
 			sourceTree = "<group>";
@@ -292,6 +315,14 @@
 				CD9683A72FB70CC700192CFF /* AppFlows.swift */,
 			);
 			path = flows;
+			sourceTree = "<group>";
+		};
+		CD9683B22FB70CC700192CFF /* utils */ = {
+			isa = PBXGroup;
+			children = (
+				CD9683B02FB70CC700192CFF /* PinCodeUtil.swift */,
+			);
+			path = utils;
 			sourceTree = "<group>";
 		};
 		CDF085022FACD87900CA4C1B /* Recovered References */ = {
@@ -310,6 +341,7 @@
 				CD1957E42FB37AD40072A9AE /* pages */,
 				CD1957EC2FB37AD40072A9AE /* tests */,
 				CD96839F2FB70CAF00192CFF /* flows */,
+				CD9683B22FB70CC700192CFF /* utils */,
 			);
 			path = BitPayAppUITests;
 			sourceTree = "<group>";
@@ -559,6 +591,7 @@
 				CD1957F22FB37AD40072A9AE /* Test591_OnboardingCreateWallet.swift in Sources */,
 				CD1957F32FB37AD40072A9AE /* Test596_BasicBuyBTC_.swift in Sources */,
 				CD9683A82FB70CCC00192CFF /* AppFlows.swift in Sources */,
+				CD9683B12FB70CC700192CFF /* PinCodeUtil.swift in Sources */,
 				CD1957F62FB37AD40072A9AE /* ConfirmPaymentPage.swift in Sources */,
 				CD1957F72FB37AD40072A9AE /* AllureXCTestSupport.swift in Sources */,
 				CD1957F82FB37AD40072A9AE /* EnterAmountPage.swift in Sources */,
@@ -573,6 +606,13 @@
 				CD1958002FB37AD40072A9AE /* SelectKeyToDepositPage.swift in Sources */,
 				CD1958012FB37AD40072A9AE /* SelectCurrencyPage.swift in Sources */,
 				CD1958022FB37AD40072A9AE /* HomePage.swift in Sources */,
+				A72400022FB37AD40072A9AE /* Test724_ReceiveBTCFromWalletView.swift in Sources */,
+				A72400042FB37AD40072A9AE /* WalletDetailsPage.swift in Sources */,
+				A72400062FB37AD40072A9AE /* ReceiveAddressPage.swift in Sources */,
+				A72500022FB37AD40072A9AE /* Test725_BuyBTCFromWalletView.swift in Sources */,
+				A72600022FB37AD40072A9AE /* Test726_SellBTCFromWalletView.swift in Sources */,
+				A72700022FB37AD40072A9AE /* Test727_SwapBTCFromWalletView.swift in Sources */,
+				A72800022FB37AD40072A9AE /* Test728_SendBTCFromWalletView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
