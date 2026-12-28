@@ -9,6 +9,7 @@ import {H4, Link, Paragraph, TextAlign} from '../../../components/styled/Text';
 import {useTranslation} from 'react-i18next';
 import {Platform, ScrollView, View, StyleSheet} from 'react-native';
 import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {useAppDispatch} from '../../../utils/hooks';
 import {
@@ -70,11 +71,16 @@ const styles = StyleSheet.create({
 
 const ZenLedgerBottomContainer = ({children}: {children: React.ReactNode}) => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Platform.OS === 'ios' ? insets.bottom : 0;
   return (
     <View
       style={[
         styles.zenLedgerBottomContainer,
-        {backgroundColor: theme?.dark ? LightBlack : White},
+        {
+          backgroundColor: theme?.dark ? LightBlack : White,
+          paddingBottom: screenGutter + bottomInset,
+        },
       ]}>
       {children}
     </View>

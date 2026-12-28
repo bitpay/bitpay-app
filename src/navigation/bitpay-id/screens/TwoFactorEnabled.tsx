@@ -1,6 +1,9 @@
 import React, {useRef} from 'react';
 import {View, ViewProps, StyleSheet} from 'react-native';
-import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../components/safe-area/SafeAreaView';
 import Button from '../../../components/button/Button';
 import {ScreenGutter} from '../../../components/styled/Containers';
 import SuccessSvg from '../../../../assets/img/success.svg';
@@ -45,6 +48,7 @@ const TwoFactorEnabledScreenContainer = ({
 }: React.ComponentProps<typeof SafeAreaView>) => (
   <SafeAreaView
     style={[styles.twoFactorEnabledScreenContainer, style]}
+    edges={ALL_EDGES}
     {...rest}
   />
 );

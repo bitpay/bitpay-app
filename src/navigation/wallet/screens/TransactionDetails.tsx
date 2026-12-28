@@ -102,6 +102,9 @@ const styles = StyleSheet.create({
     marginTop: 20,
     paddingHorizontal: 12,
   },
+  scrollContent: {
+    paddingBottom: 30,
+  },
   subTitle: {
     fontSize: 14,
     fontWeight: '300',
@@ -159,7 +162,11 @@ const ScrollView = ({
   style,
   ...rest
 }: React.ComponentProps<typeof KeyboardAwareScrollView>) => (
-  <KeyboardAwareScrollView style={[styles.scrollView, style]} {...rest} />
+  <KeyboardAwareScrollView
+    style={[styles.scrollView, style]}
+    contentContainerStyle={styles.scrollContent}
+    {...rest}
+  />
 );
 
 const SubTitle = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => (

@@ -265,7 +265,10 @@ import {
   View,
   ViewProps,
 } from 'react-native';
-import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../components/safe-area/SafeAreaView';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import WebView, {
   WebViewMessageEvent,
@@ -381,7 +384,11 @@ const styles = StyleSheet.create({
 });
 
 const AmountContainer: React.FC<ViewProps> = ({style, ...rest}) => (
-  <SafeAreaView style={[styles.amountContainer, style]} {...rest} />
+  <SafeAreaView
+    style={[styles.amountContainer, style]}
+    edges={ALL_EDGES}
+    {...rest}
+  />
 );
 
 const CtaContainer: React.FC<ViewProps & {justifyCenter?: boolean}> = ({
