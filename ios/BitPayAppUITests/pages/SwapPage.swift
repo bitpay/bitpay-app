@@ -21,29 +21,15 @@ class SwapPage {
   }
 
   var fromWalletSelector: XCUIElement {
-    app.descendants(matching: .any)
-      .matching(identifier: "swap-crypto-from-wallet-selector")
-      .firstMatch
+    app.otherElements["swap-crypto-from-wallet-selector"].firstMatch
   }
 
-  var bitcoinPreselected: XCUIElement {
-    app.descendants(matching: .any)
-      .matching(
-        NSPredicate(
-          format: "label == 'Bitcoin' OR label CONTAINS 'Bitcoin, BTC' OR label CONTAINS[c] 'Bitcoin'"
-        )
-      )
-      .firstMatch
-  }
-
-  var chooseCryptoToSwap: XCUIElement {
-    app.descendants(matching: .any)
-      .matching(
-        NSPredicate(
-          format: "label == 'Choose Crypto' OR label == 'Select Crypto' OR label == 'Select wallet to swap to'"
-        )
-      )
-      .firstMatch
+  /// Spendable balance under the Swap From selector, e.g. "0.001007 BTC ".
+  /// The selector itself only exposes "Select wallet to swap from".
+  var bitcoinFromBalance: XCUIElement {
+    app.staticTexts.matching(
+      NSPredicate(format: "label ENDSWITH ' BTC '")
+    ).firstMatch
   }
   
   var cryptoToSwapPage: XCUIElement {
@@ -158,47 +144,17 @@ class SwapPage {
   }
 
   func isSwapCryptoScreenDisplayed(timeout: TimeInterval = 60) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if slideToSwapButton.exists
-        || fromWalletSelector.exists
-        || enterAmount.exists
-        || swapTitle.exists {
-        return true
-      }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-    }
-    return false
+    return fromWalletSelector.waitForExistence(timeout: timeout)
   }
 
   /// Wallet View Swap opens with BTC already selected as Swap From.
   func isBitcoinPreselectedAsSwapFrom(timeout: TimeInterval = 45) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if bitcoinPreselected.exists && !selectWalletFrom.exists {
-        return true
-      }
-      if bitcoinPreselected.exists && fromWalletSelector.exists {
-        return true
-      }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-    }
-    return bitcoinPreselected.exists
+    return bitcoinFromBalance.waitForExistence(timeout: timeout)
   }
 
   func isAmountAndTargetCurrencyReady(timeout: TimeInterval = 30) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      let amountReady = enterAmount.exists || minAmount.exists
-      let targetReady =
-        chooseCryptoToSwap.exists || selectWalletTo.exists || selectCrypto.exists
-      if amountReady && targetReady {
-        return true
-      }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-    }
-    return (enterAmount.exists || minAmount.exists)
-      && (chooseCryptoToSwap.exists || selectWalletTo.exists || selectCrypto.exists)
+    return enterAmount.waitForExistence(timeout: timeout)
+      && selectWalletTo.waitForExistence(timeout: timeout)
   }
   
   func tapSelectWalletFrom() {

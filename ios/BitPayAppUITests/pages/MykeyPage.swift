@@ -29,11 +29,9 @@ class MyKeyPage {
   }
 
   var balanceUpdateErrorOkButton: XCUIElement {
-    app.descendants(matching: .any).element(
-      matching: NSPredicate(
-        format: "identifier == 'bottom-notification-primary-action-button' OR label == 'OK'"
-      )
-    ).firstMatch
+    app.descendants(matching: .any)
+      .matching(identifier: "bottom-notification-primary-action-button")
+      .firstMatch
   }
 
   var balanceUpdateErrorTitle: XCUIElement {

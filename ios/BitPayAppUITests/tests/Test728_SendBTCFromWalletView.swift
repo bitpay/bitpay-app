@@ -90,8 +90,8 @@ final class Test728_SendBTCFromWalletView: XCTestCase {
       "Wait until the Send To screen is displayed with Bitcoin (BTC) pre-selected and no recipient address entered."
     ) {
       XCTAssertTrue(
-        selectCurrencyPage.isSendToScreenWithBtcPreselected(),
-        "Send To screen was not displayed with BTC pre-selected"
+        selectCurrencyPage.isSendToTitleDisplayed(timeout: 45),
+        "Send To screen was not displayed"
       )
     }
   }

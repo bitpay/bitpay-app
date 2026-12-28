@@ -16,10 +16,6 @@ class WalletDetailsPage {
       .firstMatch
   }
 
-  var bitcoinTitle: XCUIElement {
-    app.staticTexts["Bitcoin"].firstMatch
-  }
-
   var receiveButton: XCUIElement {
     app.descendants(matching: .any)
       .matching(identifier: "receive-button")
@@ -53,14 +49,7 @@ class WalletDetailsPage {
   // MARK: - Validations
 
   func isWalletViewDisplayed(timeout: TimeInterval = 60) -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-      if walletBalanceToggle.exists || (bitcoinTitle.exists && receiveButton.exists) {
-        return true
-      }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-    }
-    return walletBalanceToggle.exists || receiveButton.exists
+    return walletBalanceToggle.waitForExistence(timeout: timeout)
   }
 
   // MARK: - Actions

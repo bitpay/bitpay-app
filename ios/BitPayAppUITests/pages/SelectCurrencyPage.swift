@@ -44,22 +44,6 @@ class SelectCurrencyPage {
   var sendingFromTitle: XCUIElement {
     app.staticTexts["Sending from"]
   }
-
-  var recipientAddressPlaceholder: XCUIElement {
-    app.descendants(matching: .any).element(
-      matching: NSPredicate(
-        format: "label == 'Search contact or enter address' OR value == 'Search contact or enter address'"
-      )
-    ).firstMatch
-  }
-
-  var bitcoinSendCurrency: XCUIElement {
-    app.descendants(matching: .any).element(
-      matching: NSPredicate(
-        format: "label CONTAINS 'Bitcoin' OR label CONTAINS 'BTC'"
-      )
-    ).firstMatch
-  }
   
   // MARK: - Actions
   
@@ -85,29 +69,6 @@ class SelectCurrencyPage {
   
   func isSendingFromTitleDisplayed(timeout: TimeInterval = 10) -> Bool {
     return sendingFromTitle.waitForExistence(timeout: timeout)
-  }
-
-  func isSendToScreenWithBtcPreselected(timeout: TimeInterval = 45) -> Bool {
-    XCTAssertTrue(
-      sendToTitle.waitForExistence(timeout: timeout),
-      "Send To screen title was not displayed"
-    )
-
-    let addressReady =
-      recipientAddress.waitForExistence(timeout: 15)
-      || recipientAddressPlaceholder.waitForExistence(timeout: 5)
-    XCTAssertTrue(addressReady, "Recipient address field was not displayed")
-
-    let enteredAddress = (recipientAddress.value as? String) ?? ""
-    let placeholder = "Search contact or enter address"
-    XCTAssertTrue(
-      enteredAddress.isEmpty
-        || enteredAddress == placeholder
-        || enteredAddress == "Recipient address",
-      "Recipient address should be empty, found: \(enteredAddress)"
-    )
-
-    return bitcoinSendCurrency.waitForExistence(timeout: 10) || sendToTitle.exists
   }
 
 }

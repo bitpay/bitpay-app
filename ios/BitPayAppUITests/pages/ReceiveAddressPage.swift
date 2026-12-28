@@ -19,10 +19,8 @@ class ReceiveAddressPage {
   }
 
   var btcAddress: XCUIElement {
-    app.descendants(matching: .any).element(
-      matching: NSPredicate(
-        format: "label BEGINSWITH 'bc1' OR label MATCHES '^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$'"
-      )
+    app.otherElements.matching(
+      NSPredicate(format: "label BEGINSWITH 'bc1'")
     ).firstMatch
   }
 
