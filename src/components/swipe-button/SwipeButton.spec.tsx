@@ -300,4 +300,17 @@ describe('screens with a SwipeButton', () => {
       expect(safeArea.props.edges).toContain('bottom');
     },
   );
+
+  it('does not add the bottom inset to the proposals list while nothing is selected', async () => {
+    mockParams = {};
+    mockDispatchResult = {keyWallets: []};
+
+    const {getByTestId, queryByTestId} = render(
+      <TransactionProposalNotifications />,
+    );
+    await act(async () => {});
+
+    expect(queryByTestId('swipe-button')).toBeNull();
+    expect(getByTestId('safe-area').props.edges).not.toContain('bottom');
+  });
 });

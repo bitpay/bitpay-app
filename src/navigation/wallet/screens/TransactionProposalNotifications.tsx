@@ -124,11 +124,7 @@ const styles = StyleSheet.create({
 const NotificationsContainer: React.FC<
   React.ComponentProps<typeof SafeAreaView>
 > = ({style, ...rest}) => (
-  <SafeAreaView
-    style={[styles.notificationsContainer, style]}
-    edges={ALL_EDGES}
-    {...rest}
-  />
+  <SafeAreaView style={[styles.notificationsContainer, style]} {...rest} />
 );
 
 const ListHeaderPadding: React.FC<React.ComponentProps<typeof View>> = ({
@@ -564,7 +560,7 @@ const TransactionProposalNotifications = () => {
   }, [resetSwipeButton]);
 
   return (
-    <NotificationsContainer>
+    <NotificationsContainer edges={txpsToSign.length ? ALL_EDGES : undefined}>
       {currentWallet && isTSSWallet(currentWallet) ? (
         <TSSProgressTracker
           status={tssStatus}
