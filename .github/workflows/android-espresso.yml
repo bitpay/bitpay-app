@@ -166,7 +166,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 75
         with:
-          api-level: 34
+          api-level: 36
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           avd-name: e2e-emulator
