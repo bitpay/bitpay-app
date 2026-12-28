@@ -148,18 +148,22 @@ describe('VerifyPhrase', () => {
     expect(new Set(accessoryIds).size).toBe(3);
   });
 
-  it.each([
-    ['android', 'keyboardType', 'visible-password'],
-    ['ios', 'textContentType', 'password'],
-  ])(
-    'keeps the typed words out of the %s keyboard suggestions',
-    (os, prop, value) => {
-      (Platform as {OS: string}).OS = os;
-      const {getByTestId} = render(screen());
+  it('keeps the typed words out of Android keyboard suggestions', () => {
+    const {getByTestId} = render(screen());
 
-      expect(getByTestId('verify-gap-2').props[prop]).toBe(value);
-    },
-  );
+    expect(getByTestId('verify-gap-2').props.keyboardType).toBe(
+      'visible-password',
+    );
+  });
+
+  it('keeps iOS Password AutoFill off for the verification fields', () => {
+    (Platform as {OS: string}).OS = 'ios';
+    const {getByTestId} = render(screen());
+    const {autoComplete, textContentType} = getByTestId('verify-gap-2').props;
+
+    expect(autoComplete).toBe('off');
+    expect(textContentType).toBeUndefined();
+  });
 
   it('does not mark the key as backed up when a word is wrong', async () => {
     const {getByTestId, findByText} = render(screen());

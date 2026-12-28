@@ -76,12 +76,12 @@ export const PaymentMethodsAvailable: PaymentMethods = {
       />
     ),
     supportedExchanges: {
-      banxa: true,
-      moonpay: false,
+      banxa: false,
+      moonpay: true,
       ramp: false,
       sardine: true,
       simplex: false,
-      transak: true,
+      transak: false,
     },
     supportedCountries: countriesWithACH,
     enabled: true,

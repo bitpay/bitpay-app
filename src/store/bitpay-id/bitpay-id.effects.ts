@@ -12,6 +12,7 @@ import {generateSalt, hashPassword} from '../../utils/password';
 import {Analytics} from '../analytics/analytics.effects';
 import {
   isAnonymousBrazeEid,
+  movePushNotificationsSubscription,
   setEmailNotifications,
   submitDeviceEvent,
 } from '../app/app.effects';
@@ -120,11 +121,9 @@ export const startBitPayIdAnalyticsInit =
         }),
       );
 
-      if (
-        previousBrazeEid &&
-        previousBrazeEid !== eid &&
-        isAnonymousBrazeEid(previousBrazeEid)
-      ) {
+      const brazeEidChanged = !!previousBrazeEid && previousBrazeEid !== eid;
+
+      if (brazeEidChanged && isAnonymousBrazeEid(previousBrazeEid)) {
         Analytics.startMergingUser();
         try {
           logManager.info(
@@ -140,6 +139,16 @@ export const startBitPayIdAnalyticsInit =
         }
         await sleep(5000);
         Analytics.endMergingUser();
+      }
+
+      // Logout keeps the BitPay ID EID, so the EID only changes here: from the
+      // anonymous one (merged above, the anonymous Braze user is gone) or from
+      // a previous BitPay ID user. Either way, the wallets on this device must
+      // stop notifying the previous EID and notify the new one.
+      if (brazeEidChanged) {
+        await dispatch(
+          movePushNotificationsSubscription(previousBrazeEid, eid),
+        );
       }
 
       // Set email notifications and push notifications after Braze EID is set

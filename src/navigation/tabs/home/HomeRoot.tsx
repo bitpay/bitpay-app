@@ -31,6 +31,8 @@ import {
 } from '../../../store/app/app.selectors';
 import {maybePopulatePortfolioOnAppLaunch} from '../../../store/portfolio';
 import {getAndDispatchUpdatedWalletBalances} from '../../../store/wallet/effects/status/statusv2';
+import {FormatKeyBalances} from '../../../store/wallet/effects/status/status';
+import {updatePortfolioBalance} from '../../../store/wallet/wallet.actions';
 import {refreshRatesForPortfolioPnl} from '../../../store/wallet/effects';
 import {SlateDark, White} from '../../../styles/colors';
 import {useAppDispatch, useAppSelector} from '../../../utils/hooks';
@@ -504,7 +506,7 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
         forceExchangeRatesReloadOnMountRef.current = true;
       }
 
-      await Promise.all([
+      const results = await Promise.allSettled([
         dispatch(
           refreshRatesForPortfolioPnl({context: 'homeRootOnRefresh'}) as any,
         ),
@@ -519,6 +521,23 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
         ),
         dispatch(requestBrazeContentRefresh()),
       ]);
+      // Rates and balances refresh in parallel above, so balances can be
+      // priced with the previous rates. Re-price every wallet against the
+      // rates now in the store so the header total matches the rows. This
+      // runs even when one refresh failed: balances that did refresh are
+      // already stored and would otherwise stay priced at the old rates.
+      try {
+        await dispatch(FormatKeyBalances());
+        dispatch(updatePortfolioBalance());
+      } catch (error) {
+        logManager.warn(
+          `[portfolio] Failed to re-price balances after refresh: ${formatUnknownError(
+            error,
+          )}`,
+        );
+      }
+      // Kick the chart populate before reporting a failure, so one key that
+      // keeps failing doesn't stop the chart from ever filling in.
       Promise.resolve()
         .then(() =>
           dispatch(
@@ -535,6 +554,13 @@ const HomeRoot: React.FC<HomeScreenProps> = ({route, navigation}) => {
             )}`,
           );
         });
+      const failed = results.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === 'rejected',
+      );
+      if (failed) {
+        throw failed.reason;
+      }
     } catch {
       dispatch(showBottomNotificationModal(BalanceUpdateError()));
     } finally {

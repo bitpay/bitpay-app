@@ -30,6 +30,7 @@ import {
   toPortfolioStoredWallet,
 } from '../../portfolio/adapters/rn/walletMappers';
 import {logManager} from '../../managers/LogManager';
+import {addMemoryBreadcrumb} from '../../utils/memoryBreadcrumbs';
 import {
   cancelPopulatePortfolio,
   clearPortfolio,
@@ -1794,6 +1795,7 @@ export const populatePortfolioWithRuntime =
     };
 
     try {
+      void addMemoryBreadcrumb('portfolio populate start');
       const result = await service.populateWallets({
         wallets: storedWallets,
         onProgress: async status => {
@@ -1806,6 +1808,7 @@ export const populatePortfolioWithRuntime =
       if (!isCurrentPopulateService()) {
         return;
       }
+      void addMemoryBreadcrumb('portfolio history job end');
 
       const finalStatus = result.status;
       const completedWalletIds = normalizeWalletIds([
@@ -1911,6 +1914,7 @@ export const populatePortfolioWithRuntime =
       );
     } finally {
       if (activeRuntimePopulateService === service) {
+        void addMemoryBreadcrumb('portfolio populate end');
         activeRuntimePopulateService = undefined;
         await drainPendingScopedPopulateRequests(dispatch, getState);
       }

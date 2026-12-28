@@ -1,0 +1,27 @@
+diff --git a/node_modules/jail-monkey/JailMonkey/JailMonkey.mm b/node_modules/jail-monkey/JailMonkey/JailMonkey.mm
+index f75b69b..5da52f3 100644
+--- a/node_modules/jail-monkey/JailMonkey/JailMonkey.mm
++++ b/node_modules/jail-monkey/JailMonkey/JailMonkey.mm
+@@ -342,7 +342,6 @@ - (BOOL)canMockLocation{
+ -(NSString *)jailBrokenMessage{
+     NSString *errorMessage = @"";
+ 
+-    if([self isJailBroken])
+     {
+         if ([self checkPaths]) {
+         errorMessage = [NSString stringWithFormat:@"%@,#%@", errorMessage, @"checkPaths"];
+@@ -425,10 +424,11 @@ - (NSString *)checkDylibsMessage
+ 
+ - (NSDictionary *)constantsToExport
+ {
++	BOOL jailBroken = self.isJailBroken;
+ 	return @{
+-		JMisJailBronkenKey: @(self.isJailBroken),
+-		JMCanMockLocationKey: @(self.canMockLocation),
+-        JMJailBrokenMessageKey : [self jailBrokenMessage]
++		JMisJailBronkenKey: @(jailBroken),
++		JMCanMockLocationKey: @(jailBroken),
++        JMJailBrokenMessageKey : jailBroken ? [self jailBrokenMessage] : @""
+ 	};
+ }
+ 

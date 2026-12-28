@@ -48,7 +48,11 @@ class MainApplication : Application(), ReactApplication {
 
         // Set custom networking module
         NetworkingModule.setCustomClientBuilder { builder ->
-            builder.addInterceptor(AllowedUrlPrefixInterceptor(context))
+            val allowedUrlPrefixInterceptor = AllowedUrlPrefixInterceptor(context)
+            builder.addInterceptor(allowedUrlPrefixInterceptor)
+            // Network interceptors run on every redirect hop, so redirects to
+            // non-allowed URLs are blocked as well.
+            builder.addNetworkInterceptor(allowedUrlPrefixInterceptor)
         }
 
         // Register custom font

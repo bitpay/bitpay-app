@@ -3,6 +3,7 @@ import {
   TransactionProposal,
   Wallet,
 } from '../../../store/wallet/wallet.models';
+import {isTSSWallet} from '../../../store/wallet/effects/tss-send/tss-send';
 
 export type GroupedTxpsByWallet = {
   id: string;
@@ -36,6 +37,7 @@ const getWalletLookup = (wallets: Wallet[]) => {
 
 const classifyProposal = (
   proposal: TransactionProposal,
+  isTSS: boolean,
 ): {bucket: ProposalBucket; proposal: TransactionProposal} => {
   const action = proposal.actions?.find(
     proposalAction => proposalAction.copayerId === proposal.copayerId,
@@ -44,7 +46,7 @@ const classifyProposal = (
   const pendingForUs =
     (!action || actionType === 'failed') && proposal.status === 'pending';
 
-  if (proposal.requiredSignatures === 1) {
+  if (proposal.requiredSignatures === 1 && !isTSS) {
     return {
       bucket: proposal.payProUrl ? 'rejected' : 'unsent',
       proposal: {...proposal, pendingForUs},
@@ -146,7 +148,7 @@ export const buildTransactionProposalNotificationSections = ({
     }
 
     for (const pendingProposal of wallet.pendingTxps || []) {
-      const classified = classifyProposal(pendingProposal);
+      const classified = classifyProposal(pendingProposal, isTSSWallet(wallet));
       buckets[classified.bucket].push(classified.proposal);
     }
   }

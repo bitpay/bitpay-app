@@ -4,19 +4,18 @@ import {
   H6,
   HeaderTitle,
   Link,
-  H2,
   H4,
 } from '../../../components/styled/Text';
 import React, {useEffect, useLayoutEffect, useState} from 'react';
 import {
   DeviceEventEmitter,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextProps,
   View,
   ViewProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../WalletGroup';
@@ -40,8 +39,10 @@ import {
   GetBlockExplorerLink,
   GetBlockExplorerUrl,
   IsCustomERCToken,
+  IsFiatStableCoin,
 } from '../../../store/wallet/utils/currency';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
+import TxDetailsAmount from '../components/TxDetailsAmount';
 import {TransactionIcons} from '../../../constants/TransactionIcons';
 import Button from '../../../components/button/Button';
 import {openUrlWithInAppBrowser} from '../../../store/app/app.effects';
@@ -607,7 +608,16 @@ const TransactionDetailsContent = ({
           keyboardShouldPersistTaps={'handled'}
           extraScrollHeight={80}>
           <>
-            {!isForFee ? <H2 medium={true}>{txs.amountStr}</H2> : null}
+            {!isForFee ? (
+              <TxDetailsAmount
+                amountStr={txs.amountStr}
+                isFiatStableCoin={IsFiatStableCoin(
+                  currencyAbbreviation,
+                  chain,
+                  tokenAddress,
+                )}
+              />
+            ) : null}
 
             {!IsCustomERCToken(tokenAddress, chain) && !isForFee ? (
               <SubTitle>
@@ -653,7 +663,9 @@ const TransactionDetailsContent = ({
 
           {currencyAbbreviation === 'btc' &&
           (!txs.customData?.service ||
-            !['changelly', 'thorswap'].includes(txs.customData.service)) && // It is not advisable to accelerate transactions that involve Swap operations.
+            !['changelly', 'thorswap', 'moonpaySwap'].includes(
+              txs.customData.service,
+            )) && // It is not advisable to accelerate transactions that involve Swap operations.
           (IsSent(txs.action) || IsMoved(txs.action)) &&
           (!txs.confirmations || txs.confirmations === 0) ? (
             <Banner

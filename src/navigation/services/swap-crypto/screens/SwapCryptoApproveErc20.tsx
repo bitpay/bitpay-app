@@ -17,12 +17,15 @@ import {
 import {
   Image,
   ScrollView,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
   ViewProps,
 } from 'react-native';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../../components/safe-area/SafeAreaView';
 import {useTheme} from '../../../../contexts';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {TextAlign, SubText, BaseText} from '../../../../components/styled/Text';
@@ -95,7 +98,9 @@ const styles = StyleSheet.create({
 const SwapCryptoApproveErc20Container: React.FC<ViewProps> = ({
   style,
   ...rest
-}) => <SafeAreaView style={[styles.container, style]} {...rest} />;
+}) => (
+  <SafeAreaView style={[styles.container, style]} edges={ALL_EDGES} {...rest} />
+);
 
 const ViewContainer: React.FC<ViewProps> = ({style, ...rest}) => (
   <View style={[styles.viewContainer, style]} {...rest} />
@@ -137,7 +142,7 @@ export interface SwapCryptoApproveErc20Params {
   spenderData: {
     offerKey: string;
     offerName: string;
-    spenderKey: ThorswapProvider;
+    spenderKey: ThorswapProvider | string;
     address: string;
     amount: string;
   };
@@ -281,14 +286,12 @@ const SwapCryptoApproveErc20: React.FC = () => {
       const newCtxp = await createTx(approveData);
       setCtxp(newCtxp);
       setIsLoading(false);
-    } catch (err) {
+    } catch (err: any) {
       setIsLoading(false);
-      const errStr = err instanceof Error ? err.message : JSON.stringify(err);
-      const log = `Error creating transaction: ${errStr}`;
-      logger.error(log);
-      const errMsg = t(
-        'Uh oh, something went wrong. Error creating transaction',
-      );
+      const errMsg =
+        err?.message ||
+        t('Uh oh, something went wrong. Error creating transaction');
+      logger.error(`Error creating transaction: ${errMsg}`);
       finish(undefined, errMsg);
       return;
     }
@@ -324,12 +327,13 @@ const SwapCryptoApproveErc20: React.FC = () => {
       const _ctxp = await dispatch(createTxProposal(wallet, txp));
       return Promise.resolve(_ctxp);
     } catch (err: any) {
-      const errStr = err instanceof Error ? err.message : JSON.stringify(err);
+      const error = err?.err ?? err;
+      const errStr = typeof error?.message === 'string' ? error.message : '';
       const log = `swapCryptoApproveErc20 createTxProposal error: ${errStr}`;
       logger.error(log);
       return Promise.reject({
         title: t('Could not create transaction'),
-        message: BWCErrorMessage(err),
+        message: errStr ? BWCErrorMessage(error) : undefined,
       });
     }
   };
@@ -395,8 +399,9 @@ const SwapCryptoApproveErc20: React.FC = () => {
   }, [resetSwipeButton]);
 
   const exchangeName =
-    spenderData.spenderKey && ThorswapProviderNames[spenderData.spenderKey]
-      ? ThorswapProviderNames[spenderData.spenderKey]
+    spenderData.spenderKey &&
+    ThorswapProviderNames[spenderData.spenderKey as ThorswapProvider]
+      ? ThorswapProviderNames[spenderData.spenderKey as ThorswapProvider]
       : spenderData.spenderKey;
   const coinName = wallet.currencyAbbreviation.toUpperCase();
 

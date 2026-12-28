@@ -13,6 +13,8 @@ import {
 import {generateChannelId} from '../utils/moonpayFrameCrypto';
 import {MOONPAY_DEFAULT_FRAME_ORIGIN} from '../buy-crypto/utils/moonpay-utils';
 
+export const GOOGLE_PAY_USER_AGENT_SUFFIX = 'GOOGLE_PAY_SUPPORTED';
+
 export interface GooglePayCompletePayload {
   transaction: {
     id: string;
@@ -218,7 +220,7 @@ export const MoonPayGooglePayFrame = forwardRef<
         // an Android WebView whose user agent is set by the app, which
         // react-native-webview always does.
         // https://developers.google.com/pay/api/android/guides/recipes/using-android-webview
-        userAgentSuffix={'GOOGLE_PAY_SUPPORTED'}
+        userAgentSuffix={GOOGLE_PAY_USER_AGENT_SUFFIX}
         style={{height: 56, flex: undefined}}
       />
     );

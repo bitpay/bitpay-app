@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo} from 'react';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {
   RouteProp,
@@ -10,11 +10,17 @@ import moment from 'moment';
 import {useSelector} from 'react-redux';
 import {Link} from '../../../../../components/styled/Text';
 import {useAppDispatch, useLogger} from '../../../../../utils/hooks';
+import {
+  moonpayHistoryInfo,
+  moonpayRefreshSellTransactionDetails,
+  moonpayRefreshTransactionDetails,
+  moonpaySellHistoryInfo,
+  refreshPendingOrders,
+} from '../utils/external-services-status';
 import {RootState} from '../../../../../store';
 import {openUrlWithInAppBrowser} from '../../../../../store/app/app.effects';
 import {SettingsContainer, SettingsComponent} from '../../SettingsRoot';
 import haptic from '../../../../../components/haptic-feedback/haptic';
-import {MoonpayPaymentData} from '../../../../../store/buy-crypto/buy-crypto.models';
 import {
   MOONPAY_SUPPORT_URL,
   moonpaySepaIsWaitingForPayment,
@@ -34,7 +40,6 @@ import {
 } from '../styled/ExternalServicesSettings';
 import {useTranslation} from 'react-i18next';
 import {createMaterialTopTabNavigator} from '@react-navigation/material-top-tabs';
-import {MoonpaySellOrderData} from '../../../../../store/sell-crypto/models/moonpay-sell.models';
 import CustomTabBar from '../../../../../components/custom-tab-bar/CustomTabBar';
 import {ExternalServiceContainer} from '../styled/ExternalServicesDetails';
 
@@ -61,10 +66,20 @@ const MoonpaySettings: React.FC = () => {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const logger = useLogger();
-  const [paymentRequests, setTransactions] = useState(
-    [] as MoonpayPaymentData[],
+  const paymentRequests = useMemo(
+    () =>
+      Object.values(moonpayHistory).filter(
+        pr => pr.env === (__DEV__ ? 'dev' : 'prod'),
+      ),
+    [moonpayHistory],
   );
-  const [sellOrders, setSellOrders] = useState([] as MoonpaySellOrderData[]);
+  const sellOrders = useMemo(
+    () =>
+      Object.values(moonpaySellHistory).filter(
+        pr => pr.env === (__DEV__ ? 'dev' : 'prod'),
+      ),
+    [moonpaySellHistory],
+  );
   const TabTitle = {
     buy: t('Buy History'),
     sell: t('Sell History'),
@@ -257,18 +272,29 @@ const MoonpaySettings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isFocused) {
-      const moonpayPaymentRequests = Object.values(moonpayHistory).filter(
-        pr => pr.env === (__DEV__ ? 'dev' : 'prod'),
-      );
-      setTransactions(moonpayPaymentRequests);
-
-      const moonpaySellOrders = Object.values(moonpaySellHistory).filter(
-        pr => pr.env === (__DEV__ ? 'dev' : 'prod'),
-      );
-      setSellOrders(moonpaySellOrders);
+    if (!isFocused) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads the history list only when the screen gains focus
+    let cancelled = false;
+    // Same history: the sell orders are refreshed after the purchases.
+    refreshPendingOrders({
+      history: 'moonpay',
+      orders: paymentRequests,
+      getInfo: moonpayHistoryInfo,
+      refresh: pr => dispatch(moonpayRefreshTransactionDetails(pr)),
+      shouldStop: () => cancelled,
+    });
+    refreshPendingOrders({
+      history: 'moonpay',
+      orders: sellOrders,
+      getInfo: moonpaySellHistoryInfo,
+      refresh: so => dispatch(moonpayRefreshSellTransactionDetails(so)),
+      shouldStop: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the pending orders each time the screen gains focus, and stops when it loses it
   }, [isFocused]);
 
   return (

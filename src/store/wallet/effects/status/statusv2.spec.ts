@@ -157,6 +157,11 @@ jest.mock('../../../../managers/LogManager', () => ({
   },
 }));
 
+const mockAddMemoryBreadcrumb = jest.fn();
+jest.mock('../../../../utils/memoryBreadcrumbs', () => ({
+  addMemoryBreadcrumb: (...args: any[]) => mockAddMemoryBreadcrumb(...args),
+}));
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 import {BwcProvider} from '../../../../lib/bwc';
@@ -443,5 +448,33 @@ describe('getAndDispatchUpdatedWalletBalances – per-key failures', () => {
       'key-2',
     ]);
     expect(logManager.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('getAndDispatchUpdatedWalletBalances – memory breadcrumbs', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetStatusAll((creds, cb) => cb(null, [makeBulkStatus('wallet-1')]));
+  });
+
+  it('marks the launch wallet status refresh', async () => {
+    const store = makeStore([makeKey([makeWallet()])]);
+
+    await store.dispatch(
+      getAndDispatchUpdatedWalletBalances({context: 'init', force: true}),
+    );
+
+    expect(mockAddMemoryBreadcrumb.mock.calls).toEqual([
+      ['wallet status start'],
+      ['wallet status end'],
+    ]);
+  });
+
+  it('does not mark wallet status refreshes outside launch', async () => {
+    const store = makeStore([makeKey([makeWallet()])]);
+
+    await store.dispatch(getAndDispatchUpdatedWalletBalances({force: true}));
+
+    expect(mockAddMemoryBreadcrumb).not.toHaveBeenCalled();
   });
 });

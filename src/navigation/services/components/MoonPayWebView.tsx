@@ -19,6 +19,7 @@ type MoonPayWebViewProps = {
   paymentRequestEnabled?: boolean;
   // Appended to the WebView's default user agent. Opt-in per frame
   userAgentSuffix?: string;
+  onLoadError?: (error: {code: string; message: string}) => void;
 };
 
 export type MoonPayWebViewRef = {
@@ -45,6 +46,7 @@ export const MoonPayWebView = forwardRef<
       style,
       paymentRequestEnabled,
       userAgentSuffix,
+      onLoadError,
     },
     ref,
   ) => {
@@ -129,6 +131,24 @@ export const MoonPayWebView = forwardRef<
           setSupportMultipleWindows={false}
           paymentRequestEnabled={paymentRequestEnabled}
           applicationNameForUserAgent={userAgentSuffix}
+          onError={
+            onLoadError
+              ? event =>
+                  onLoadError({
+                    code: 'loadError',
+                    message: event.nativeEvent.description,
+                  })
+              : undefined
+          }
+          onHttpError={
+            onLoadError
+              ? event =>
+                  onLoadError({
+                    code: 'httpError',
+                    message: `HTTP ${event.nativeEvent.statusCode}`,
+                  })
+              : undefined
+          }
           style={styles.webview}
         />
       </View>

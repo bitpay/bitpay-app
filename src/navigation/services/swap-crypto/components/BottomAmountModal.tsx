@@ -3,13 +3,18 @@ import {gestureHandlerRootHOC} from 'react-native-gesture-handler';
 import {useTheme} from '../../../../contexts';
 import {Black, White} from '../../../../styles/colors';
 import BottomAmount, {BottomAmountProps, LimitsOpts} from './BottomAmount';
-import {Platform, SafeAreaView, StyleSheet, ViewProps} from 'react-native';
+import {Platform, StyleSheet, ViewProps} from 'react-native';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../../components/safe-area/SafeAreaView';
 import SheetModal from '../../../../components/modal/base/sheet/SheetModal';
 import {BottomAmountPillsProps} from './BottomAmountPills';
 
 const styles = StyleSheet.create({
+  // No flex: 1 here. The sheet sizes itself to its content, and a flexible
+  // root has no height of its own, so the sheet would measure as 0 tall.
   amountModalContainer: {
-    flex: 1,
     marginBottom: Platform.OS === 'ios' ? 25 : 10,
   },
 });
@@ -18,6 +23,7 @@ const StyledAmountModalContainer: React.FC<ViewProps> = ({style, ...rest}) => {
   const theme = useTheme();
   return (
     <SafeAreaView
+      edges={ALL_EDGES}
       style={[
         styles.amountModalContainer,
         {backgroundColor: theme.dark ? Black : White},
@@ -51,6 +57,8 @@ const AmountModalContainerHOC = gestureHandlerRootHOC(
       <StyledAmountModalContainer>{props.children}</StyledAmountModalContainer>
     );
   },
+  // gestureHandlerRootHOC defaults the root to flex: 1; size it to content.
+  {flex: 0},
 );
 
 const BottomAmountModal: React.FC<BottomAmountModalProps> = props => {

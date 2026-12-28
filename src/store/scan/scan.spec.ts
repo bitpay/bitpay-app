@@ -1859,6 +1859,47 @@ describe('incomingData', () => {
     expect(navigationResetSpy).toHaveBeenCalled();
   });
 
+  it.each([
+    ['embedded', true, true],
+    ['widget', false, false],
+  ])(
+    'Should track a MoonPay %s purchase with isEmbedded from the stored order',
+    async (_flow, isEmbeddedOrder, isEmbedded) => {
+      const store = configureTestStore({});
+      store.dispatch(
+        BuyCryptoActions.successPaymentRequestMoonpay({
+          moonpayPaymentData: {
+            address: 'address1',
+            chain: 'eth',
+            created_on: 1,
+            crypto_amount: 0.01,
+            coin: 'ETH',
+            env: 'dev',
+            fiat_base_amount: 95,
+            fiat_total_amount: 100,
+            fiat_total_amount_currency: 'USD',
+            payment_method: 'creditCard',
+            external_id: 'ext123',
+            status: 'paymentRequestSent',
+            user_id: 'wallet1',
+            is_embedded: isEmbeddedOrder,
+          },
+        }),
+      );
+      const trackSpy = jest.spyOn(Analytics, 'track');
+      await store.dispatch(
+        incomingData(
+          'bitpay://moonpay?externalId=ext123&transactionId=tx456&transactionStatus=completed',
+        ),
+      );
+      expect(trackSpy).toHaveBeenCalledWith(
+        'Purchased Buy Crypto',
+        expect.objectContaining({exchange: 'moonpay', isEmbedded}),
+      );
+      trackSpy.mockRestore();
+    },
+  );
+
   it('Should handle ramp URI with no rampExternalId — logs warn and returns early', async () => {
     const data = 'bitpay://ramp?someOtherParam=123';
     const store = configureTestStore({});

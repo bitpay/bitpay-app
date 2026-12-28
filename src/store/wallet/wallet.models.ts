@@ -68,6 +68,7 @@ export interface Key {
   properties: KeyProperties | undefined;
   methods: KeyMethods | undefined;
   backupComplete?: boolean;
+  cloudBackupTimestamp?: number;
   show?: boolean;
   totalBalance: number;
   totalBalanceLastDay: number;
@@ -265,6 +266,7 @@ export interface CustomTransactionData {
   changelly?: string;
   thorswap?: string;
   moonpay?: string;
+  moonpaySwap?: string;
   ramp?: string;
   simplex?: string;
   oneInch?: string;
@@ -392,6 +394,7 @@ export interface TransactionProposal {
   fees: number;
   from: string;
   gasLimit?: number;
+  gasLimitBuffer?: number;
   gasPrice?: number;
   hasMultiplesOutputs: boolean;
   id: string;

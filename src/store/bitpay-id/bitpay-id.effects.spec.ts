@@ -82,6 +82,7 @@ jest.mock('../analytics/analytics.effects', () => ({
 
 jest.mock('../app/app.effects', () => ({
   isAnonymousBrazeEid: jest.fn(() => false),
+  movePushNotificationsSubscription: jest.fn(() => () => Promise.resolve()),
   setEmailNotifications: jest.fn(() => ({type: 'APP/SET_EMAIL_NOTIFICATIONS'})),
   submitDeviceEvent: jest.fn(() => () => Promise.resolve()),
 }));
@@ -148,7 +149,10 @@ import {getPasskeyStatus, signInWithPasskey} from '../../utils/passkey';
 import {CloudflareChallengeError} from '../../utils/cloudflare';
 import {cloudflareChallengeManager} from '../../managers/CloudflareChallengeManager';
 import * as helperMethods from '../../utils/helper-methods';
-import {isAnonymousBrazeEid} from '../app/app.effects';
+import {
+  isAnonymousBrazeEid,
+  movePushNotificationsSubscription,
+} from '../app/app.effects';
 import {Analytics} from '../analytics/analytics.effects';
 
 const MockAuthApi = AuthApi as jest.Mocked<typeof AuthApi>;
@@ -158,6 +162,8 @@ const MockGetPasskeyStatus = getPasskeyStatus as jest.Mock;
 const MockSignInWithPasskey = signInWithPasskey as jest.Mock;
 const MockCloudflarePresent = cloudflareChallengeManager.present as jest.Mock;
 const MockIsAnonymousBrazeEid = isAnonymousBrazeEid as jest.Mock;
+const MockMovePushNotificationsSubscription =
+  movePushNotificationsSubscription as jest.Mock;
 const MockBitPayIdApiCall = BitPayIdApi.apiCall as jest.Mock;
 const MockAnalyticsEndMergingUser = Analytics.endMergingUser as jest.Mock;
 const MockSleep = jest
@@ -379,9 +385,13 @@ describe('startBitPayIdAnalyticsInit', () => {
       },
     );
     expect(MockSleep).toHaveBeenCalledWith(5000);
+    expect(MockMovePushNotificationsSubscription).toHaveBeenCalledWith(
+      'old-anon-eid',
+      'new-eid-xyz',
+    );
   });
 
-  it('does NOT call the mergeBrazeUser API when brazeEid is not anonymous', async () => {
+  it('does NOT merge but moves push subscriptions when switching from another BitPay ID user', async () => {
     MockIsAnonymousBrazeEid.mockReturnValueOnce(false);
 
     const store = configureTestStore({
@@ -399,6 +409,36 @@ describe('startBitPayIdAnalyticsInit', () => {
 
     await store.dispatch(startBitPayIdAnalyticsInit(makeUser()));
     expect(MockBitPayIdApiCall).not.toHaveBeenCalled();
+    expect(MockSleep).not.toHaveBeenCalled();
+    expect(MockMovePushNotificationsSubscription).toHaveBeenCalledWith(
+      'registered-eid',
+      'eid-abc',
+    );
+  });
+
+  it('does NOT move push subscriptions when the EID did not change', async () => {
+    const store = configureTestStore({
+      APP: {
+        network: Network.mainnet,
+        brazeEid: 'eid-abc',
+        emailNotifications: {accepted: false},
+        notificationsAccepted: true,
+      },
+      BITPAY_ID: {
+        session: makeSession(),
+        apiToken: {[Network.mainnet]: 'token1'},
+      },
+    });
+
+    await store.dispatch(startBitPayIdAnalyticsInit(makeUser()));
+    expect(MockBitPayIdApiCall).not.toHaveBeenCalled();
+    expect(MockMovePushNotificationsSubscription).not.toHaveBeenCalled();
+  });
+
+  it('does NOT move push subscriptions when there was no previous EID', async () => {
+    const store = baseStore();
+    await store.dispatch(startBitPayIdAnalyticsInit(makeUser()));
+    expect(MockMovePushNotificationsSubscription).not.toHaveBeenCalled();
   });
 
   it('still completes the merging lifecycle (sleep + endMergingUser) when mergeBrazeUser fails', async () => {
@@ -425,6 +465,10 @@ describe('startBitPayIdAnalyticsInit', () => {
 
     expect(MockSleep).toHaveBeenCalledWith(5000);
     expect(MockAnalyticsEndMergingUser).toHaveBeenCalled();
+    expect(MockMovePushNotificationsSubscription).toHaveBeenCalledWith(
+      'old-anon-eid',
+      'new-eid-xyz',
+    );
   });
 
   it('derives givenName/familyName from name when they are missing', async () => {
@@ -787,6 +831,32 @@ describe('startDisconnectBitPayId', () => {
     expect(MockAuthApi.logout).toHaveBeenCalledTimes(1);
     // BITPAY_ID_DISCONNECTED clears user and token for the network
     expect(store.getState().BITPAY_ID.user[Network.mainnet]).toBeNull();
+  });
+
+  it('keeps the Braze EID and its push subscriptions on logout', async () => {
+    (MockAuthApi.fetchSession as jest.Mock)
+      .mockResolvedValueOnce(
+        makeSession({isAuthenticated: true, csrfToken: 'valid-csrf'}),
+      )
+      .mockResolvedValueOnce(makeSession());
+    (MockAuthApi.logout as jest.Mock).mockResolvedValueOnce({});
+
+    const store = configureTestStore({
+      BITPAY_ID: {
+        session: makeSession(),
+        apiToken: {[Network.mainnet]: 'token-abc'},
+      },
+      APP: {
+        network: Network.mainnet,
+        brazeEid: 'bitpay-id-eid',
+        emailNotifications: {accepted: false},
+        notificationsAccepted: true,
+      },
+    });
+    await store.dispatch(startDisconnectBitPayId());
+
+    expect(store.getState().APP.brazeEid).toBe('bitpay-id-eid');
+    expect(MockMovePushNotificationsSubscription).not.toHaveBeenCalled();
   });
 
   it('does NOT call AuthApi.logout when session isAuthenticated=false', async () => {

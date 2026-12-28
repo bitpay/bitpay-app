@@ -3,8 +3,10 @@ import {
   FormatAmount,
   FromBaseUnits,
   ParseAmount,
+  RoundAmountStrToTwoDecimals,
   ToBaseUnits,
   parseAmountToStringIfBN,
+  formatDisplayAmount,
 } from './amount';
 
 const mockDeviceLocale = (deviceLocale: string) => {
@@ -336,5 +338,46 @@ describe('FormatAmount', () => {
     expect(store.dispatch(FormatAmount('btc', 'btc', undefined, -10))).toBe(
       '0.00',
     );
+  });
+});
+
+describe('formatDisplayAmount', () => {
+  it('shows a saved swap amount the way wallet balances show it', () => {
+    expect(formatDisplayAmount(30.54193050940302)).toBe('30.54193');
+    expect(formatDisplayAmount(5.252533)).toBe('5.252533');
+    expect(formatDisplayAmount(0.00002807)).toBe('0.000028');
+    expect(formatDisplayAmount(0.0035201)).toBe('0.00352');
+    expect(formatDisplayAmount(1234.5)).toBe('1,234.50');
+    expect(formatDisplayAmount(2)).toBe('2.00');
+  });
+
+  it('cuts rather than rounds, as wallet balances do', () => {
+    expect(formatDisplayAmount(0.1234569)).toBe('0.123456');
+  });
+
+  it('writes out tiny numbers instead of passing exponent notation through', () => {
+    expect(formatDisplayAmount(1e-7)).toBe('0.00');
+    expect(formatDisplayAmount(0.0000012)).toBe('0.000001');
+  });
+
+  it('accepts a string amount and leaves anything that is not a number alone', () => {
+    expect(formatDisplayAmount('30.54193050940302')).toBe('30.54193');
+    expect(formatDisplayAmount('NaN')).toBe('NaN');
+  });
+});
+
+describe('RoundAmountStrToTwoDecimals', () => {
+  it.each([
+    ['1,234.567891 USDC', '1,234.57 USDC'],
+    ['12.344999 USDT', '12.34 USDT'],
+    ['999.995 USDC', '1,000.00 USDC'],
+    ['-0.125 USDC', '-0.13 USDC'],
+    ['5.10 USDC', '5.10 USDC'],
+    ['5.00 USDC.e', '5.00 USDC.e'],
+    ['0.004 USDC', '0.004 USDC'],
+    ['(possible double spend)', '(possible double spend)'],
+    ['', ''],
+  ])('formats %p as %p', (input, expected) => {
+    expect(RoundAmountStrToTwoDecimals(input)).toBe(expected);
   });
 });

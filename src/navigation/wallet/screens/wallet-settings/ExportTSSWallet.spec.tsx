@@ -1,8 +1,15 @@
 import React from 'react';
-import {fireEvent, render, waitFor} from '@test/render';
+import {Platform} from 'react-native';
+import {act, fireEvent, render, waitFor} from '@test/render';
 import ExportTSSWallet from './ExportTSSWallet';
 import {BwcProvider} from '../../../../lib/bwc';
 import RNFS from 'react-native-fs';
+import {WalletActions} from '../../../../store/wallet';
+import {
+  CloudBackupError,
+  connectToCloud,
+  saveCloudKeyshare,
+} from '../../../../utils/cloud-backup/storage';
 
 const mockShare = jest.fn();
 const mockDispatch: jest.Mock = jest.fn(action =>
@@ -58,23 +65,49 @@ jest.mock('react-native-fs', () => ({
   unlink: jest.fn(() => Promise.resolve()),
 }));
 
+jest.mock('../../../../utils/cloud-backup/storage', () => ({
+  ...jest.requireActual('../../../../utils/cloud-backup/storage'),
+  connectToCloud: jest.fn(() => Promise.resolve()),
+  saveCloudKeyshare: jest.fn(),
+}));
+
 jest.mock('../../../../Root', () => ({RootStacks: {TABS: 'Tabs'}}));
 jest.mock('../../../tabs/TabsStack', () => ({TabsScreens: {HOME: 'Home'}}));
 jest.mock('../../WalletGroup', () => ({WalletScreens: {}}));
 
-const saveBackup = (screen: ReturnType<typeof render>) => {
+const strongPassword = 'Str0ng!Keyshare-Pw';
+
+const saveBackup = (
+  screen: ReturnType<typeof render>,
+  button = 'Save Backup File',
+  password = 'backup-password',
+) => {
   screen
     .UNSAFE_getAllByType('TextInputMask' as any)
-    .forEach(input => fireEvent.changeText(input, 'backup-password'));
-  fireEvent.press(screen.getByText('Save Backup File'));
+    .forEach(input => fireEvent.changeText(input, password));
+  fireEvent.press(screen.getByText(button));
 };
 
+const mockConnectToCloud = connectToCloud as jest.Mock;
+const mockSaveCloudKeyshare = saveCloudKeyshare as jest.Mock;
+
+const shownSheets = () =>
+  mockDispatch.mock.calls.filter(
+    ([action]) => action?.type === 'APP/SHOW_BOTTOM_NOTIFICATION_MODAL',
+  );
+
 describe('ExportTSSWallet', () => {
+  const os = Platform.OS;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest
       .spyOn(BwcProvider.getInstance().getEncryption(), 'encryptWithPassword')
       .mockReturnValue({ct: 'cipher'} as any);
+  });
+
+  afterEach(() => {
+    Platform.OS = os;
   });
 
   it('keeps path and URI characters of the wallet name out of the backup file path', async () => {
@@ -91,6 +124,118 @@ describe('ExportTSSWallet', () => {
       expect.objectContaining({
         title: expect.stringContaining('Savings #1 / BTC:ETH?%'),
       }),
+    );
+  });
+
+  it('saves the encrypted keyshare to the cloud and marks the key backed up', async () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockSaveCloudKeyshare.mockResolvedValue(undefined);
+    const screen = render(<ExportTSSWallet />);
+
+    saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
+
+    await waitFor(() =>
+      expect(mockDispatch).toHaveBeenCalledWith(
+        WalletActions.setBackupComplete(keyId),
+      ),
+    );
+    expect(
+      BwcProvider.getInstance().getEncryption().encryptWithPassword,
+    ).toHaveBeenCalledWith(
+      expect.stringContaining('"isTSS":true'),
+      strongPassword,
+      {iter: 600_000},
+    );
+    expect(mockSaveCloudKeyshare).toHaveBeenCalledWith(
+      keyId,
+      JSON.stringify({ct: 'cipher'}),
+    );
+    expect(shownSheets()).toEqual([]);
+  });
+
+  it.each([
+    [
+      'is missing a requirement',
+      'backup-password',
+      'Must contain at least 8 characters, one uppercase, one lowercase, one number and one special character',
+    ],
+    ['is too easy to guess', 'Password1!', 'Too easy to guess.'],
+  ])(
+    'does not save to the cloud a password that %s',
+    async (_case, password, expectedError) => {
+      mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+      const screen = render(<ExportTSSWallet />);
+
+      saveBackup(screen, 'Save to {{cloudName}}', password);
+      await act(async () => {});
+
+      expect(screen.getByText(expectedError)).toBeTruthy();
+      expect(mockSaveCloudKeyshare).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not offer the cloud for a keyshare backup without its private key', () => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    const screen = render(<ExportTSSWallet />);
+
+    fireEvent.press(screen.getByText('Show Advanced Options'));
+    fireEvent.press(screen.getByText('Do not include private key'));
+
+    expect(screen.queryByText('Save to {{cloudName}}')).toBeNull();
+  });
+
+  it('opens the Google account chooser without uploading the keyshare', async () => {
+    Platform.OS = 'android';
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockConnectToCloud.mockRejectedValueOnce(
+      new CloudBackupError('unavailable'),
+    );
+    const screen = render(<ExportTSSWallet />);
+
+    saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
+
+    await waitFor(() => expect(shownSheets()).toHaveLength(1));
+    const [connect] = shownSheets()[0][0].payload.actions;
+    expect(connect.text).toBe('Connect');
+
+    await act(async () => {
+      await connect.action();
+    });
+
+    expect(mockConnectToCloud).toHaveBeenCalledTimes(2);
+    expect(mockConnectToCloud).toHaveBeenLastCalledWith({chooseAccount: true});
+    expect(mockSaveCloudKeyshare).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalledWith(
+      WalletActions.setBackupComplete(keyId),
+    );
+  });
+
+  it.each([
+    [
+      'explains a failed save',
+      'unavailable',
+      [
+        'Sign in to {{cloudName}} on this device and allow BitPay to use it, then try again.',
+      ],
+    ],
+    ['stays quiet when the person cancels', 'cancelled', []],
+  ])('%s', async (_case, reason, messages) => {
+    mockState.WALLET.keys = {[keyId]: makeKey('Savings')};
+    mockSaveCloudKeyshare.mockRejectedValue(
+      new CloudBackupError(reason as any),
+    );
+    const screen = render(<ExportTSSWallet />);
+
+    saveBackup(screen, 'Save to {{cloudName}}', strongPassword);
+
+    await waitFor(() => expect(mockSaveCloudKeyshare).toHaveBeenCalled());
+    await act(async () => {});
+
+    expect(shownSheets().map(([action]) => action.payload.message)).toEqual(
+      messages,
+    );
+    expect(mockDispatch).not.toHaveBeenCalledWith(
+      WalletActions.setBackupComplete(keyId),
     );
   });
 });

@@ -905,6 +905,7 @@ const approveWCRequest =
             const eth_message = getSignedMessage(requestEvent);
             const eth_signedMessage = await signer.signMessage(eth_message);
             resolve(formatJsonRpcResult(id, eth_signedMessage));
+            break;
           case EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA:
           case EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA_V3:
           case EIP155_SIGNING_METHODS.ETH_SIGN_TYPED_DATA_V4:

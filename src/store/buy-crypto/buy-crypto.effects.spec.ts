@@ -7,6 +7,7 @@
  *   - calculateAnyFiatToAltFiat
  *   - roundUpNice
  *   - getBuyCryptoFiatLimits
+ *   - waitForMoonpayEmbeddedCheck
  */
 
 import configureTestStore from '@test/store';
@@ -14,8 +15,13 @@ import {
   calculateAltFiatToUsd,
   calculateUsdToAltFiat,
   calculateAnyFiatToAltFiat,
+  clearMoonpayEmbeddedCredentials,
   roundUpNice,
   getBuyCryptoFiatLimits,
+  registerMoonpayEmbeddedRecheckListener,
+  setMoonpayEmbeddedCredentials,
+  setMoonpayEmbeddedStatus,
+  waitForMoonpayEmbeddedCheck,
 } from './buy-crypto.effects';
 
 // ---------------------------------------------------------------------------
@@ -287,5 +293,71 @@ describe('getBuyCryptoFiatLimits', () => {
     const limits = store.dispatch(getBuyCryptoFiatLimits('sardine', 'JPY'));
     expect(limits.min).toBeUndefined();
     expect(limits.max).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// waitForMoonpayEmbeddedCheck
+// ---------------------------------------------------------------------------
+describe('waitForMoonpayEmbeddedCheck', () => {
+  let unregisterRecheck: () => void;
+  const recheck = jest.fn(() => setMoonpayEmbeddedStatus(undefined));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    recheck.mockClear();
+    clearMoonpayEmbeddedCredentials();
+    setMoonpayEmbeddedStatus(undefined);
+    unregisterRecheck = registerMoonpayEmbeddedRecheckListener(recheck);
+  });
+
+  afterEach(() => {
+    unregisterRecheck();
+    jest.useRealTimers();
+  });
+
+  it('returns a finished check right away', async () => {
+    setMoonpayEmbeddedStatus('connectionRequired');
+    await expect(waitForMoonpayEmbeddedCheck(1000)).resolves.toBe(
+      'connectionRequired',
+    );
+    expect(recheck).not.toHaveBeenCalled();
+  });
+
+  it('waits for a check in progress to finish', async () => {
+    setMoonpayEmbeddedStatus('checking');
+    const result = waitForMoonpayEmbeddedCheck(1000);
+    setMoonpayEmbeddedStatus(undefined);
+    setMoonpayEmbeddedStatus('pending');
+    await expect(result).resolves.toBe('pending');
+  });
+
+  it('stops waiting after the timeout', async () => {
+    setMoonpayEmbeddedStatus('checking');
+    const result = waitForMoonpayEmbeddedCheck(1000);
+    jest.advanceTimersByTime(1000);
+    await expect(result).resolves.toBe('checking');
+  });
+
+  it('runs a failed check again and waits for it', async () => {
+    setMoonpayEmbeddedStatus('error');
+    const result = waitForMoonpayEmbeddedCheck(1000);
+    expect(recheck).toHaveBeenCalledTimes(1);
+    setMoonpayEmbeddedStatus('checking');
+    setMoonpayEmbeddedStatus('active');
+    await expect(result).resolves.toBe('active');
+  });
+
+  it('runs the check again when the credentials expired', async () => {
+    setMoonpayEmbeddedCredentials({
+      accessToken: 'access',
+      clientToken: 'client',
+      expiresAt: new Date(Date.now() - 1000).toISOString(),
+    });
+    setMoonpayEmbeddedStatus('active');
+    const result = waitForMoonpayEmbeddedCheck(1000);
+    expect(recheck).toHaveBeenCalledTimes(1);
+    setMoonpayEmbeddedStatus('error');
+    await expect(result).resolves.toBe('error');
   });
 });

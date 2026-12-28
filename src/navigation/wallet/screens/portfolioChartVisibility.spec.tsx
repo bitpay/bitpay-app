@@ -733,6 +733,7 @@ jest.mock('../../../store/wallet/effects/transactions/transactions', () => ({
   IsMoved: jest.fn(() => false),
   IsReceived: jest.fn(() => false),
   IsShared: jest.fn(() => false),
+  IsTSSShared: jest.fn(() => false),
   TX_HISTORY_LIMIT: 50,
 }));
 

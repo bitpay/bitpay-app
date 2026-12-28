@@ -3,18 +3,14 @@ import {
   H7,
   H6,
   HeaderTitle,
-  H2,
   H4,
 } from '../../../components/styled/Text';
 import React, {useCallback, useEffect, useLayoutEffect, useState} from 'react';
+import {StyleSheet, Text, TextProps, View, ViewProps} from 'react-native';
 import {
+  ALL_EDGES,
   SafeAreaView,
-  StyleSheet,
-  Text,
-  TextProps,
-  View,
-  ViewProps,
-} from 'react-native';
+} from '../../../components/safe-area/SafeAreaView';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {RouteProp} from '@react-navigation/core';
 import {WalletGroupParamList} from '../WalletGroup';
@@ -37,7 +33,11 @@ import {
 import {createWalletAddress} from '../../../store/wallet/effects/address/address';
 import {useTheme} from '../../../contexts';
 import {Hr} from '../../../components/styled/Containers';
-import {IsCustomERCToken} from '../../../store/wallet/utils/currency';
+import TxDetailsAmount from '../components/TxDetailsAmount';
+import {
+  IsCustomERCToken,
+  IsFiatStableCoin,
+} from '../../../store/wallet/utils/currency';
 import {TransactionIcons} from '../../../constants/TransactionIcons';
 import Button from '../../../components/button/Button';
 import MultipleOutputsTx from '../components/MultipleOutputsTx';
@@ -166,7 +166,11 @@ const TxpDetailsContainer = ({
   style,
   ...rest
 }: React.ComponentProps<typeof SafeAreaView>) => (
-  <SafeAreaView style={[styles.txpDetailsContainer, style]} {...rest} />
+  <SafeAreaView
+    style={[styles.txpDetailsContainer, style]}
+    edges={ALL_EDGES}
+    {...rest}
+  />
 );
 
 const ScrollView = ({
@@ -759,7 +763,16 @@ const TransactionProposalDetails = () => {
       ) : txp ? (
         <ScrollView>
           <>
-            {!isForFee ? <H2 medium={true}>{txp.amountStr}</H2> : null}
+            {!isForFee ? (
+              <TxDetailsAmount
+                amountStr={txp.amountStr}
+                isFiatStableCoin={IsFiatStableCoin(
+                  currencyAbbreviation,
+                  chain,
+                  tokenAddress,
+                )}
+              />
+            ) : null}
 
             {!IsCustomERCToken(tokenAddress, chain) && !isForFee ? (
               <SubTitle>

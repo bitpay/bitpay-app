@@ -2,6 +2,7 @@ import {
   GetBlockExplorerLink,
   GetName,
   GetPrecision,
+  IsFiatStableCoin,
   lookupTokenData,
 } from './currency';
 import {BitpaySupportedTokens} from '../../../constants/currencies';
@@ -119,5 +120,37 @@ describe('GetBlockExplorerLink', () => {
     expect(
       GetBlockExplorerLink('testnet', 'sol', 'address/addr', '#tokentxns'),
     ).toBe('https://solscan.io/address/addr?cluster=devnet#tokentxns');
+  });
+});
+
+describe('IsFiatStableCoin', () => {
+  const USDC_ETH = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
+  const EURC_ETH = '0x1abaea1f7c830bd89acc67ec4af516284b1bc33c';
+  const WBTC_ETH = '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599';
+  const USDT_SOL = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
+
+  it('is true for USD and EUR pegged stablecoins', () => {
+    expect(IsFiatStableCoin('usdc', 'eth', USDC_ETH)).toBe(true);
+    expect(IsFiatStableCoin('euroc', 'eth', EURC_ETH)).toBe(true);
+    expect(IsFiatStableCoin('usdt', 'sol', USDT_SOL)).toBe(true);
+  });
+
+  it('is false for non fiat pegged tokens and native coins', () => {
+    expect(IsFiatStableCoin('wbtc', 'eth', WBTC_ETH)).toBe(false);
+    expect(IsFiatStableCoin('btc', 'btc')).toBe(false);
+    expect(IsFiatStableCoin('eth', 'eth')).toBe(false);
+    expect(IsFiatStableCoin(undefined, 'eth')).toBe(false);
+  });
+
+  it('is false for a stablecoin without an explicit fiat peg', () => {
+    const key = `${USDC_ETH}_e`;
+    const original = BitpaySupportedTokens[key].properties.fiatPeg;
+    delete BitpaySupportedTokens[key].properties.fiatPeg;
+    try {
+      expect(BitpaySupportedTokens[key].properties.isStableCoin).toBe(true);
+      expect(IsFiatStableCoin('usdc', 'eth', USDC_ETH)).toBe(false);
+    } finally {
+      BitpaySupportedTokens[key].properties.fiatPeg = original;
+    }
   });
 });

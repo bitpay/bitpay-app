@@ -57,11 +57,14 @@ import {
   getMoonpayEmbeddedSepaSupported,
   resolveMoonpayEmbeddedCapabilities,
   getMoonpayEmbeddedEnabled,
-  getMoonpayEmbeddedStatus,
+  getMoonpayEmbeddedCheckReason,
+  getMoonpayEmbeddedDisabledReason,
   isMoonpayEmbeddedCredentialsValid,
   roundUpNice,
   setMoonpayEmbeddedCredentials,
   setMoonpayEmbeddedStatus,
+  MOONPAY_EMBEDDED_CHECK_WAIT_MS,
+  waitForMoonpayEmbeddedCheck,
 } from '../../../store/buy-crypto/buy-crypto.effects';
 import KeyEvent from 'react-native-keyevent';
 import ArchaxFooter from '../../../components/archax/archax-footer';
@@ -135,7 +138,11 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {cloneDeep} from '../../../utils/object';
-import {prepareTransakHeadlessCheckout} from '../../../store/buy-crypto/effects/transak/transak-headless';
+import {
+  prepareTransakHeadlessCheckout,
+  refreshTransakHeadlessUserAuthIfNeeded,
+} from '../../../store/buy-crypto/effects/transak/transak-headless';
+import TransakHeadlessDisclaimers from '../components/TransakHeadlessDisclaimers';
 import {
   banxaEnv,
   getBanxaChainFormat,
@@ -147,9 +154,11 @@ import {
 } from '../../../constants/config';
 import {BuyCryptoActions} from '../../../store/buy-crypto';
 import {
+  getMoonpayEmbeddedCheckFallbackReason,
+  getMoonpayEmbeddedUnavailableReason,
   getMoonpayFixedCurrencyAbbreviation,
   getMoonpayPaymentMethodFormat,
-  isMoonpayEmbeddedPaymentMethodEnabled,
+  isMoonpayEmbeddedPaymentMethodKey,
   moonpayEnv,
 } from '../buy-crypto/utils/moonpay-utils';
 import {
@@ -185,6 +194,7 @@ import {
   getTransakCoinFormat,
   getTransakHeadlessFallbackReason,
   getTransakHeadlessPaymentMethod,
+  getTransakHeadlessQuoteScreenTermsIds,
   getTransakHeadlessUnavailableReason,
   getTransakPaymentMethodFormat,
   isTransakHeadlessKycEnabled,
@@ -250,12 +260,12 @@ import Modal from 'react-native-modal';
 import {
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   StyleSheet,
   TextProps,
   View,
   ViewProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import WebView, {
   WebViewMessageEvent,
@@ -700,7 +710,7 @@ const BuyAndSellRoot = ({
   );
   const locationData = useAppSelector(({LOCATION}) => LOCATION.locationData);
   const network = useAppSelector(({APP}) => APP.network);
-  const user: User | undefined = useAppSelector(
+  const user: User | null = useAppSelector(
     ({BITPAY_ID}) => BITPAY_ID.user[network],
   );
   const anonymousEid = useAppSelector(({APP}) => APP.brazeEid);
@@ -709,10 +719,6 @@ const BuyAndSellRoot = ({
   const accessTokenTransak: TransakAccessTokenData | undefined = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transak?.[transakEnv],
   );
-  const transakHeadlessUserAuth: TransakHeadlessUserAuthData | undefined =
-    useAppSelector(
-      ({BUY_CRYPTO}) => BUY_CRYPTO.tokens?.transakHeadlessUser?.[transakEnv],
-    );
   const transakPaymentRequests = useAppSelector(
     ({BUY_CRYPTO}) => BUY_CRYPTO.transak,
   );
@@ -2291,6 +2297,11 @@ const BuyAndSellRoot = ({
 
   useEffect(() => {
     KeyEvent.onKeyUpListener((keyEvent: any) => {
+      // The listener stays registered while a checkout or KYC screen is on
+      // top of this one: typing there must not change the amount behind it.
+      if (!navigation.isFocused()) {
+        return;
+      }
       if (keyEvent.pressedKey === '\b') {
         onCellPress('backspace');
       } else if (keyEvent.pressedKey === '\r' && continueEnabled) {
@@ -2633,6 +2644,23 @@ const BuyAndSellRoot = ({
     continueToMoonpay(offer, paymentMethod, false);
   };
 
+  const trackMoonpayEmbeddedFallback = (
+    offer: CryptoOffer,
+    paymentMethod: PaymentMethod,
+    reason: string,
+  ) => {
+    dispatch(
+      Analytics.track('Moonpay Embedded: fallback to widget', {
+        reason,
+        paymentMethod: paymentMethod?.method || '',
+        amount: Number(offer.fiatAmount) || '',
+        coin: selectedWallet?.currencyAbbreviation?.toLowerCase() || '',
+        chain: selectedWallet?.chain?.toLowerCase() || '',
+        fiatCurrency: offer.fiatCurrency || '',
+      }),
+    );
+  };
+
   const continueToMoonpay = async (
     offer: CryptoOffer,
     paymentMethod: PaymentMethod,
@@ -2669,20 +2697,21 @@ const BuyAndSellRoot = ({
       // capability can only be read from MoonPay once there are credentials —
       // requiring it here would make it impossible to ever reach the connect
       // screen. It is assumed possible and enforced below instead.
-      const isMoonpayEmbeddedPaymentMethod =
-        isMoonpayEmbeddedPaymentMethodEnabled(
-          paymentMethod?.method,
-          buyCryptoConfig,
-          {
-            applePaySupported: getMoonpayEmbeddedApplePaySupported(),
-            googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
-            sepaHeadlessSupported: true,
-          },
-        );
+      const embeddedUnavailableReason = moonpayEmbeddedEnabled
+        ? getMoonpayEmbeddedUnavailableReason(
+            paymentMethod?.method,
+            buyCryptoConfig,
+            {
+              applePaySupported: getMoonpayEmbeddedApplePaySupported(),
+              googlePaySupported: getMoonpayEmbeddedGooglePaySupported(),
+              sepaHeadlessSupported: true,
+            },
+          )
+        : getMoonpayEmbeddedDisabledReason() ?? 'embedded disabled';
 
       // Whether it can actually run embedded, runtime capabilities included.
-      const canRunEmbedded = () =>
-        isMoonpayEmbeddedPaymentMethodEnabled(
+      const getRuntimeUnavailableReason = () =>
+        getMoonpayEmbeddedUnavailableReason(
           paymentMethod?.method,
           buyCryptoConfig,
           {
@@ -2691,9 +2720,25 @@ const BuyAndSellRoot = ({
             sepaHeadlessSupported: getMoonpayEmbeddedSepaSupported(),
           },
         );
-      if (moonpayEmbeddedEnabled && isMoonpayEmbeddedPaymentMethod) {
-        const embeddedStatus = getMoonpayEmbeddedStatus();
+      if (
+        embeddedUnavailableReason &&
+        isMoonpayEmbeddedPaymentMethodKey(paymentMethod?.method)
+      ) {
+        trackMoonpayEmbeddedFallback(
+          offer,
+          paymentMethod,
+          embeddedUnavailableReason,
+        );
+      }
+      if (!embeddedUnavailableReason) {
+        const embeddedStatus = await waitForMoonpayEmbeddedCheck(
+          MOONPAY_EMBEDDED_CHECK_WAIT_MS,
+        );
+        if (!navigation.isFocused()) {
+          return;
+        }
         const cachedCredentials = getMoonpayEmbeddedCredentials();
+        const runtimeUnavailableReason = getRuntimeUnavailableReason();
         logger.debug(
           '[MoonpayEmbeddedBuy] enabled with status: ' + embeddedStatus,
         );
@@ -2702,7 +2747,7 @@ const BuyAndSellRoot = ({
           embeddedStatus === 'active' &&
           isMoonpayEmbeddedCredentialsValid() &&
           cachedCredentials &&
-          canRunEmbedded()
+          !runtimeUnavailableReason
         ) {
           dispatch(
             Analytics.track('Requested Crypto Purchase', {
@@ -2757,9 +2802,16 @@ const BuyAndSellRoot = ({
                     );
                   }
 
-                  if (!canRunEmbedded()) {
+                  const connectedUnavailableReason =
+                    getRuntimeUnavailableReason();
+                  if (connectedUnavailableReason) {
                     logger.debug(
                       '[MoonpayEmbeddedBuy] Connected, but the payment method cannot run embedded. Falling back to standard Moonpay flow.',
+                    );
+                    trackMoonpayEmbeddedFallback(
+                      offer,
+                      paymentMethod,
+                      connectedUnavailableReason,
                     );
                     navigation.goBack();
                     await sleep(1000);
@@ -2785,7 +2837,17 @@ const BuyAndSellRoot = ({
                     newCredentials,
                   );
                 },
-                onSkipConnection: async (manualSkip: boolean) => {
+                onSkipConnection: async (
+                  manualSkip: boolean,
+                  reason?: string,
+                ) => {
+                  trackMoonpayEmbeddedFallback(
+                    offer,
+                    paymentMethod,
+                    manualSkip
+                      ? 'connect skipped'
+                      : reason ?? 'connect not completed',
+                  );
                   hasInitializedRef.current = true;
                   navigation.goBack();
                   logger.debug(
@@ -2825,9 +2887,19 @@ const BuyAndSellRoot = ({
           );
         }
         // If still checking / unavailable / failed → fall through to standard MoonPay flow
+        const fallbackReason =
+          runtimeUnavailableReason &&
+          embeddedStatus === 'active' &&
+          isMoonpayEmbeddedCredentialsValid()
+            ? runtimeUnavailableReason
+            : getMoonpayEmbeddedCheckFallbackReason(
+                embeddedStatus,
+                getMoonpayEmbeddedCheckReason(),
+              );
         logger.debug(
-          `[MoonpayEmbeddedBuy] enabled but not available (status: ${embeddedStatus}). Falling back to standard Moonpay flow.`,
+          `[MoonpayEmbeddedBuy] enabled but not available (${fallbackReason}). Falling back to standard Moonpay flow.`,
         );
+        trackMoonpayEmbeddedFallback(offer, paymentMethod, fallbackReason);
       }
     }
 
@@ -2938,17 +3010,6 @@ const BuyAndSellRoot = ({
 
     const destinationChain = selectedWallet.chain;
     const coin = selectedWallet.currencyAbbreviation.toLowerCase();
-
-    dispatch(
-      Analytics.track('Requested Crypto Purchase', {
-        exchange: 'moonpay',
-        fiatAmount: offer.fiatAmount,
-        fiatCurrency: offer.fiatCurrency,
-        paymentMethod: paymentMethod.method,
-        coin: selectedWallet.currencyAbbreviation.toLowerCase(),
-        chain: destinationChain?.toLowerCase(),
-      }),
-    );
 
     const moonpayFormatData = {
       currencyCodeMoonpayFormat: getMoonpayFixedCurrencyAbbreviation(
@@ -3816,8 +3877,11 @@ const BuyAndSellRoot = ({
       return {status: 'started'};
     };
 
-    if (isTransakHeadlessUserAuthValid(transakHeadlessUserAuth)) {
-      const start = await startCheckout(transakHeadlessUserAuth, true);
+    const storedUserAuth = await dispatch(
+      refreshTransakHeadlessUserAuthIfNeeded(wallet, transakEnv),
+    );
+    if (isTransakHeadlessUserAuthValid(storedUserAuth)) {
+      const start = await startCheckout(storedUserAuth, true);
       if (start.status === 'started') {
         return true;
       }
@@ -4799,7 +4863,7 @@ const BuyAndSellRoot = ({
               immediateQuote={
                 !userModifiedAmount && !!fromAmount && !isNaN(fromAmount)
               }
-              preferMoonpayApplePay={
+              moonpayEmbeddedEnabled={
                 moonpayEmbeddedEnabled &&
                 !buyCryptoConfig?.moonpay?.config?.embeddedBuyDisabled
               }
@@ -4881,6 +4945,27 @@ const BuyAndSellRoot = ({
               context={'buyCrypto'}
             />
           </VirtualKeyboardContainer>
+          {context === 'buyCrypto' &&
+          selectedOffer?.key === 'transak' &&
+          (selectedOffer as CryptoOffer).isHeadless ? (
+            <ButtonContainer>
+              {(['banner', 'aboveButton'] as const).map(placement => (
+                <TransakHeadlessDisclaimers
+                  key={placement}
+                  termsIds={getTransakHeadlessQuoteScreenTermsIds(
+                    (selectedOffer as CryptoOffer).termsIds,
+                  )}
+                  paymentMethod={
+                    getTransakHeadlessPaymentMethod(
+                      (selectedPaymentMethod as PaymentMethod | undefined)
+                        ?.method,
+                    ) ?? 'credit_debit_card'
+                  }
+                  placement={placement}
+                />
+              ))}
+            </ButtonContainer>
+          ) : null}
           <ButtonContainer>
             <Button
               state={buttonState}

@@ -37,6 +37,12 @@ export type TokenPriceReference = {
   usdPrice: number;
   /** % change over the reference series (about 24 h for 1D). */
   percentChange?: number;
+  /**
+   * Timestamp of the series point the price comes from. The age limit is
+   * measured from here, not from when the reference was cached: a series can
+   * already be minutes old when it is loaded from the rate-series cache.
+   */
+  asOfMs?: number;
 };
 
 export type TokenPriceRef = {
@@ -68,6 +74,7 @@ export const getTokenPriceReferenceFromSeries = (
   const first = points[0];
   return {
     usdPrice: last.rate,
+    asOfMs: last.ts,
     percentChange:
       first && first !== last
         ? ((last.rate - first.rate) / first.rate) * 100
@@ -190,7 +197,12 @@ export const getCachedTokenPriceReference = (
   nowMs: number = Date.now(),
 ): TokenPriceReference | undefined => {
   const entry = referenceCache.get(getTokenPriceReferenceKey(token));
-  if (!entry || nowMs - entry.at > TOKEN_PRICE_REFERENCE_MAX_AGE_MS) {
+  const asOfMs = entry?.reference.asOfMs ?? entry?.at;
+  if (
+    !entry ||
+    asOfMs === undefined ||
+    nowMs - asOfMs > TOKEN_PRICE_REFERENCE_MAX_AGE_MS
+  ) {
     return undefined;
   }
   return entry.reference;

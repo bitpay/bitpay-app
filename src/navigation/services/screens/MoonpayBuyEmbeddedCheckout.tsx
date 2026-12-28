@@ -9,10 +9,10 @@ import {
   View,
   StyleSheet,
   Text,
-  SafeAreaView,
   ViewProps,
   TextProps,
 } from 'react-native';
+import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
 import Modal from 'react-native-modal';
 import {
   useTheme,
@@ -791,9 +791,20 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
     };
     quoteReqDataRef.current = reqData;
 
-    const quoteData: MoonpayQuoteEmbeddedData = await moonpayGetQuoteEmbedded(
-      reqData,
-    );
+    let quoteData: MoonpayQuoteEmbeddedData;
+    try {
+      quoteData = await moonpayGetQuoteEmbedded(reqData);
+    } catch (err: any) {
+      showError(
+        err?.code === 'asset_not_available_in_region'
+          ? t(
+              'The selected coin is not available in your region for purchases through MoonPay at the moment.',
+            )
+          : undefined,
+        `quoteFailed:${err?.code ?? err?.status ?? 'unknown'}`,
+      );
+      return;
+    }
 
     if (quoteData?.source?.amount && quoteData?.fees) {
       const receivingFiatAmount =
@@ -2150,6 +2161,7 @@ const MoonpayBuyEmbeddedCheckout: React.FC = () => {
                 challengeUrl={challengeUrl}
                 clientToken={credentials.clientToken}
                 theme={theme.dark ? 'dark' : 'light'}
+                enableGooglePay={isGooglePayPaymentMethod}
                 onReady={() => {
                   logger.debug('MoonPay challenge frame ready');
                 }}

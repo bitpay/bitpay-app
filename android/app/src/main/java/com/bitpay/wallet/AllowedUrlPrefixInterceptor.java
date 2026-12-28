@@ -5,58 +5,57 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.util.Log;
 import java.io.IOException;
-import java.lang.NullPointerException;
-import java.util.Arrays;
+import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
-import okhttp3.Interceptor.Chain;
 import okhttp3.Request;
 import okhttp3.Response;
 
+/**
+ * Blocks requests whose URL doesn't match the AllowedUrlPrefixes meta-data.
+ *
+ * Register it both as an application interceptor and as a network
+ * interceptor: network interceptors run on every redirect hop, so a redirect
+ * from an allowed host to a non-allowed one is blocked too.
+ *
+ * Fails closed: if the meta-data is missing or can't be read, every request
+ * is blocked.
+ */
 public class AllowedUrlPrefixInterceptor implements Interceptor {
     private static final String TAG = "AllowedUrlPrefixInterceptor";
-    private static String[] allowedUrlPrefixes = {};
+    private final AllowedUrlPrefixMatcher matcher;
 
     AllowedUrlPrefixInterceptor(Context context) {
-        try {
-            ApplicationInfo ai = context.getPackageManager().getApplicationInfo(context.getPackageName(), PackageManager.GET_META_DATA);
-            String allowedUrlPrefixList = ai.metaData.getString("AllowedUrlPrefixes");
+        this.matcher = new AllowedUrlPrefixMatcher(readAllowedUrlPrefixes(context));
 
-            this.allowedUrlPrefixes = Arrays
-              .stream(allowedUrlPrefixList.split(","))
-              .map((x) -> x == null ? x : x.trim())
-              .filter((x) -> x != null && !x.equals(""))
-              .toArray(String[]::new);
-        }
-        catch (PackageManager.NameNotFoundException ex) {
-          Log.d(TAG, "An error occurred while checking allowed URL prefixes.", ex);
-        }
-        catch (NullPointerException ex) {
-          Log.d(TAG, "An error occurred while checking allowed URL prefixes.", ex);
-        }
-        catch (Exception ex) {
-          Log.d(TAG, "An unexpected error occurred while checking allowed URL prefixes.", ex);
+        for (String invalid : matcher.getInvalidPrefixes()) {
+            Log.w(TAG, "Ignoring invalid allowed URL prefix: " + invalid);
         }
     }
 
-    private boolean isUrlAllowed(String url) {
-        boolean urlIncludedInAllowedUrlPrefixes = false;
-
-        for (int i = 0; i < this.allowedUrlPrefixes.length && !urlIncludedInAllowedUrlPrefixes; i++) {
-            if (url.startsWith(this.allowedUrlPrefixes[i])) {
-                urlIncludedInAllowedUrlPrefixes = true;
+    private static String readAllowedUrlPrefixes(Context context) {
+        try {
+            ApplicationInfo ai = context.getPackageManager()
+                .getApplicationInfo(context.getPackageName(), PackageManager.GET_META_DATA);
+            if (ai.metaData == null) {
+                Log.w(TAG, "AllowedUrlPrefixes meta-data not found. All requests will be blocked.");
+                return null;
             }
+            return ai.metaData.getString("AllowedUrlPrefixes");
+        } catch (Exception ex) {
+            Log.w(TAG, "Could not read allowed URL prefixes. All requests will be blocked.", ex);
+            return null;
         }
-
-        return urlIncludedInAllowedUrlPrefixes;
     }
 
     @Override
     public Response intercept(Chain chain) throws IOException {
         Request request = chain.request();
-        String url = request.url().toString();
+        HttpUrl url = request.url();
+        boolean hasUserInfo = !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty();
 
-        if (!this.isUrlAllowed(url)) {
-            throw new IOException("URL not allowed");
+        if (!matcher.isAllowed(url.scheme(), url.host(), url.port(), url.encodedPath(), hasUserInfo)) {
+            // Don't include the full URL: it may contain tokens or other sensitive data.
+            throw new IOException("URL not allowed: " + url.host());
         }
 
         return chain.proceed(request);

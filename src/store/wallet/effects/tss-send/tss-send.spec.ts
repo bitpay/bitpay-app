@@ -88,7 +88,9 @@ jest.mock('../../utils/wallet', () => ({
 jest.mock('../send/send', () => ({
   broadcastTx: jest.fn(() => Promise.resolve({status: 'broadcasted'})),
   checkBiometricForSending: jest.fn(() => () => Promise.resolve(true)),
-  getTx: jest.fn(() => Promise.resolve({status: 'pending'})),
+  getTx: jest.fn(() =>
+    Promise.resolve({id: 'txp-1', chain: 'eth', inputs: [], status: 'pending'}),
+  ),
 }));
 
 jest.mock('../../../../utils/deviceIntegrity', () => ({
@@ -1181,6 +1183,109 @@ describe('startTSSSigning', () => {
     expect(wallet.pushSignatures.mock.calls[0][1]).toHaveLength(2);
   });
 
+  it('signs every raw transaction of a multi-transaction EVM proposal', async () => {
+    const getSighash = jest.fn(() => 'ab'.repeat(32));
+    mockBwcInstance.getCore.mockReturnValue(makeFakeCore({getSighash}));
+    mockBwcInstance.getUtils.mockReturnValue({
+      buildTx: jest.fn(() => ({
+        uncheckedSerialize: () => ['raw-approve-hex', 'raw-pay-hex'],
+      })),
+    });
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet]});
+    const txp = makeTxp();
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({key, wallet, txp, callbacks: noopCallbacks()}),
+    );
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(1);
+    tssSignInstances[0].getSignature.mockReturnValue({r: 'approve', s: 's'});
+    driveToComplete(tssSignInstances[0]);
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(2);
+    expect(tssSignInstances[1].start).toHaveBeenCalledWith(
+      expect.objectContaining({id: 'txp-1:input1'}),
+    );
+    tssSignInstances[1].getSignature.mockReturnValue({r: 'pay', s: 's'});
+    driveToComplete(tssSignInstances[1]);
+
+    await resultPromise;
+
+    expect(getSighash).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({tx: 'raw-approve-hex', index: 0}),
+    );
+    expect(getSighash).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({tx: 'raw-pay-hex', index: 0}),
+    );
+    expect(wallet.pushSignatures.mock.calls[0][1]).toEqual([
+      expect.stringContaining('"r":"approve"'),
+      expect.stringContaining('"r":"pay"'),
+    ]);
+  });
+
+  it('rejects with TX_NONCE_CONFLICT before signing when a lower-nonce proposal is still pending', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet({
+      getTxProposals: jest.fn(() =>
+        Promise.resolve([
+          {id: 'rejected', nonce: 4, status: 'rejected'},
+          {id: 'stuck', nonce: 5, status: 'accepted'},
+          {id: 'txp-1', nonce: 6, status: 'pending'},
+        ]),
+      ),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+
+    await expect(
+      store.dispatch(
+        startTSSSigning({
+          key,
+          wallet,
+          txp: makeTxp({nonce: 6}),
+          callbacks: noopCallbacks(),
+        }),
+      ),
+    ).rejects.toThrow('TX_NONCE_CONFLICT');
+
+    expect(wallet.getTxProposals).toHaveBeenCalledWith({doNotVerify: true});
+    expect(tssSignInstances).toHaveLength(0);
+  });
+
+  it('signs when every lower-nonce proposal was rejected', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet({
+      getTxProposals: jest.fn(() =>
+        Promise.resolve([
+          {id: 'rejected', nonce: 5, status: 'rejected'},
+          {id: 'next', nonce: 7, status: 'pending'},
+        ]),
+      ),
+    });
+    const key = makeTssKeyObj({wallets: [wallet]});
+
+    const resultPromise = store.dispatch(
+      startTSSSigning({
+        key,
+        wallet,
+        txp: makeTxp({nonce: 6}),
+        callbacks: noopCallbacks(),
+      }),
+    );
+    await tick(20);
+
+    expect(tssSignInstances).toHaveLength(1);
+    driveToComplete(tssSignInstances[0]);
+
+    const result = await resultPromise;
+    expect(result.status).toBe('accepted');
+  });
+
   it('pushSignatures: resolves with the current proposal when a race-condition code leaves it accepted', async () => {
     const store = configureTestStore();
     const raceErr: any = new Error('copayer already voted');
@@ -1772,7 +1877,7 @@ describe('joinTSSSigningSession', () => {
     const {broadcastTx, getTx} = jest.requireMock('../send/send');
     broadcastTx.mockRejectedValue(new Error('broadcast failed'));
     getTx
-      .mockResolvedValueOnce({status: 'pending'})
+      .mockResolvedValueOnce(makeTxp())
       .mockResolvedValueOnce({status: 'broadcasted', id: 'txp-1'});
 
     const resultPromise = store.dispatch(
@@ -1791,6 +1896,88 @@ describe('joinTSSSigningSession', () => {
     const result = await resultPromise;
     expect(result.status).toBe('broadcasted');
     expect(callbacks.onStatusChange).toHaveBeenCalledWith('complete');
+  });
+
+  it('rethrows the broadcastTx error when the txp never gets broadcasted', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet], isPrivKeyEncrypted: false});
+    const callbacks = noopCallbacks();
+    const broadcastError = new Error('invalid signature');
+
+    const {broadcastTx, getTx} = jest.requireMock('../send/send');
+    broadcastTx.mockRejectedValue(broadcastError);
+    getTx.mockResolvedValue(makeTxp({status: 'accepted'}));
+
+    const resultPromise = store.dispatch(
+      joinTSSSigningSession({
+        key,
+        wallet,
+        txp: makeTxp(),
+        callbacks,
+        setShowTSSProgressModal: jest.fn(),
+      }),
+    );
+    await tick(20);
+    driveToComplete(tssSignInstances[0]);
+
+    await expect(resultPromise).rejects.toBe(broadcastError);
+    expect(callbacks.onError).toHaveBeenCalledWith(broadcastError);
+  });
+
+  it('rejects without starting a signing session when the proposal was removed', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet();
+    const key = makeTssKeyObj({wallets: [wallet], isPrivKeyEncrypted: false});
+    const callbacks = noopCallbacks();
+    const notFound = Object.assign(new Error('Spend proposal not found'), {
+      name: 'bwc.ErrorTX_NOT_FOUND',
+    });
+
+    const {getTx} = jest.requireMock('../send/send');
+    getTx.mockRejectedValueOnce(notFound);
+
+    await expect(
+      store.dispatch(
+        joinTSSSigningSession({
+          key,
+          wallet,
+          txp: makeTxp(),
+          callbacks,
+          setShowTSSProgressModal: jest.fn(),
+        }),
+      ),
+    ).rejects.toBe(notFound);
+
+    expect(tssSignInstances).toHaveLength(0);
+    expect(callbacks.onError).toHaveBeenCalledWith(notFound);
+  });
+
+  it('signs the proposal fetched from BWS instead of the given copy', async () => {
+    const store = configureTestStore();
+    const wallet = makeTssWallet({
+      getTxProposals: jest.fn(() =>
+        Promise.resolve([{id: 'stuck', nonce: 5, status: 'accepted'}]),
+      ),
+    });
+    const key = makeTssKeyObj({wallets: [wallet], isPrivKeyEncrypted: false});
+
+    const {getTx} = jest.requireMock('../send/send');
+    getTx.mockResolvedValueOnce(makeTxp({nonce: 6}));
+
+    await expect(
+      store.dispatch(
+        joinTSSSigningSession({
+          key,
+          wallet,
+          txp: makeTxp(),
+          callbacks: noopCallbacks(),
+          setShowTSSProgressModal: jest.fn(),
+        }),
+      ),
+    ).rejects.toThrow('TX_NONCE_CONFLICT');
+
+    expect(tssSignInstances).toHaveLength(0);
   });
 
   it('calls callbacks.onError and rethrows when startTSSSigning fails', async () => {
@@ -1846,6 +2033,18 @@ describe('pollTxpUntilBroadcast', () => {
       'It seems there was a problem broadcasting the transaction. Please try creating a new one.',
     );
     // delays array has 7 entries in pollTxpUntilBroadcast.
+    expect(getTx).toHaveBeenCalledTimes(7);
+  });
+
+  it('throws the given broadcast error once every retry is exhausted', async () => {
+    const wallet = makeTssWallet();
+    const {getTx} = jest.requireMock('../send/send');
+    getTx.mockResolvedValue({status: 'accepted'});
+    const broadcastError = new Error('invalid signature');
+
+    await expect(
+      pollTxpUntilBroadcast(wallet, 'txp-1', broadcastError),
+    ).rejects.toBe(broadcastError);
     expect(getTx).toHaveBeenCalledTimes(7);
   });
 

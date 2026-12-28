@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 import {
   RouteProp,
@@ -10,11 +10,15 @@ import moment from 'moment';
 import {useSelector} from 'react-redux';
 import {Link} from '../../../../../components/styled/Text';
 import {useAppDispatch, useLogger} from '../../../../../utils/hooks';
+import {
+  sardineHistoryInfo,
+  sardineRefreshOrderDetails,
+  refreshPendingOrders,
+} from '../utils/external-services-status';
 import {RootState} from '../../../../../store';
 import {openUrlWithInAppBrowser} from '../../../../../store/app/app.effects';
 import {SettingsContainer, SettingsComponent} from '../../SettingsRoot';
 import haptic from '../../../../../components/haptic-feedback/haptic';
-import {SardinePaymentData} from '../../../../../store/buy-crypto/buy-crypto.models';
 import {
   NoPrMsg,
   PrTitle,
@@ -48,8 +52,12 @@ const SardineSettings: React.FC = () => {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const logger = useLogger();
-  const [paymentRequests, setTransactions] = useState(
-    [] as SardinePaymentData[],
+  const paymentRequests = useMemo(
+    () =>
+      Object.values(sardineHistory).filter(
+        pr => pr.env === (__DEV__ ? 'dev' : 'prod') && !!pr.order_id,
+      ),
+    [sardineHistory],
   );
 
   const route = useRoute<RouteProp<{params: SardineSettingsProps}>>();
@@ -65,13 +73,21 @@ const SardineSettings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isFocused) {
-      const sardinePaymentRequests = Object.values(sardineHistory).filter(
-        pr => pr.env === (__DEV__ ? 'dev' : 'prod') && !!pr.order_id,
-      );
-      setTransactions(sardinePaymentRequests);
+    if (!isFocused) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads the history list only when the screen gains focus
+    let cancelled = false;
+    refreshPendingOrders({
+      history: 'sardine',
+      orders: paymentRequests,
+      getInfo: sardineHistoryInfo,
+      refresh: order => dispatch(sardineRefreshOrderDetails(order)),
+      shouldStop: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes the pending orders each time the screen gains focus, and stops when it loses it
   }, [isFocused]);
 
   return (

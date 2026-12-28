@@ -116,6 +116,13 @@ class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
 
     // Keep Concurrent React root enabled
     @objc func concurrentRootEnabled() -> Bool { true }
+
+    /// RCTSurfacePresenter suspends on terminate, freeing the scheduler delegate that rendering updates queued on the JS thread still use.
+    @objc(hostDidStart:) func hostDidStart(_ host: NSObject) {
+        if let surfacePresenter = host.value(forKey: "surfacePresenter") {
+            NotificationCenter.default.removeObserver(surfacePresenter, name: UIApplication.willTerminateNotification, object: nil)
+        }
+    }
 }
 
 @main
@@ -365,6 +372,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, BrazeInAppMessageUIDelega
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if notification.request.trigger is UNPushNotificationTrigger {
+            SilentPushEvent.emitEvent(withName: "SilentPushNotification", andPayload: notification.request.content.userInfo)
+        }
+
         if UIApplication.shared.applicationState == .active {
             completionHandler([]) // suppress banner while in foreground
         } else {

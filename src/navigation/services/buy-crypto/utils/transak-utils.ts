@@ -3,6 +3,7 @@ import {
   TransakFiatCurrency,
   TransakHeadlessPaymentMethod,
   TransakHeadlessQuoteData,
+  TransakHeadlessSavedCard,
   TransakHeadlessUserAuthData,
   TransakPaymentOption,
   TransakPaymentType,
@@ -370,6 +371,27 @@ export const getPassthroughUri = (): string => {
 export const transakHeadlessEnvironment: 'STAGING' | 'PRODUCTION' =
   transakEnv === 'production' ? 'PRODUCTION' : 'STAGING';
 
+export const getTransakSavedCardLabel = (
+  card: TransakHeadlessSavedCard,
+): string =>
+  `${card.scheme ? card.scheme.toUpperCase() : t('Card')} •••• ${card.last4}`;
+
+// The fee Transak shows as `id` in the quote's feeBreakdown, when it has one.
+export const getTransakHeadlessQuoteFee = (
+  quote: TransakHeadlessQuoteData,
+  id: 'transak_fee' | 'partner_fee' | 'network_fee',
+): number | undefined => {
+  const value = quote.feeBreakdown?.find(fee => fee.id === id)?.value;
+  return typeof value === 'number' && value > 0 ? value : undefined;
+};
+
+// conversionPrice is the crypto received per unit of fiat left after fees
+// (cryptoAmount / (fiatAmount - totalFee)).
+export const getTransakHeadlessExchangeRate = (
+  quote: TransakHeadlessQuoteData,
+): number | undefined =>
+  quote.conversionPrice > 0 ? 1 / quote.conversionPrice : undefined;
+
 export const getTransakHeadlessPaymentMethod = (
   method: PaymentMethodKey | undefined,
 ): TransakHeadlessPaymentMethod | undefined => {
@@ -594,6 +616,21 @@ export const TRANSAK_HEADLESS_TERMS_IDS = [
   'MICA_EEA_SELL',
   'GB_INVESTMENT_RISK_WARNING',
 ] as const;
+
+// Disclaimers Transak requires on the quote screen as well. The US agreements
+// only belong on the order confirmation.
+const TRANSAK_HEADLESS_QUOTE_SCREEN_TERMS_IDS = [
+  'MICA_EEA_BUY',
+  'MICA_EEA_SELL',
+  'GB_INVESTMENT_RISK_WARNING',
+];
+
+export const getTransakHeadlessQuoteScreenTermsIds = (
+  termsIds: string[] | undefined,
+): string[] =>
+  (termsIds ?? []).filter(termsId =>
+    TRANSAK_HEADLESS_QUOTE_SCREEN_TERMS_IDS.includes(termsId),
+  );
 
 export const getTransakHeadlessUnsupportedTermsIds = (
   termsIds: string[] | undefined,

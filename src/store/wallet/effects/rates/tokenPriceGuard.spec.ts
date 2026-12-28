@@ -155,6 +155,24 @@ describe('tokenPriceGuard', () => {
       ).toBeUndefined();
     });
 
+    it('ages a reference from its series point, not from when it was cached', async () => {
+      // A series loaded from the rate-series cache can already be minutes old.
+      const pointTs = now - 9 * 60_000;
+      await refreshTokenPriceReferences({
+        tokens: [aUsdc],
+        loadSeries: jest
+          .fn()
+          .mockResolvedValue({[cacheKey]: series([1, 1], pointTs)}),
+        nowMs: () => now,
+      });
+      expect(getCachedTokenPriceReference(aUsdc, now)?.usdPrice).toBe(1);
+      // Five minutes after caching the point is 14 minutes old: too old to
+      // overrule a live price, even though the cache entry is only 5 minutes old.
+      expect(
+        getCachedTokenPriceReference(aUsdc, now + 5 * 60_000),
+      ).toBeUndefined();
+    });
+
     it('keeps a cached reference when a later refresh finds nothing', async () => {
       await refreshTokenPriceReferences({
         tokens: [aUsdc],

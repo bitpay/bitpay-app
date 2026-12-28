@@ -18,6 +18,10 @@ import {
   IsERCToken,
 } from '../../../../store/wallet/utils/currency';
 import {SendMaxInfo, Wallet} from '../../../../store/wallet/wallet.models';
+import {
+  SatToUnit,
+  ToBaseUnits,
+} from '../../../../store/wallet/effects/amount/amount';
 import {SwapCryptoConfig} from '../../../../store/external-services/external-services.types';
 import {Analytics} from '../../../../store/analytics/analytics.effects';
 import {AppActions} from '../../../../store/app';
@@ -63,6 +67,25 @@ import {
   getThorswapRouteBySpenderKey,
   thorswapEnv,
 } from '../utils/thorswap-utils';
+import {createWalletAddress} from '../../../../store/wallet/effects/address/address';
+import {isTSSWallet} from '../../../../store/wallet/effects/tss-send/tss-send';
+import MoonpayLogo from '../../../../components/icons/external-services/moonpay/moonpay-logo';
+import {
+  MoonpaySwapQuoteData,
+  MoonpaySwapQuoteRequestData,
+} from '../../../../store/swap-crypto/models/moonpay-swap.models';
+import {
+  getEstimatedTimeStrFromSeconds,
+  getMoonpaySwapChainId,
+  getMoonpaySwapError,
+  getMoonpaySwapErrorMessage,
+  getMoonpaySwapTokenAddress,
+  isMoonpaySwapDepositFlow,
+  MOONPAY_SWAP_DEFAULT_SLIPPAGE,
+  moonpaySwapEnv,
+  moonpaySwapToUnitAmount,
+  getMoonpaySwapSourceTokenFee,
+} from '../utils/moonpay-swap-utils';
 
 const styles = StyleSheet.create({
   offerSelectorClickableRow: {
@@ -212,7 +235,7 @@ export type SwapCryptoOffer = {
   showApprove?: boolean;
   approveConfirming?: boolean;
   amountLimits?: SwapCryptoLimits;
-  quoteData?: any; // Changelly | Thorswap
+  quoteData?: any; // Changelly | Thorswap | Moonpay
   hasExtraOpts?: boolean;
   selectedSpenderKey?: ThorswapProvider;
   selectedProvidersPath?: string;
@@ -279,6 +302,25 @@ const offersDefault: {
     errorMsg: undefined,
     outOfLimitMsg: undefined,
   },
+  moonpay: {
+    key: 'moonpay',
+    name: 'MoonPay',
+    amountReceiving: undefined,
+    showOffer: true,
+    logo: <MoonpayLogo iconOnly={true} widthIcon={25} heightIcon={25} />,
+    expanded: false,
+    swapClicked: false,
+    showApprove: false,
+    approveConfirming: false,
+    rate: undefined,
+    rateFiat: undefined,
+    hasExtraOpts: false,
+    slippage: MOONPAY_SWAP_DEFAULT_SLIPPAGE,
+    estimatedTime: undefined,
+    estimatedMinAmountReceiving: undefined,
+    errorMsg: undefined,
+    outOfLimitMsg: undefined,
+  },
 };
 
 interface SwapCryptoOfferSelectorProps {
@@ -299,6 +341,8 @@ interface SwapCryptoOfferSelectorProps {
   setOffersLoading?: (offersLoading: boolean) => void;
   getWarnMsg?: string;
   swapLimits?: SwapLimits;
+  // Changes each time the amount is confirmed, even to the same value
+  quoteRequestId?: number;
 }
 
 const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
@@ -317,6 +361,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   setOffersLoading,
   getWarnMsg,
   swapLimits,
+  quoteRequestId,
 }) => {
   const {t} = useTranslation();
   const logger = useLogger();
@@ -325,6 +370,11 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   const dispatch = useAppDispatch();
   const rates = useAppSelector(({RATE}) => RATE.rates);
   const defaultAltCurrency = useAppSelector(({APP}) => APP.defaultAltCurrency);
+
+  // Same rule as SwapCryptoRoot: a MoonPay deposit can't wait on multisig
+  // co-signers, so only single-signer and TSS wallets get a MoonPay offer
+  const isUnsupportedMoonpayMultisig =
+    selectedWalletFrom.credentials?.n > 1 && !isTSSWallet(selectedWalletFrom);
 
   SwapCryptoSupportedExchanges.forEach((exchange: SwapCryptoExchangeKey) => {
     if (offersDefault[exchange]) {
@@ -368,8 +418,13 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
           (!swapCryptoConfig?.[exchange] ||
             !swapCryptoConfig?.[exchange]?.removed);
       }
+      if (exchange === 'moonpay' && isUnsupportedMoonpayMultisig) {
+        // eslint-disable-next-line react-hooks/immutability -- offersDefault is module scope and is recomputed here each render, like the other partners
+        offersDefault.moonpay.showOffer = false;
+      }
     }
     if (exchange === 'thorswap') {
+      // eslint-disable-next-line react-hooks/immutability -- offersDefault is module scope and is recomputed here each render, like the other partners
       offersDefault.thorswap.showApprove = IsERCToken(
         selectedWalletFrom.currencyAbbreviation,
         selectedWalletFrom.chain,
@@ -393,10 +448,36 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
   const [finishedThorswap, setFinishedThorswap] = useState<boolean | null>(
     null,
   );
+  const [finishedMoonpay, setFinishedMoonpay] = useState<boolean | null>(null);
   const [updateView] = useState<number>(0);
   const [offerWarnMsg, setOfferWarnMsg] = useState<string | undefined>(
     getWarnMsg,
   );
+  // Spendable from satoshis: cryptoSpendable is a display string rounded to 6
+  // decimals, so an exact MAX amount (e.g. 0.004652316) compared against it
+  // ("0.004652") read as insufficient funds and no partner was asked to quote
+  const maxWalletAmount = useMemo(() => {
+    if (!selectedWalletFrom) {
+      return undefined;
+    }
+    const {balance, currencyAbbreviation, chain, tokenAddress} =
+      selectedWalletFrom;
+    if (balance?.satSpendable) {
+      return dispatch(
+        SatToUnit(
+          balance.satSpendable,
+          currencyAbbreviation,
+          chain,
+          tokenAddress,
+        ),
+      );
+    }
+    const spendable = Number(
+      // @ts-ignore
+      balance?.cryptoSpendable?.replaceAll(',', ''),
+    );
+    return spendable || undefined;
+  }, [selectedWalletFrom, dispatch]);
   const [selectedOffer, setSelectedOffer] = useState<
     SwapCryptoOffer | undefined
   >();
@@ -824,6 +905,245 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     setFinishedThorswap(true);
   };
 
+  const getMoonpayQuote = async (
+    quoteWalletFrom: Wallet,
+    quoteWalletTo: Wallet,
+  ): Promise<void> => {
+    logger.debug('Moonpay Swap getting quote');
+
+    if (swapCryptoConfig?.moonpay?.disabled) {
+      let err = swapCryptoConfig?.moonpay?.disabledMessage
+        ? swapCryptoConfig?.moonpay?.disabledMessage
+        : t("Can't get rates at this moment. Please try again later");
+      const reason =
+        'moonpaySwapGetQuote Error. Exchange disabled from config.';
+      showMoonpayError(err, reason);
+      return;
+    }
+
+    if (
+      (offers.moonpay.amountLimits?.min &&
+        amountFrom < offers.moonpay.amountLimits.min) ||
+      (offers.moonpay.amountLimits?.max &&
+        amountFrom > offers.moonpay.amountLimits.max)
+    ) {
+      const {min, max} = offers.moonpay.amountLimits;
+      const coin = coinFrom.toUpperCase();
+      // Deposit routes can have only one of the two limits
+      // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the Changelly and Thorswap quote paths do
+      offers.moonpay.outOfLimitMsg =
+        min && max
+          ? t(
+              'There are no MoonPay offers available, as the current swap limits for this exchange must be between {{min}} {{coin}} and {{max}} {{coin}}',
+              {min, max, coin},
+            )
+          : min && amountFrom < min
+          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+              min,
+              coin,
+            })
+          : t('The maximum amount for this swap is {{max}} {{coin}}.', {
+              max,
+              coin,
+            });
+      clearMoonpayQuote();
+      setFinishedMoonpay(true);
+      return;
+    }
+
+    const srcChainId = getMoonpaySwapChainId(quoteWalletFrom.chain);
+    const dstChainId = getMoonpaySwapChainId(quoteWalletTo.chain);
+    const precisionFrom = dispatch(
+      GetPrecision(
+        quoteWalletFrom.currencyAbbreviation,
+        quoteWalletFrom.chain,
+        quoteWalletFrom.tokenAddress,
+      ),
+    );
+    if (!srcChainId || !dstChainId || !precisionFrom) {
+      const reason = 'moonpaySwapGetQuote Error. Unsupported chain.';
+      showMoonpayError(undefined, reason);
+      return;
+    }
+
+    const getQuote = async () => {
+      // getAction always sends refundTo, and swaps.xyz picks a route with a
+      // different minimum when it is set, so quote with it too
+      const refundTo = (await dispatch<any>(
+        createWalletAddress({wallet: quoteWalletFrom, newAddress: false}),
+      )) as string;
+
+      const requestData: MoonpaySwapQuoteRequestData = {
+        env: moonpaySwapEnv,
+        refundTo,
+        srcChainId,
+        srcToken: getMoonpaySwapTokenAddress(quoteWalletFrom.tokenAddress),
+        dstChainId,
+        dstToken: getMoonpaySwapTokenAddress(quoteWalletTo.tokenAddress),
+        amount: ToBaseUnits(amountFrom, precisionFrom.unitDecimals),
+        swapDirection: 'exact-amount-in',
+        slippage:
+          (offers.moonpay.slippage ?? MOONPAY_SWAP_DEFAULT_SLIPPAGE) * 100, // bps
+        returnDepositAddress: isMoonpaySwapDepositFlow(quoteWalletFrom.chain),
+      };
+      return quoteWalletFrom.moonpaySwapGetQuote(requestData);
+    };
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // Every offer waits for the slowest exchange, so the address lookup
+      // shares the quote's deadline
+      const MOONPAY_TIMEOUT = 20000; // 20 seconds
+      const timeoutPromise = new Promise((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error(t('MoonPay request timed out'))),
+          MOONPAY_TIMEOUT,
+        );
+      });
+      const _data = await Promise.race([getQuote(), timeoutPromise]);
+      const moonpayQuoteData: MoonpaySwapQuoteData =
+        (_data as any)?.body ?? _data;
+
+      if (!moonpayQuoteData?.amountOut?.amount) {
+        const reason =
+          'moonpaySwapGetQuote Error. Necessary data not included.';
+        showMoonpayError(undefined, reason);
+        return;
+      }
+
+      const amountReceiving = moonpaySwapToUnitAmount(
+        moonpayQuoteData.amountOut,
+      );
+      offers.moonpay.outOfLimitMsg = undefined;
+      offers.moonpay.errorMsg = undefined;
+      offers.moonpay.quoteData = moonpayQuoteData;
+      offers.moonpay.amountReceiving = amountReceiving.toString();
+      offers.moonpay.fee = getMoonpaySwapSourceTokenFee(moonpayQuoteData);
+      offers.moonpay.estimatedTime = getEstimatedTimeStrFromSeconds(
+        moonpayQuoteData.estimatedTxTime,
+      );
+      offers.moonpay.estimatedMinAmountReceiving = moonpaySwapToUnitAmount(
+        moonpayQuoteData.amountOutMin,
+      )
+        .toFixed(4)
+        .replace(/\.?0+$/, '');
+
+      const newRate = amountReceiving / amountFrom;
+      offers.moonpay.rate = newRate.toFixed(6).replace(/\.?0+$/, '');
+
+      const precisionTo = dispatch(
+        GetPrecision(coinTo, chainTo, quoteWalletTo.tokenAddress),
+      );
+      if (precisionTo) {
+        offers.moonpay.rateFiat = formatFiatAmount(
+          dispatch(
+            toFiat(
+              newRate * precisionTo.unitToSatoshi,
+              defaultAltCurrency.isoCode,
+              quoteWalletTo.currencyAbbreviation,
+              quoteWalletTo.chain,
+              rates,
+              quoteWalletTo.tokenAddress,
+            ),
+          ),
+          defaultAltCurrency.isoCode,
+          {
+            currencyDisplay:
+              defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
+          },
+        );
+
+        offers.moonpay.amountReceivingFiat = formatFiatAmount(
+          dispatch(
+            toFiat(
+              amountReceiving * precisionTo.unitToSatoshi,
+              defaultAltCurrency.isoCode,
+              quoteWalletTo.currencyAbbreviation,
+              quoteWalletTo.chain,
+              rates,
+              quoteWalletTo.tokenAddress,
+            ),
+          ),
+          defaultAltCurrency.isoCode,
+          {
+            currencyDisplay:
+              defaultAltCurrency.isoCode === 'USD' ? 'symbol' : 'code',
+          },
+        );
+      }
+
+      logger.debug('Moonpay Swap getting quote: SUCCESS');
+      setFinishedMoonpay(true);
+    } catch (err) {
+      // A swap that can't be quoted (amount limits, no route) is a rejection too
+      const moonpayError = getMoonpaySwapError(err);
+      if (moonpayError) {
+        const msg = getMoonpaySwapErrorMessage(moonpayError, coinFrom);
+        if (['AMOUNT_TOO_LOW', 'AMOUNT_TOO_HIGH'].includes(moonpayError.code)) {
+          offers.moonpay.outOfLimitMsg = msg;
+          clearMoonpayQuote();
+          setFinishedMoonpay(true);
+          return;
+        }
+        showMoonpayError(
+          msg,
+          'moonpaySwapGetQuote Error. ' + moonpayError.code,
+        );
+        return;
+      }
+      const reason = 'moonpaySwapGetQuote Error';
+      showMoonpayError(err, reason);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
+
+  // A rejected amount must not leave the previous quote behind to be picked
+  const clearMoonpayQuote = () => {
+    // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the Changelly and Thorswap quote paths do
+    offers.moonpay.amountReceiving = undefined;
+    offers.moonpay.amountReceivingFiat = undefined;
+    offers.moonpay.quoteData = undefined;
+    offers.moonpay.fee = undefined;
+    offers.moonpay.rate = undefined;
+    offers.moonpay.rateFiat = undefined;
+    offers.moonpay.estimatedMinAmountReceiving = undefined;
+    offers.moonpay.expanded = false;
+  };
+
+  const showMoonpayError = (err?: any, reason?: string) => {
+    let msg = t('Could not get crypto offer. Please try again later.');
+    if (err) {
+      if (typeof err === 'string') {
+        msg = err;
+      } else if (err.message) {
+        msg = err.message;
+      }
+    }
+
+    logger.error('Moonpay Swap error: ' + msg + ' | Reason: ' + reason);
+
+    dispatch(
+      Analytics.track('Failed Swap Crypto', {
+        exchange: 'moonpay',
+        context: 'SwapCryptoOffers',
+        reason: reason || 'unknown',
+        amountFrom: amountFrom,
+        amountTo: offers.moonpay.amountReceiving || '',
+        coinFrom: coinFrom?.toLowerCase() || '',
+        chainFrom: chainFrom?.toLowerCase() || '',
+        coinTo: coinTo?.toLowerCase() || '',
+        chainTo: chainTo?.toLowerCase() || '',
+      }),
+    );
+
+    // eslint-disable-next-line react-hooks/immutability -- offers is updated in place, as the Changelly and Thorswap error paths do
+    offers.moonpay.errorMsg = msg;
+    offers.moonpay.amountReceiving = undefined;
+    offers.moonpay.expanded = false;
+    setFinishedMoonpay(true);
+  };
+
   const showError = (title: string, msg: string) => {
     dispatch(
       AppActions.showBottomNotificationModal({
@@ -862,6 +1182,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       // Reset finished states before starting new quotes
       if (offers.changelly.showOffer) {
         setFinishedChangelly(false);
+        // eslint-disable-next-line react-hooks/immutability -- offers is updated in place before each partner is re-quoted
         offers.changelly.swapClicked = false;
         getChangellyQuote(initWalletFrom, initWalletTo);
       } else {
@@ -874,13 +1195,22 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       } else {
         setFinishedThorswap(null); // Not participating
       }
+      if (offers.moonpay.showOffer) {
+        setFinishedMoonpay(false);
+        offers.moonpay.swapClicked = false;
+        getMoonpayQuote(selectedWalletFrom, selectedWalletTo);
+      } else {
+        setFinishedMoonpay(null); // Not participating
+      }
     }
   };
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // eslint-disable-next-line react-hooks/immutability -- re-quote effect; offers is updated in place by the quote functions it calls
   useEffect(() => {
     if (!amountFrom || amountFrom === 0 || isNaN(amountFrom)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the offers synchronously when the amount is emptied
       setOfferWarnMsg(undefined);
       setSelectedOffer(undefined);
       onSelectOffer?.(undefined);
@@ -889,6 +1219,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setOffers(cloneDeep(initialOffers));
       setFinishedChangelly(null);
       setFinishedThorswap(null);
+      setFinishedMoonpay(null);
       return;
     }
 
@@ -903,19 +1234,29 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
       setOffers(cloneDeep(initialOffers));
       setFinishedChangelly(null);
       setFinishedThorswap(null);
+      setFinishedMoonpay(null);
       return;
     }
 
     if (swapLimits) {
-      const maxWalletAmount = Number(
-        // @ts-ignore
-        selectedWalletFrom.balance?.cryptoSpendable?.replaceAll(',', ''),
-      );
-      if (
-        (swapLimits.minAmount && amountFrom < swapLimits.minAmount) ||
-        (swapLimits.maxAmount && amountFrom > swapLimits.maxAmount) ||
-        (maxWalletAmount && amountFrom > maxWalletAmount)
-      ) {
+      const coin = coinFrom.toUpperCase();
+      // Say why there is no offer: a blank row reads as a quote still loading
+      const outOfRangeMsg =
+        maxWalletAmount && amountFrom > maxWalletAmount
+          ? t('Insufficient funds')
+          : swapLimits.minAmount && amountFrom < swapLimits.minAmount
+          ? t('The minimum amount for this swap is {{min}} {{coin}}.', {
+              min: swapLimits.minAmount,
+              coin,
+            })
+          : swapLimits.maxAmount && amountFrom > swapLimits.maxAmount
+          ? t('The maximum amount for this swap is {{max}} {{coin}}.', {
+              max: swapLimits.maxAmount,
+              coin,
+            })
+          : undefined;
+      if (outOfRangeMsg) {
+        setOfferWarnMsg(outOfRangeMsg);
         setSelectedOffer(undefined);
         onSelectOffer?.(undefined);
         setSelectedOfferLoading(false);
@@ -923,6 +1264,7 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         setOffers(cloneDeep(initialOffers));
         setFinishedChangelly(null);
         setFinishedThorswap(null);
+        setFinishedMoonpay(null);
         return;
       }
     }
@@ -948,8 +1290,14 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
         clearTimeout(timeoutRef.current);
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-quotes only when wallets, amount or limits change; init and callbacks are read at that time
-  }, [selectedWalletFrom, selectedWalletTo, amountFrom, swapLimits]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-quotes only when wallets, amount, limits or the quote request change; init and callbacks are read at that time
+  }, [
+    selectedWalletFrom,
+    selectedWalletTo,
+    amountFrom,
+    swapLimits,
+    quoteRequestId,
+  ]);
 
   useEffect(() => {
     setOffers(offers);
@@ -962,10 +1310,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     ) {
       return;
     }
-    const maxWalletAmount = Number(
-      // @ts-ignore
-      selectedWalletFrom.balance?.cryptoSpendable?.replaceAll(',', ''),
-    );
     if (
       (swapLimits.minAmount && amountFrom < swapLimits.minAmount) ||
       (swapLimits.maxAmount && amountFrom > swapLimits.maxAmount) ||
@@ -975,16 +1319,20 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     }
 
     // Check if all participating exchanges have finished
-    // finishedChangelly/finishedThorswap: null = not participating, false = loading, true = finished
+    // finishedChangelly/finishedThorswap/finishedMoonpay: null = not participating, false = loading, true = finished
     const changellyReady =
       finishedChangelly === null || finishedChangelly === true;
     const thorswapReady =
       finishedThorswap === null || finishedThorswap === true;
-    const allExchangesFinished = changellyReady && thorswapReady;
+    const moonpayReady = finishedMoonpay === null || finishedMoonpay === true;
+    const allExchangesFinished =
+      changellyReady && thorswapReady && moonpayReady;
 
     // At least one exchange must be participating (not null)
     const hasParticipatingExchange =
-      finishedChangelly !== null || finishedThorswap !== null;
+      finishedChangelly !== null ||
+      finishedThorswap !== null ||
+      finishedMoonpay !== null;
 
     if (!allExchangesFinished || !hasParticipatingExchange) {
       return;
@@ -1042,9 +1390,22 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
     setSelectedOfferLoading(false);
     setOffersLoading?.(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- picks the best offer only when a partner finishes quoting; other values are read at that time
-  }, [finishedChangelly, finishedThorswap, updateView, dispatch]);
+  }, [
+    finishedChangelly,
+    finishedThorswap,
+    finishedMoonpay,
+    updateView,
+    dispatch,
+  ]);
 
+  // Skip the mount run: it ran after the re-quote effect and wiped the warning
+  // that effect had just set (the selector mounts once the amount is confirmed)
+  const warnMsgPropMountedRef = useRef(false);
   useEffect(() => {
+    if (!warnMsgPropMountedRef.current) {
+      warnMsgPropMountedRef.current = true;
+      return;
+    }
     setOfferWarnMsg(getWarnMsg);
   }, [getWarnMsg]);
 
@@ -1075,13 +1436,6 @@ const SwapCryptoOfferSelector: React.FC<SwapCryptoOfferSelectorProps> = ({
               ) {
                 return;
               }
-              const maxWalletAmount = Number(
-                // @ts-ignore
-                selectedWalletFrom.balance?.cryptoSpendable?.replaceAll(
-                  ',',
-                  '',
-                ),
-              );
               if (
                 swapLimits &&
                 ((swapLimits.minAmount && amountFrom < swapLimits.minAmount) ||

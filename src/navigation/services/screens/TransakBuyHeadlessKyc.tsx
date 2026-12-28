@@ -23,16 +23,18 @@ import {
   showBottomNotificationModal,
 } from '../../../store/app/app.actions';
 import {Analytics} from '../../../store/analytics/analytics.effects';
-import {BuyCryptoActions} from '../../../store/buy-crypto';
 import {Wallet} from '../../../store/wallet/wallet.models';
 import {
   TransakHeadlessGetQuoteRequestData,
   TransakHeadlessUserAuthData,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
   getTransakHeadlessKycStatus,
   isTransakHeadlessKycApproved,
+  isTransakHeadlessKycSessionExpired,
   isTransakHeadlessUnauthorized,
+  renewTransakHeadlessKycSession,
   transakHeadlessGetQuoteAndKyc,
   TransakHeadlessUnavailableError,
 } from '../../../store/buy-crypto/effects/transak/transak-headless';
@@ -47,13 +49,18 @@ const KYC_FORM_LOAD_TIMEOUT_MS = 30 * 1000;
 const KYC_REVIEW_POLL_INTERVAL_MS = 5 * 1000;
 const KYC_REVIEW_POLL_ATTEMPTS = 24;
 
-// The module shows these on the form itself and lets the customer retry.
+// The customer stays on the step and can correct it, but the module does not
+// show why it was rejected (e.g. a postal code that does not match the country).
 const RECOVERABLE_KYC_ERRORS = ['STEP_SUBMIT_FAILED', 'FILE_UPLOAD_FAILED'];
+
+const MAX_KYC_SESSION_RENEWALS = 2;
 
 const styles = StyleSheet.create({
   root: {flex: 1},
   kycContainer: {
     flex: 1,
+    // Transak renders the forms edge to edge.
+    paddingHorizontal: 16,
   },
   formLoading: {
     position: 'absolute',
@@ -138,7 +145,7 @@ const TransakBuyHeadlessKyc: React.FC = () => {
       wallet,
       userAuth,
       quoteRequestData,
-      sessionId,
+      sessionId: initialSessionId,
       onApproved,
       onFallback,
     },
@@ -150,6 +157,7 @@ const TransakBuyHeadlessKyc: React.FC = () => {
   const theme = useTheme();
 
   const [step, setStep] = useState<'form' | 'verifying' | 'review'>('form');
+  const [sessionId, setSessionId] = useState(initialSessionId);
   const [formReady, setFormReady] = useState(false);
   const [flowState, setFlowState] = useState<KycFlowState>();
 
@@ -157,6 +165,8 @@ const TransakBuyHeadlessKyc: React.FC = () => {
   const mountedRef = useRef(true);
   const submittedRef = useRef(false);
   const failedRef = useRef(false);
+  const renewingRef = useRef(false);
+  const renewalsRef = useRef(0);
   const cameraDeniedTrackedRef = useRef(false);
 
   useEffect(() => {
@@ -177,12 +187,7 @@ const TransakBuyHeadlessKyc: React.FC = () => {
     const errMsg = err === undefined ? '' : `: ${getErrorString(err)}`;
     logger.error(`[TransakHeadlessKyc] ${reason}${errMsg}`);
     if (isTransakHeadlessUnauthorized(err)) {
-      dispatch(
-        BuyCryptoActions.updateHeadlessUserAuthTransak({
-          env: transakEnv,
-          userAuth: undefined,
-        }),
-      );
+      dispatch(forgetTransakHeadlessUserAuth(transakEnv, userAuth.accessToken));
     }
     dispatch(Analytics.track('Transak Headless KYC: failed', {reason}));
 
@@ -225,11 +230,14 @@ const TransakBuyHeadlessKyc: React.FC = () => {
       return;
     }
     const timeout = setTimeout(() => {
+      if (renewingRef.current) {
+        return;
+      }
       showFallbackError('kyc form load timeout');
     }, KYC_FORM_LOAD_TIMEOUT_MS);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formReady, step]);
+  }, [formReady, sessionId, step]);
 
   const showCameraPermissionInfo = () => {
     dispatch(
@@ -258,9 +266,81 @@ const TransakBuyHeadlessKyc: React.FC = () => {
     );
   };
 
+  const renewKycSession = async (code: string, message?: string) => {
+    if (renewingRef.current || submittedRef.current || failedRef.current) {
+      return;
+    }
+    if (renewalsRef.current >= MAX_KYC_SESSION_RENEWALS) {
+      logger.warn(
+        `[TransakHeadlessKyc] session expired again: ${code}: ${
+          message ?? '-'
+        }`,
+      );
+      showFallbackError(`kyc session expired (${code})`);
+      return;
+    }
+    renewingRef.current = true;
+    renewalsRef.current += 1;
+    logger.warn(
+      `[TransakHeadlessKyc] renewing the session: ${code}: ${message ?? '-'}`,
+    );
+    dispatch(
+      Analytics.track('Transak Headless KYC: session renewed', {reason: code}),
+    );
+    setFormReady(false);
+    setFlowState(undefined);
+    try {
+      const renewal = await renewTransakHeadlessKycSession(
+        wallet,
+        quoteRequestData,
+        userAuth.accessToken,
+        theme.dark ? 'DARK' : 'LIGHT',
+      );
+      if (!mountedRef.current) {
+        return;
+      }
+      if (renewal.status === 'approved') {
+        submittedRef.current = true;
+        dispatch(Analytics.track('Transak Headless KYC: approved'));
+        setStep('verifying');
+        await onApproved();
+        return;
+      }
+      if (renewal.status === 'unavailable') {
+        showFallbackError(`kyc session renewal: ${renewal.reason}`);
+        return;
+      }
+      setSessionId(renewal.sessionId);
+    } catch (err) {
+      showFallbackError('kyc session renewal', err);
+    } finally {
+      renewingRef.current = false;
+    }
+  };
+
   const onKycError = ({code, message}: KycError) => {
+    if (isTransakHeadlessKycSessionExpired({code, message})) {
+      renewKycSession(code, message);
+      return;
+    }
     if (RECOVERABLE_KYC_ERRORS.includes(code)) {
       logger.warn(`[TransakHeadlessKyc] ${code}: ${message ?? '-'}`);
+      dispatch(Analytics.track('Transak Headless KYC: step failed', {code}));
+      dispatch(
+        showBottomNotificationModal({
+          type: 'warning',
+          title: t('Something went wrong'),
+          message: message || t('Something went wrong. Please try again.'),
+          enableBackdropDismiss: true,
+          actions: [
+            {
+              text: t('OK'),
+              action: () => dispatch(dismissBottomNotificationModal()),
+              primary: true,
+            },
+          ],
+        }),
+      );
       return;
     }
     if (code === 'CAMERA_PERMISSION_DENIED') {
@@ -392,6 +472,7 @@ const TransakBuyHeadlessKyc: React.FC = () => {
     <SafeAreaView style={styles.root}>
       <View style={styles.kycContainer}>
         <TransakKyc
+          key={sessionId}
           ref={kycRef}
           sessionId={sessionId}
           environment={transakHeadlessEnvironment}
@@ -413,27 +494,29 @@ const TransakBuyHeadlessKyc: React.FC = () => {
       </View>
       {formReady && flowState ? (
         <View style={styles.actions}>
-          <Button
-            onPress={() => kycRef.current?.back()}
-            disabled={!flowState.canGoBack || flowState.isSubmitting}
-            buttonStyle={'secondary'}
-            borderRadius={100}
-            style={styles.actionButton}
-            height={50}>
-            {t('Back')}
-          </Button>
+          <View style={styles.actionButton}>
+            <Button
+              onPress={() => kycRef.current?.back()}
+              disabled={!flowState.canGoBack || flowState.isSubmitting}
+              buttonStyle={'secondary'}
+              borderRadius={100}
+              height={50}>
+              {t('Back')}
+            </Button>
+          </View>
           {flowState.ctaText !== null ? (
             <>
               <View style={styles.actionSpacer} />
-              <Button
-                onPress={() => kycRef.current?.next()}
-                disabled={!flowState.canGoNext || flowState.isSubmitting}
-                state={flowState.isSubmitting ? 'loading' : undefined}
-                borderRadius={100}
-                style={styles.actionButton}
-                height={50}>
-                {flowState.ctaText}
-              </Button>
+              <View style={styles.actionButton}>
+                <Button
+                  onPress={() => kycRef.current?.next()}
+                  disabled={!flowState.canGoNext || flowState.isSubmitting}
+                  state={flowState.isSubmitting ? 'loading' : undefined}
+                  borderRadius={100}
+                  height={50}>
+                  {flowState.ctaText}
+                </Button>
+              </View>
             </>
           ) : null}
         </View>

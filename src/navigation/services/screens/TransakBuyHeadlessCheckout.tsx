@@ -1,10 +1,13 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TextProps,
   View,
   ViewProps,
 } from 'react-native';
@@ -17,7 +20,6 @@ import {
   useRoute,
 } from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
-import i18next from 'i18next';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {cloneDeep} from '../../../utils/object';
 import {
@@ -28,15 +30,16 @@ import {
 import {useTheme, usePaymentSent} from '../../../contexts';
 import {useAppDispatch, useLogger} from '../../../utils/hooks';
 import {
+  Action,
   Black,
   Caution,
+  LinkBlue,
   Slate30,
   SlateDark,
   White,
 } from '../../../styles/colors';
-import {BaseText} from '../../../components/styled/Text';
+import {BaseText, H7} from '../../../components/styled/Text';
 import {CurrencyImage} from '../../../components/currency-image/CurrencyImage';
-import Checkbox from '../../../components/checkbox/Checkbox';
 import Button, {ButtonState} from '../../../components/button/Button';
 import {TouchableOpacity} from '../../../components/base/TouchableOpacity';
 import {HEIGHT, WIDTH} from '../../../components/styled/Containers';
@@ -71,6 +74,8 @@ import {
   TransakStatusKey,
 } from '../../../store/buy-crypto/buy-crypto.models';
 import {
+  forgetTransakHeadlessUserAuth,
+  getTransakHeadlessCustomerMessage,
   isTransakHeadlessUnauthorized,
   TRANSAK_HEADLESS_CANCEL_REASON,
   TransakHeadlessError,
@@ -83,8 +88,11 @@ import {
 } from '../../../store/buy-crypto/effects/transak/transak-headless';
 import {
   getTransakHeadlessConfirmButtonKind,
+  getTransakHeadlessExchangeRate,
+  getTransakHeadlessQuoteFee,
   getTransakHeadlessRedirectResult,
   getTransakHeadlessRedirectUrls,
+  getTransakSavedCardLabel,
   isSameTransakHeadlessQuoteForCustomer,
   isTransakHeadlessPaidStatus,
   transakEnv,
@@ -92,6 +100,7 @@ import {
 } from '../buy-crypto/utils/transak-utils';
 import TransakHeadlessDisclaimers from '../components/TransakHeadlessDisclaimers';
 import TransakGooglePayFrame from '../components/TransakGooglePayFrame';
+import TransakSelectCardModal from '../components/TransakSelectCardModal';
 import {PaymentMethod} from '../buy-crypto/constants/BuyCryptoConstants';
 import {CryptoOffer} from '../components/externalServicesOfferSelector';
 import {TransakSettingsProps} from '../../tabs/settings/external-services/screens/TransakSettings';
@@ -106,6 +115,9 @@ const QUOTE_MAX_AGE_MS = 30 * 1000;
 // Same as the SDK's own iframe timeout on web, which the RN components lack.
 const PAYMENT_FORM_LOAD_TIMEOUT_MS = 30 * 1000;
 const CARD_FORM_HEIGHT = 340;
+// Same sheet as the MoonPay embedded card selector. The new card form instead
+// grows the sheet to the full screen.
+const CARD_SELECTOR_MODAL_HEIGHT = Math.min(560, HEIGHT * 0.55);
 const WALLET_BUTTON_HEIGHT = 50;
 // The order may come back without the 3DS URL yet.
 const ORDER_POLL_INTERVAL_MS = 2000;
@@ -148,31 +160,38 @@ const styles = StyleSheet.create({
   rowText: {
     fontSize: 13,
   },
+  totalContainer: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  cryptoTotalText: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  fiatTotalText: {
+    fontSize: 13,
+    fontWeight: '400',
+  },
+  cardLink: {
+    alignItems: 'center',
+    marginTop: 12,
+  },
   rowDataContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 15,
   },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginTop: 8,
-    marginBottom: 4,
-  },
-  cardOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  cardOptionText: {
-    fontSize: 14,
-    marginLeft: 12,
-    flex: 1,
-  },
   cardForm: {
     height: CARD_FORM_HEIGHT,
     marginTop: 8,
+  },
+  cardSheetContent: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   walletButton: {
     height: WALLET_BUTTON_HEIGHT,
@@ -207,6 +226,15 @@ const styles = StyleSheet.create({
   webViewModalContainer: {
     flex: 1,
     justifyContent: 'center',
+  },
+  cardSheetHeader: {
+    borderTopLeftRadius: 15,
+    borderTopRightRadius: 15,
+    minHeight: 50,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    paddingHorizontal: 15,
+    borderBottomWidth: 1,
   },
   webViewModalHeader: {
     height: 50,
@@ -243,6 +271,18 @@ const RowDataContainer: React.FC<ViewProps> = ({style, ...rest}) => (
   <View style={[styles.rowDataContainer, style]} {...rest} />
 );
 
+const LinkText = React.forwardRef<Text, TextProps>(({style, ...rest}, ref) => {
+  const theme = useTheme();
+  return (
+    <Text
+      ref={ref}
+      style={[{color: theme.dark ? LinkBlue : Action}, style]}
+      {...rest}
+    />
+  );
+});
+LinkText.displayName = 'LinkText';
+
 export interface TransakBuyHeadlessCheckoutProps {
   wallet: Wallet;
   toAddress: string;
@@ -267,11 +307,6 @@ const isSavedCardExpired = (card: TransakHeadlessSavedCard): boolean => {
     (year === now.getFullYear() && card.expiryMonth < now.getMonth() + 1)
   );
 };
-
-const getSavedCardLabel = (card: TransakHeadlessSavedCard): string =>
-  `${card.scheme ? card.scheme.toUpperCase() : i18next.t('Card')} •••• ${
-    card.last4
-  }`;
 
 const getOrderRedirectUrl = (
   order: TransakHeadlessOrderData | undefined,
@@ -315,9 +350,15 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     preparation.quote,
   );
   const quoteFetchedAtRef = useRef<number>(preparation.quoteFetchedAt);
-  const [selectedCardId, setSelectedCardId] = useState<string>(
-    usableSavedCards[0]?.paymentIdentifierId ?? 'new',
-  );
+  const [selectedCard, setSelectedCard] = useState<
+    TransakHeadlessSavedCard | undefined
+  >(usableSavedCards[0]);
+  const [showSelectCardModal, setShowSelectCardModal] = useState(false);
+  const [showAddCardModal, setShowAddCardModal] = useState(false);
+  // From opening the new card form until its order is settled, the purchase
+  // is not paid with the selected saved card.
+  const [usingNewCard, setUsingNewCard] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [sessionId, setSessionId] = useState<string>();
   const [formReady, setFormReady] = useState(false);
   const [cardValid, setCardValid] = useState(false);
@@ -335,22 +376,52 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   const mountedRef = useRef(true);
   const payButtonClickedRef = useRef(false);
   const challengeStartedRef = useRef(false);
+  const addCardOpenRef = useRef(false);
 
-  const isNewCard = selectedCardId === 'new';
+  // Whether there is a saved card other than the selected one: without one,
+  // the link below the pay button goes straight to the new card form.
+  const hasOtherSelectableCards = usableSavedCards.some(
+    card => card.paymentIdentifierId !== selectedCard?.paymentIdentifierId,
+  );
 
   useEffect(() => {
+    const keyboardSubs =
+      Platform.OS === 'android'
+        ? [
+            Keyboard.addListener('keyboardDidShow', e =>
+              setKeyboardHeight(e.endCoordinates.height),
+            ),
+            Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0)),
+          ]
+        : [];
     return () => {
       mountedRef.current = false;
+      keyboardSubs.forEach(sub => sub.remove());
     };
   }, []);
 
+  // Closing the form drops its session, unless the card was already accepted
+  // and its order is on the way.
+  const closeAddCard = () => {
+    addCardOpenRef.current = false;
+    setShowAddCardModal(false);
+    if (!orderRequestedRef.current) {
+      setUsingNewCard(false);
+      setSessionId(undefined);
+      setFormReady(false);
+      setCardValid(false);
+      setCardStateError(undefined);
+      submittingCardRef.current = false;
+    }
+  };
+
+  const closeCardModals = () => {
+    closeAddCard();
+    setShowSelectCardModal(false);
+  };
+
   const forgetUserSession = () => {
-    dispatch(
-      BuyCryptoActions.updateHeadlessUserAuthTransak({
-        env: transakEnv,
-        userAuth: undefined,
-      }),
-    );
+    dispatch(forgetTransakHeadlessUserAuth(transakEnv, userAuth.accessToken));
   };
 
   const getAnalyticsData = () => ({
@@ -380,8 +451,10 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (isTransakHeadlessUnauthorized(err)) {
       forgetUserSession();
     }
-    setButtonState(undefined);
+    setButtonState('loading');
     submittingCardRef.current = false;
+    // The error is another modal: the card sheet cannot stay open under it.
+    closeCardModals();
 
     dispatch(
       Analytics.track('Failed Buy Crypto', {
@@ -394,15 +467,18 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     if (!mountedRef.current) {
       return;
     }
+    setButtonState(undefined);
+    const nextStep = allowFallback
+      ? t(
+          'We could not complete your purchase in the app. You can continue on Transak instead.',
+        )
+      : t('Your payment was not completed.');
+    const transakMessage = getTransakHeadlessCustomerMessage(err);
     dispatch(
       showBottomNotificationModal({
         type: 'error',
         title: title ?? t('Error'),
-        message: allowFallback
-          ? t(
-              'We could not complete your purchase in the app. You can continue on Transak instead.',
-            )
-          : t('Your payment was not completed.'),
+        message: transakMessage ? `${transakMessage}\n\n${nextStep}` : nextStep,
         enableBackdropDismiss: false,
         actions: [
           ...(allowFallback
@@ -431,8 +507,38 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     );
   };
 
-  const getFreshQuote = async (): Promise<TransakHeadlessQuoteData> => {
-    if (Date.now() - quoteFetchedAtRef.current < QUOTE_MAX_AGE_MS) {
+  const showPriceUpdated = async (afterCardSheet?: boolean) => {
+    if (afterCardSheet) {
+      setButtonState('loading');
+      await sleep(700);
+      if (!mountedRef.current) {
+        return;
+      }
+    }
+    setButtonState(undefined);
+    dispatch(
+      showBottomNotificationModal({
+        type: 'info',
+        title: t('Price updated'),
+        message: t(
+          'The quote has been updated. Please review it and confirm your order again.',
+        ),
+        enableBackdropDismiss: true,
+        actions: [
+          {
+            text: t('OK'),
+            action: () => dispatch(dismissBottomNotificationModal()),
+            primary: true,
+          },
+        ],
+      }),
+    );
+  };
+
+  const getFreshQuote = async (
+    force?: boolean,
+  ): Promise<TransakHeadlessQuoteData> => {
+    if (!force && Date.now() - quoteFetchedAtRef.current < QUOTE_MAX_AGE_MS) {
       return quote;
     }
     const {quote: newQuote} = await transakHeadlessGetOrderQuote(
@@ -447,7 +553,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     return newQuote;
   };
 
-  const createSession = async () => {
+  const createSession = async (forceNewQuote?: boolean) => {
     if (creatingSessionRef.current) {
       return;
     }
@@ -457,7 +563,17 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     setCardValid(false);
     setCardStateError(undefined);
     try {
-      const freshQuote = await getFreshQuote();
+      const freshQuote = await getFreshQuote(forceNewQuote);
+      if (
+        !isWalletPayment &&
+        !isSameTransakHeadlessQuoteForCustomer(quote, freshQuote)
+      ) {
+        if (mountedRef.current && addCardOpenRef.current) {
+          closeCardModals();
+          showPriceUpdated(true);
+        }
+        return;
+      }
       const session = await transakHeadlessCreateTransactionSession(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -476,25 +592,42 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       if (!session?.sessionId) {
         throw new Error('No sessionId returned');
       }
-      if (mountedRef.current) {
+      if (mountedRef.current && (isWalletPayment || addCardOpenRef.current)) {
         setSessionId(session.sessionId);
       }
     } catch (err) {
+      if (!isWalletPayment && !addCardOpenRef.current) {
+        logger.warn(
+          `[TransakHeadlessCheckout] createSession failed after the card form was closed: ${getErrorString(
+            err,
+          )}`,
+        );
+        return;
+      }
       showError({err, reason: 'createSession', allowFallback: true});
     } finally {
       creatingSessionRef.current = false;
     }
   };
 
-  // Only when the new card option (or the wallet button) is shown: a failed
-  // session is not retried on its own, the customer is offered the widget
-  // instead.
+  // The wallet button needs its session as soon as the screen shows; the card
+  // form only while its sheet is open, so a new card always gets a fresh
+  // quote. A failed session is not retried on its own, the customer is
+  // offered the widget instead.
   useEffect(() => {
-    if (isNewCard && !sessionId) {
+    if (isWalletPayment) {
       createSession();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isNewCard]);
+  }, []);
+
+  const openAddCard = () => {
+    addCardOpenRef.current = true;
+    setUsingNewCard(true);
+    sessionRetriedRef.current = false;
+    setShowAddCardModal(true);
+    createSession();
+  };
 
   useEffect(() => {
     if (!sessionId || formReady) {
@@ -794,26 +927,14 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
       // The screen now shows the fresh quote: the customer confirms it again
       // instead of paying an amount or disclaimers they have not seen.
       if (!isSameTransakHeadlessQuoteForCustomer(quote, freshQuote)) {
-        setButtonState(undefined);
-        dispatch(
-          showBottomNotificationModal({
-            type: 'info',
-            title: t('Price updated'),
-            message: t(
-              'The quote has been updated. Please review it and confirm your order again.',
-            ),
-            enableBackdropDismiss: true,
-            actions: [
-              {
-                text: t('OK'),
-                action: () => dispatch(dismissBottomNotificationModal()),
-                primary: true,
-              },
-            ],
-          }),
-        );
+        showPriceUpdated();
         return;
       }
+      // A second tap before the button showed as loading got here too.
+      if (orderRequestedRef.current) {
+        return;
+      }
+      orderRequestedRef.current = true;
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
         userAccessToken: userAuth.accessToken,
@@ -854,6 +975,7 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     orderRequestedRef.current = true;
     submittingCardRef.current = false;
     setButtonState('loading');
+    closeCardModals();
     try {
       const order = await transakHeadlessCreateOrder(wallet, {
         env: transakEnv,
@@ -873,14 +995,20 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
   };
 
   const onPaymentFormError = ({code}: {code: string}) => {
+    if (orderRequestedRef.current) {
+      return;
+    }
     // An expired or invalid session: one new session is worth a try before
-    // giving up, since the customer has not paid anything yet.
+    // giving up, since the customer has not paid anything yet. Its quote may
+    // be what Transak rejected, so the new session gets a new quote too.
     if (code === 'CONFIG_LOAD_FAILED' && !sessionRetriedRef.current) {
       sessionRetriedRef.current = true;
       logger.warn(
         '[TransakHeadlessCheckout] payment form config failed, new session',
       );
-      createSession();
+      setButtonState(undefined);
+      submittingCardRef.current = false;
+      createSession(true);
       return;
     }
     showError({
@@ -903,17 +1031,21 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     );
   };
 
-  const onPressBuy = () => {
-    if (isNewCard) {
-      payWithNewCard();
+  const onPressPay = () => {
+    if (orderRequestedRef.current) {
       return;
     }
-    const card = usableSavedCards.find(
-      c => c.paymentIdentifierId === selectedCardId,
-    );
+    const card =
+      selectedCard &&
+      usableSavedCards.find(
+        c => c.paymentIdentifierId === selectedCard.paymentIdentifierId,
+      );
     if (card) {
       payWithSavedCard(card);
+      return;
     }
+    setSelectedCard(undefined);
+    openAddCard();
   };
 
   const handleRedirectNavigation = (url: string): boolean => {
@@ -926,17 +1058,30 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
     return !url.startsWith(APP_DEEPLINK_PREFIX);
   };
 
-  const buyDisabled =
-    !!buttonState || (isNewCard ? !formReady || !cardValid : !selectedCardId);
-
   const confirmButtonKind = getTransakHeadlessConfirmButtonKind(quote.termsIds);
+  // The first-order texts name this button, so Transak's wording wins over
+  // ours whenever the quote comes with them.
+  const confirmButtonText =
+    confirmButtonKind === 'agreeAndConfirm'
+      ? 'Agree and Confirm order'
+      : confirmButtonKind === 'confirm'
+      ? 'Confirm order'
+      : undefined;
+
+  const fiatCurrency = offer.fiatCurrency;
+  const exchangeRate = getTransakHeadlessExchangeRate(quote);
+  const networkFee = getTransakHeadlessQuoteFee(quote, 'network_fee');
+  const transakFee = getTransakHeadlessQuoteFee(quote, 'transak_fee');
+  const bitpayFee = getTransakHeadlessQuoteFee(quote, 'partner_fee');
+  const currencyBadge = getBadgeImg(
+    getCurrencyAbbreviation(wallet.currencyAbbreviation, wallet.chain),
+    wallet.chain,
+  );
 
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.container}>
-        <ScrollView
-          keyboardShouldPersistTaps={'handled'}
-          automaticallyAdjustKeyboardInsets={true}>
+        <ScrollView>
           <TransakHeadlessDisclaimers
             termsIds={quote.termsIds}
             paymentMethod={headlessPaymentMethod}
@@ -946,37 +1091,35 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
             <View style={styles.iconRow}>
               <CurrencyImage
                 img={wallet.img}
-                badgeUri={getBadgeImg(
-                  getCurrencyAbbreviation(
-                    wallet.currencyAbbreviation,
-                    wallet.chain,
-                  ),
-                  wallet.chain,
-                )}
+                badgeUri={currencyBadge}
                 size={40}
               />
             </View>
             <ThemedText style={styles.title}>
-              {formatFiatAmount(Number(quote.fiatAmount), offer.fiatCurrency)}
+              {formatFiatAmount(Number(quote.fiatAmount), fiatCurrency)}
             </ThemedText>
             <ThemedText secondary style={styles.subtitle}>
               {quote.cryptoAmount} {coin.toUpperCase()}
             </ThemedText>
           </View>
 
+          <RowDataContainer>
+            <ThemedText style={styles.rowText}>{t('Using')}</ThemedText>
+            <ThemedText style={styles.rowText}>
+              {t('Transak using')}{' '}
+              {!isWalletPayment && selectedCard && !usingNewCard
+                ? getTransakSavedCardLabel(selectedCard)
+                : paymentMethod?.label}
+            </ThemedText>
+          </RowDataContainer>
+          <ItemDivisor />
           <RowDataContainer style={{paddingTop: 10, paddingBottom: 10}}>
             <ThemedText style={styles.rowText}>{t('Destination')}</ThemedText>
-            <SelectedOptionContainer style={{height: 30}}>
+            <SelectedOptionContainer style={{minHeight: 30}}>
               <SelectedOptionCol>
                 <CurrencyImage
                   img={wallet.img}
-                  badgeUri={getBadgeImg(
-                    getCurrencyAbbreviation(
-                      wallet.currencyAbbreviation,
-                      wallet.chain,
-                    ),
-                    wallet.chain,
-                  )}
+                  badgeUri={currencyBadge}
                   size={12}
                 />
                 <SelectedOptionText
@@ -989,101 +1132,85 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
             </SelectedOptionContainer>
           </RowDataContainer>
           <ItemDivisor />
-          <RowDataContainer>
-            <ThemedText style={styles.rowText}>{t('Fees')}</ThemedText>
-            <ThemedText style={styles.rowText}>
-              {formatFiatAmount(Number(quote.totalFee), offer.fiatCurrency)}
-            </ThemedText>
-          </RowDataContainer>
-          <ItemDivisor />
-          <RowDataContainer>
-            <ThemedText style={[styles.rowText, {fontWeight: '700'}]}>
-              {t('Total')}
-            </ThemedText>
-            <ThemedText style={[styles.rowText, {fontWeight: '700'}]}>
-              {formatFiatAmount(Number(quote.fiatAmount), offer.fiatCurrency)}
-            </ThemedText>
-          </RowDataContainer>
-          <ItemDivisor />
-
-          {!isWalletPayment ? (
-            <ThemedText secondary style={styles.sectionLabel}>
-              {t('Pay With')}
-            </ThemedText>
-          ) : null}
-          {usableSavedCards.length > 0 ? (
+          {exchangeRate ? (
             <>
-              {usableSavedCards.map(card => (
-                <TouchableOpacity
-                  key={card.paymentIdentifierId}
-                  disabled={!!buttonState}
-                  onPress={() => setSelectedCardId(card.paymentIdentifierId)}>
-                  <View style={styles.cardOption}>
-                    <Checkbox
-                      radio={true}
-                      disabled={!!buttonState}
-                      checked={selectedCardId === card.paymentIdentifierId}
-                      onPress={() =>
-                        setSelectedCardId(card.paymentIdentifierId)
-                      }
-                    />
-                    <ThemedText style={styles.cardOptionText}>
-                      {getSavedCardLabel(card)}
-                    </ThemedText>
-                  </View>
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity
-                disabled={!!buttonState}
-                onPress={() => setSelectedCardId('new')}>
-                <View style={styles.cardOption}>
-                  <Checkbox
-                    radio={true}
-                    disabled={!!buttonState}
-                    checked={isNewCard}
-                    onPress={() => setSelectedCardId('new')}
-                  />
-                  <ThemedText style={styles.cardOptionText}>
-                    {t('Use a new card')}
-                  </ThemedText>
-                </View>
-              </TouchableOpacity>
+              <RowDataContainer>
+                <ThemedText style={styles.rowText}>
+                  {t('Exchange Rate')}
+                </ThemedText>
+                <ThemedText style={styles.rowText}>
+                  {'1 ' + coin.toUpperCase() + ' @ '}
+                  {formatFiatAmount(exchangeRate, fiatCurrency)}
+                </ThemedText>
+              </RowDataContainer>
+              <ItemDivisor />
             </>
           ) : null}
-
-          {isNewCard && !isWalletPayment ? (
-            <View style={styles.cardForm}>
-              {sessionId ? (
-                <TransakCard
-                  key={sessionId}
-                  ref={cardRef}
-                  sessionId={sessionId}
-                  environment={transakHeadlessEnvironment}
-                  onReady={() => setFormReady(true)}
-                  onChange={({isValid, errorCode}) => {
-                    setCardValid(isValid);
-                    setCardStateError(
-                      errorCode === 'BIN_BLOCKED'
-                        ? t(
-                            'This card is not supported. Please use a different card.',
-                          )
-                        : undefined,
-                    );
-                  }}
-                  onSuccess={onPaymentSuccess}
-                  onError={onPaymentFormError}
-                />
-              ) : null}
-              {!formReady ? (
-                <View style={styles.formLoading}>
-                  <ActivityIndicator />
-                </View>
-              ) : null}
+          {networkFee ? (
+            <>
+              <RowDataContainer>
+                <ThemedText style={styles.rowText}>
+                  {t('Network Fee')}
+                </ThemedText>
+                <ThemedText style={styles.rowText}>
+                  {formatFiatAmount(networkFee, fiatCurrency)}
+                </ThemedText>
+              </RowDataContainer>
+              <ItemDivisor />
+            </>
+          ) : null}
+          {transakFee ? (
+            <>
+              <RowDataContainer>
+                <ThemedText style={styles.rowText}>
+                  {t('Partner Fee')}
+                </ThemedText>
+                <ThemedText style={styles.rowText}>
+                  {formatFiatAmount(transakFee, fiatCurrency)}
+                </ThemedText>
+              </RowDataContainer>
+              <ItemDivisor />
+            </>
+          ) : null}
+          {bitpayFee ? (
+            <>
+              <RowDataContainer>
+                <ThemedText style={styles.rowText}>
+                  {t('BitPay Fee')}
+                </ThemedText>
+                <ThemedText style={styles.rowText}>
+                  {formatFiatAmount(bitpayFee, fiatCurrency)}
+                </ThemedText>
+              </RowDataContainer>
+              <ItemDivisor />
+            </>
+          ) : null}
+          {!networkFee && !transakFee && !bitpayFee && quote.totalFee > 0 ? (
+            <>
+              <RowDataContainer>
+                <ThemedText style={styles.rowText}>{t('Fees')}</ThemedText>
+                <ThemedText style={styles.rowText}>
+                  {formatFiatAmount(Number(quote.totalFee), fiatCurrency)}
+                </ThemedText>
+              </RowDataContainer>
+              <ItemDivisor />
+            </>
+          ) : null}
+          <RowDataContainer>
+            <H7>{t('Receiving')}</H7>
+            <View style={styles.totalContainer}>
+              <ThemedText style={styles.cryptoTotalText}>
+                {quote.cryptoAmount} {coin.toUpperCase()}
+              </ThemedText>
+              <ThemedText secondary style={styles.fiatTotalText}>
+                {'≈ '}
+                {formatFiatAmount(
+                  Number(quote.fiatAmount) - Number(quote.totalFee),
+                  fiatCurrency,
+                )}
+              </ThemedText>
             </View>
-          ) : null}
-          {isNewCard && cardStateError ? (
-            <Text style={styles.cardError}>{cardStateError}</Text>
-          ) : null}
+          </RowDataContainer>
         </ScrollView>
 
         <View style={styles.bottomSection}>
@@ -1127,18 +1254,37 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
               ) : null}
             </View>
           ) : (
-            <Button
-              onPress={onPressBuy}
-              disabled={buyDisabled}
-              state={buttonState}
-              borderRadius={100}
-              height={50}>
-              {confirmButtonKind === 'agreeAndConfirm'
-                ? 'Agree and Confirm order'
-                : confirmButtonKind === 'confirm'
-                ? 'Confirm order'
-                : t('Buy')}
-            </Button>
+            <>
+              <Button
+                onPress={onPressPay}
+                disabled={!!buttonState}
+                state={buttonState}
+                borderRadius={100}
+                height={50}>
+                {selectedCard
+                  ? confirmButtonText ??
+                    t('Pay with card ending in') + ' ' + selectedCard.last4
+                  : t('Add a card to continue')}
+              </Button>
+              {usableSavedCards.length ? (
+                <TouchableOpacity
+                  disabled={!!buttonState}
+                  onPress={() =>
+                    hasOtherSelectableCards || !selectedCard
+                      ? setShowSelectCardModal(true)
+                      : openAddCard()
+                  }
+                  style={styles.cardLink}>
+                  <LinkText>
+                    {!selectedCard
+                      ? t('Transak linked cards')
+                      : hasOtherSelectableCards
+                      ? t('Select a different card')
+                      : t('Use a different card')}
+                  </LinkText>
+                </TouchableOpacity>
+              ) : null}
+            </>
           )}
           <View style={styles.poweredByContainer}>
             <ThemedText secondary style={styles.poweredByText}>
@@ -1148,6 +1294,131 @@ const TransakBuyHeadlessCheckout: React.FC = () => {
           </View>
         </View>
       </SafeAreaView>
+
+      {/* One modal for both the saved cards and the new card form: two
+          react-native-modal instances shown at once don't stack on iOS. */}
+      <Modal
+        deviceHeight={HEIGHT}
+        deviceWidth={WIDTH}
+        backdropTransitionOutTiming={0}
+        backdropOpacity={0.85}
+        useNativeDriverForBackdrop={true}
+        useNativeDriver={true}
+        animationIn={'fadeInUp'}
+        animationOut={'fadeOutDown'}
+        isVisible={showAddCardModal || showSelectCardModal}
+        onBackButtonPress={() => {
+          if (buttonState) {
+            return;
+          }
+          if (showAddCardModal) {
+            closeAddCard();
+          } else {
+            setShowSelectCardModal(false);
+          }
+        }}
+        onBackdropPress={() => {
+          // The card form fills the screen: a stray tap must not lose it.
+          if (showSelectCardModal && !showAddCardModal) {
+            setShowSelectCardModal(false);
+          }
+        }}
+        style={{margin: 0, padding: 0, justifyContent: 'flex-end'}}>
+        <View
+          style={{
+            height: showAddCardModal
+              ? HEIGHT - keyboardHeight - insets.top
+              : CARD_SELECTOR_MODAL_HEIGHT,
+            width: '100%',
+            backgroundColor: theme.dark ? Black : White,
+          }}>
+          <View
+            style={[
+              styles.cardSheetHeader,
+              {
+                backgroundColor: theme.dark ? '#1a1a1a' : '#f8f8f8',
+                borderBottomColor: theme.dark ? '#333' : '#ddd',
+              },
+            ]}>
+            <TouchableOpacity
+              style={styles.webViewCloseButton}
+              disabled={!!buttonState}
+              onPress={() =>
+                showAddCardModal
+                  ? closeAddCard()
+                  : setShowSelectCardModal(false)
+              }>
+              <ThemedText style={styles.webViewCloseText}>✕</ThemedText>
+            </TouchableOpacity>
+          </View>
+          {showAddCardModal ? (
+            <View style={styles.cardSheetContent}>
+              <ScrollView keyboardShouldPersistTaps={'handled'}>
+                <View style={styles.cardForm}>
+                  {sessionId ? (
+                    <TransakCard
+                      key={sessionId}
+                      ref={cardRef}
+                      sessionId={sessionId}
+                      environment={transakHeadlessEnvironment}
+                      onReady={() => setFormReady(true)}
+                      onChange={({isValid, errorCode}) => {
+                        setCardValid(isValid);
+                        setCardStateError(
+                          errorCode === 'BIN_BLOCKED'
+                            ? t(
+                                'This card is not supported. Please use a different card.',
+                              )
+                            : undefined,
+                        );
+                      }}
+                      onSuccess={onPaymentSuccess}
+                      onError={onPaymentFormError}
+                    />
+                  ) : null}
+                  {!formReady ? (
+                    <View style={styles.formLoading}>
+                      <ActivityIndicator />
+                    </View>
+                  ) : null}
+                </View>
+                {cardStateError ? (
+                  <Text style={styles.cardError}>{cardStateError}</Text>
+                ) : null}
+              </ScrollView>
+              <View style={styles.bottomSection}>
+                <TransakHeadlessDisclaimers
+                  termsIds={quote.termsIds}
+                  paymentMethod={headlessPaymentMethod}
+                  placement={'aboveButton'}
+                />
+                <Button
+                  onPress={payWithNewCard}
+                  disabled={!!buttonState || !formReady || !cardValid}
+                  state={buttonState}
+                  borderRadius={100}
+                  height={50}>
+                  {confirmButtonText ??
+                    t('Pay') +
+                      ' ' +
+                      formatFiatAmount(Number(quote.fiatAmount), fiatCurrency)}
+                </Button>
+              </View>
+            </View>
+          ) : showSelectCardModal ? (
+            <TransakSelectCardModal
+              cards={usableSavedCards}
+              selectedCardId={selectedCard?.paymentIdentifierId}
+              paymentMethodId={paymentMethod?.method ?? 'debitCard'}
+              onSelectCard={card => {
+                setShowSelectCardModal(false);
+                setSelectedCard(card);
+              }}
+              onAddCard={openAddCard}
+            />
+          ) : null}
+        </View>
+      </Modal>
 
       <Modal
         deviceHeight={HEIGHT}
