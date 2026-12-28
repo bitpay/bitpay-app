@@ -40,7 +40,10 @@ import {
   TSSSigningProgress,
 } from '../../../store/wallet/wallet.models';
 import {RefreshControl, SectionList, StyleSheet, View} from 'react-native';
-import {SafeAreaView} from '../../../components/safe-area/SafeAreaView';
+import {
+  ALL_EDGES,
+  SafeAreaView,
+} from '../../../components/safe-area/SafeAreaView';
 import TransactionProposalRow from '../../../components/list/TransactionProposalRow';
 import {Air, LightBlack, SlateDark, White} from '../../../styles/colors';
 import {formatCurrencyAbbreviation, sleep} from '../../../utils/helper-methods';
@@ -557,7 +560,7 @@ const TransactionProposalNotifications = () => {
   }, [resetSwipeButton]);
 
   return (
-    <NotificationsContainer>
+    <NotificationsContainer edges={txpsToSign.length ? ALL_EDGES : undefined}>
       {currentWallet && isTSSWallet(currentWallet) ? (
         <TSSProgressTracker
           status={tssStatus}
