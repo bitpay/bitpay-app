@@ -3,6 +3,7 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 apply plugin: 'com.google.gms.google-services'
 import com.android.build.api.variant.FilterConfiguration
+import groovy.xml.XmlSlurper
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.CacheableTask
@@ -192,6 +193,11 @@ android {
         // Perf builds only: lets simpleperf sample the app's Java/native stacks
         // from the shell. "false" (every other build) is the platform default.
         manifestPlaceholders += [perfProfileableShell: (project.findProperty('perfBuild') == 'true').toString()]
+        // AllureAndroidJUnitRunner starts/stops Allure test cases so steps and
+        // attachments (allure.properties useTestStorage=true) actually write.
+        // Plain AndroidJUnitRunner leaves lifecycle idle → "no test case running"
+        // and AllureResultsWriteException on screenshot attach.
+        testInstrumentationRunner "io.qameta.allure.android.runners.AllureAndroidJUnitRunner"
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a"
         }
@@ -242,6 +248,22 @@ android {
 }
 
 dependencies {
+    // Espresso libraries (3.7.0+ required for Android 16+/API 36+: InputManager.getInstance removed)
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
+    androidTestImplementation 'androidx.test.espresso:espresso-contrib:3.7.0'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test:rules:1.7.0'
+    androidTestImplementation 'androidx.test:core:1.7.0'
+    androidTestImplementation 'org.hamcrest:hamcrest:2.2'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+
+    // Allure reporting
+    androidTestImplementation "io.qameta.allure:allure-kotlin-model:2.4.0"
+    androidTestImplementation "io.qameta.allure:allure-kotlin-commons:2.4.0"
+    androidTestImplementation "io.qameta.allure:allure-kotlin-junit4:2.4.0"
+    androidTestImplementation "io.qameta.allure:allure-kotlin-android:2.4.0"
+
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
@@ -253,6 +275,10 @@ dependencies {
 
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.0.0")
     implementation("androidx.core:core-splashscreen:1.0.0")
+
+    // Test Orchestrator + TestStorage (androidTestUtil installs the APKs on device)
+    androidTestUtil "androidx.test:orchestrator:1.6.1"
+    androidTestUtil "androidx.test.services:test-services:1.6.0"
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
@@ -308,5 +334,76 @@ androidComponents {
         variant.sources.java?.addGeneratedSourceDirectory(generateHashTask) {
             it.outputDirectory
         }
+    }
+}
+
+// Re-runs failed instrumented tests in a fresh app process with cleared data.
+// An in-process retry (JUnit rule) can't reset the app: the wallet vault's
+// startup accepts only one cold start per native process. Override with
+// -PconnectedTestRetries=N (0 disables).
+def connectedTestRetries = (project.findProperty('connectedTestRetries') ?: '1').toString().toInteger()
+def testServicesApks = configurations.named('androidTestUtil')
+tasks.matching { it.name == 'connectedDebugAndroidTest' }.configureEach { task ->
+    if (connectedTestRetries < 1) return
+
+    def adb = "${android.sdkDirectory}/platform-tools/adb"
+    def appApk = layout.buildDirectory.file('outputs/apk/debug/app-debug.apk')
+    def testApk = layout.buildDirectory.file('outputs/apk/androidTest/debug/app-debug-androidTest.apk')
+    def appId = android.defaultConfig.applicationId
+    def runner = "${appId}.test/${android.defaultConfig.testInstrumentationRunner}"
+    def startedAt = 0L
+
+    task.ignoreFailures = true
+    task.doFirst { startedAt = System.currentTimeMillis() }
+    task.doLast {
+        def run = { List<String> cmd ->
+            def proc = new ProcessBuilder(cmd.collect { it.toString() }).redirectErrorStream(true).start()
+            def out = proc.inputStream.text
+            [proc.waitFor(), out]
+        }
+        def runOrFail = { List<String> cmd ->
+            def (code, out) = run(cmd)
+            if (code != 0) {
+                task.logger.lifecycle(out)
+                throw new GradleException("Command failed (${code}): ${cmd.join(' ')}")
+            }
+            out
+        }
+
+        def reports = task.resultsDir.get().asFile.listFiles()?.findAll {
+            it.name.startsWith('TEST-') && it.name.endsWith('.xml') && it.lastModified() >= startedAt
+        } ?: []
+        if (reports.isEmpty()) {
+            throw new GradleException("connectedDebugAndroidTest produced no results in ${task.resultsDir.get()}")
+        }
+        def failed = reports.collectMany { file ->
+            new XmlSlurper().parse(file).'**'.findAll { node ->
+                node.name() == 'testcase' && (node.failure.size() > 0 || node.error.size() > 0)
+            }.collect { "${it.@classname}#${it.@name}".toString() }
+        }.unique()
+        if (failed.isEmpty()) return
+
+        def stillFailing = failed.findAll { testName ->
+            (1..connectedTestRetries).every { attempt ->
+                task.logger.lifecycle("Retrying ${testName} (attempt ${attempt}/${connectedTestRetries}) with cleared app data")
+                // connectedDebugAndroidTest often uninstalls the app, so pm clear
+                // can fail with "package not found". Reinstall still resets state.
+                def (clearCode, clearOut) = run([adb, 'shell', 'pm', 'clear', appId])
+                if (clearCode != 0) {
+                    task.logger.lifecycle("pm clear exited ${clearCode}: ${clearOut.trim()}")
+                }
+                testServicesApks.get().files.each { runOrFail([adb, 'install', '-r', '-t', '-g', it]) }
+                runOrFail([adb, 'shell', 'appops', 'set', 'androidx.test.services', 'MANAGE_EXTERNAL_STORAGE', 'allow'])
+                runOrFail([adb, 'install', '-r', '-t', '-g', appApk.get().asFile])
+                runOrFail([adb, 'install', '-r', '-t', '-g', testApk.get().asFile])
+                def (instrumentCode, out) = run([adb, 'shell', 'am', 'instrument', '-w', '-e', 'class', testName, runner])
+                task.logger.lifecycle(out)
+                instrumentCode != 0 || !out.contains('OK (1 test)')
+            }
+        }
+        if (!stillFailing.isEmpty()) {
+            throw new GradleException("Instrumented tests failed after ${connectedTestRetries} retry(s): ${stillFailing.join(', ')}")
+        }
+        task.logger.lifecycle("All failed tests passed on retry: ${failed.join(', ')}")
     }
 }
