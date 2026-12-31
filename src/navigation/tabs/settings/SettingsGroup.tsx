@@ -3,6 +3,7 @@ import {HeaderTitle} from '../../../components/styled/Text';
 import {t as i18nextT} from 'i18next';
 const t = i18nextT as (key: string) => string;
 import {Root} from '../../../Root';
+import {IS_DESKTOP} from '../../../constants';
 import {baseNavigatorOptions} from '../../../constants/NavigationOptions';
 import HeaderBackButton from '../../../components/back/HeaderBackButton';
 import SettingsHome from './SettingsRoot';
@@ -38,7 +39,7 @@ const SettingsGroup = ({Settings}: SettingsProps) => {
         name={SettingsScreens.SETTINGS_HOME}
         component={SettingsHome}
         options={{
-          animation: 'slide_from_bottom',
+          animation: IS_DESKTOP ? 'none' : 'slide_from_bottom',
           headerTitle: () => <HeaderTitle>{t('Settings')}</HeaderTitle>,
         }}
       />

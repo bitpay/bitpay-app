@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import RNSwipeButton from 'rn-swipe-button';
 import {useTheme} from '../../contexts';
@@ -17,18 +17,23 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import Button from '../button/Button';
 import ButtonSpinner from '../button/ButtonSpinner';
 import * as Icons from '../button/ButtonIcons';
+import {ScreenGutter} from '../styled/Containers';
+import {IS_DESKTOP} from '../../constants';
+import {sleep} from '../../utils/helper-methods';
 
 export interface SwipeButtonConfig {
   title: string;
-  onSwipeComplete: () => void;
+  onSwipeComplete: () => void | Promise<void>;
   forceReset?: boolean;
   disabled?: boolean;
   onSwipeFail?: () => void;
 }
 
 const buttonHeight = 77;
+const resetDelay = 1000;
 
 const styles = StyleSheet.create({
   swipeButtonBackground: {
@@ -38,6 +43,12 @@ const styles = StyleSheet.create({
   swipeButtonContainer: {
     paddingVertical: 5,
     paddingHorizontal: '10%',
+  },
+  // Same size and margins as the button on the Amount screen.
+  clickButtonContainer: {
+    paddingTop: 10,
+    paddingBottom: 15,
+    paddingHorizontal: parseInt(ScreenGutter, 10),
   },
   slideArrow: {
     position: 'absolute',
@@ -137,7 +148,7 @@ const SwipeButtonOverlay: React.FC<{
   );
 };
 
-const SwipeButton = ({
+const SlideToConfirm = ({
   title,
   onSwipeComplete,
   forceReset,
@@ -193,7 +204,7 @@ const SwipeButton = ({
           titleMaxFontScale={1.3}
           titleMaxLines={2}
           shouldResetAfterSuccess={true} // Button resets automatically after swipe success
-          resetAfterSuccessAnimDelay={1000} // Reset after 1s
+          resetAfterSuccessAnimDelay={resetDelay} // Reset after 1s
           forceReset={(reset: any) => {
             if (forceReset) {
               reset(); // Calling "reset" will reset the swipe thumb.
@@ -207,5 +218,52 @@ const SwipeButton = ({
     </View>
   );
 };
+
+// Dragging is awkward with a mouse or trackpad, so Mac confirms with a click.
+const ClickToConfirm = ({
+  title,
+  onSwipeComplete,
+  disabled = false,
+}: SwipeButtonConfig) => {
+  const [isLoading, setIsLoading] = useState(false);
+  // Blocks a second click before the loading state has rendered.
+  const isSubmitting = useRef(false);
+
+  const onPress = async () => {
+    if (isSubmitting.current) {
+      return;
+    }
+    isSubmitting.current = true;
+    setIsLoading(true);
+    try {
+      await onSwipeComplete();
+    } catch {
+    } finally {
+      // Same pause as the slider, so it can't be confirmed again right away.
+      await sleep(resetDelay);
+      isSubmitting.current = false;
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    // When disabled, clicks go through to the parent: some screens wrap this
+    // button to point out the terms that still need to be accepted.
+    <View
+      style={styles.clickButtonContainer}
+      pointerEvents={disabled ? 'none' : 'auto'}>
+      <Button
+        testID="click-to-confirm-button"
+        accessibilityLabel={title}
+        disabled={disabled}
+        state={isLoading ? 'loading' : null}
+        onPress={onPress}>
+        {title}
+      </Button>
+    </View>
+  );
+};
+
+const SwipeButton = IS_DESKTOP ? ClickToConfirm : SlideToConfirm;
 
 export default SwipeButton;

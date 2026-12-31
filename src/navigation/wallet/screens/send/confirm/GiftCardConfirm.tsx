@@ -53,7 +53,7 @@ import {
 } from './Shared';
 import {AppActions} from '../../../../../store/app';
 import {BASE_BITPAY_URLS} from '../../../../../constants/config';
-import {URL} from '../../../../../constants';
+import {IS_DESKTOP, URL} from '../../../../../constants';
 import {
   CardConfig,
   GiftCardCoupon,
@@ -572,7 +572,7 @@ const Confirm = () => {
       {wallet ? (
         <>
           <SwipeButton
-            title={t('Slide to send')}
+            title={IS_DESKTOP ? t('Send') : t('Slide to send')}
             forceReset={resetSwipeButton}
             onSwipeComplete={onSwipeComplete}
           />

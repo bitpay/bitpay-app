@@ -41,6 +41,7 @@ import {
 } from '../../../../store/wallet/effects/send/send';
 import {BWCErrorMessage} from '../../../../constants/BWCError';
 import SwipeButton from '../../../../components/swipe-button/SwipeButton';
+import {IS_DESKTOP} from '../../../../constants';
 import {WrongPasswordError} from '../../../wallet/components/ErrorMessages';
 import {RootState} from '../../../../store';
 import {
@@ -569,12 +570,10 @@ const SwapCryptoApproveErc20: React.FC = () => {
       </ScrollView>
       {ctxp ? (
         <SwipeButton
-          title={t('Slide to approve')}
-          onSwipeComplete={() => {
-            try {
-              logger.debug('Swipe completed. Making payment...');
-              makePayment();
-            } catch {}
+          title={IS_DESKTOP ? t('Approve') : t('Slide to approve')}
+          onSwipeComplete={async () => {
+            logger.debug('Swipe completed. Making payment...');
+            await makePayment();
           }}
           forceReset={resetSwipeButton}
         />
