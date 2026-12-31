@@ -45,7 +45,7 @@ import {
   CustomErrorMessage,
   WrongPasswordError,
 } from '../../../components/ErrorMessages';
-import {URL} from '../../../../../constants';
+import {IS_DESKTOP, URL} from '../../../../../constants';
 import {BWCErrorMessage} from '../../../../../constants/BWCError';
 import TransactionLevel from '../TransactionLevel';
 import {
@@ -788,7 +788,13 @@ const Confirm = () => {
           />
         ) : null}
         <SwipeButton
-          title={speedup ? t('Speed Up') : t('Slide to send')}
+          title={
+            speedup
+              ? t('Speed Up')
+              : IS_DESKTOP
+              ? t('Send')
+              : t('Slide to send')
+          }
           forceReset={resetSwipeButton}
           onSwipeComplete={onSwipeComplete}
         />

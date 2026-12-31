@@ -11,6 +11,7 @@ import {
   TSSSigningProgress,
 } from '../../../../../store/wallet/wallet.models';
 import SwipeButton from '../../../../../components/swipe-button/SwipeButton';
+import {IS_DESKTOP} from '../../../../../constants';
 import {
   createPayProTxProposal,
   handleCreateTxProposalError,
@@ -473,7 +474,7 @@ const BillConfirm: React.FC<
       {wallet ? (
         <>
           <SwipeButton
-            title={t('Slide to send')}
+            title={IS_DESKTOP ? t('Send') : t('Slide to send')}
             forceReset={resetSwipeButton}
             onSwipeComplete={onSwipeComplete}
           />

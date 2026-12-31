@@ -24,6 +24,7 @@ import {Black, White, Caution} from '../../../../styles/colors';
 import {BwcProvider} from '../../../../lib/bwc';
 import {WrongPasswordError} from '../../../wallet/components/ErrorMessages';
 import SwipeButton from '../../../../components/swipe-button/SwipeButton';
+import {IS_DESKTOP} from '../../../../constants';
 import {H5, H7} from '../../../../components/styled/Text';
 import {CurrencyImage} from '../../../../components/currency-image/CurrencyImage';
 import Checkbox from '../../../../components/checkbox/Checkbox';
@@ -1039,14 +1040,14 @@ const RampSellCheckout: React.FC = () => {
                 setShowCheckTermsMsg(true);
               }}>
               <SwipeButton
-                title={t('Slide to sell')}
+                title={IS_DESKTOP ? t('Sell') : t('Slide to sell')}
                 disabled={true}
                 onSwipeComplete={() => {}}
               />
             </TouchableOpacity>
           ) : (
             <SwipeButton
-              title={t('Slide to sell')}
+              title={IS_DESKTOP ? t('Sell') : t('Slide to sell')}
               disabled={false}
               onSwipeComplete={onSwipeComplete}
               forceReset={resetSwipeButton}

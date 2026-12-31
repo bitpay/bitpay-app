@@ -2,6 +2,7 @@ import React from 'react';
 import {NativeStackNavigationOptions} from '@react-navigation/native-stack';
 import Back from '../components/back/Back';
 import {WIDTH} from '../components/styled/Containers';
+import {IS_DESKTOP} from './index';
 import {StackNavigationOptions} from '@react-navigation/stack';
 
 export const baseNavigatorOptions: NativeStackNavigationOptions = {
@@ -13,7 +14,8 @@ export const baseNavigatorOptions: NativeStackNavigationOptions = {
   headerShadowVisible: false,
   headerBackButtonMenuEnabled: false,
   headerBackVisible: false,
-  animation: 'default',
+  // Sliding between screens is a phone pattern; switch instantly on desktop.
+  animation: IS_DESKTOP ? 'none' : 'default',
   fullScreenGestureEnabled: false,
   freezeOnBlur: true,
 };

@@ -246,6 +246,7 @@ import {ExternalServicesSettingsScreens} from '../../../tabs/settings/external-s
 import {BWCErrorMessage} from '../../../../constants/BWCError';
 import {SwapCryptoActions} from '../../../../store/swap-crypto';
 import SwipeButton from '../../../../components/swipe-button/SwipeButton';
+import {IS_DESKTOP} from '../../../../constants';
 import {
   CheckBoxTextContainer,
   PoliciesText,
@@ -4710,20 +4711,20 @@ const SwapCryptoRoot: React.FC = () => {
             {!canContinue ? (
               <TouchableOpacity
                 testID="swap-crypto-slide-to-swap-button"
-                accessibilityLabel={t('Slide to swap')}
+                accessibilityLabel={IS_DESKTOP ? t('Swap') : t('Slide to swap')}
                 onPress={() => {
                   scrollViewRef?.current?.scrollToEnd({animated: true});
                   setShowCheckTermsMsg(true);
                 }}>
                 <SwipeButton
-                  title={t('Slide to swap')}
+                  title={IS_DESKTOP ? t('Swap') : t('Slide to swap')}
                   disabled={true}
                   onSwipeComplete={() => {}}
                 />
               </TouchableOpacity>
             ) : (
               <SwipeButton
-                title={t('Slide to swap')}
+                title={IS_DESKTOP ? t('Swap') : t('Slide to swap')}
                 disabled={false}
                 onSwipeComplete={onSwipeComplete}
                 forceReset={resetSwipeButton}

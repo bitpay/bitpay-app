@@ -12,6 +12,7 @@ import {
   TSSSigningProgress,
 } from '../../../store/wallet/wallet.models';
 import SwipeButton from '../../../components/swipe-button/SwipeButton';
+import {IS_DESKTOP} from '../../../constants';
 import {sleep} from '../../../utils/helper-methods';
 import {
   dismissBottomNotificationModal,
@@ -814,7 +815,7 @@ const WalletConnectConfirm = () => {
         <Amount description={t('Total')} amount={txDetails?.total} />
       </DetailsList>
       <SwipeButton
-        title={t('Slide to approve')}
+        title={IS_DESKTOP ? t('Approve') : t('Slide to approve')}
         disabled={!txDetails}
         onSwipeComplete={approveCallRequest}
         forceReset={resetSwipeButton}

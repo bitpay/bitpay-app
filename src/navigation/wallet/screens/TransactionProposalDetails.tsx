@@ -63,6 +63,7 @@ import SendToPill from '../components/SendToPill';
 import SecureLockIcon from '../../../../assets/img/secure-lock.svg';
 import {showBottomNotificationModal} from '../../../store/app/app.actions';
 import SwipeButton from '../../../components/swipe-button/SwipeButton';
+import {IS_DESKTOP} from '../../../constants';
 import {
   broadcastTx,
   publishAndSign,
@@ -1108,9 +1109,15 @@ const TransactionProposalDetails = () => {
         <SwipeButton
           title={
             isTSSWallet(wallet)
-              ? t('Slide to send')
+              ? IS_DESKTOP
+                ? t('Send')
+                : t('Slide to send')
               : lastSigner
-              ? t('Slide to send')
+              ? IS_DESKTOP
+                ? t('Send')
+                : t('Slide to send')
+              : IS_DESKTOP
+              ? t('Accept')
               : t('Slide to accept')
           }
           forceReset={resetSwipeButton}

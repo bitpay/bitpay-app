@@ -280,6 +280,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, BrazeInAppMessageUIDelega
         }
 
         let window = UIWindow(windowScene: scene)
+        applyDesktopZoom(to: window)
         if let rootViewController = self.window?.rootViewController {
             self.window?.rootViewController = nil
             window.rootViewController = rootViewController
@@ -293,6 +294,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate, BrazeInAppMessageUIDelega
         self.window = window
         window.makeKeyAndVisible()
         return window
+    }
+
+    /// macOS draws iPad apps at 77% of their size. Zooming the window by the inverse brings text and
+    /// controls back to their real size; the layout gets proportionally fewer points.
+    private func applyDesktopZoom(to window: UIWindow) {
+        guard ProcessInfo.processInfo.isiOSAppOnMac else { return }
+        let frame = window.frame
+        let zoom = 1 / 0.77
+        window.transform = CGAffineTransform(scaleX: zoom, y: zoom)
+        window.frame = frame
     }
 
     /// RCTLinkingManager.getInitialURL and RNQuickActionManager read the cold-start URL/shortcut from

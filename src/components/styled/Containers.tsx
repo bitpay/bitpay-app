@@ -30,12 +30,13 @@ import {
   LinkBlue,
   Caution,
 } from '../../styles/colors';
+import {IS_DESKTOP} from '../../constants';
 import {BaseText} from './Text';
 import {TouchableOpacity} from '@components/base/TouchableOpacity';
 export {ActiveOpacity} from '@components/base/TouchableOpacity';
 
 export const {height: HEIGHT, width: WIDTH} = Dimensions.get('window');
-export const isNotMobile = HEIGHT / WIDTH < 1.6;
+export const isNotMobile = IS_DESKTOP || HEIGHT / WIDTH < 1.6;
 export const isNarrowHeight = HEIGHT < 700;
 export const CTA_RESERVED = 104;
 
