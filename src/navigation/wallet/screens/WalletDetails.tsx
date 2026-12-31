@@ -562,7 +562,9 @@ const formatSelectedCryptoBalance = (balance: string): string => {
 
 const transactionKeyExtractor = (item: any, index: number) => {
   if (typeof item === 'string') {
-    return 'section:' + item;
+    // The same month of two different years has the same title, and FlashList
+    // only renders one of the items that share a key.
+    return `section:${index}:${item}`;
   }
 
   return String(

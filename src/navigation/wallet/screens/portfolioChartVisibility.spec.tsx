@@ -2148,6 +2148,30 @@ describe('cached content hydration', () => {
     ]);
   });
 
+  it('gives every WalletDetails section its own key when two years share a month', async () => {
+    const transactions = [
+      makeCachedTx({txid: 'feb-2026'}),
+      makeCachedTx({txid: 'may-2025'}),
+      makeCachedTx({txid: 'feb-2024'}),
+    ];
+    mockGroupTransactionHistory.mockImplementation(() =>
+      ['February', 'May', 'February'].map((title, index) => ({
+        title,
+        data: [transactions[index]],
+        time: index + 1,
+      })),
+    );
+    seedWalletTxHistoryCache(transactions);
+
+    await act(async () => {
+      renderWithTheme(makeWalletDetailsScreen());
+    });
+
+    const {data, keyExtractor} = mockFlashListProps;
+    expect(data).toHaveLength(6);
+    expect(new Set(data.map(keyExtractor)).size).toBe(data.length);
+  });
+
   it('keeps the WalletDetails list empty without cached transactions', async () => {
     await act(async () => {
       renderWithTheme(makeWalletDetailsScreen());
